@@ -246,19 +246,26 @@ class Rooms:
             return
         self.add(WALL, x, y, low, upright(0 if along == 'x' else 90), stretch)
 
+    def whole(self, along, start, end, at):
+        """A wall from floor to ceiling. With a storey above, its bare end goes into the ground: it would come up through that floor."""
+        if self.ceiling == BETWEEN:
+            self.panel(along, start, end, at, 0, BETWEEN + OVER, hanging=True)
+            return
+        self.panel(along, start, end, at, 0, self.ceiling)
+
     def pierced(self, along, start, end, at, holes):
         """A wall along 'x' or 'y' from floor to ceiling, its middle at the other coordinate, with holes in it."""
         for hole in sorted(holes, key=lambda hole: hole.start):
             if hole.start < start - TINY or hole.end > end + TINY or hole.high > self.ceiling:
                 raise ValueError('a hole from %.2f to %.2f does not fit the wall from %.2f to %.2f' % (hole.start, hole.end, start, end))
             if hole.start > start + TINY:
-                self.panel(along, start, hole.start, at, 0, self.ceiling)
+                self.whole(along, start, hole.start, at)
             self.panel(along, hole.start, hole.end, at, hole.high, self.ceiling)
             if hole.low > 0:
                 self.panel(along, hole.start, hole.end, at, 0, hole.low, hanging=True)
             start = hole.end
         if start < end - TINY:
-            self.panel(along, start, end, at, 0, self.ceiling)
+            self.whole(along, start, end, at)
 
     def wall(self, along, start, end, at, doors=(), frames=True):
         """A wall along 'x' or 'y', its middle at the other coordinate, with doorways round the given places."""
@@ -285,6 +292,8 @@ class Rooms:
     def shell(self, x0, x1, y0, y1, ceiling, storeys=1):
         """Outer walls round the space, open at the outer doors and windows, with a floor to stand on and a ceiling: that of the
         top storey. The floors between the storeys come with stairs."""
+        if storeys not in (1, 2):
+            raise ValueError('for now a house has one storey or two')
         self.space, self.top_ceiling, self.storeys = (x0, x1, y0, y1), ceiling, storeys
         self.interior['rooms'] = [{'low': self.place(x0, y0, 0), 'high': self.place(x1, y1, STOREY * (storeys - 1) + ceiling)}]
         kept = []

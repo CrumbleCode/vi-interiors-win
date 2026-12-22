@@ -22,13 +22,13 @@ REACH = 0.1                                              # metres a stock piece 
 class Pieces:
     """The solid pieces of one collision geometry, by the corners they stand on."""
 
-    def __init__(self, layout, resource, at, transform):
+    def __init__(self, layout, resource, part, at, transform):
         data = resource.data
-        self.layout, self.transform = layout, transform
+        self.layout, self.part, self.transform = layout, part, transform
         count, pieces = struct.unpack_from('<2I', data, at + bounds.VERTEX_COUNT_AT)
-        self.corners_at = resource.deref(at + bounds.VERTICES_AT)
+        corners_at = resource.deref(at + bounds.VERTICES_AT)
         self.scale, self.offset = (np.array(struct.unpack_from('<3f', data, at + field)) for field in (bounds.SCALE_AT, bounds.OFFSET_AT))
-        self.stored = np.frombuffer(data, '<i2', 3 * count, self.corners_at).reshape(-1, 3)
+        self.stored = np.frombuffer(data, '<i2', 3 * count, corners_at).reshape(-1, 3)
         self.places = self.placed(self.stored)
         words = np.frombuffer(data, '<u2', 8 * pieces, resource.deref(at + bounds.PRIMITIVES_AT)).reshape(-1, 8) if pieces else ()
         self.owned = [piece[list(CORNERS_OF[piece[1] >> 8 & KIND_MASK])] & INDEX_MASK for piece in words]
@@ -50,11 +50,11 @@ class Pieces:
         return sorted(corners)
 
     def moved(self, corners, shift):
-        """(offset of the corner list, shift in steps, {corner: its stored place})"""
+        """(which part of the file, shift in steps, {corner: its stored place})"""
         if np.abs(self.stored[corners] + shift).max() > STEP_LIMIT:
             raise ValueError('the pieces do not fit in the file at their new place')
         # As 16 bits, which wrap: the mod adds them so.
-        return self.corners_at, shift.astype('<i2').tolist(), {c: self.stored[c].tolist() for c in corners}
+        return self.part, shift.astype('<i2').tolist(), {c: self.stored[c].tolist() for c in corners}
 
 
 def in_doorway(pieces, doorway):
@@ -119,9 +119,11 @@ def reaches_into(low, high, room):
     return bool((np.minimum(high - room['low'], room['high'] - low) > REACH).all())
 
 
-def geometries(resource, at, transform):
+def geometries(resource, at, transform, part=()):
+    """(part, offset, transform) of every geometry of a bound. part: the number of the child to take at each composite on the way
+    to it. The game does not keep a file in one piece, so in its memory only this leads there."""
     if resource.data[at + bounds.TYPE_AT] == bounds.GEOMETRY:
-        yield at, transform
+        yield part, at, transform
     if resource.data[at + bounds.TYPE_AT] != bounds.COMPOSITE:
         return
     children, transforms = resource.deref(at + bounds.CHILDREN_AT), resource.deref(at + bounds.TRANSFORMS_AT)
@@ -131,13 +133,13 @@ def geometries(resource, at, transform):
             continue
         own = np.frombuffer(resource.data, '<f4', 16, transforms + 64 * i).reshape(4, 4).astype(np.float64)
         own[:, 3] = 0, 0, 0, 1
-        yield from geometries(resource, child, own @ transform)
+        yield from geometries(resource, child, own @ transform, (*part, i))
 
 
 def panels(layout, resource):
     """What has to move in one collision file."""
     found = []
-    for at, transform in geometries(resource, 0, np.eye(4)):
-        pieces = Pieces(layout, resource, at, transform)
+    for part, at, transform in geometries(resource, 0, np.eye(4)):
+        pieces = Pieces(layout, resource, part, at, transform)
         found += [*(out_of_doorway(pieces, doorway) for doorway in layout['doorways']), *out_of_rooms(pieces)]
     return [panel for panel in found if panel]

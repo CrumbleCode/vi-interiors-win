@@ -4,7 +4,7 @@ usage: fit_check.py MESH_DIR        MESH_DIR: what blender/scene_meshes.py wrote
 
 Each storey is walked on its own; stairs lead from one to the next.
 Something is wrong when: the way in is blocked; stairs cannot be used; a part of the floor cannot be reached; the building sticks into the rooms;
-furniture stands in a wall; an outer door cannot be reached; a window is walled up or furniture stands before most of it.
+furniture stands in a wall; a wall comes through the floor above; an outer door cannot be reached; a window is walled up or furniture stands before most of it.
 Things standing in each other are only listed: a cup on a table is right. Look at the pictures for those.
 """
 import itertools
@@ -28,6 +28,7 @@ MOST_STICKING_IN = 0.02                                  # square metres
 DEEP = 0.05                                              # metres two things must share, each way, to be listed
 STAIRS = re.compile(r'prefab_am_int_stairs_')            # climb along their x; their origin is the middle of the top step
 LANDING, STEP_OFF = 0.45, 0.6                            # metres from either end where one stands; how far to look for a place
+CURB = 0.03                                              # metres a step may be too high unnoticed
 GROUND = (-0.12, 0.06)                                   # metres round a storey's floor in which there must be something to stand on
 SWINGS = re.compile(r'(prop|mint)_.*door_')              # an inner door is not in the way: it opens
 WALL, WALL_THICK = re.compile(r'wall_partition|concretewall'), 0.35     # one that is no higher than thick lies flat: a floor
@@ -283,6 +284,11 @@ def main(folder):
         if area > MOST_STICKING_IN:
             problems.append('%.2f square metres of the building are in the room, from %s to %s' % (
                 area, inside.min(axis=0).round(2).tolist(), inside.max(axis=0).round(2).tolist()))
+    for level in {flight.top for flight in stairs}:
+        for low, high in walls:
+            if low[2] < level - WALL_THICK and CURB < high[2] - level < BODY_LOW:
+                problems.append('a wall of the storey below comes %.2f metres through the floor, from %s to %s' % (
+                    high[2] - level, low[:2].round(2).tolist(), high[:2].round(2).tolist()))
     everything = np.concatenate(solid)
     windows = [opening for opening in scene['openings'] if opening.get('window')]
     for window in windows:

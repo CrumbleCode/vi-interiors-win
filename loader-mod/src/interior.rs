@@ -31,8 +31,8 @@ impl<'de> Deserialize<'de> for Name {
 #[serde(deny_unknown_fields)]
 pub struct Panel {
     pub file: Name,
-    /// Where the file's corner list starts.
-    pub corners_at: u32,
+    /// Which child to take at each composite bound on the way to the pieces' own.
+    pub part: Vec<u16>,
     pub shift: [i16; 3],
     /// Number, x, y and z.
     pub corners: Vec<(u16, i16, i16, i16)>,
@@ -43,6 +43,8 @@ pub struct Panel {
 #[serde(deny_unknown_fields)]
 pub struct Occluder {
     pub file: Name,
+    /// Which of the file's data blocks it is in, and where in that.
+    pub block: u16,
     pub at: u32,
     pub points: u16,
     /// The bits of the first point's x, y and z.

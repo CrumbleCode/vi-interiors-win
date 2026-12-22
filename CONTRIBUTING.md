@@ -158,6 +158,7 @@ Found the hard way. The tools take care of these, but know them when you see som
 - **Where something lies in a file matters.** The game loads the whole 64 KB pages of a file in one piece and the rest somewhere
   else. Whatever lies across that last boundary loses its end, and the game crashes on it, or not, by how large the file
   happens to be. No stock file has such a block. `BlockWriter` pads ours, and `test_layout_pack.py` checks it.
+  For the same reason the mod never looks for something at its place in the file: it follows the pointers the game has set.
 
 If you see any of it in the game with an interior the checks passed, open an issue with a screenshot, where you stood and which
 way you looked. That is a fault in the tools, and it is in other interiors too.

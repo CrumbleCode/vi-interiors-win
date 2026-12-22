@@ -30,11 +30,10 @@ SAMPLES = 23                                                                    
 def triangles_of(resource, moved):
     """Every collision triangle, in the world, with the doorway's pieces at their new places."""
     parts = []
-    for at, transform in doorway_panels.geometries(resource, 0, np.eye(4)):
+    for part, at, transform in doorway_panels.geometries(resource, 0, np.eye(4)):
         geometry = bounds.read_bound(resource, at)
-        corners_at = resource.deref(at + bounds.VERTICES_AT)
         for where, shift, corners in moved:
-            if where == corners_at:
+            if where == part:
                 scale, offset = (np.frombuffer(resource.data, '<f4', 3, at + field) for field in (bounds.SCALE_AT, bounds.OFFSET_AT))
                 places = np.array(list(corners.values())) + shift
                 geometry.vertices[list(corners)] = places.astype('<i2') * scale.astype(float) + offset     # 16 bits wrap, as in the mod

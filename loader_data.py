@@ -23,6 +23,7 @@ import room_collision
 import rpf9_bounds
 import rpf9_fs
 import rpf9_model
+from pres_decode import ParsedResource
 from rpf9_namehash import name_hash
 
 MAP_VERSION, COLLISION_VERSION = 73, 6
@@ -63,8 +64,8 @@ def collision_panels(browser, layout, archive):
     everything = {'low': np.min([box['low'] for box in boxes], axis=0), 'high': np.max([box['high'] for box in boxes], axis=0)}
     for row in rows_reaching(table, COLLISION_VERSION, room_collision.BOX_COLUMN, 0, *world_box(layout, everything)):
         resource = rpf9_model.Resource(pack.row_content(browser, archive, table, row), table.location(row).system_size)
-        for corners_at, shift, corners in doorway_panels.panels(layout, resource):
-            found.append({'file': name_of(table, row).hex(), 'corners_at': corners_at, 'shift': shift,
+        for part, shift, corners in doorway_panels.panels(layout, resource):
+            found.append({'file': name_of(table, row).hex(), 'part': list(part), 'shift': shift,
                           'corners': [[corner, *place] for corner, place in corners.items()]})
     return found
 
@@ -78,6 +79,7 @@ def occluders(browser, layout, archive):
         names = json.load(names_file)
     for row in rows_reaching(table, MAP_VERSION, pack.MAP_BOX, MAP_BOX_AT, low, high):
         content = pack.row_content(browser, archive, table, row)
+        blocks = ParsedResource(content, system_size=table.location(row).system_size).blocks
         for shape in rpf9_fs.decode_json(content, names, table.location(row).system_size).get(OCCLUDERS) or []:
             if (np.array(shape[OCCLUDER_LOW][:3]) > high).any() or (np.array(shape[OCCLUDER_HIGH][:3]) < low).any():
                 continue
@@ -86,7 +88,9 @@ def occluders(browser, layout, archive):
             triangles = data[points * POINT_BYTES:][:shape[OCCLUDER_SHAPE]['b'] * TRIANGLE_BYTES]
             if content.count(data) != 1:
                 raise ValueError('an occluder of %s is not in one place in its file' % name_of(table, row).hex())
-            found.append({'file': name_of(table, row).hex(), 'at': content.index(data), 'points': points,
+            at = content.index(data)
+            number = next(i for i, block in enumerate(blocks) if block['pos'] <= at < block['pos'] + block['size'])
+            found.append({'file': name_of(table, row).hex(), 'block': number, 'at': at - blocks[number]['pos'], 'points': points,
                           'first_point': list(struct.unpack_from('<3I', data)), 'triangles': list(triangles)})
     return found
 

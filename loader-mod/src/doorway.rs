@@ -34,6 +34,20 @@ const SHOW_WITHIN: f32 = 95.0;
 const HIDE_BEYOND: f32 = 105.0;
 /// Metres round the building's origin in which the swap looks for it.
 const SWAP_RADIUS: f32 = 3.0;
+/// A loaded collision file is a bound: a composite of others, or a geometry. The game does not keep a file in one piece, so
+/// everything in it is found by the pointers it holds, never by where it was in the file.
+const BOUND_KIND: usize = 0x10;
+const COMPOSITE: u8 = 6;
+const GEOMETRY: u8 = 5;
+const CHILDREN: usize = 0x70;
+const CHILD_COUNT: usize = 0x98;
+const CORNER_COUNT: usize = 0xD0;
+const CORNERS: usize = 0xB0;
+/// A parsed file: its blocks, 16 bytes each, with a block's size and its address in memory.
+const BLOCKS: usize = 0x38;
+const BLOCK_COUNT: usize = 0x4C;
+const BLOCK_ENTRY: usize = 16;
+
 /// Bytes of a corner in a collision file.
 const CORNER_SIZE: usize = 6;
 /// Metres an occluder goes down: far below any floor, out of every line of sight.
@@ -125,8 +139,9 @@ unsafe fn open_panel(base: usize, panel: &Panel) -> bool {
         if file == 0 {
             return false;
         }
-        let corner = |index: u16| (file + panel.corners_at as usize + CORNER_SIZE * usize::from(index)) as *mut [i16; 3];
-        if panel.corners.is_empty() || !panel.corners.iter().all(|&(index, x, y, z)| corner(index).read_unaligned() == [x, y, z]) {
+        let Some((corners, count)) = corners_of(file, &panel.part) else { return false };
+        let corner = |index: u16| (corners + CORNER_SIZE * usize::from(index)) as *mut [i16; 3];
+        if panel.corners.is_empty() || panel.corners.iter().any(|&(index, ..)| u32::from(index) >= count) || !panel.corners.iter().all(|&(index, x, y, z)| corner(index).read_unaligned() == [x, y, z]) {
             return false;
         }
         for &(index, x, y, z) in &panel.corners {
@@ -134,6 +149,28 @@ unsafe fn open_panel(base: usize, panel: &Panel) -> bool {
             corner(index).write_unaligned([x.wrapping_add(dx), y.wrapping_add(dy), z.wrapping_add(dz)]);
         }
         true
+    }
+}
+
+/// The corner list of a part of a loaded collision file, and how many it has.
+unsafe fn corners_of(file: usize, part: &[u16]) -> Option<(usize, u32)> {
+    // SAFETY: a loaded bound's kind says which fields follow; a composite's children are pointers to bounds, or null.
+    unsafe {
+        let mut bound = file;
+        for &child in part {
+            if *((bound + BOUND_KIND) as *const u8) != COMPOSITE || child >= *((bound + CHILD_COUNT) as *const u16) {
+                return None;
+            }
+            bound = *((*((bound + CHILDREN) as *const usize) + 8 * usize::from(child)) as *const usize);
+            if bound == 0 {
+                return None;
+            }
+        }
+        if *((bound + BOUND_KIND) as *const u8) != GEOMETRY {
+            return None;
+        }
+        let corners = *((bound + CORNERS) as *const usize);
+        (corners != 0).then(|| (corners, *((bound + CORNER_COUNT) as *const u32)))
     }
 }
 
@@ -151,8 +188,16 @@ unsafe fn sink_occluder(base: usize, occluder: &Occluder) -> bool {
         if file == 0 {
             return false;
         }
-        let points = (file + occluder.at as usize) as *mut [f32; 3];
+        if occluder.block >= *((file + BLOCK_COUNT) as *const u16) {
+            return false;
+        }
+        let block = *((file + BLOCKS) as *const usize) + BLOCK_ENTRY * usize::from(occluder.block);
+        let (size, start) = (*((block + 4) as *const u32) as usize, *((block + 8) as *const usize));
         let count = usize::from(occluder.points);
+        if start == 0 || occluder.at as usize + size_of::<[f32; 3]>() * count + occluder.triangles.len() > size {
+            return false;
+        }
+        let points = (start + occluder.at as usize) as *mut [f32; 3];
         let triangles = std::slice::from_raw_parts(points.add(count).cast::<u8>(), occluder.triangles.len());
         if count == 0 || points.read().map(f32::to_bits) != occluder.first_point || triangles != occluder.triangles {
             return false;

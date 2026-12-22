@@ -89,7 +89,7 @@ def solid_pieces(browser, archive, low, high):
     table = pack.stock_table(browser, archive)
     for row in loader_data.rows_reaching(table, loader_data.COLLISION_VERSION, room_collision.BOX_COLUMN, 0, low, high):
         resource = rpf9_model.Resource(pack.row_content(browser, archive, table, row), table.location(row).system_size)
-        for at, transform in doorway_panels.geometries(resource, 0, np.eye(4)):
+        for _, at, transform in doorway_panels.geometries(resource, 0, np.eye(4)):
             geometry = bounds.read_bound(resource, at)
             for box in geometry.boxes:
                 yield (np.c_[bounds.box_corners(geometry.vertices[box]), np.ones(8)] @ transform)[:, :3]

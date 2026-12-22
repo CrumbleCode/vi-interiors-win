@@ -141,7 +141,7 @@ def main(storeys, name, model, numbers='1', *near):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--storeys', type=int, default=1, choices=range(1, 6))
+    parser.add_argument('--storeys', type=int, default=1, choices=(1, 2))
     parser.add_argument('id')
     parser.add_argument('model')
     parser.add_argument('doors', nargs='?', default='1')
