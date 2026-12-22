@@ -11,9 +11,12 @@ python3 check_interiors.py --write-index
 
 rm -rf "$release" "$release.zip"
 mkdir -p "$release/mods/addon-packs"
+builds=()
 for file in $(grep -l '"tested"' interiors/*.json); do
-	./make_interior.sh "$(basename "$file" .json)" "$file" "$release"
+	./make_interior.sh "$(basename "$file" .json)" "$file" "$release" &
+	builds+=($!)
 done
+for build in "${builds[@]}"; do wait "$build"; done        # one that fails stops the release
 
 # The compiler would write the folders of whoever builds it into the mod.
 export RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=$(realpath ..)=/source"

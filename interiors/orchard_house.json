@@ -9,6 +9,7 @@
  "cutout": {"model": "peach_orc_house", "position": [-5867.224, 5224.158, 74.408], "boxes": [{"low": [-5871.4507, 5222.5555, 68.472], "high": [-5870.9483, 5223.8305, 70.785]}]},
  "doorways": [{"low": [-5871.4507, 5222.3655, 68.472], "high": [-5870.9483, 5224.0205, 70.875], "aside": [0.0, -1.6, 0.0]}],
  "rooms": [{"low": [-5870.8795, 5216.483, 68.502], "high": [-5863.0395, 5229.903, 74.512]}],
+ "tested": "PhialsBasement",
  "items": [
   {"model": "prop_am_door_res_07a_l", "position": [-5871.1995, 5222.643, 68.552], "rotation": [0, 0, -0.70710678, -0.70710678], "outside": true, "door": true},
   {"model": "prefab_am_wall_partition_04c", "position": [-5866.9595, 5230.009, 71.59], "rotation": [0.0, 1.0, 0.0, 0], "stretch": [1.37733, 1, 0.97644]},
