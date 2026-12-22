@@ -357,6 +357,9 @@ def map_file_archive(browser, new, layout, models, copies):
 
 def copy_paths(copies, models, members_path, defined=()):
     """The stock files the solid copies are made from, and those that define the models of defined."""
+    undefined = sorted(model for model, _ in copies if models[model].definition is None)
+    if undefined:
+        raise ValueError('cannot be stretched, for want of a definition file: %s' % ', '.join(undefined))
     wanted = {(model, MODEL_VERSION) for model, _ in copies}
     wanted |= {('#' + models[model].definition, TYPES_VERSION) for model in {*defined, *(model for model, _ in copies)}}
     return read_members(members_path, wanted)

@@ -53,18 +53,20 @@ def box(where, name, low, high, colour):
     return made
 
 
-def main(mesh_dir, space_path, out):
+def fill(mesh_dir, spaces):
+    """Put the interior and the building round it into an empty file."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene, arrays = json.load(open(os.path.join(mesh_dir, 'scene.json'))), np.load(os.path.join(mesh_dir, 'meshes.npz'))
     settings = bpy.context.scene
     settings.unit_settings.system, settings.unit_settings.scale_length = 'METRIC', 1.0
     settings['interior'] = scene['new']
 
-    building = add(collection('Building (guide)'), scene['building'],
-                   mesh(scene['building'], arrays['building_points'], arrays['building_triangles']), BUILDING_COLOUR)
-    building.hide_select = True
+    guide = collection('Building (guide)')
+    if scene['building']:
+        shape = mesh(scene['building'], arrays['building_points'], arrays['building_triangles'])
+        add(guide, scene['building'], shape, BUILDING_COLOUR).hide_select = True
     space = collection('Space (guide)')
-    for part in json.load(open(space_path)):
+    for part in spaces:
         box(space, part['name'], part['low'], part['high'], SPACE_COLOUR).hide_select = True
     rooms, openings, items = collection('Rooms'), collection('Openings'), collection('Items')
     for i, room in enumerate(scene['rooms']):
@@ -84,6 +86,9 @@ def main(mesh_dir, space_path, out):
         made.location, made.rotation_quaternion, made.scale = item['position'], Quaternion((w, x, y, z)), item['size']
         made['model'], made['door'] = model, item['door']
 
+
+def main(mesh_dir, space_path, out):
+    fill(mesh_dir, json.load(open(space_path)))
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type == 'VIEW_3D':

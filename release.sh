@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build every interior in the database and the mod, and pack them. usage: release.sh VERSION OUT
+# Build every interior that someone walked through ("tested"), and the mod, and pack them. usage: release.sh VERSION OUT
 # Makes OUT/vi-interiors-VERSION and a .zip of it. Needs what make_interior.sh needs, and Rust.
 set -euo pipefail
 [ $# = 2 ] || { sed -n 2,3p "$0"; exit 2; }
@@ -7,11 +7,11 @@ set -euo pipefail
 version=$1 release=$(realpath -m "$2")/vi-interiors-$1
 cd "$(dirname "$0")"
 python3 test_check_interiors.py > /dev/null
-python3 check_interiors.py
+python3 check_interiors.py --write-index
 
 rm -rf "$release" "$release.zip"
 mkdir -p "$release/mods/addon-packs"
-for file in interiors/*.json; do
+for file in $(grep -l '"tested"' interiors/*.json); do
 	./make_interior.sh "$(basename "$file" .json)" "$file" "$release"
 done
 

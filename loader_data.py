@@ -92,10 +92,13 @@ def occluders(browser, layout, archive):
     return found
 
 
+def building_archive(layout, members_path):
+    """The archive that holds the building's model, and its collision."""
+    return layout_pack.read_members(members_path, {(layout['cutout']['model'], layout_pack.MODEL_VERSION)}).popitem()[1].rpartition('/')[0]
+
+
 def building(browser, new, layout, members_path):
-    cut = layout['cutout']
-    path = layout_pack.read_members(members_path, {(cut['model'], layout_pack.MODEL_VERSION)}).popitem()[1]
-    archive = path.rpartition('/')[0]
+    cut, archive = layout['cutout'], building_archive(layout, members_path)
     maps = os.path.dirname(archive) + '/' + os.path.basename(archive).removesuffix('_merged') + METADATA
     panels = collision_panels(browser, layout, archive)
     if not panels:

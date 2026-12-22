@@ -1,0 +1,13 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  interiors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install numpy
+      - run: python3 test_check_interiors.py
+      - run: python3 test_fit_check.py
+      - run: python3 check_interiors.py

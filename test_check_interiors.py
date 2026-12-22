@@ -16,6 +16,7 @@ WRONG = {                                                # what is done to a rig
     'half a building': (lambda i: i.pop('doorway'), 'both a cutout and a doorway'),
     'too much furniture': (lambda i: i.update(items=i['items'] * 10), 'items'),
     'text that breaks the index': (lambda i: i.update(name='a | b'), 'name must be one line'),
+    'a test by nobody': (lambda i: i.update(tested=''), 'tested must be one line'),
     'a room inside out': (lambda i: i['rooms'][0].update(low=i['rooms'][0]['high'], high=i['rooms'][0]['low']), 'rooms are not boxes'),
 }
 

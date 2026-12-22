@@ -1,6 +1,6 @@
-"""Check every interior in the database and write its index. Needs neither the game nor any package.
+"""Check every interior in the database, and write its index. Needs neither the game nor any package.
 
-usage: check_interiors.py [--write-index]        without it, an index that is out of date is an error
+usage: check_interiors.py [--write-index]        the index is written with a release, so that contributions do not meet in it
 """
 import json
 import math
@@ -15,6 +15,7 @@ MODEL = re.compile(r'[a-z0-9_]{3,80}$')
 SIDES = ('north', 'south', 'east', 'west')
 NEEDED = {'name', 'author', 'description', 'outside', 'origin', 'heading', 'rooms', 'openings', 'items'}
 IN_A_BUILDING = {'cutout', 'doorway'}
+TESTED = 'tested'                                        # who walked through it in the game; only such ones are released
 ITEM_KEYS = {'model', 'position', 'rotation', 'scale', 'stretch', 'outside', 'door', 'spooner'}
 MOST_TEXT, MOST_ITEMS = 300, 235                         # the stock file the builder starts from has 239 places
 MAP_LIMIT = 20000                                        # metres from the middle of the map
@@ -55,14 +56,14 @@ def problems_of(name, interior):
     found = [] if ID.match(name) else ['its file name can have a to z, 0 to 9 and _, 3 to 40 of them']
     if not isinstance(interior, dict):
         return found + ['it is not an object']
-    missing, unknown = NEEDED - set(interior), set(interior) - NEEDED - IN_A_BUILDING
+    missing, unknown = NEEDED - set(interior), set(interior) - NEEDED - IN_A_BUILDING - {TESTED}
     found += ['it lacks %s' % ', '.join(sorted(missing))] if missing else []
     found += ['it has unknown keys: %s' % ', '.join(sorted(unknown))] if unknown else []
     if len(IN_A_BUILDING & set(interior)) == 1:
         found.append('one in a stock building needs both a cutout and a doorway')
     if missing:
         return found
-    for key in ('name', 'author', 'description'):
+    for key in ('name', 'author', 'description', *({TESTED} & set(interior))):
         text = interior[key]
         if not isinstance(text, str) or not text.strip() or len(text) > MOST_TEXT or '\n' in text or '|' in text:
             found.append('its %s must be one line of 1 to %d characters, without |' % (key, MOST_TEXT))
@@ -102,12 +103,12 @@ def shared_doors(interiors):
 
 
 def index_of(interiors):
-    lines = ['# Interiors', '', 'Made by `check_interiors.py --write-index`; do not edit.', '',
-             '| Interior | In | Where | Author | |', '|---|---|---|---|---|']
+    lines = ['# Interiors', '', 'Made by `check_interiors.py --write-index`; do not edit. A release has only those tested in the game.', '',
+             '| Interior | In | Where | Author | Tested in the game by | |', '|---|---|---|---|---|---|']
     for name, interior in sorted(interiors.items()):
         building = '`%s`' % interior['cutout']['model'] if 'cutout' in interior else 'a building of its own'
-        lines.append('| [%s](%s.json) | %s | %.0f, %.0f | %s | %s |' % (
-            interior['name'], name, building, *interior['outside'][:2], interior['author'], interior['description']))
+        lines.append('| [%s](%s.json) | %s | %.0f, %.0f | %s | %s | %s |' % (
+            interior['name'], name, building, *interior['outside'][:2], interior['author'], interior.get(TESTED, 'nobody yet'), interior['description']))
     return '\n'.join(lines) + '\n'
 
 
@@ -134,12 +135,9 @@ def read_all():
 def main(arguments):
     interiors, problems = read_all()
     problems += shared_doors(interiors)
-    index = index_of(interiors)
     if arguments == ['--write-index'] and not problems:
         with open(INDEX, 'w', encoding='utf-8') as out:
-            out.write(index)
-    elif not problems and (not os.path.exists(INDEX) or open(INDEX, encoding='utf-8').read() != index):
-        problems.append('the index is out of date: run check_interiors.py --write-index')
+            out.write(index_of(interiors))
     for problem in problems:
         print('PROBLEM ', problem)
     print('%d interiors, %d problems' % (len(interiors), len(problems)))

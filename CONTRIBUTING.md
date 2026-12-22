@@ -4,16 +4,21 @@ The aim: every building of Leonida enterable, one JSON file at a time. An interi
 that says what goes where. Everything the game loads is built from it, so you never touch a binary and nobody has to trust
 one from you. People and their agents are both welcome.
 
+**Have an agent?** Point it at this folder and tell it which building: [AGENTS.md](AGENTS.md) takes it all the way, no clicking
+in the game needed. The rest of this page is for people.
+
 ## Rules
 
-- **One interior, one pull request, one file** in `interiors/`, and the index that `check_interiors.py` writes.
+- **One interior, one pull request, one file** in `interiors/`, and its script in `examples/` if it has one.
 - **Claim the building first.** Open an issue titled `Claim: MODEL_NAME`, or look whether there is one. A claim without a
   pull request for two weeks is free again. Two interiors at the same door cannot both be merged.
 - **JSON only.** No packs, models, textures or anything else taken out of the game, in the pull request or linked from it.
 - **Only the game's own models.** Say what a thing is by its model name.
 - **Fit the building.** What it looks like from outside is what it should be inside: a shop is a shop. Keep doorways and
   the ways between rooms at least 0.9 m clear.
-- **You walked through it.** Say so in the pull request, with a screenshot looking in from outside and one of each room.
+- **Say whether it was tried in the game.** `"tested": "NAME"` names who walked in, round, and out of it again. Without it an
+  interior is welcome and merged, but it is left out of releases until somebody has.
+- Everything here is under the [GPL, version 3 or later](LICENSE), and so is what you add.
 
 ## What you need
 
@@ -21,10 +26,11 @@ one from you. People and their agents are both welcome.
 |---|---|
 | Check a file (`check_interiors.py`) | Python 3.10, nothing else |
 | Furnish an interior that exists | the game under PengVIn, a release of this mod, Kerosene with *Save as Interior* |
-| Make a new interior, or build one | also Python with NumPy and Unicorn, the RPF9 toolset with its variables, and the lists below |
+| Make a new interior, or build one | also [OpenVI](https://github.com/PhialsBasement/OpenVI) with its requirements, Blender for pictures, and the lists below |
 
-The game is build 1.0.2.1 (Xbox). `RPF9_TOOLSET` is the toolset's folder; `RPF9_GAME`, `RPF9_CRYPT_CFG`, `RPF9_KEYBANK` and
-`RPF9_EXE` are explained in it. The lists have every model, place and file of the map by name. They are a download of their
+The game is build 1.0.2.1 (Xbox). Clone OpenVI beside this folder, or set `OPENVI` to where it is. Its README explains
+`RPF9_GAME`, `RPF9_EXE`, `RPF9_KEYBANK` and `RPF9_CRYPT_CFG`, and how to get the keys out of your own copy of the game.
+The lists have every model, place and file of the map by name. They are a download of their
 own beside each release:
 
 ```sh
@@ -65,7 +71,9 @@ door, and seeing out of its windows.
 
 ### 2. Write the file
 
-Copy what the survey printed for your door to `interiors/ID.json` and add the rest:
+`python3 start_interior.py ID MODEL DOOR` writes `interiors/ID.json` with everything about the building and a hung door. Fill
+in the rest with a script, as [`examples/orchard_house.py`](examples/orchard_house.py) does with [`rooms.py`](rooms.py), in
+Blender (`blender/`), or by hand. The file has:
 
 | Key | What it is |
 |---|---|
@@ -85,24 +93,23 @@ An item has a `model`, a `position` and a `rotation` (a quaternion, `[x, y, z, w
 - `"outside": true, "door": true`: on the outer door, exactly one. A door like `prop_am_door_res_07a_l` has its hinge at
   its position and its leaf along its own x axis.
 
-[`examples/farmhouse_rooms.py`](examples/farmhouse_rooms.py) makes walls, inner doorways, a ceiling and floors;
-[`interiors/farmhouse.json`](interiors/farmhouse.json) is what came of it. `prefab_am_wall_partition_04c` is a clean wall on
-both sides, `mint_doorframe_1m1_01a` fits a 1.22 x 2.26 m gap. Raise the door about 3 cm above the step, or it jams.
+`prefab_am_wall_partition_04c` is a clean wall on both sides, `mint_doorframe_1m1_01a` fits a 1.22 x 2.26 m gap. The door hangs
+3 cm above the step, or it jams.
 
 ### 3. Check it
 
 ```sh
-python3 check_interiors.py --write-index                       # the file itself
-./make_interior.sh ID interiors/ID.json /tmp/try               # builds it and runs every check on the pack
+./try_interior.sh ID
 ```
 
-For a building's door, also check that it can swing: `test_doorway_panels.py` puts the leaf at every angle against the
-building's collision (its usage is at the top of the file).
+It builds the interior and tells, without the game, whether the door can swing, whether all of the floor can be reached,
+whether the building or a wall is in the way, and what stands in what. It also takes a plan and six views, in `try/ID/pictures`.
+What each message means is in [AGENTS.md](AGENTS.md#each-interior).
 
 ### 4. Try it
 
 ```sh
-cp install.sh /tmp/try/ && /tmp/try/install.sh "$RPF9_GAME" MODS_FOLDER
+try/ID/install.sh "$RPF9_GAME" MODS_FOLDER
 ```
 
 Restart the game and walk in, turn round, walk out, and close the door behind you.
@@ -119,20 +126,11 @@ The mod's log, `MODS_FOLDER/.pengvin/logs/addon-packs.log`, has a line for each 
 
 ### 5. Send it
 
-Furnish it with the Spooner if you like, then open the pull request.
-
-## Notes for agents
-
-- Work on the file, not on the tools. A fix to a tool is a pull request of its own.
-- Measure before you place: sizes are in `levels.models.tsv` (columns 6 to 11). Nearly every model faces south at rotation
-  `[0, 0, 0, 1]`; render it if you are not sure.
-- Check for overlaps, and for things in doorways, before you build. Look at the result in Blender (`blender/`).
-- **Never write to the memory of a game someone is playing.** Say what you verified and what you did not; only a person who
-  walked through it can say that it works in the game.
+`./submit_interior.sh ID` opens the pull request, with what the checks said.
 
 ## How it is built
 
 `build_room_pack.py` makes the pack: the interior's definition, shell, collision and map file. `loader_data.py` finds what
 the mod must open in the stock building: the old doorway's collision, moved into the wall beside it, and the occluder that
 would hide the room. The mod compares every byte with the game's before it changes any, and only in memory.
-`release.sh VERSION OUT` builds the whole database.
+`release.sh VERSION OUT` builds every tested interior, and writes the index.

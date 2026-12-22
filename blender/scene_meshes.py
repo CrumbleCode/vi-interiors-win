@@ -53,14 +53,20 @@ def stock_paths(members_path, names):
     return found
 
 
+def building_mesh(new, layout, pack_dir):
+    """The hollow building the pack has, round the interior."""
+    name = room_pack.cutout_name(new)
+    content, system_size, _ = read_archive(pack_dir, name + '.rpf')[2][name_hash(name)]
+    points, triangles = mesh_of(content, system_size, '2')
+    around = doorway_panels.in_layout(layout, points + layout['cutout']['position']) - layout['origin']
+    return {'building_points': around, 'building_triangles': triangles}
+
+
 def main(new, layout_path, members_path, pack_dir, out_dir):
     layout, browser = room_pack.read_room_layout(layout_path), rpf9_fs.Browser()
     origin = np.array(layout['origin'])
     os.makedirs(out_dir, exist_ok=True)
-    cut, name = layout['cutout'], room_pack.cutout_name(new)
-    content, system_size, _ = read_archive(pack_dir, name + '.rpf')[2][name_hash(name)]
-    points, triangles = mesh_of(content, system_size, '2')
-    arrays = {'building_points': doorway_panels.in_layout(layout, points + cut['position']) - origin, 'building_triangles': triangles}
+    arrays = building_mesh(new, layout, pack_dir) if 'cutout' in layout else {}
 
     for model, (path, version) in stock_paths(members_path, {item['model'] for item in layout['items']}).items():
         node = browser.resolve(path)
@@ -70,12 +76,12 @@ def main(new, layout_path, members_path, pack_dir, out_dir):
     def place(point):
         return (np.array(point) - origin).round(4).tolist()
 
-    scene = {'new': new, 'building': cut['model'],
+    scene = {'new': new, 'building': layout['cutout']['model'] if 'cutout' in layout else None,
              'items': [{'model': i['model'], 'position': place(i['position']), 'rotation': i['rotation'], 'door': bool(i.get('door')),
                         'size': i['stretch'] if i['stretch'] != layout_pack.NO_STRETCH else [i['scale'][0], i['scale'][0], i['scale'][1]]}
                        for i in layout['items']],
              'rooms': [{end: place(room[end]) for end in ('low', 'high')} for room in layout['rooms']],
-             'openings': [{end: place(o[end]) for end in ('low', 'high')} for o in layout['openings']]}
+             'openings': [{'side': o['side'], **{end: place(o[end]) for end in ('low', 'high')}} for o in layout['openings']]}
     with open(os.path.join(out_dir, 'scene.json'), 'w') as out:
         json.dump(scene, out, indent=1)
 

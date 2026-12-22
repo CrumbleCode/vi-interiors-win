@@ -27,6 +27,7 @@ LEAF_WIDTH, LEAF_HEIGHT, LEAF_DEPTH = (0.8, 1.4), (1.9, 2.5), 0.2          # met
 STEEP = 0.05                                             # a wall's normal has no more than this upwards
 BEHIND = 3.0                                             # metres from the door to the origin
 ROUND_LEAF, ROUND_FRAME, DEEP = 0.03, 0.22, 0.25          # metres the boxes reach round a door leaf, across and through
+ABOVE_FRAME = 0.08                                       # metres the doorway's box reaches over the leaf
 ASIDE = 1.6                                              # metres the old doorway's pieces move along the wall
 REACH = 30.0
 EYE = 1.2
@@ -101,57 +102,73 @@ def clear_way(triangles, start, way):
 
 
 def rounded(point):
-    return [round(float(v), 4) for v in point]
+    return [round(float(v), 4) + 0.0 for v in point]              # + 0.0 makes -0.0 a plain 0
 
 
 def box(low, high):
     return {'low': rounded(low), 'high': rounded(high)}
 
 
+class Building:
+    """A stock building where it stands, with its triangles in the world."""
+
+    def __init__(self, browser, model, placements_path, members_path, near=None):
+        self.model, self.place = model, placement_of(model, placements_path, near)
+        path = layout_pack.read_members(members_path, {(model, layout_pack.MODEL_VERSION)}).popitem()[1]
+        self.archive = path.rpartition('/')[0]
+        content, system_size = pack.read_content(browser, path)
+        meshes = [m for lod, _, _, m in rpf9_model.drawable_meshes(rpf9_model.Resource(content, system_size)) if lod == 0]
+        self.triangles = np.concatenate([np.asarray(m.positions)[:, :3][np.asarray(m.triangles)] for m in meshes]) + self.place
+        self.low, self.high = self.triangles.min(axis=(0, 1)), self.triangles.max(axis=(0, 1))
+        self.heading = round(heading_of(self.triangles), 4)
+        self.layout = {'origin': [float(v) for v in (self.low + self.high) / 2], 'heading': self.heading}
+
+    def clear_ways(self, start, inward, along):
+        """{way: metres} from a point in the building's axes."""
+        ways = {'in': inward, 'to one side': along, 'to the other': -along, 'up': np.array([0, 0, 1.0])}
+        still = {**self.layout, 'origin': [0, 0, 0]}
+        at = np.array(room_pack.turned(self.layout, start))
+        return {name: clear_way(self.triangles, at, np.array(room_pack.turned(still, way))) for name, way in ways.items()}
+
+
+def start_of_interior(building, at, size):
+    """(what an interior file needs to know of a door, how far the way is clear behind it)"""
+    axis = int(size[1] > size[0])                        # along the wall: 0 when it runs east and west
+    through, along = 1 - axis, np.eye(3)[axis]
+    inward = np.zeros(3)
+    inward[through] = 1 if at[through] < building.layout['origin'][through] else -1
+    side = {(1, 1): 'south', (1, -1): 'north', (0, 1): 'west', (0, -1): 'east'}[through, int(inward[through])]
+    sill, half = at - [0, 0, size[2] / 2], size / 2
+    new = {'origin': rounded(room_pack.turned(building.layout, sill + inward * BEHIND)), 'heading': building.heading}
+    own = doorway_panels.in_layout(new, np.array([room_pack.turned(building.layout, at)]))[0]
+
+    def round_leaf(wider, above):
+        grown = np.array([wider, wider, ROUND_LEAF])
+        grown[through] = DEEP
+        return box(own - half - grown, own + half + [grown[0], grown[1], above])
+
+    low, high = own - half, own + half
+    low[through] = high[through] = own[through]
+    start = {**new, 'openings': [{'room': 0, 'side': side, **box(low, high)}],
+             'cutout': {'model': building.model, 'position': rounded(building.place), 'boxes': [round_leaf(ROUND_LEAF, ROUND_LEAF)]},
+             'doorway': {**round_leaf(ROUND_FRAME, ABOVE_FRAME), 'aside': rounded(-ASIDE * along)}}
+    return start, building.clear_ways(sill + inward + [0, 0, EYE], inward, along)
+
+
 def main(model, placements_path, members_path, *near):
     browser = rpf9_fs.Browser()
-    place = placement_of(model, placements_path, [float(v) for v in near] or None)
-    path = layout_pack.read_members(members_path, {(model, layout_pack.MODEL_VERSION)}).popitem()[1]
-    content, system_size = pack.read_content(browser, path)
-    meshes = [m for lod, _, _, m in rpf9_model.drawable_meshes(rpf9_model.Resource(content, system_size)) if lod == 0]
-    triangles = np.concatenate([np.asarray(m.positions)[:, :3][np.asarray(m.triangles)] for m in meshes]) + place
-    heading = round(heading_of(triangles), 4)
-    corners = triangles.reshape(-1, 3)
-    low, high = corners.min(axis=0), corners.max(axis=0)
-    print('%s stands at %s, turned %.2f degrees, %s metres' % (model, rounded(place), heading, ' x '.join('%.1f' % v for v in high - low)))
-    layout = {'origin': [float(v) for v in (low + high) / 2], 'heading': heading}
-    middle = np.array(layout['origin'])
-    doors = doors_of(browser, path.rpartition('/')[0], layout, low, high)
+    building = Building(browser, model, placements_path, members_path, [float(v) for v in near] or None)
+    print('%s stands at %s, turned %.2f degrees, %s metres' % (
+        model, rounded(building.place), building.heading, ' x '.join('%.1f' % v for v in building.high - building.low)))
+    doors = doors_of(browser, building.archive, building.layout, building.low, building.high)
     if not doors:
         print('no fake door found in its collision')
     for number, (at, size) in enumerate(doors, 1):
-        axis = int(size[1] > size[0])                    # along the wall: 0 when it runs east and west
-        through = 1 - axis
-        inward = np.zeros(3)
-        inward[through] = 1 if at[through] < middle[through] else -1
-        side = {(1, 1): 'south', (1, -1): 'north', (0, 1): 'west', (0, -1): 'east'}[through, int(inward[through])]
-        sill = at - [0, 0, size[2] / 2]
-        new = {'origin': rounded(room_pack.turned(layout, sill + inward * BEHIND)), 'heading': heading}
-        own = doorway_panels.in_layout(new, np.array([room_pack.turned(layout, at)]))[0]
-        half = size / 2
-
-        def round_leaf(wider, deeper, above):
-            grown = np.full(3, wider)
-            grown[through] = deeper
-            return own - half - [grown[0], grown[1], ROUND_LEAF], own + half + [grown[0], grown[1], above]
-
-        aside = np.zeros(3)
-        aside[axis] = -ASIDE
-        flat_low, flat_high = own - half, own + half
-        flat_low[through] = flat_high[through] = own[through]
-        ways = {'in': inward, 'to one side': np.eye(3)[axis], 'to the other': -np.eye(3)[axis], 'up': np.array([0, 0, 1.0])}
-        start = np.array(room_pack.turned(layout, sill + inward * 1.0 + [0, 0, EYE]))
-        clear = {name: clear_way(triangles, start, np.array(room_pack.turned({**layout, 'origin': [0, 0, 0]}, way))) for name, way in ways.items()}
+        start, clear = start_of_interior(building, at, size)
         print('\ndoor %d, on the %s side, %.2f x %.2f metres; clear inside, from 1 m in: %s' % (
-            number, side, max(size[:2]), size[2], ', '.join('%s %s' % (n, 'open' if v >= REACH else '%.1f m' % v) for n, v in clear.items())))
-        print(json.dumps({**new, 'openings': [{'room': 0, 'side': side, **box(flat_low, flat_high)}],
-                          'cutout': {'model': model, 'position': rounded(place), 'boxes': [box(*round_leaf(ROUND_LEAF, DEEP, ROUND_LEAF))]},
-                          'doorway': {**box(*round_leaf(ROUND_FRAME, DEEP, 0.08)), 'aside': rounded(aside)}}, indent=1))
+            number, start['openings'][0]['side'], max(size[:2]), size[2],
+            ', '.join('%s %s' % (way, 'open' if metres >= REACH else '%.1f m' % metres) for way, metres in clear.items())))
+        print(json.dumps(start, indent=1))
 
 
 if __name__ == '__main__':

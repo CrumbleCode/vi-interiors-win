@@ -3,3 +3,4 @@ target/
 # built packs hold game data
 pack/
 *.rpf
+try/

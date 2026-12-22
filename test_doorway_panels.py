@@ -1,5 +1,5 @@
 """Checks that a door can hang and swing in the doorway cut into a stock building.
-usage: test_doorway_panels.py LAYOUT.json FOLDER NAME...       (as doorway_panels.py)
+usage: test_doorway_panels.py INTERIOR.json MEMBERS.tsv
 
 Each collision file is taken with the pieces moved as the loader mod moves them. Then the door leaf is put at angles from
 wide open inwards to wide open outwards, and no triangle of the building may cut it.
@@ -11,6 +11,7 @@ import numpy as np
 import build_layout_pack as layout_pack
 import build_room_pack as room_pack
 import doorway_panels
+import loader_data
 import rpf9_bounds as bounds
 import rpf9_fs
 import rpf9_model
@@ -63,8 +64,11 @@ def leaf_lines():
     return np.array(lines)
 
 
-def main(layout_path, folder, *names):
+def main(layout_path, members_path):
     layout, browser, ok = room_pack.read_room_layout(layout_path), rpf9_fs.Browser(), True
+    folder = loader_data.building_archive(layout, members_path)
+    names = sorted({panel['file'] for panel in loader_data.collision_panels(browser, layout, folder)})
+    ok &= check('the old doorway is in the collision', bool(names))
     door = room_pack.turned_item(layout, next(item for item in layout['items'] if item.get('door')))
     for name in names:
         node = browser.resolve('%s/#%s' % (folder, name))
@@ -87,6 +91,6 @@ def main(layout_path, folder, *names):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 4:
+    if len(sys.argv) != 3:
         raise SystemExit(__doc__)
     raise SystemExit(main(*sys.argv[1:]))

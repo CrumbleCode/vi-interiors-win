@@ -1,0 +1,80 @@
+# For agents: how to add an interior
+
+You can do all of this without the game and without a person, up to the last step: only somebody who walked through an
+interior in the game can say that it works. The rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Once: set up
+
+1. Clone [OpenVI](https://github.com/PhialsBasement/OpenVI) beside this folder (or set `OPENVI`), and install its
+   `requirements.txt`. Its README says how to get the keys out of the person's own copy of the game; do that once, and set
+   `RPF9_GAME`, `RPF9_EXE`, `RPF9_KEYBANK` and `RPF9_CRYPT_CFG`. The game is Xbox build 1.0.2.1.
+2. Download `vi-interiors-lists-1.0.2.1.tar.xz` from the releases, unpack it and set `VI_MAPDUMP` to its `lists` folder.
+3. Install Blender: it takes the pictures you check your work by.
+4. Run `./try_interior.sh farmhouse`. When it says `ready to be tried in the game`, everything works.
+
+## Each interior
+
+```sh
+python3 survey_building.py MODEL "$VI_MAPDUMP/levels.placements.tsv" "$VI_MAPDUMP/members.tsv" [X Y]   # its fake doors
+python3 start_interior.py ID MODEL DOOR [X Y]     # writes interiors/ID.json: the place, the doorway, a hung door
+# write examples/ID.py with rooms.py: walls, floors, lights, furniture. Run it: python3 -m examples.ID
+./try_interior.sh ID                              # builds it, checks it, takes pictures. Look at every picture
+./submit_interior.sh ID                           # opens the pull request. Ask the person first: this publishes it
+```
+
+Go round the middle two until nothing is wrong. [`examples/orchard_house.py`](examples/orchard_house.py) is a whole one,
+and the top of [`rooms.py`](rooms.py) has every call.
+
+**Pick a door** of about 1.1 x 2.2 m with several metres clear inwards and to the sides. `survey_building.py` refuses a
+building that is placed turned or scaled; take another. To find buildings of a kind:
+
+```sh
+awk -F'\t' '$1 ~ /house/ && $9-$6 > 8 && $10-$7 > 8 {print $1}' "$VI_MAPDUMP/levels.models.tsv" | sort -u
+```
+
+**Find furniture** by name, with its size in metres. Names start with `prop_am_` or `mint_`; leave out `_batchlod`:
+
+```sh
+awk -F'\t' '$1 ~ /^(prop_am|mint)_.*sofa/ && !seen[$1]++ {printf "%s %.2f x %.2f x %.2f\n", $1, $9-$6, $10-$7, $11-$8}' \
+    "$VI_MAPDUMP/levels.models.tsv"
+```
+
+A model's origin is mostly the middle of its foot, but not always: columns 6 to 11 are its low and high corner from there.
+
+**What `try_interior.sh` says:**
+
+| It says | Do |
+|---|---|
+| `the building are in the room` | make the shell smaller or lower, away from the place it names |
+| `the way in is blocked` | move what stands within a metre of the outer door |
+| `cannot be reached` | widen the way: a person needs 0.6 m, better 0.9 m |
+| `LOOK ... are in the same place` | look at the picture: a chair under a table is right, a bed in a wardrobe is not |
+| `nothing cuts the door at any angle` fails | that door's old frame cannot be moved whole: take another door |
+| `share a corner` | the same |
+| `cannot be stretched` | use the model at its own size |
+| `definition files; a map file can load 31` | use fewer different models |
+| `metres in a wall` | place it with `against`, or move it |
+
+**In the pictures** look for: fronts turned to the wall, things floating or sunk, things in each other, a lamp without a
+ceiling, empty rooms. The colours only tell things apart. Some models are made back to
+front (`mint_kitchen_units_01a` is one): a drawer or handle on the wall side gives it away; use `backwards=True`.
+
+## Someone furnished it in the game
+
+`spooner/build_house.sh SAVE_NAME ID` takes what they saved with *Save as Interior*, puts it into `interiors/ID.json`, and
+builds and installs it. They need do nothing but save. After that do not run `examples/ID.py` again: it would undo it.
+
+## Do not
+
+- write to the memory of a game somebody is playing;
+- replace a file of the game: everything here is an addition;
+- commit packs, models or textures, or anything else that came out of the game;
+- add `"tested"` to a file. It is the name of the person who walked in, round, and out of it again;
+- change the tools in the same pull request as an interior.
+
+## Understanding the formats
+
+OpenVI reads every format used here: `rpf9_fs.py` archives, `rpf9_model.py` models, `rpf9_bounds.py` collision,
+`psolib/pso_decode.py` definitions and maps, `rpf9_write.py` writing archives; `docs/ADDON.md` says how the game loads an
+add-on pack. To look at one model or file, `python3 openvi/rpf9_explorer.py PATH`. Here, each script says at its top what it
+found out about the game and why it does things its way.
