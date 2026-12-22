@@ -1,5 +1,5 @@
 name = "addon-packs"
-version = "0.1.0"
+version = "0.0.0"
 author = "PhialsBasement"
-description = "Loads add-on content packs from the game's pack folder. No stock file is changed."
+description = "Makes buildings of Leonida enterable: loads add-on interiors from the game's pack folder. No stock file is changed."
 library = "addon-packs.so"

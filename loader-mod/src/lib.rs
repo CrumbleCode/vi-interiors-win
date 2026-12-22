@@ -2,13 +2,13 @@
 //!
 //! - The archive signature check always passes, so archives we built are accepted. Their tables are
 //!   plain, which the game supports itself, so its cipher stays as it is and stock archives load as before.
-//! - Just before the game reads its own pack list, each pack in [`PACKS`] goes through the game's own
+//! - Just before the game reads its own pack list, the pack of each interior in the mod's folder ([`interior`]) goes through the game's own
 //!   add-pack function.
 //! - It opens the doorway of the building that an interior is in ([`doorway`]).
 //!
 //! In the world it logs whether the game registered each pack's interior.
 
-use std::ffi::{CStr, c_char};
+use std::ffi::{CString, c_char};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -16,47 +16,10 @@ use pengvin_mod::hooks::Regs;
 use pengvin_mod::{Host, LogLevel, NativeMod, declare_mod};
 
 mod doorway;
+mod interior;
 
-struct Pack {
-    path: &'static CStr,
-    /// The table name (murmur3) of its map file, which has the pack folder's name.
-    map_file: u64,
-    /// A point inside its interior.
-    inside: [f32; 3],
-}
-
-const PACKS: [Pack; 6] = [
-    Pack {
-        path: c"G:/pack/int_addon_test",
-        map_file: u64::from_le_bytes([0x64, 0x67, 0x10, 0x97, 0x62, 0x6D, 0xE6, 0x37]),
-        inside: [-762.4, 649.7, 63.1],
-    },
-    Pack {
-        path: c"G:/pack/int_door_test",
-        map_file: u64::from_le_bytes([0x8E, 0xEA, 0xD2, 0xC1, 0x91, 0x37, 0xF5, 0x72]),
-        inside: [-2270.0, -1210.0, 5.1],
-    },
-    Pack {
-        path: c"G:/pack/int_asylum",
-        map_file: u64::from_le_bytes([0x65, 0x80, 0x34, 0x55, 0x0A, 0xDC, 0xB0, 0x4E]),
-        inside: [-2290.0, -1195.4, 5.4],
-    },
-    Pack {
-        path: c"G:/pack/int_asylum2",
-        map_file: u64::from_le_bytes([0xEB, 0xC7, 0xDD, 0xBD, 0x70, 0x3C, 0xEE, 0x58]),
-        inside: [-2940.0, -1119.2, 6.5],
-    },
-    Pack {
-        path: c"G:/pack/int_stretch_test",
-        map_file: u64::from_le_bytes([0x31, 0x5E, 0x44, 0xC1, 0x82, 0x7F, 0x8F, 0x92]),
-        inside: [-2280.0, -1186.0, 5.4],
-    },
-    Pack {
-        path: c"G:/pack/int_farmhouse",
-        map_file: u64::from_le_bytes([0xDD, 0xA8, 0xA0, 0xD1, 0x2B, 0x52, 0xB7, 0x58]),
-        inside: [-2912.4, -1723.5, 3.7],
-    },
-];
+use doorway::Doorway;
+use interior::Interior;
 
 const SIGNATURE_CHECK: usize = 0x28C_E530;
 const SIGNATURE_CHECK_BYTES: [u8; 6] = [0x56, 0x48, 0x83, 0xEC, 0x20, 0x83];
@@ -95,9 +58,12 @@ const FRAMES_BETWEEN_REPORTS: u32 = 600;
 const REPORTS: u32 = 3;
 
 static HOST: OnceLock<Host> = OnceLock::new();
+/// The packs to add, as the game knows their paths.
+static PACK_PATHS: OnceLock<Vec<CString>> = OnceLock::new();
 
 struct AddonPacks {
     host: Host,
+    interiors: Vec<(Interior, Option<Doorway>)>,
     frames: AtomicU32,
 }
 
@@ -106,7 +72,7 @@ unsafe extern "C" fn add_packs(_user: usize, regs: *mut Regs) {
     let Some(host) = HOST.get() else { return };
     // SAFETY: the signature of the title function at this address in 1.0.2.1; `init` checked the build's bytes.
     let add_pack: AddPack = unsafe { std::mem::transmute(host.title_base() + ADD_PACK) };
-    for Pack { path, .. } in PACKS {
+    for path in PACK_PATHS.get().into_iter().flatten() {
         // SAFETY: rcx is the pack manager the hooked function was called with; the path outlives the call.
         let added = unsafe { add_pack((*regs).rcx, path.as_ptr(), PACK_FOLDER, 0, 0, 0) } != 0;
         let result = if added { "added" } else { "not added (already added, or no setup2.xml there)" };
@@ -153,6 +119,11 @@ unsafe fn map_file_state(base: usize, name: u64) -> String {
 impl NativeMod for AddonPacks {
     fn init(host: Host) -> Result<Self, String> {
         let _ = HOST.set(host);
+        let (interiors, wrong) = interior::read_all(host.mod_dir());
+        for problem in wrong {
+            host.log(LogLevel::Warn, &problem);
+        }
+        let _ = PACK_PATHS.set(interiors.iter().map(Interior::path).collect());
         let (base, hooks) = (host.title_base(), host.hooks());
         // SAFETY: whole instructions of build 1.0.2.1, compared with the bytes given before anything is written.
         let staged = unsafe {
@@ -162,7 +133,11 @@ impl NativeMod for AddonPacks {
         if !staged {
             return Err("not game build 1.0.2.1, or another mod changed the same code".into());
         }
-        Ok(Self { host, frames: AtomicU32::new(0) })
+        let interiors = interiors.into_iter().map(|mut interior| {
+            let doorway = interior.building.take().map(Doorway::new);
+            (interior, doorway)
+        });
+        Ok(Self { host, interiors: interiors.collect(), frames: AtomicU32::new(0) })
     }
 
     fn tick(&self, _frame: u32, _dt: f64, player_ready: bool) {
@@ -171,16 +146,20 @@ impl NativeMod for AddonPacks {
         }
         let frame = self.frames.fetch_add(1, Ordering::Relaxed);
         if frame % FRAMES_BETWEEN_DOORWAY_CHECKS == 0 {
-            doorway::update(&self.host);
+            for (interior, doorway) in &self.interiors {
+                if let Some(doorway) = doorway {
+                    doorway.update(&self.host, &interior.pack);
+                }
+            }
         }
         if frame % FRAMES_BETWEEN_REPORTS != 0 || frame >= REPORTS * FRAMES_BETWEEN_REPORTS {
             return;
         }
-        for pack in PACKS {
+        for (interior, _) in &self.interiors {
             // SAFETY: the player is in the world, so the map store and the proxy pool exist; `init` checked the build.
-            let state = unsafe { map_file_state(self.host.title_base(), pack.map_file) };
-            let interior = self.interior_at(pack.inside);
-            self.host.log(LogLevel::Info, &format!("{}: {state}, interior id {interior:?}", pack.path.to_string_lossy()));
+            let state = unsafe { map_file_state(self.host.title_base(), interior.map_file.0) };
+            let id = self.interior_at(interior.inside);
+            self.host.log(LogLevel::Info, &format!("{}: {state}, interior id {id:?}", interior.pack));
         }
     }
 }

@@ -1,0 +1,152 @@
+"""Check every interior in the database and write its index. Needs neither the game nor any package.
+
+usage: check_interiors.py [--write-index]        without it, an index that is out of date is an error
+"""
+import json
+import math
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FOLDER, INDEX = os.path.join(HERE, 'interiors'), os.path.join(HERE, 'interiors', 'README.md')
+ID = re.compile(r'[a-z0-9_]{3,40}$')
+MODEL = re.compile(r'[a-z0-9_]{3,80}$')
+SIDES = ('north', 'south', 'east', 'west')
+NEEDED = {'name', 'author', 'description', 'outside', 'origin', 'heading', 'rooms', 'openings', 'items'}
+IN_A_BUILDING = {'cutout', 'doorway'}
+ITEM_KEYS = {'model', 'position', 'rotation', 'scale', 'stretch', 'outside', 'door', 'spooner'}
+MOST_TEXT, MOST_ITEMS = 300, 235                         # the stock file the builder starts from has 239 places
+MAP_LIMIT = 20000                                        # metres from the middle of the map
+WALL_MARGIN = 1.0                                        # metres an item's origin may be outside the rooms
+DOORS_APART = 1.5                                        # metres: nearer than this, two interiors claim one door
+UNIT_TOLERANCE = 1e-3
+
+
+def is_numbers(value, count):
+    return (isinstance(value, list) and len(value) == count
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and abs(v) < MAP_LIMIT for v in value))
+
+
+def is_box(value):
+    return isinstance(value, dict) and all(is_numbers(value.get(end), 3) for end in ('low', 'high')) and all(
+        a <= b for a, b in zip(value['low'], value['high']))
+
+
+def problems_of_item(item, rooms):
+    if not isinstance(item, dict) or not MODEL.match(str(item.get('model'))):
+        return ['has no model name']
+    found = ['has unknown keys: %s' % ', '.join(sorted(set(item) - ITEM_KEYS))] if set(item) - ITEM_KEYS else []
+    if not is_numbers(item.get('position'), 3):
+        return found + ['has no position']
+    if not is_numbers(item.get('rotation'), 4) or abs(math.hypot(*item['rotation']) - 1) > UNIT_TOLERANCE:
+        found.append('has no unit quaternion as its rotation')
+    for key, count in (('scale', 2), ('stretch', 3)):
+        if key in item and (not is_numbers(item[key], count) or min(item[key]) <= 0):
+            found.append('has a bad %s' % key)
+    inside = any(all(low - WALL_MARGIN <= v <= high + WALL_MARGIN for low, v, high in zip(r['low'], item['position'], r['high'])) for r in rooms)
+    if not item.get('outside') and not inside:
+        found.append('is outside the rooms')
+    return found
+
+
+def problems_of(name, interior):
+    """What is wrong with one interior, as sentences."""
+    found = [] if ID.match(name) else ['its file name can have a to z, 0 to 9 and _, 3 to 40 of them']
+    if not isinstance(interior, dict):
+        return found + ['it is not an object']
+    missing, unknown = NEEDED - set(interior), set(interior) - NEEDED - IN_A_BUILDING
+    found += ['it lacks %s' % ', '.join(sorted(missing))] if missing else []
+    found += ['it has unknown keys: %s' % ', '.join(sorted(unknown))] if unknown else []
+    if len(IN_A_BUILDING & set(interior)) == 1:
+        found.append('one in a stock building needs both a cutout and a doorway')
+    if missing:
+        return found
+    for key in ('name', 'author', 'description'):
+        text = interior[key]
+        if not isinstance(text, str) or not text.strip() or len(text) > MOST_TEXT or '\n' in text or '|' in text:
+            found.append('its %s must be one line of 1 to %d characters, without |' % (key, MOST_TEXT))
+    if not is_numbers(interior['outside'], 4) or not is_numbers(interior['origin'], 3) or not is_numbers([interior['heading']], 1):
+        found.append('outside, origin or heading is not in numbers')
+    rooms, openings, items = interior['rooms'], interior['openings'], interior['items']
+    if not isinstance(rooms, list) or not rooms or not all(map(is_box, rooms)):
+        return found + ['its rooms are not boxes']
+    if not isinstance(openings, list) or len(openings) != 1 or not all(is_box(o) and o.get('side') in SIDES for o in openings):
+        found.append('it needs exactly one opening, for now: a box with a side')
+    if 'cutout' in interior and not (MODEL.match(str(interior['cutout'].get('model'))) and is_numbers(interior['cutout'].get('position'), 3)
+                                     and interior['cutout'].get('boxes') and all(map(is_box, interior['cutout']['boxes']))):
+        found.append('its cutout is not a model, a position and boxes')
+    if 'doorway' in interior and not (is_box(interior['doorway']) and is_numbers(interior['doorway'].get('aside'), 3)):
+        found.append('its doorway is not a box with an aside')
+    if not isinstance(items, list) or not 1 <= len(items) <= MOST_ITEMS:
+        return found + ['it needs 1 to %d items' % MOST_ITEMS]
+    for number, item in enumerate(items, 1):
+        found += ['item %d (%s) %s' % (number, item.get('model') if isinstance(item, dict) else '?', p) for p in problems_of_item(item, rooms)]
+    if sum(bool(isinstance(i, dict) and i.get('door') and i.get('outside')) for i in items) != 1:
+        found.append('it needs exactly one outer door: an item with "outside" and "door"')
+    return found
+
+
+def turned_door(interior):
+    """Where the outer door is in the world."""
+    door, (ox, oy, oz) = next(i for i in interior['items'] if i.get('door')), interior['origin']
+    x, y, z = door['position']
+    turn = math.radians(interior['heading'])
+    return (ox + (x - ox) * math.cos(turn) - (y - oy) * math.sin(turn), oy + (x - ox) * math.sin(turn) + (y - oy) * math.cos(turn), z)
+
+
+def shared_doors(interiors):
+    doors = [(name, turned_door(interior)) for name, interior in sorted(interiors.items())]
+    return ['%s and %s have the same door' % (a, b) for i, (a, at) in enumerate(doors) for b, other in doors[i + 1:]
+            if math.dist(at, other) < DOORS_APART]
+
+
+def index_of(interiors):
+    lines = ['# Interiors', '', 'Made by `check_interiors.py --write-index`; do not edit.', '',
+             '| Interior | In | Where | Author | |', '|---|---|---|---|---|']
+    for name, interior in sorted(interiors.items()):
+        building = '`%s`' % interior['cutout']['model'] if 'cutout' in interior else 'a building of its own'
+        lines.append('| [%s](%s.json) | %s | %.0f, %.0f | %s | %s |' % (
+            interior['name'], name, building, *interior['outside'][:2], interior['author'], interior['description']))
+    return '\n'.join(lines) + '\n'
+
+
+def read_all():
+    """({name: interior}, problems)"""
+    interiors, problems = {}, []
+    for file in sorted(os.listdir(FOLDER)):
+        if not file.endswith('.json'):
+            continue
+        name = file[:-len('.json')]
+        try:
+            with open(os.path.join(FOLDER, file), encoding='utf-8') as f:
+                interior = json.load(f)
+        except ValueError as error:
+            problems.append('%s: not JSON: %s' % (name, error))
+            continue
+        found = problems_of(name, interior)
+        problems += ['%s: %s' % (name, problem) for problem in found]
+        if not found:
+            interiors[name] = interior
+    return interiors, problems
+
+
+def main(arguments):
+    interiors, problems = read_all()
+    problems += shared_doors(interiors)
+    index = index_of(interiors)
+    if arguments == ['--write-index'] and not problems:
+        with open(INDEX, 'w', encoding='utf-8') as out:
+            out.write(index)
+    elif not problems and (not os.path.exists(INDEX) or open(INDEX, encoding='utf-8').read() != index):
+        problems.append('the index is out of date: run check_interiors.py --write-index')
+    for problem in problems:
+        print('PROBLEM ', problem)
+    print('%d interiors, %d problems' % (len(interiors), len(problems)))
+    return 1 if problems else 0
+
+
+if __name__ == '__main__':
+    if sys.argv[1:] not in ([], ['--write-index']):
+        raise SystemExit(__doc__)
+    raise SystemExit(main(sys.argv[1:]))

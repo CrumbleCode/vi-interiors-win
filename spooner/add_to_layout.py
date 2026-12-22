@@ -14,6 +14,7 @@ import build_layout_pack as layout_pack
 import build_room_pack as room_pack
 import numpy as np
 import doorway_panels
+import interior_files
 
 FIELDS = 9                                     # name|0xKEY|x|y|z|qx|qy|qz|qw
 FROM_SPOONER = 'spooner'                       # marks the items that came this way
@@ -60,7 +61,7 @@ def main(saved_path, layout_path, out_path):
     layout_pack.checked_items(json.loads(json.dumps(items)))
     layout['items'] = [item for item in layout['items'] if not item.get(FROM_SPOONER)] + items
     with open(out_path, 'w') as out:
-        json.dump(layout, out, indent=1)
+        out.write(interior_files.text_of(layout))
     print('%d objects from the Spooner, %d in all' % (len(items), len(layout['items'])))
 
 
