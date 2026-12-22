@@ -69,7 +69,10 @@ def main(new, layout_path, models_path, folder):
     types_slot = pack._value_slot(table, 0, pack.column_index(table, pack.MAP_TYPES))[1]
     _, types_at, count = struct.unpack_from('<III', table_bytes, types_slot)
     types = set(struct.unpack_from('<%dI' % count, table_bytes, types_slot + types_at))
-    ok &= check('it names a file that defines each model', all(types & set(m[2]) for m in models.values()), len(types))
+    ok &= check('it names a regional file and a master list for each model that has them',
+                all(not files or types & set(files) for m in models.values() for files in m[2:]), len(types))
+    ok &= check('stretched models, and only they, have the flag for it',
+                all(bool(entity['flags'] & layout_pack.SCALED_FLAG) == (item['scale'] != [1, 1]) for item, entity in zip(layout, placed)))
     in_table = [f for f, in struct.iter_unpack('<f', bytes(table.value(0, pack.column_index(table, pack.MAP_BOX))))]
     ok &= check('the table has the same boxes',
                 all(any(abs(v - f) < MILLIMETRE for f in in_table) for box in pack.BOXES for v in tree[box][:3]))

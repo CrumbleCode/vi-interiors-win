@@ -17,4 +17,5 @@ A copy cannot be rotated yet, and has no low-detail stand-in, so nothing shows i
 
 Picking models: general props (`prop_am_*`, `prefab_am_*` walls) carry their own collision. Pieces made for one room
 (`int_*`, `mint_ky35_*` walls) have none in the model. Of the wall kit `prefab_am_wall_partition_*`, a to f have
-plasterboard and g and h are bare studs. The game scales a model's width and depth together, its height on its own.
+plasterboard and g and h are bare studs. The game scales a model's width and depth together, its height on its own, and
+a scaled plain model is not solid: overlap panels where it must be.

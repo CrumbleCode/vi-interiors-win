@@ -1,7 +1,8 @@
 """Build an add-on pack that places stock models, each at any position, rotation and size.
 
 LAYOUT.json: [{"model": name, "position": [x, y, z], "rotation": [x, y, z, w], "scale": [width and depth, height]}]
-Rotations are world rotations. The game scales a model's x and y together, and its z on its own.
+Rotations are world rotations. The game scales a model's x and y together, and its z on its own. A plain model is
+scaled only with the flag that every scaled one in the stock maps has, and is then not solid (seen in game).
 
 The map file is a small stock one with its entity list replaced: such a file is three blocks, the map, its entities
 and the pointers to them.
@@ -26,6 +27,8 @@ REFERENCE_OFFSET_SHIFT = 20
 ENTITY_TYPE = 0xCE501483
 ID, ROTATION, MODEL, POSITION, MODEL_JOAAT = 0x1B60404D, 0x77DD4010, 0xC8A7B90A, 0x01166164, 0xA023A02C
 SCALE_XY, SCALE_Z, LIGHT_A, LIGHT_B = 0x9CA32637, 0x10FB7C42, 0x0DC5F270, 0x540CA436
+FLAGS, SCALED_FLAG = 0x67D26872, 1 << 2
+UNKNOWN_NAME = '?'
 FULL_LIGHT = 255                                      # the template's own values are baked for its place
 STREAM_MARGIN = 120.0                                 # metres round the entities at which the file loads
 UNIT_TOLERANCE = 1e-3
@@ -47,7 +50,10 @@ def read_layout(path):
 
 
 def read_models(path, wanted):
-    """{model name: (box min, box max, [names of the archetype files that define it])}"""
+    """{model name: (box min, box max, its regional archetype files, its master lists)}
+
+    Stock maps load a regional file (its name is unknown, "?") for each model that has one, and a master list beside
+    it; some master lists do not work alone."""
     models = {}
     with open(path) as f:
         for line in f:
@@ -56,7 +62,8 @@ def read_models(path, wanted):
                 continue
             fields = rest.rstrip('\n').split('\t')
             box = [float(v) for v in fields[4:10]]
-            models.setdefault(name, (box[:3], box[3:], []))[2].append(int(fields[11], 16))
+            model = models.setdefault(name, (box[:3], box[3:], [], []))
+            model[2 if fields[12] == UNKNOWN_NAME else 3].append(int(fields[11], 16))
     if wanted - set(models):
         raise ValueError('unknown models: %s' % ', '.join(sorted(wanted - set(models))))
     return models
@@ -71,7 +78,7 @@ def rotated(q, v):
 
 def corners(item, models):
     """The world corners of a placed model's box."""
-    low, high, _ = models[item['model']]
+    low, high = models[item['model']][:2]
     size = (item['scale'][0], item['scale'][0], item['scale'][1])
     for corner in itertools.product(*zip(low, high)):
         turned = rotated(item['rotation'], [c * s for c, s in zip(corner, size)])
@@ -82,9 +89,9 @@ def archetype_files(layout, models):
     """Archetype files that together define every model."""
     chosen = []
     for item in layout:
-        files = models[item['model']][2]
-        if not set(files) & set(chosen):
-            chosen.append(files[0])
+        for files in models[item['model']][2:]:
+            if files and not set(files) & set(chosen):
+                chosen.append(files[0])
     return chosen
 
 
@@ -102,6 +109,8 @@ def entity_record(template, offsets, new, index, item):
     put(ROTATION, '<4f', -x, -y, -z, w)               # entities store the inverse rotation
     put(SCALE_XY, '<f', item['scale'][0])
     put(SCALE_Z, '<f', item['scale'][1])
+    if item['scale'] != [1, 1]:
+        put(FLAGS, '<I', struct.unpack_from('<I', template, offsets[FLAGS])[0] | SCALED_FLAG)
     put(LIGHT_A, 'B', FULL_LIGHT)
     put(LIGHT_B, 'B', FULL_LIGHT)
     return bytes(out)
