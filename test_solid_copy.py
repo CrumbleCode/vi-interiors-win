@@ -12,6 +12,9 @@ from test_interior_pack import check, MILLIMETRE
 
 PANEL = 'levels/levels/americas/props/building/am_walls/prefab_am_wall_partition_04a'
 SAME_SIZE, STRETCH = (1, 1, 1), (1.5, 1, 2)
+CEILING_STRETCH = (1.342, 1, 3.854)                                         # of the first ceiling that vanished in the game
+FIRST_TRIANGLE_AT = 6                                                       # in a meshlet
+STOCK_SPHERE_ERROR = solid_copy.MIDDLE_STEP                                 # metres: the game rounds the middles
 RELATIVE_ERROR = 2e-3          # the stock tools rounded some of the values this recomputes
 
 
@@ -30,6 +33,20 @@ def collision_corners(data, system_size):
         points = np.array([[ends[i, 0], ends[j, 1], ends[k, 2]] for i in (0, 1) for j in (0, 1) for k in (0, 1)])
         corners.append(points @ transform[:3, :3] + transform[3, :3])
     return np.array(corners)
+
+
+def farthest_outside(data, system_size):
+    """Metres the worst corner of a meshlet is outside that meshlet's sphere."""
+    resource, worst = rpf9_model.Resource(data, system_size), -np.inf
+    for _, model in rpf9_model.lod_models(resource):
+        for geometry in resource.array(model + solid_copy.MODEL_GEOMETRIES_AT):
+            mesh, meshlets = rpf9_model.geometry_mesh(resource, geometry), solid_copy.meshlets_of(resource, geometry)
+            starts = [struct.unpack_from('<H', data, at + FIRST_TRIANGLE_AT)[0] for at in meshlets] + [len(mesh.triangles)]
+            for at, first, last in zip(meshlets, starts, starts[1:]):
+                middle, radius = solid_copy.meshlet_sphere(data, at)
+                corners = np.asarray(mesh.positions)[np.asarray(mesh.triangles)[first:last]].reshape(-1, 3)
+                worst = max(worst, np.linalg.norm(corners - middle, axis=1).max() - radius)
+    return worst
 
 
 def differing_words(a, b):
@@ -58,6 +75,11 @@ def main():
     ok &= check('every collision box has the new size and place',
                 np.allclose(np.sort(collision_corners(made, system_size), axis=1),
                             np.sort(collision_corners(stock, system_size) * STRETCH, axis=1), atol=2 * MILLIMETRE))
+    outside = farthest_outside(stock, system_size)
+    ok &= check("the game's own meshlet spheres hold their triangles", outside < STOCK_SPHERE_ERROR, '%.3f metres outside' % outside)
+    for stretch in (STRETCH, CEILING_STRETCH):
+        outside = farthest_outside(solid_copy.stretched(stock, system_size, stretch), system_size)
+        ok &= check('and so do ours, stretched %s' % (stretch,), outside <= 0, '%.3f metres outside' % outside)
     boxes = collision_corners(made, system_size)
     resource = rpf9_model.Resource(made, system_size)
     tree = resource.deref(resource.deref(solid_copy.COLLISION_AT) + solid_copy.TREE_AT)

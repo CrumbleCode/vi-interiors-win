@@ -2,7 +2,8 @@
 
 The game drops a model's collision when a placement scales it. A copy with the new size in its own data is a normal
 model. Every size in it is linear along x, y or z about the origin, so nothing has to be rebuilt:
-  mesh       the origin and step of the packed positions, the boxes per geometry, the turned boxes
+  mesh       the origin and step of the packed positions, the boxes per geometry, the turned boxes, and the sphere round
+             each meshlet: the game leaves out a meshlet whose sphere is out of view
   collision  a composite of boxes: their half sizes and places, and the box and step of the search tree over them
 Normals are left alone, so the model must be made of faces along its axes, as walls and floors are.
 """
@@ -21,6 +22,11 @@ MODEL_GEOMETRIES_AT, MODEL_BOXES_AT = 0x08, 0x18
 BOX_PAIR = 32                                         # min and max, each xyz and x again
 GEOMETRY_VERTICES_AT, GEOMETRY_INDICES_AT, VERTEX_DATA_AT = 0x08, 0x40, 0x18
 ORIGIN_AT, NARROW_AXIS_AT, STEP_AT = 0x60, 0x6C, 0x70
+# A meshlet: u16 unknown, half-float radius, two u16 starts, then the sphere's middle as 12-bit numbers from these
+# bits on and, in the last 20 bits, the cone its faces point into, 0 for all ways.
+MESHLET_INDICES_AT, MESHLETS_AT, MESHLET_RADIUS_AT, MESHLET_MIDDLE_AT = 0x40, 12, 2, 8
+MIDDLE_FIRST_BITS, MIDDLE_LIMIT = (0, 12, 32), 1 << 12
+MIDDLE_ZERO, MIDDLE_STEP = 2047.5, 1 / 16             # the number for 0; metres per step
 TURNED_BOXES_AT = 0xB0                                # in a drawable: holder of {boxes, u16 count} at +0x40, or null
 TURNED_LIST_AT, TURNED_COUNT_AT, TURNED_BOX = 0x40, 0x48, 80   # box: min, max, then its three axes, 16 bytes each
 
@@ -72,6 +78,38 @@ def stretch_geometry(edit, geometry):
     order = edit.factors[rpf9_model.field_axes(narrow_axis)]
     edit.scale(vertices + ORIGIN_AT, order)
     edit.scale(vertices + STEP_AT, order)
+    stretch_meshlets(edit, geometry)
+
+
+def meshlets_of(resource, geometry):
+    """[offset in the file] of the geometry's meshlets."""
+    indices = resource.deref(geometry + MESHLET_INDICES_AT)
+    if indices is None:
+        return []
+    at = resource.deref(resource.deref(indices) + VERTEX_DATA_AT)
+    count = resource.u32(at) & rpf9_model.MESHLET_COUNT_MASK
+    return [at + MESHLETS_AT + rpf9_model.MESHLET_BYTES * i for i in range(count)]
+
+
+def meshlet_sphere(data, at):
+    """(middle, radius) in metres."""
+    packed = int.from_bytes(data[at + MESHLET_MIDDLE_AT:at + MESHLET_MIDDLE_AT + 8], 'little')
+    steps = np.array([packed >> bit & MIDDLE_LIMIT - 1 for bit in MIDDLE_FIRST_BITS])
+    return (steps - MIDDLE_ZERO) * MIDDLE_STEP, struct.unpack_from('<e', data, at + MESHLET_RADIUS_AT)[0]
+
+
+def stretch_meshlets(edit, geometry):
+    """A stretched sphere fits in one as much larger as the most stretched axis; its faces may point any way."""
+    if (edit.factors == 1).all():
+        return
+    for at in meshlets_of(edit.resource, geometry):
+        middle, radius = meshlet_sphere(edit.resource.data, at)
+        steps = np.round(middle * edit.factors / MIDDLE_STEP + MIDDLE_ZERO).astype(int)
+        if steps.min() < 0 or steps.max() >= MIDDLE_LIMIT:
+            raise ValueError('stretched too far: a part of the model is more than 128 metres from its origin')
+        packed = sum(int(step) << bit for step, bit in zip(steps, MIDDLE_FIRST_BITS))
+        edit.out[at + MESHLET_MIDDLE_AT:at + MESHLET_MIDDLE_AT + 8] = packed.to_bytes(8, 'little')
+        struct.pack_into('<e', edit.out, at + MESHLET_RADIUS_AT, (radius + MIDDLE_STEP) * float(edit.factors.max()) + MIDDLE_STEP)
 
 
 def stretch_turned_boxes(edit):
