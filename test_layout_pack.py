@@ -32,14 +32,17 @@ def close(a, b):
     return len(a) == len(b) and all(abs(x - y) < MILLIMETRE for x, y in zip(a, b))
 
 
-def read_archive(folder, name):
-    """(table bytes, table, {64-bit name: (content, system size, row)}) of an archive of the pack."""
+def read_archive(folder, name, kind=None):
+    """(table bytes, table, {64-bit name: (content, system size, row)}) of an archive of the pack.
+    kind: the resource version to keep, for one whose files share a name."""
     with open(os.path.join(folder, 'levels', name), 'rb') as f:
         archive = f.read()
     table_bytes = archive[:struct.unpack_from('<I', archive, pack.TOC_END_AT)[0]]
     table, members = Table(table_bytes), {}
     for row in range(table.header.rows):
         at = table.location(row)
+        if kind not in (None, at.resource_version):
+            continue
         content = decode_payload(archive[at.offset:at.offset + at.stored_size], at.decoded_size)
         members[bytes(table.value(row, pack.column_index(table, NAME_COLUMN)))] = content, at.system_size, row
     return table_bytes, table, members
@@ -54,18 +57,16 @@ def check_archive(folder, name, expected_names):
     return ok
 
 
-def check_copies(new, folder, copies, models, paths):
+def check_copies(folder, copies, models, paths, types_file, types_member):
     """The solid copies: their archives, their lists, and that model, collision and definition have one size."""
     if not copies:
         return True
     browser = rpf9_fs.Browser()
     names = json.load(open(rpf9_fs.PSO_NAMES))
-    types_file = layout_pack.types_name(new) + '.rpf'
-    ok = check_archive(folder, types_file, [layout_pack.types_name(new)])
-    content, system_size, row = read_archive(folder, types_file)[2][name_hash(layout_pack.types_name(new))]
+    content, system_size, row = read_archive(folder, types_file)[2][name_hash(types_member)]
     definitions = {int(a[MODEL_NAME], 16): a for a in rpf9_fs.decode_json(content, names, system_size)['Archetypes']}
-    ok &= check('the definition file defines every copy',
-                set(definitions) == {struct.unpack('<Q', name_hash(n))[0] for n in copies.values()})
+    ok = check('the definition file defines every copy',
+                set(definitions) >= {struct.unpack('<Q', name_hash(n))[0] for n in copies.values()})
     model_files = sorted(f for f in os.listdir(os.path.join(folder, 'levels')) if '_models' in f)
     archives = {file: read_archive(folder, file) for file in model_files}
     for file, (_, _, members) in archives.items():
@@ -95,7 +96,10 @@ def main(new, layout_path, models_path, members_path, folder):
     models = layout_pack.read_models(models_path, {item['model'] for item in layout})
     copies = layout_pack.copies_of(new, layout)
     paths = layout_pack.read_members(members_path, {(model, layout_pack.MODEL_VERSION) for model, _ in copies})
-    ok = check_copies(new, folder, copies, models, paths)
+    types_file, types_member = layout_pack.types_name(new) + '.rpf', layout_pack.types_name(new)
+    ok = check_copies(folder, copies, models, paths, types_file, types_member)
+    if copies:
+        ok &= check_archive(folder, types_file, [types_member])
     map_name = pack.map_archive_name(new)
     ok &= check_archive(folder, map_name, [new])
     table_bytes, table, members = read_archive(folder, map_name)

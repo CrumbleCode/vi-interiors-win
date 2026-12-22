@@ -3,8 +3,8 @@
 // usage: mapdump ARCHIVE.rpf TABLE_DIR NAMES.tsv OUT_PREFIX
 //   TABLE_DIR: the decrypted tables of the archive's nested archives, <offset>.toc.bin
 //   NAMES.tsv: name hash, name
-// Writes OUT_PREFIX.models.tsv, OUT_PREFIX.placements.tsv and OUT_PREFIX.needs.tsv, the model files each map file has
-// the game load (columns: see the headers it prints). A model kind of 1
+// Writes OUT_PREFIX.models.tsv, .placements.tsv, .needs.tsv (the model files each map file has the game load) and
+// .interiors.tsv (the table's record of each placed interior). Columns: see the headers it prints. A model kind of 1
 // is a plain model, 3 a breakable one.
 #include <dirent.h>
 #include <fcntl.h>
@@ -25,6 +25,8 @@
 #define JOAAT_COLUMN 0xB7076B6245D35FB5ull
 #define NEEDS_COLUMN 0xEA2E64902A50E4B8ull // {u32, u32 offset from the value, u32 count} of u32 file names
 #define NEEDS_SIZE 12
+#define INTERIOR_COLUMN 0x938FA71DA04CF30Dull // {u64 id, u64, u32 openings, u32 joaat, u64 name, xyz, min, max, rotation, list, flag}
+#define INTERIOR_SIZE 96
 #define MAX_DECODED (256u << 20)
 
 #define SYSTEM_BASE 0x50000000u
@@ -62,7 +64,7 @@ struct file {
 };
 
 struct output {
-	FILE *models, *placements, *needs;
+	FILE *models, *placements, *needs, *interiors;
 };
 
 static struct name *names;
@@ -226,6 +228,17 @@ static void dump_needs(FILE *out, const struct rpf9_table *t, uint32_t row, uint
 	}
 }
 
+static void dump_interior(FILE *out, const struct rpf9_table *t, uint32_t row, uint64_t file) {
+	int column = rpf9_column_index(t, INTERIOR_COLUMN);
+	size_t size;
+	const uint8_t *value = column < 0 ? NULL : rpf9_value(t, row, column, &size);
+	if (!value || size != INTERIOR_SIZE) {
+		return;
+	}
+	fprintf(out, "%s\t%016lx\t%016lx\t%u\t%u\t%u\t%.3f\t%.3f\t%.3f\n", name_of(rd64(value + 24)), __builtin_bswap64(rd64(value + 24)),
+	        __builtin_bswap64(file), rd32(value + 16), rd32(value + 88), rd32(value + 92), f32(value, 8), f32(value, 9), f32(value, 10));
+}
+
 // 1 when the row is a map file and was dumped, 0 when it is something else, -1 when it cannot be read.
 static int dump_row(struct file archive, const struct rpf9_table *t, uint32_t row, uint64_t base, struct output out) {
 	size_t size;
@@ -247,6 +260,7 @@ static int dump_row(struct file archive, const struct rpf9_table *t, uint32_t ro
 	if (ok) {
 		dump_records((struct file){decoded, where.decoded}, out, name ? rd64(name) : 0, joaat ? rd32(joaat) : 0);
 		dump_needs(out.needs, t, row, name ? rd64(name) : 0);
+		dump_interior(out.interiors, t, row, name ? rd64(name) : 0);
 	}
 	free(decoded);
 	return ok ? 1 : -1;
@@ -278,7 +292,8 @@ int main(int argc, char **argv) {
 	struct output out = {
 	    create(argv[4], "models", "name\thash\tjoaat\tkind\tlod\tminx\tminy\tminz\tmaxx\tmaxy\tmaxz\tfile\tfile_joaat\tfile_name"),
 	    create(argv[4], "placements", "name\thash\tx\ty\tz\tqx\tqy\tqz\tqw\tscale_xy\tscale_z\tflags\tfile"),
-	    create(argv[4], "needs", "file\tmodel_file_joaat")};
+	    create(argv[4], "needs", "file\tmodel_file_joaat"),
+	    create(argv[4], "interiors", "name\thash\tfile\topenings\touter_doors\tflag\tx\ty\tz")};
 	size_t dumped = 0, unreadable = 0;
 	for (struct dirent *e; (e = readdir(dir));) {
 		char *end, path[4096];
@@ -299,7 +314,7 @@ int main(int argc, char **argv) {
 		}
 		munmap((void *)toc.data, toc.size);
 	}
-	int failed = fclose(out.models) | fclose(out.placements) | fclose(out.needs);
+	int failed = fclose(out.models) | fclose(out.placements) | fclose(out.needs) | fclose(out.interiors);
 	fprintf(stderr, "%zu map files dumped, %zu unreadable\n", dumped, unreadable);
 	return failed || !dumped;
 }

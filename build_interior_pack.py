@@ -12,6 +12,7 @@ section1 has no table key entry (sub_141FB2300), so only its signature check has
 Map rows carry reference columns, each an offset from the value to a list (sub_143E5BA20 reads them):
   MAP_NAMES    {u32 offset, u32 count}              u32 names
   MAP_RECORDS  {u32 offset, u32 count}              {u32 kind, u32 offset from the value, u32 size}, records
+  INTERIOR     ... u32 offset at +84, u32 count     u64 ids of the interior's outer doors, also after its packed record
   MAP_TYPES    {u32, u32 offset, u32 count}         u32 names of the archetype files the map file needs; with
                                                     none found, the game makes no proxy and crashes on streaming in
 
@@ -29,6 +30,7 @@ import rpf9_fs   # puts psolib on the path
 from pres_decode import ParsedResource
 from build_addon_pack import CONTENT, SETUP2, write
 from rpf9_clone import chunked, MODE_LARGE_CHUNKS, _relocated
+from rpf9_extract import decode_payload
 from rpf9_fixchains import true_plain
 from rpf9_namehash import name_hash
 from rpf9_rename import joaat
@@ -38,12 +40,15 @@ from rpf9_write import COMPRESSION_RECORD, JOAAT_COLUMN, NAME_COLUMN, _value_slo
 MAP_NAMES, MAP_RECORDS, MAP_TYPES = 0x2B551F38BCA38F34, 0x5A9C2ED48D5E0959, 0xEA2E64902A50E4B8
 MAP_BOX, INTERIOR = 0x658E1EF6E7B629CA, 0x938FA71DA04CF30D
 MODEL_TEXTURES, MODEL_SHADERS = 0xD07A10F04686160D, 0x97C27D974803FFEC
+SHELL_COLLISION = 0x14BB5EE5D9F29CA6          # of an interior's shell: the 64-bit names of its collision files
 ListFormat = namedtuple('ListFormat', 'offset_at count_at count_format item_size')      # of a reference value
 LISTS = {MAP_NAMES: ListFormat(0, 4, '<I', 4), MAP_RECORDS: ListFormat(0, 4, '<I', None),
-         MAP_TYPES: ListFormat(4, 8, '<I', 4),
-         MODEL_TEXTURES: ListFormat(0, 4, '<I', 4), MODEL_SHADERS: ListFormat(0, 4, '<H', 2)}
+         MAP_TYPES: ListFormat(4, 8, '<I', 4), INTERIOR: ListFormat(84, 88, '<I', 8),
+         MODEL_TEXTURES: ListFormat(0, 4, '<I', 4), MODEL_SHADERS: ListFormat(0, 4, '<H', 2),
+         SHELL_COLLISION: ListFormat(0, 4, '<I', 8)}
 Member = namedtuple('Member', 'values lists record_shift payload descriptors size system_size')
 RECORD_ENTRY = 12
+SYSTEM_FLAGS = 0xF                            # low bits of a location record's system size
 REACH = 30.0                                  # metres from the interior's origin its parts can lie
 
 ENCRYPTED_BYTE, KEY_ENTRY, UNUSED_ENTRY = 46, 1, 0x7FFF
@@ -299,7 +304,8 @@ def archive(table, members):
                 values[column] = bytes(value)
             tail = struct.unpack('<IHBB', values[compression])[2]
             values[compression] = struct.pack('<IHBB', number, len(m.descriptors) // 8, tail, MODE_LARGE_CHUNKS)
-            stock_location = struct.pack('<I', m.system_size) + values[location][4:]
+            flags = struct.unpack_from('<I', values[location])[0] & SYSTEM_FLAGS
+            stock_location = struct.pack('<I', m.system_size | flags) + values[location][4:]
             values[location] = _relocated(LOCATION_RESOURCE, stock_location, offset, len(m.payload), m.size, False, True)
             offset += len(m.payload)
             yield values
@@ -313,6 +319,14 @@ def archive(table, members):
         return made
 
     return table_at(len(table_at(0))) + b''.join(m.payload for m in members)
+
+
+def row_content(browser, archive_path, table, row):
+    """The decoded bytes of a stock file, for one that shares its name with others and so has no path of its own."""
+    node, location = browser.resolve(archive_path), table.location(row)
+    with open(browser.paths[node.archive.name], 'rb') as stock:
+        stock.seek(node.entry.offset + location.offset)
+        return decode_payload(stock.read(location.stored_size), location.decoded_size)
 
 
 def read_map(browser, path):

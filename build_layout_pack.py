@@ -52,9 +52,12 @@ NO_STRETCH, NO_SCALE = [1, 1, 1], [1, 1]
 
 def read_layout(path):
     with open(path) as f:
-        layout = json.load(f)
+        return checked_items(json.load(f))
+
+
+def checked_items(layout):
     if not 1 <= len(layout) <= MAX_ENTITIES:
-        raise ValueError('%s places %d models' % (path, len(layout)))
+        raise ValueError('the layout places %d models' % len(layout))
     for i, item in enumerate(layout):
         if 'stretch' in item and 'scale' in item:
             raise ValueError('item %d: give it a scale or a stretch, not both' % i)
@@ -166,8 +169,8 @@ def model_archives(browser, copies, paths):
     return archives
 
 
-def definition_record(browser, path, model, stretch, name):
-    """The stock definition of a model, changed to define its copy."""
+def stock_definition(browser, path, model):
+    """(record, field offsets, whether it has extensions) of a model's definition in a stock file."""
     content, _, system_size = pack.read_map(browser, path)
     resource = ParsedResource(content, system_size=system_size)
     definition = resource.structs[MODEL_TYPE]
@@ -176,7 +179,13 @@ def definition_record(browser, path, model, stretch, name):
               for at in range(block['pos'], block['pos'] + block['size'], size)]
     start = next(at for at in starts if content[at + offsets[MODEL_NAME]:][:8] == name_hash(model))
     record = content[start:start + size]
-    if struct.unpack_from('<QH', record, offsets[EXTENSIONS])[1]:
+    return record, offsets, struct.unpack_from('<QH', record, offsets[EXTENSIONS])[1] > 0
+
+
+def definition_record(browser, path, model, stretch, name):
+    """The stock definition of a model, changed to define its copy."""
+    record, offsets, extended = stock_definition(browser, path, model)
+    if extended:
         raise ValueError('%s has extensions, which a copy cannot have yet' % model)
     out = bytearray(pack.replaced(record, [(name_hash(model), name_hash(name)),
                                            (struct.pack('<I', joaat(model)), struct.pack('<I', joaat(name)))]))
@@ -190,12 +199,16 @@ def definition_record(browser, path, model, stretch, name):
     return bytes(out)
 
 
+def copy_definitions(browser, copies, models, paths):
+    return [definition_record(browser, paths['#' + models[model].definition, TYPES_VERSION], model, stretch, name)
+            for (model, stretch), name in copies.items()]
+
+
 def types_archive(browser, new, copies, models, paths):
     """The archive of the file that defines the copies."""
     archive_path, template_name = pack.split_donor(TYPES_TEMPLATE)
     content, _, system_size = pack.read_map(browser, TYPES_TEMPLATE)
-    records = [definition_record(browser, paths['#' + models[model].definition, TYPES_VERSION], model, stretch, name)
-               for (model, stretch), name in copies.items()]
+    records = copy_definitions(browser, copies, models, paths)
     made = with_records(content, system_size, TYPES_LIST, (TYPES_POINTER_BLOCK, TYPES_MODEL_BLOCK), MODEL_TYPE, records)
     table, row = pack.stock_row(browser, archive_path, template_name, pack.JOAAT_COLUMN)
     pairs = [(template_name, name_hash(types_name(new)))]
@@ -206,6 +219,10 @@ def types_name(new):
     return new + '_types'
 
 
+def entity_id(new, index):
+    return name_hash('%s/entity%d' % (new, index))
+
+
 def entity_record(template, offsets, new, index, item):
     out = bytearray(template)
     x, y, z, w = item['rotation']
@@ -213,7 +230,7 @@ def entity_record(template, offsets, new, index, item):
     def put(field, layout, *values):
         struct.pack_into(layout, out, offsets[field], *values)
 
-    put(ID, '8s', name_hash('%s/entity%d' % (new, index)))
+    put(ID, '8s', entity_id(new, index))
     put(MODEL, '8s', name_hash(item['model']))
     put(MODEL_JOAAT, '<I', joaat(item['model']))
     put(POSITION, '<3f', *item['position'])
@@ -227,25 +244,68 @@ def entity_record(template, offsets, new, index, item):
     return bytes(out)
 
 
+class BlockWriter:
+    """Adds data to the blocks of a parsed resource. A changed block moves to the file's end."""
+
+    def __init__(self, content, system_size):
+        self.content = bytearray(content)
+        self.resource = ParsedResource(content, system_size=system_size)
+        self.changed = {}
+
+    def block_of(self, block_type):
+        """1-based number of the first block of a type."""
+        return next(i for i, block in enumerate(self.resource.blocks, 1) if block['type'] == block_type)
+
+    def clear(self, number):
+        self.changed[number] = bytearray()
+
+    def add(self, number, data):
+        """Reference to data, appended to the block."""
+        if number not in self.changed:
+            block = self.resource.blocks[number - 1]
+            self.changed[number] = bytearray(self.content[block['pos']:block['pos'] + block['size']])
+        block = self.changed[number]
+        reference = number | len(block) << REFERENCE_OFFSET_SHIFT
+        block += data
+        return reference
+
+    def overwrite(self, number, index, record):
+        """Reference to record, put in the place of the block's record of that index."""
+        block, at = self.resource.blocks[number - 1], index * len(record)
+        if at + len(record) > block['size'] or number in self.changed:
+            raise ValueError('block %d has no place for record %d' % (number, index))
+        self.content[block['pos'] + at:block['pos'] + at + len(record)] = record
+        return number | at << REFERENCE_OFFSET_SHIFT
+
+    def add_pointers(self, number, references):
+        return self.add(number, struct.pack('<%dQ' % len(references), *references))
+
+    def finish(self, root_lists):
+        """The new file; root_lists: {field of the root: (reference, count)}."""
+        out = bytearray(self.content)
+        table = struct.unpack_from('<Q', self.content, BLOCKS_PTR)[0] - VIRTUAL_BASE
+        for number, data in self.changed.items():
+            struct.pack_into('<IQ', out, table + (number - 1) * BLOCK_DEF + 4, len(data), VIRTUAL_BASE + len(out))
+            out += data + bytes(pack.align(len(data)) - len(data))
+        root = self.resource.root_block()
+        offsets = field_offsets(self.resource.structs[root['type']])
+        for field, (reference, count) in root_lists.items():
+            struct.pack_into('<QHH', out, root['pos'] + offsets[field_hash(field)], reference, count, count)
+        return bytes(out)
+
+
 def with_records(content, system_size, list_field, block_numbers, record_type, records):
-    """content with the list in its root replaced; the new blocks go to its end.
-    block_numbers: of the list's pointers and of its records, 1-based."""
+    """content with the list in its root replaced. block_numbers: of the list's pointers and of its records."""
     pointer_block, record_block = block_numbers
-    resource = ParsedResource(content, system_size=system_size)
-    size = resource.structs[record_type]['size']
-    if resource.blocks[record_block - 1]['type'] != record_type or {len(r) for r in records} != {size}:
+    writer = BlockWriter(content, system_size)
+    size = writer.resource.structs[record_type]['size']
+    if writer.resource.blocks[record_block - 1]['type'] != record_type or {len(r) for r in records} != {size}:
         raise ValueError('the template file or a record is not the expected one')
-    pointers = struct.pack('<%dQ' % len(records),
-                           *(record_block | i * size << REFERENCE_OFFSET_SHIFT for i in range(len(records))))
-    out = bytearray(content)
-    table = struct.unpack_from('<Q', content, BLOCKS_PTR)[0] - VIRTUAL_BASE
-    for number, data in ((record_block, b''.join(records)), (pointer_block, pointers)):
-        struct.pack_into('<IQ', out, table + (number - 1) * BLOCK_DEF + 4, len(data), VIRTUAL_BASE + len(out))
-        out += data + bytes(pack.align(len(data)) - len(data))
-    root = resource.root_block()
-    at = root['pos'] + field_offsets(resource.structs[root['type']])[field_hash(list_field)]
-    struct.pack_into('<QHH', out, at, pointer_block, len(records), len(records))
-    return bytes(out)
+    writer.clear(record_block)
+    writer.clear(pointer_block)
+    references = [writer.add(record_block, record) for record in records]
+    pointers = writer.add_pointers(pointer_block, references)
+    return writer.finish({list_field: (pointers, len(records))})
 
 
 def field_hash(name):
@@ -261,6 +321,15 @@ def with_entities(content, system_size, new, layout):
     return with_records(content, system_size, pack.ENTITIES, (POINTER_BLOCK, ENTITY_BLOCK), ENTITY_TYPE, records)
 
 
+def placed_items(layout, copies):
+    """The items with the solid copies in place of the models they were made from."""
+    return [{**item, 'model': copies.get((item['model'], tuple(item['stretch'])), item['model'])} for item in layout]
+
+
+def stock_types(layout, models):
+    return archetype_files([item for item in layout if item['stretch'] == NO_STRETCH], models)
+
+
 def map_file_archive(browser, new, layout, models, copies):
     """The archive of the map file that places everything."""
     archive_path, template_name = pack.split_donor(TEMPLATE)
@@ -272,24 +341,30 @@ def map_file_archive(browser, new, layout, models, copies):
     for field, box in zip(pack.BOXES, boxes):
         at = pack.find_vector(content, tree[field][:3])
         pairs += [(content[at + 4 * axis:at + 4 * axis + 4], struct.pack('<f', box[axis])) for axis in range(3)]
-    placed = [{**item, 'model': copies.get((item['model'], tuple(item['stretch'])), item['model'])} for item in layout]
-    made = with_entities(pack.replaced(content, pairs), system_size, new, placed)
-    types = archetype_files([item for item in layout if item['stretch'] == NO_STRETCH], models)
-    types += [joaat(types_name(new))] if copies else []
+    made = with_entities(pack.replaced(content, pairs), system_size, new, placed_items(layout, copies))
     table, row = pack.stock_row(browser, archive_path, template_name)
-    return pack.archive(table, [pack.member(table, row, new, made, len(made), pairs, types)])
+    return pack.archive(table, [pack.member(table, row, new, made, len(made), pairs,
+                                            stock_types(layout, models) + ([joaat(types_name(new))] if copies else []))])
+
+
+def copy_paths(copies, models, members_path, defined=()):
+    """The stock files the solid copies are made from, and those that define the models of defined."""
+    wanted = {(model, MODEL_VERSION) for model, _ in copies}
+    wanted |= {('#' + models[model].definition, TYPES_VERSION) for model in {*defined, *(model for model, _ in copies)}}
+    return read_members(members_path, wanted)
+
+
+def copy_archives(browser, new, copies, paths):
+    """{file name: archive} of the solid copies."""
+    return {'%s_models%d.rpf' % (new, i): data for i, data in enumerate(model_archives(browser, copies, paths))}
 
 
 def build(browser, new, layout, models, members_path):
     """{file name: archive}; what a file needs is mounted before it."""
     copies = copies_of(new, layout)
-    archives = {}
+    paths = copy_paths(copies, models, members_path)
+    archives = copy_archives(browser, new, copies, paths)
     if copies:
-        wanted = {(model, MODEL_VERSION) for model, _ in copies}
-        wanted |= {('#' + models[model].definition, TYPES_VERSION) for model, _ in copies}
-        paths = read_members(members_path, wanted)
-        for i, data in enumerate(model_archives(browser, copies, paths)):
-            archives['%s_models%d.rpf' % (new, i)] = data
         archives[types_name(new) + '.rpf'] = types_archive(browser, new, copies, models, paths)
     archives[pack.map_archive_name(new)] = map_file_archive(browser, new, layout, models, copies)
     return archives

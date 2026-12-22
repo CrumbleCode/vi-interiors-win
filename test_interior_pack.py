@@ -124,6 +124,8 @@ def main(new, donor_path, place, archetype_file, folder):
     ok &= check("the table's interior record has the new height",
                 abs(struct.unpack_from('<f', interior, 40)[0] - copy['position'][2]) < MILLIMETRE)
     kinds = lists_of(table, 0)[pack.MAP_RECORDS]
+    linked = [d for d, in struct.iter_unpack('<q', lists_of(table, 0)[pack.INTERIOR])]
+    ok &= check('the table links the interior to outer doors that are there', set(linked) <= {e['id'] for e in new_things}, len(linked))
     ok &= check('no list still names the donor', donor_name not in table_bytes and donor_name not in kinds)
     types_slot = pack._value_slot(table, 0, pack.column_index(table, pack.MAP_TYPES))[1]
     _, types_offset, types_count = struct.unpack_from('<III', table_bytes, types_slot)     # as sub_1423D14C0 reads it
