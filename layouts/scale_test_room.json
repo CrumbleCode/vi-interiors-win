@@ -1,0 +1,22 @@
+[
+ {"model": "prefab_sqr_concretewall_square", "position": [-2293.15, -1192.06, 4.145], "rotation": [0, 0.70710678, 0, 0.70710678], "scale": [1.034, 1.6]},
+ {"model": "prefab_sqr_concretewall_square", "position": [-2293.15, -1196.46, 4.145], "rotation": [0, 0.70710678, 0, 0.70710678], "scale": [1.034, 1.6]},
+ {"model": "prefab_sqr_concretewall_square", "position": [-2293.15, -1192.06, 7.655], "rotation": [0, 0.70710678, 0, 0.70710678], "scale": [1.034, 1.6]},
+ {"model": "prefab_sqr_concretewall_square", "position": [-2293.15, -1196.46, 7.655], "rotation": [0, 0.70710678, 0, 0.70710678], "scale": [1.034, 1.6]},
+
+ {"model": "prefab_am_wall_partition_04a", "position": [-2293, -1194.26, 4.30], "rotation": [0, 0, 0.70710678, 0.70710678], "scale": [1.42, 1]},
+ {"model": "prefab_am_wall_partition_04a", "position": [-2287, -1194.26, 4.30], "rotation": [0, 0, 0.70710678, 0.70710678], "scale": [1.42, 1]},
+ {"model": "prefab_am_wall_partition_04a", "position": [-2290, -1198.5, 4.30], "rotation": [0, 0, 0, 1], "scale": [1, 1]},
+
+ {"model": "prefab_am_wall_partition_02a", "position": [-2291.5, -1190, 4.30], "rotation": [0, 0, 0, 1], "scale": [1, 1]},
+ {"model": "prefab_am_wall_partition_01c", "position": [-2287.89, -1190, 4.30], "rotation": [0, 0, 0, 1], "scale": [1.187, 1]},
+ {"model": "prefab_am_wall_partition_01c", "position": [-2289.39, -1190, 6.56], "rotation": [0, 0, 0, 1], "scale": [0.813, 0.3]},
+ {"model": "mint_doorframe_1m1_01a", "position": [-2289.39, -1190, 4.30], "rotation": [0, 0, 0, 1], "scale": [1, 1]},
+ {"model": "prop_am_door_res_07a_l", "position": [-2289.94, -1190, 4.30], "rotation": [0, 0, 0, 1], "scale": [1, 1]},
+
+ {"model": "mint_rug_08a", "position": [-2290, -1194.8, 4.301], "rotation": [0, 0, 0.70710678, 0.70710678], "scale": [1, 1]},
+ {"model": "prop_am_sofa_36a_2s", "position": [-2290, -1196.6, 4.31], "rotation": [0, 0, 0, 1], "scale": [1, 1]},
+ {"model": "prop_am_table_coffee_01a", "position": [-2290, -1194.8, 4.31], "rotation": [0, 0, 0, 1], "scale": [1, 1]},
+ {"model": "prop_am_light_flush_bowl_02a", "position": [-2290, -1192.4, 7.49], "rotation": [0, 0, 0, 1], "scale": [1, 1]},
+ {"model": "prop_am_light_flush_bowl_02a", "position": [-2290, -1196.4, 7.49], "rotation": [0, 0, 0, 1], "scale": [1, 1]}
+]

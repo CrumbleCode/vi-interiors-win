@@ -22,7 +22,7 @@ struct Pack {
     inside: [f32; 3],
 }
 
-const PACKS: [Pack; 2] = [
+const PACKS: [Pack; 3] = [
     Pack {
         path: c"G:/pack/int_addon_test",
         map_file: u64::from_le_bytes([0x64, 0x67, 0x10, 0x97, 0x62, 0x6D, 0xE6, 0x37]),
@@ -32,6 +32,11 @@ const PACKS: [Pack; 2] = [
         path: c"G:/pack/int_door_test",
         map_file: u64::from_le_bytes([0x8E, 0xEA, 0xD2, 0xC1, 0x91, 0x37, 0xF5, 0x72]),
         inside: [-2270.0, -1210.0, 5.1],
+    },
+    Pack {
+        path: c"G:/pack/int_scale_test",
+        map_file: u64::from_le_bytes([0xBE, 0x02, 0x7B, 0xE2, 0xDB, 0x3F, 0xB1, 0x7C]),
+        inside: [-2290.0, -1195.4, 5.4],
     },
 ];
 

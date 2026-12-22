@@ -224,33 +224,34 @@ def without_key(section1):
     return bytes(out)
 
 
-def build_archive(browser, new, donor, place):
-    donor_archive, donor_name = split_donor(donor)
-    node = browser.resolve(donor_archive)
-    base = node.entry.offset
-    member = browser.resolve(donor).entry
-    content = node.archive.read(member)
-    with open(rpf9_fs.PSO_NAMES) as names_file:
-        tree = rpf9_fs.decode_json(content, json.load(names_file), member.system_size)
-    pairs = replacements(content, tree, donor_name, new, place)
+def stock_row(browser, archive_path, name):
+    """(table, row) of a stock map file."""
+    node = browser.resolve(archive_path)
     with open(browser.paths[node.archive.name], 'rb') as stock:
-        table = Table(true_plain(stock, base))
-    names, interiors = column_index(table, NAME_COLUMN), column_index(table, INTERIOR)
-    row = next(r for r in range(table.header.rows)
-               if bytes(table.value(r, names)) == donor_name and table.value(r, interiors) is not None)
+        table = Table(true_plain(stock, node.entry.offset))
+    names, boxes = column_index(table, NAME_COLUMN), column_index(table, MAP_BOX)
+    return table, next(r for r in range(table.header.rows)
+                       if bytes(table.value(r, names)) == name and table.value(r, boxes) is not None)
 
+
+def map_archive(table, row, new, content, system_size, pairs, types=None):
+    """An archive holding one map file, its table row made from a stock one by swapping the pairs.
+    types: names of the archetype files it needs, if not the stock row's."""
     values = [None if table.value(row, c) is None else replaced(bytes(table.value(row, c)), pairs)
               for c in range(len(table.columns))]
-    lists = {name: replaced(list_bytes(table, row, column_index(table, name)), pairs)
-             for name in OFFSET_AT}
+    present = [name for name in OFFSET_AT if table.value(row, column_index(table, name)) is not None]
+    lists = {name: replaced(list_bytes(table, row, column_index(table, name)), pairs) for name in present}
+    if types is not None:
+        lists[MAP_TYPES] = struct.pack('<%dI' % len(types), *types)
+        column = column_index(table, MAP_TYPES)
+        values[column] = values[column][:8] + struct.pack('<I', len(types))
     record_column = column_index(table, MAP_RECORDS)
     record_shift = target(table, row, record_column) - _value_slot(table, row, record_column)[1]
 
     joaat_at, location = column_index(table, JOAAT_COLUMN), column_index(table, LOCATION_RESOURCE)
     if values[joaat_at] is not None:
         values[joaat_at] = struct.pack('<I', joaat(new))
-    moved = moved_content(content, pairs, instance_of(tree)['position'], place)
-    payload, descriptors = chunked(without_lod_parent(moved, member.system_size), member.system_size)
+    payload, descriptors = chunked(content, system_size)
     compression = column_index(table, COMPRESSION_RECORD)
     tail = struct.unpack('<IHBB', values[compression])[2]
     values[compression] = struct.pack('<IHBB', 0, len(descriptors) // 8, tail, MODE_LARGE_CHUNKS)
@@ -262,7 +263,7 @@ def build_archive(browser, new, donor, place):
     struct.pack_into('<I', header, ROWS_AT, 1)
     trailing_from = len(table.columns) - table.header.trailing_columns
     columns = [(c.name_hash, c.element_size, i >= trailing_from) for i, c in enumerate(table.columns)]
-    stock_location = values[location]
+    stock_location = struct.pack('<I', system_size) + values[location][4:]
 
     def table_at(offset):
         values[location] = _relocated(LOCATION_RESOURCE, stock_location, offset, len(payload), len(content), False, True)
@@ -273,9 +274,25 @@ def build_archive(browser, new, donor, place):
     return table_at(len(table_at(0))) + payload
 
 
-def main(new, donor, place, out):
+def read_map(browser, path):
+    """(content, decoded tree, system size) of a stock map file."""
+    node = browser.resolve(path)
+    content = node.archive.read(node.entry)
+    with open(rpf9_fs.PSO_NAMES) as names_file:
+        return content, rpf9_fs.decode_json(content, json.load(names_file), node.entry.system_size), node.entry.system_size
+
+
+def build_archive(browser, new, donor, place):
+    donor_archive, donor_name = split_donor(donor)
+    content, tree, system_size = read_map(browser, donor)
+    pairs = replacements(content, tree, donor_name, new, place)
+    moved = moved_content(content, pairs, instance_of(tree)['position'], place)
+    return map_archive(*stock_row(browser, donor_archive, donor_name), new, without_lod_parent(moved, system_size),
+                       system_size, pairs)
+
+
+def write_pack(new, archive, out):
     pack = os.path.join(out, 'pack', new)
-    archive = build_archive(rpf9_fs.Browser(), new, donor, place)
     path = os.path.join(pack, 'levels', new + '_metadata.rpf')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'wb') as f:
@@ -284,6 +301,10 @@ def main(new, donor, place, out):
     write(os.path.join(pack, 'content.xml'), CONTENT.format(new=new))
     write(os.path.join(pack, 'changesets', 'ccs_%s_vehicle.meta' % new), CHANGESET.format(new=new))
     print('%s: %d bytes' % (path, len(archive)))
+
+
+def main(new, donor, place, out):
+    write_pack(new, build_archive(rpf9_fs.Browser(), new, donor, place), out)
 
 
 if __name__ == '__main__':
