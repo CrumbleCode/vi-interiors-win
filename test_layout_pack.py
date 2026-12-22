@@ -12,7 +12,9 @@ import numpy as np
 
 import build_interior_pack as pack
 import build_layout_pack as layout_pack
+import solid_copy
 import rpf9_fs
+import rpf9_model
 from rpf9_extract import decode_payload
 from rpf9_namehash import name_hash
 from rpf9_rename import joaat
@@ -57,6 +59,16 @@ def check_archive(folder, name, expected_names):
     return ok
 
 
+def own_list(table, row, name):
+    """A row's list, or None when it has none."""
+    column = pack.column_index(table, name)
+    return None if table.value(row, column) is None else pack.list_bytes(table, row, column)
+
+
+def has_collision(data, system_size):
+    return rpf9_model.Resource(data, system_size).deref(solid_copy.COLLISION_AT) is not None
+
+
 def check_copies(folder, copies, models, paths, types_file, types_member):
     """The solid copies: their archives, their lists, and that model, collision and definition have one size."""
     if not copies:
@@ -77,17 +89,18 @@ def check_copies(folder, copies, models, paths, types_file, types_member):
         content, system_size, row = members[name_hash(name)]
         path = paths[model, layout_pack.MODEL_VERSION]
         stock_table, stock_row = pack.stock_row(browser, path.rpartition('/')[0], name_hash(model), pack.MODEL_SHADERS)
-        same_lists = all(pack.list_bytes(table, row, pack.column_index(table, c)) ==
-                         pack.list_bytes(stock_table, stock_row, pack.column_index(stock_table, c))
-                         for c in (pack.MODEL_SHADERS, pack.MODEL_TEXTURES))
+        same_lists = all(own_list(table, row, c) == own_list(stock_table, stock_row, c) for c in (pack.MODEL_SHADERS, pack.MODEL_TEXTURES))
         ok &= check('%s has the shader and texture lists of its model' % name, same_lists)
         size = np.array([models[model].low, models[model].high]) * stretch
         definition = definitions[struct.unpack('<Q', name_hash(name))[0]]
         defined = np.array([definition['0xd9ef8236'], definition['0xe78aa618']])
         ok &= check('its definition has the stretched size', np.allclose(defined, size, atol=2 * MILLIMETRE), size.tolist())
         ok &= check('so has its mesh', np.allclose(mesh_box(content, system_size), size, atol=NEAR))
+        stock = browser.resolve(path)
+        solids = [has_collision(data, size_of) for data, size_of in ((content, system_size), (stock.archive.read(stock.entry), stock.entry.system_size))]
+        if solids == [False, False]:
+            continue                                     # only seen, as a floor's covering
         solid = collision_corners(content, system_size).reshape(-1, 3)
-        stock = rpf9_fs.Browser().resolve(path)
         stock_solid = collision_corners(stock.archive.read(stock.entry), stock.entry.system_size).reshape(-1, 3) * stretch
         ok &= check('and its collision', np.allclose([solid.min(axis=0), solid.max(axis=0)],
                                                      [stock_solid.min(axis=0), stock_solid.max(axis=0)], atol=NEAR))

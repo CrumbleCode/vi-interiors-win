@@ -17,12 +17,14 @@ interior in the game can say that it works. The rules are in [CONTRIBUTING.md](C
 ```sh
 python3 survey_building.py MODEL [X Y]            # its fake doors and windows
 python3 start_interior.py ID MODEL DOORS [X Y]    # writes interiors/ID.json: the place, doors hung at 1 or 1,3, all windows
+                                                  # --storeys 2 for a house of two floors
 # write examples/ID.py with rooms.py: walls, floors, lights, furniture. Run it: python3 -m examples.ID
 ./try_interior.sh ID                              # builds it, checks it, takes pictures. Look at every picture
 ./submit_interior.sh ID                           # opens the pull request. Ask the person first: this publishes it
 ```
 
-Go round the middle two until nothing is wrong. [`examples/orchard_house.py`](examples/orchard_house.py) is a whole one,
+Go round the middle two until nothing is wrong. [`examples/bayou_house.py`](examples/bayou_house.py) is a whole one with two
+outer doors, [`examples/orchard_house.py`](examples/orchard_house.py) one with two storeys,
 and the top of [`rooms.py`](rooms.py) has every call.
 
 **Pick a building** from `buildings.tsv`, which comes with the lists (`find_buildings.py` makes it). To find those of a kind:
@@ -34,6 +36,10 @@ awk -F'\t' '$1 ~ /house/ && $5 ~ /,/ && $6 > 4' "$VI_MAPDUMP/buildings.tsv"     
 **Doors and windows.** Take every outer door that makes sense, and hang them all: `1,3`. `shell` keeps the windows that lie in its
 walls and drops the others, so put its walls close to the building's. Do not end an inner wall in a window, and do not put
 tall furniture before one.
+
+**Storeys.** Each is 3.31 m above the last, which is what the game's stairs climb and near what its houses have. The survey tells how
+high each window is: those of an upper floor should end up 0.5 to 1.2 m above yours. If they do not, make the house of one storey.
+Put the stairs along an inner wall, with 1.5 m before their foot and where they end; what is under them is lost.
 
 **Find furniture** by name, with its size in metres. Names start with `prop_am_` or `mint_`; leave out `_batchlod`:
 
@@ -59,9 +65,12 @@ A model's origin is mostly the middle of its foot, but not always: columns 6 to 
 | `definition files; a map file can load 31` | use fewer different models |
 | `metres in a wall` | place it with `against`, or move it |
 | `of the window ... can be seen through` | furniture or an inner wall is before it; or the building has something of its own there: take that opening out |
+| `nobody can get on storey` | keep the foot of the stairs, and where they end, clear of walls and furniture |
+| `the stairs do not fit` | they need 3.4 x 1.2 m; their place is that of the top step |
+| `it cannot be made to size` | there is no wood for such a small or odd part of a floor: use `carpet` or `tiles` there |
+| `there is no room for that many storeys` | the building is lower than it looks |
 | `one cannot walk to outer door` | something stands before it, or an inner wall has no way through |
 | `does not fit the wall` | an inner doorway, or a window, reaches past the end of its wall |
-| `has no place for record`, or `it needs 1 to 235 items` | fewer parts, or fewer windows: each takes some seven parts |
 
 **In the pictures** look for: fronts turned to the wall, things floating or sunk, things in each other, a lamp without a
 ceiling, empty rooms. The colours only tell things apart. Some models are made back to

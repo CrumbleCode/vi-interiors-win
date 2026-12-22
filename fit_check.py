@@ -2,7 +2,8 @@
 
 usage: fit_check.py MESH_DIR        MESH_DIR: what blender/scene_meshes.py wrote. Writes MESH_DIR/spots.json, where pictures are taken
 
-Something is wrong when: the way in is blocked; a part of the floor cannot be reached; the building sticks into the rooms;
+Each storey is walked on its own; stairs lead from one to the next.
+Something is wrong when: the way in is blocked; stairs cannot be used; a part of the floor cannot be reached; the building sticks into the rooms;
 furniture stands in a wall; an outer door cannot be reached; a window is walled up or furniture stands before most of it.
 Things standing in each other are only listed: a cup on a table is right. Look at the pictures for those.
 """
@@ -16,6 +17,7 @@ import sys
 import numpy as np
 
 CELL = 0.05                                              # metres
+TINY = 1e-9
 SPACING = 0.04                                           # metres between the points a triangle is taken as
 BODY_LOW, BODY_HIGH, BODY_RADIUS = 0.25, 1.8, 0.3        # metres: what of a person can bump into things
 FROM_DOOR = 0.6                                          # metres inside the opening, where the walk starts
@@ -24,8 +26,11 @@ MOST_CUT_OFF = 0.5                                       # square metres of floo
 MARGIN = 0.05                                            # metres the building may reach into the rooms
 MOST_STICKING_IN = 0.02                                  # square metres
 DEEP = 0.05                                              # metres two things must share, each way, to be listed
+STAIRS = re.compile(r'prefab_am_int_stairs_')            # climb along their x; their origin is the middle of the top step
+LANDING, STEP_OFF = 0.45, 0.6                            # metres from either end where one stands; how far to look for a place
+GROUND = (-0.12, 0.06)                                   # metres round a storey's floor in which there must be something to stand on
 SWINGS = re.compile(r'(prop|mint)_.*door_')              # an inner door is not in the way: it opens
-WALL = re.compile(r'wall_partition|concretewall')
+WALL, WALL_THICK = re.compile(r'wall_partition|concretewall'), 0.35     # one that is no higher than thick lies flat: a floor
 SHELL = re.compile(r'wall|floor|ceiling|frame|rug|carpet|door|painting')
 WAY_IN = {'south': (0, 1), 'north': (0, -1), 'west': (1, 0), 'east': (-1, 0)}
 WINDOW_RAYS, LOOK_OUT, LOOK_IN = 12, 0.5, 0.8             # each way over a window; metres outside and inside it
@@ -41,19 +46,27 @@ def rotated(rotation, points):
 
 
 def sampled(corners):
-    """Points all over the triangles, and the area each stands for."""
-    longest = np.linalg.norm(corners - np.roll(corners, 1, axis=1), axis=2).max(axis=1)
-    areas = np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1) / 2
-    steps = np.maximum(1, 2 ** np.ceil(np.log2(np.maximum(longest / SPACING, 1)))).astype(int)
+    """Points all over the triangles, and the area each stands for. They lie in rows along a triangle's longest side, so that a
+    long thin one takes few."""
+    sides = np.linalg.norm(np.roll(corners, -1, axis=1) - corners, axis=2)
+    longest = sides.argmax(axis=1)
+    a, b, c = (corners[np.arange(len(corners)), (longest + k) % 3] for k in range(3))
+    areas = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2
+    length = sides.max(axis=1, initial=0)
+    counts = np.c_[few_different(length), few_different(2 * areas / np.maximum(length, TINY))]     # along the side, and rows
     points, shares = [np.empty((0, 3))], [np.empty(0)]
-    for count in np.unique(steps):
-        a, b = np.divmod(np.arange((count + 1) ** 2), count + 1)
-        a, b = a[a + b <= count], b[a + b <= count]
-        weights = np.c_[a, b, count - a - b] / count
-        for part in np.array_split(corners[steps == count], max(1, len(weights) * int((steps == count).sum()) // 1_000_000)):
-            points.append(np.einsum('pk,tkd->tpd', weights, part).reshape(-1, 3))
-        shares.append(np.repeat(areas[steps == count] / len(weights), len(weights)))
+    for along, rows in np.unique(counts, axis=0):
+        here = (counts == (along, rows)).all(axis=1)
+        u, t = (v.ravel() for v in np.meshgrid(np.linspace(0, 1, along + 1), np.linspace(0, 1, rows + 1)))
+        weights = np.c_[(1 - u) * (1 - t), u * (1 - t), t]           # a row is as much shorter as it is nearer to c
+        points.append(np.einsum('pk,ktd->tpd', weights, np.stack([a[here], b[here], c[here]])).reshape(-1, 3))
+        shares.append(np.outer(areas[here], (1 - t) / (1 - t).sum()).ravel())
     return np.concatenate(points), np.concatenate(shares)
+
+
+def few_different(lengths):
+    """Steps no longer than SPACING for each length, rounded up so that many triangles have the same."""
+    return np.ceil(2 ** (np.ceil(2 * np.log2(np.maximum(lengths / SPACING, 1))) / 2)).astype(int)
 
 
 class Floor:
@@ -74,6 +87,22 @@ class Floor:
     def block(self, points):
         found = self.cells(points[(points[:, 2] > BODY_LOW) & (points[:, 2] < BODY_HIGH)])
         self.solid[found[:, 0], found[:, 1]] = True
+
+    def block_holes(self, points):
+        """Block where there is nothing to stand on. points: from this storey's floor."""
+        held = self.cells(points[(points[:, 2] > GROUND[0]) & (points[:, 2] < GROUND[1])])
+        ground = np.zeros((self.shape[0] + 2, self.shape[1] + 2), bool)
+        for x, y in itertools.product(range(3), repeat=2):           # a cell between two points is held too
+            ground[held[:, 0] + x, held[:, 1] + y] = True
+        self.solid |= ~ground[1:-1, 1:-1]
+
+    def nearest(self, free, place, reach):
+        """The free cell nearest to a place, or None."""
+        cells = np.argwhere(free)
+        if not len(cells):
+            return None
+        away = np.linalg.norm(self.middle_of(cells) - place, axis=1)
+        return tuple(cells[away.argmin()]) if away.min() <= reach else None
 
     def free(self):
         """Where a person fits."""
@@ -99,14 +128,20 @@ def reached(free, start):
     return seen
 
 
-def start_cell(floor, free, opening):
-    """The free cell nearest to just inside the door, or None."""
-    middle = (np.array(opening['low']) + opening['high'])[:2] / 2 + np.array(WAY_IN[opening['side']]) * FROM_DOOR
-    cells = np.argwhere(free)
-    if not len(cells):
-        return None
-    away = np.linalg.norm(floor.middle_of(cells) - middle, axis=1)
-    return tuple(cells[away.argmin()]) if away.min() <= NEAR_START else None
+def inside_door(opening):
+    """The place just inside an outer door."""
+    return (np.array(opening['low']) + opening['high'])[:2] / 2 + np.array(WAY_IN[opening['side']]) * FROM_DOOR
+
+
+class Stairs:
+    """Where stairs begin and end, and between which heights."""
+
+    def __init__(self, item, corners):
+        ahead = rotated(item['rotation'], np.array([[1.0, 0, 0]]))[0]
+        along = (corners - item['position']) @ ahead
+        self.top, self.bottom = item['position'][2], float(corners[:, 2].min())
+        self.head = (np.array(item['position']) + ahead * (along.max() + LANDING))[:2]
+        self.foot = (np.array(item['position']) + ahead * (along.min() - LANDING))[:2]
 
 
 def walking_problems(free, seen):
@@ -183,21 +218,60 @@ def picture_spots(floor, seen):
     return [([*floor.middle_of(cell).round(2).tolist(), EYE], [round(v, 3) for v in max(ways, key=lambda w: clear(cell, w))]) for cell in chosen]
 
 
+def walk(scene, points, stairs):
+    """(problems, spots) of walking through all storeys from the first outer door. points: of everything but doors that open."""
+    room, problems, spots = scene['rooms'][0], [], []
+    first, *others = [inside_door(opening) for opening in scene['openings'] if not opening.get('window')]
+    starts, total, reachable = {0.0: first}, 0, 0
+    levels = [0.0, *sorted({flight.top for flight in stairs})]
+    for number, level in enumerate(levels):
+        name = 'on storey %d' % number if len(levels) > 1 else 'in it'
+        floor, own = Floor(room['low'], room['high']), points - [0, 0, level]
+        floor.block(own)
+        if level:
+            floor.block_holes(own)
+        free = floor.free()
+        total += free.sum()
+        start = floor.nearest(free, starts[level], NEAR_START if not level else STEP_OFF) if level in starts else None
+        if start is None:
+            problems.append('nobody can get %s: %s' % (name, 'the stairs to it end at a wall or a thing, or cannot be reached' if level
+                                                       else 'the way in is blocked, nobody fits just inside the outer door'))
+            continue
+        seen = reached(free, start)
+        reachable += seen.sum()
+        for flight in stairs:
+            if abs(flight.bottom - level) < BODY_LOW:
+                foot = floor.nearest(seen, flight.foot, STEP_OFF)
+                if foot is not None:
+                    starts[flight.top] = flight.head
+        if not level:
+            problems += ['one cannot walk to outer door %d' % n for n, place in enumerate(others, 2) if floor.nearest(seen, place, NEAR_START) is None]
+        for part in walking_problems(free, seen):
+            problems.append('%.1f square metres round %s %s cannot be reached' % (
+                part.sum() * CELL ** 2, floor.middle_of(np.argwhere(part).mean(axis=0)).round(1).tolist(), name))
+        spots += [([*where[:2], where[2] + level], way) for where, way in picture_spots(floor, seen)]
+    print('%.1f square metres to walk on, %.1f of them from the door' % (total * CELL ** 2, reachable * CELL ** 2))
+    return problems, spots, levels
+
+
 def main(folder):
     with open(os.path.join(folder, 'scene.json')) as f:
         scene = json.load(f)
     arrays, room, problems = np.load(os.path.join(folder, 'meshes.npz')), scene['rooms'][0], []
-    floor, boxes, walls, solid = Floor(room['low'], room['high']), [], [], [np.empty((0, 3, 3))]
+    boxes, walls, solid, points, stairs = [], [], [np.empty((0, 3, 3))], [np.empty((0, 3))], []
     for number, item in enumerate(scene['items'], 1):
         if SWINGS.match(item['model']) and 'frame' not in item['model']:
             continue
         corners = rotated(item['rotation'], arrays[item['model'] + '_points'] * item['size']) + item['position']
-        solid.append(corners[arrays[item['model'] + '_triangles']])
-        floor.block(sampled(corners[arrays[item['model'] + '_triangles']])[0])
+        triangles = corners[arrays[item['model'] + '_triangles']]
+        solid.append(triangles)
+        points.append(sampled(triangles)[0])
         box = corners.min(axis=0), corners.max(axis=0)
-        if not SHELL.search(item['model']):
+        if STAIRS.match(item['model']):
+            stairs.append(Stairs(item, corners))
+        elif not SHELL.search(item['model']):
             boxes.append(('%d %s' % (number, item['model']), box))
-        elif WALL.search(item['model']) and box[1][2] > BODY_LOW and box[0][2] < BODY_HIGH:
+        elif WALL.search(item['model']) and box[1][2] - box[0][2] > WALL_THICK:
             walls.append(box)
     for name, box in boxes:
         deepest = max((depth(box, wall) for wall in walls), default=0)
@@ -205,10 +279,10 @@ def main(folder):
             problems.append('%s is %.2f metres in a wall' % (name, deepest))
     if scene['building']:
         solid.append(arrays['building_points'][arrays['building_triangles']])
-        points, area = sticking_in(*sampled(arrays['building_points'][arrays['building_triangles']]), room)
+        inside, area = sticking_in(*sampled(solid[-1]), room)
         if area > MOST_STICKING_IN:
             problems.append('%.2f square metres of the building are in the room, from %s to %s' % (
-                area, points.min(axis=0).round(2).tolist(), points.max(axis=0).round(2).tolist()))
+                area, inside.min(axis=0).round(2).tolist(), inside.max(axis=0).round(2).tolist()))
     everything = np.concatenate(solid)
     windows = [opening for opening in scene['openings'] if opening.get('window')]
     for window in windows:
@@ -218,20 +292,10 @@ def main(folder):
                 100 * share, window['side'], np.round(window['low'], 1).tolist()))
     if windows:
         print('%d windows' % len(windows))
-    free, spots = floor.free(), []
-    start, *others = [start_cell(floor, free, opening) for opening in scene['openings'] if not opening.get('window')]
-    if start is None:
-        problems.append('the way in is blocked: nobody fits just inside the outer door')
-    else:
-        seen = reached(free, start)
-        spots = picture_spots(floor, seen)
-        problems += ['one cannot walk to outer door %d' % number for number, cell in enumerate(others, 2) if cell is None or not seen[cell]]
-        print('%.1f square metres to walk on, %.1f of them from the door' % (free.sum() * CELL ** 2, seen.sum() * CELL ** 2))
-        for part in walking_problems(free, seen):
-            problems.append('%.1f square metres round %s cannot be reached' % (
-                part.sum() * CELL ** 2, floor.middle_of(np.argwhere(part).mean(axis=0)).round(1).tolist()))
+    found, spots, levels = walk(scene, np.concatenate(points), stairs)
+    problems += found
     with open(os.path.join(folder, 'spots.json'), 'w') as out:
-        json.dump(spots, out)
+        json.dump({'levels': levels, 'spots': spots}, out)
     for a, b in shared(boxes):
         print('LOOK    ', a, 'and', b, 'are in the same place')
     for problem in problems:

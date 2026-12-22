@@ -68,8 +68,9 @@ inside. Then its windows. Look for:
 - no `the game has a real door there`: that one would stay in the doorway, locked.
 
 The survey names candidates: look at the doors in the game before you believe it. How the building is turned does not matter.
-Not possible yet: a door that is part of the wall, more than one floor, and windows of plain glass: only those with a room
-painted behind the glass can be seen through.
+A house with windows on two floors should have two floors: `start_interior.py --storeys 2`.
+Not possible yet: a door that is part of the wall, and windows of plain glass: only those with a room painted behind the glass
+can be seen through.
 
 ### 2. Write the file
 
@@ -84,7 +85,7 @@ Blender (`blender/`), or by hand. The file has:
 | `outside` | `[x, y, z, heading]` of a spot in front of the door, in the world; heading in radians |
 | `origin` | a point on the floor inside. Every other place is written as if the building were not turned about it |
 | `heading` | how far the building is turned, in degrees, counterclockwise |
-| `rooms` | one box from wall to wall and floor to ceiling. Inner walls are items: to the game it is all one room |
+| `rooms` | one box from wall to wall and from the lowest floor to the highest ceiling. Inner walls, upper floors and stairs are items: to the game it is all one room |
 | `openings` | each outer doorway: a flat box where the door hangs, and the `side` it leads out of. With `"window": true` it is a window: a flat box at its glass. It stays solid |
 | `cutout` | the building's `model` and `position`, and `boxes` round what is cut out of what you see: doors, thresholds. A building placed turned or scaled has its `rotation` or `scale` too. The glass of the windows is cut out by itself |
 | `doorways` | for each outer doorway, a box round everything solid of the old one, frame and threshold too, and how far `aside` it goes, along the wall |
@@ -125,7 +126,8 @@ walls and a ceiling that came and went. So before you put your name under `teste
    stay. What vanishes at some angles only is easy to miss.
 4. Look out of every window, and in through each from outside: the furniture must show, and nothing of the house may be missing.
 5. Use every outer door, both ways. Then look at the house from all sides: nothing may stick out of it.
-6. Go away from it slowly, up to some 150 m, watching the windows, come back, and go in again.
+6. If it has stairs, go up and down them, also running, and walk all round upstairs: nothing may give way.
+7. Go away from it slowly, up to some 150 m, watching the windows, come back, and go in again.
 
 | What you see | What it usually is |
 |---|---|

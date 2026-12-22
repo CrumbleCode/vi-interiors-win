@@ -1,4 +1,4 @@
-"""Take pictures of an interior without the game: a plan from above, and views from where a person can stand. Colours tell
+"""Take pictures of an interior without the game: a plan of each storey from above, and views from where a person can stand. Colours tell
 things apart; they are not the game's.
 
 usage: blender -b -P pictures.py -- MESH_DIR OUT_DIR       MESH_DIR: from scene_meshes.py and fit_check.py
@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_scene
 
 PLAN_SIZE, VIEW_SIZE = 1400, (1280, 720)                 # pixels
-BELOW_CEILING, PLAN_EDGE = 0.3, 0.6                      # metres
+BELOW_CEILING, PLAN_EDGE, FLOOR_THICK = 0.3, 0.6, 0.25   # metres
 LENS, DOWN = 16, -0.2                                    # millimetres; how far a view looks down
 
 
@@ -49,15 +49,18 @@ def main(mesh_dir, out_dir):
     building = bpy.data.collections['Building (guide)']
     building.hide_render = True
     eye.data.type, eye.data.ortho_scale = 'ORTHO', max(high.x - low.x, high.y - low.y) + 2 * PLAN_EDGE
-    eye.location = ((low.x + high.x) / 2, (low.y + high.y) / 2, high.z - BELOW_CEILING)
     eye.data.clip_start = 0.001
-    take(scene, os.path.join(out_dir, 'plan.png'), (PLAN_SIZE, PLAN_SIZE))
+    with open(os.path.join(mesh_dir, 'spots.json')) as f:
+        found = json.load(f)
+    for number, level in enumerate(found['levels']):
+        under = found['levels'][number + 1] - FLOOR_THICK if number + 1 < len(found['levels']) else high.z
+        eye.location = ((low.x + high.x) / 2, (low.y + high.y) / 2, under - BELOW_CEILING)
+        eye.data.clip_end = under - BELOW_CEILING - level + FLOOR_THICK
+        take(scene, os.path.join(out_dir, 'plan%s.png' % (number or '')), (PLAN_SIZE, PLAN_SIZE))
 
     building.hide_render = False
-    eye.data.type, eye.data.lens, eye.data.clip_start = 'PERSP', LENS, 0.05
-    with open(os.path.join(mesh_dir, 'spots.json')) as f:
-        spots = json.load(f)
-    for number, (where, way) in enumerate(spots, 1):
+    eye.data.type, eye.data.lens, eye.data.clip_start, eye.data.clip_end = 'PERSP', LENS, 0.05, 200
+    for number, (where, way) in enumerate(found['spots'], 1):
         eye.location, eye.rotation_euler = where, Vector((*way, DOWN)).to_track_quat('-Z', 'Y').to_euler()
         take(scene, os.path.join(out_dir, 'view%d.png' % number), VIEW_SIZE)
 

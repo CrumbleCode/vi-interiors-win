@@ -151,8 +151,8 @@ def stretch_box(edit, at, factors):
 def stretch_collision(edit):
     resource, data = edit.resource, edit.resource.data
     root = resource.deref(COLLISION_AT)
-    if root is None:
-        raise ValueError('the model has no collision of its own')
+    if root is None:                                  # only seen, as a floor's covering
+        return
     if data[root + TYPE_AT] != COMPOSITE:
         raise ValueError('collision of type %d is not supported' % data[root + TYPE_AT])
     children, transforms = resource.deref(root + CHILDREN_AT), resource.deref(root + TRANSFORMS_AT)

@@ -75,22 +75,43 @@ def out_of_doorway(pieces, doorway):
 
 
 def out_of_rooms(pieces):
-    """What the building has in the interior's rooms, moved right out of it, or None. Many buildings are filled with solid
+    """What the building has in the interior's rooms, moved right out of them, as panels. Many buildings are filled with solid
     blocks. The game looks for a piece only where it was, so one that is moved this far is nowhere."""
     rooms = pieces.layout['rooms']
     gone = set().union(*(in_doorway(pieces, doorway) for doorway in pieces.layout['doorways']))
     moving = {i for i in range(len(pieces.owned)) if i not in gone and any(reaches_into(*pieces.box(i), room) for room in rooms)}
     if not moving:
-        return None
-    corners = pieces.corners_of(moving)
+        return []
+    everything = pieces.corners_of(moving)
+    together = way_out(pieces, everything)
+    if together is not None:
+        return [pieces.moved(everything, together)]
+    return [pieces.moved(corners, way_out(pieces, corners, must=True)) for corners in joined(pieces, moving)]
+
+
+def way_out(pieces, corners, must=False):
+    """The farthest shift that the file can hold and that leaves the corners out of every room, or None."""
     stored = pieces.stored[corners].astype(int)
     shifts = [np.eye(3, dtype=int)[axis] * steps for axis in range(3)
               for steps in (STEP_LIMIT - stored[:, axis].max(), -STEP_LIMIT - stored[:, axis].min())]
-    farthest = max(shifts, key=lambda shift: np.linalg.norm(shift * pieces.scale))
-    places = pieces.placed(stored + farthest)
-    if any(reaches_into(places.min(axis=0), places.max(axis=0), room) for room in rooms):
-        raise ValueError('what the building has in the rooms cannot be moved out of them')
-    return pieces.moved(corners, farthest)
+    for shift in sorted(shifts, key=lambda shift: -np.linalg.norm(shift * pieces.scale)):
+        places = pieces.placed(stored + shift)
+        if not any(reaches_into(places.min(axis=0), places.max(axis=0), room) for room in pieces.layout['rooms']):
+            return shift
+    if must:
+        low, high = pieces.places[corners].min(axis=0), pieces.places[corners].max(axis=0)
+        raise ValueError('a piece of the building, %s metres, cannot be moved out of the rooms' % ' x '.join('%.1f' % v for v in high - low))
+    return None
+
+
+def joined(pieces, moving):
+    """The corners of the pieces, those of pieces that share one together."""
+    groups = []
+    for i in sorted(moving):
+        corners = {int(c) for c in pieces.owned[i]}
+        apart = [group for group in groups if not group & corners]
+        groups = [*apart, corners.union(*(group for group in groups if group & corners))]
+    return [sorted(group) for group in groups]
 
 
 def reaches_into(low, high, room):
@@ -118,5 +139,5 @@ def panels(layout, resource):
     found = []
     for at, transform in geometries(resource, 0, np.eye(4)):
         pieces = Pieces(layout, resource, at, transform)
-        found += [*(out_of_doorway(pieces, doorway) for doorway in layout['doorways']), out_of_rooms(pieces)]
+        found += [*(out_of_doorway(pieces, doorway) for doorway in layout['doorways']), *out_of_rooms(pieces)]
     return [panel for panel in found if panel]

@@ -235,8 +235,8 @@ def definition_file(browser, new, layout, parts, definitions):
     entity.put(MAP_GROUP, '<i', NO_GROUP)
     entity = bytes(entity.data)
     local_parts = [{**part, 'position': local(part['position'], origin)} for part in parts]
-    part_references = [writer.overwrite(writer.block_of(ENTITY_TYPE), i, layout_pack.entity_record(
-        entity, field_offsets(entity_type), interior_name(new), i, part)) for i, part in enumerate(local_parts)]
+    part_references = writer.put_all(writer.block_of(ENTITY_TYPE), [layout_pack.entity_record(
+        entity, field_offsets(entity_type), interior_name(new), i, part) for i, part in enumerate(local_parts)])
 
     rooms = [Record(source, simple, ROOM_TYPE, OUTSIDE)]
     for number, box in enumerate(layout['rooms'], 1):
@@ -284,7 +284,7 @@ def definition_file(browser, new, layout, parts, definitions):
     interior.put_list(ROOMS, writer.add(writer.block_of(ROOM_TYPE), b''.join(room.data for room in rooms)), len(rooms))
     openings = writer.put_all(writer.block_of(PORTAL_TYPE), [bytes(portal.data) for portal in portals])
     interior.put_list(PORTALS, openings[0], len(openings))
-    references = [writer.overwrite(writer.block_of(layout_pack.MODEL_TYPE), i, record) for i, record in enumerate(definitions)]
+    references = writer.put_all(writer.block_of(layout_pack.MODEL_TYPE), definitions)
     references.append(writer.overwrite(writer.block_of(INTERIOR_TYPE), 0, bytes(interior.data)))
     return writer.finish({layout_pack.TYPES_LIST: (writer.add_pointers(pointer_block, references), len(references))})
 
