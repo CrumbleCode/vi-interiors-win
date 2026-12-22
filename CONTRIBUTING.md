@@ -112,7 +112,16 @@ What each message means is in [AGENTS.md](AGENTS.md#each-interior).
 try/ID/install.sh "$RPF9_GAME" MODS_FOLDER
 ```
 
-Restart the game and walk in, turn round, walk out, and close the door behind you.
+Restart the game. The checks cannot see everything: the first house made with them passed them all, and still had invisible
+walls and a ceiling that came and went. So before you put your name under `tested`:
+
+1. Look in through the open door from outside, then walk in.
+2. Walk through every room and along every wall. Nothing invisible may stop you, and your feet must be on the floor, neither
+   above it nor in it.
+3. **Stand at both ends of every room and turn the camera all the way round, up and down too.** Walls, floor and ceiling must
+   stay. What vanishes at some angles only is easy to miss.
+4. Walk out, close the door, and look at the house from all sides: nothing may stick out of it.
+5. Go some 150 m away, come back, and go in again.
 
 | What you see | What it usually is |
 |---|---|
@@ -120,6 +129,8 @@ Restart the game and walk in, turn round, walk out, and close the door behind yo
 | The door does not open | `doorway` leaves part of the frame or threshold, or the door hangs too low |
 | An invisible wall in the doorway | the same, or `rooms` and `openings` do not meet |
 | The room is empty until you are inside | an occluder: see the mod's log; tell us, it should have been found |
+| An invisible wall in a room, or you float above the floor | the building's own hidden collision: see below |
+| A wall or ceiling vanishes when you turn the camera | the game has a wrong size for that model: see below |
 | Everything vanishes inside | `openings` is not on the side it says, or not at the door |
 
 The mod's log, `MODS_FOLDER/.pengvin/logs/addon-packs.log`, has a line for each thing it opened.
@@ -127,6 +138,20 @@ The mod's log, `MODS_FOLDER/.pengvin/logs/addon-packs.log`, has a line for each 
 ### 5. Send it
 
 `./submit_interior.sh ID` opens the pull request, with what the checks said.
+
+## What stock buildings and models hide
+
+Found the hard way. The tools take care of both, but know them when you see something odd or change a tool:
+
+- **An empty-looking building is often solid.** Its model is hollow, but its collision may fill it with blocks, sometimes with
+  only a corridor between two doors, and have a floor of its own at another height. Never judge by the model alone. The mod
+  moves every piece away that reaches more than 10 cm into the rooms, and `test_doorway_panels.py` fails if any is left.
+- **A model's size is written in many places.** The game skips what it thinks is out of view, down to small clusters of
+  triangles that each have a middle and a radius. Whoever changes a model's shape has to change all of them, or parts of it
+  vanish at some camera angles. `solid_copy.py` does so for `stretch`, and `test_solid_copy.py` checks it.
+
+If you see either in the game with an interior the checks passed, open an issue with a screenshot, where you stood and which
+way you looked. That is a fault in the tools, and it is in other interiors too.
 
 ## How it is built
 

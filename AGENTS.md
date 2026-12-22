@@ -65,13 +65,23 @@ front (`mint_kitchen_units_01a` is one): a drawer or handle on the wall side giv
 `spooner/build_house.sh SAVE_NAME ID` takes what they saved with *Save as Interior*, puts it into `interiors/ID.json`, and
 builds and installs it. They need do nothing but save. After that do not run `examples/ID.py` again: it would undo it.
 
+## When a person tries it
+
+Give them the list in [CONTRIBUTING.md](CONTRIBUTING.md#4-try-it), above all turning the camera round at both ends of every room.
+Passing the checks is not proof: invisible walls and a vanishing ceiling once passed them all. When they report something:
+
+- ask whether they bump into it or only see it: the first is collision, the second the model or its culling;
+- find the cause in the files before you change anything, and measure it on an interior that works as well;
+- fix the tool, not the one interior, and add a check that fails without the fix.
+  [What stock buildings and models hide](CONTRIBUTING.md#what-stock-buildings-and-models-hide) has what was found so far.
+
 ## Do not
 
 - write to the memory of a game somebody is playing;
 - replace a file of the game: everything here is an addition;
 - commit packs, models or textures, or anything else that came out of the game;
 - add `"tested"` to a file. It is the name of the person who walked in, round, and out of it again;
-- change the tools in the same pull request as an interior.
+- change the tools in the same pull request as an interior: a fix to a tool is one of its own.
 
 ## Understanding the formats
 
