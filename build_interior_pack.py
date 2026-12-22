@@ -20,6 +20,7 @@ usage: build_interior_pack.py NEW DONOR X Y Z OUT      writes OUT/pack/NEW
        DONOR: the stock map file, as rpf9_fs names it (levels/.../nm2_metadata/#541370ab9d87481d)
 """
 from collections import namedtuple
+import functools
 import json
 import os
 import struct
@@ -242,11 +243,17 @@ def without_key(section1):
     return bytes(out)
 
 
-def stock_row(browser, archive_path, name, holds=MAP_BOX):
-    """(table, row) of a stock file; holds: a column it has, since a map file and its models can share a name."""
+@functools.lru_cache(maxsize=None)
+def stock_table(browser, archive_path):
+    """A stock archive's table; kept, since decrypting one takes seconds."""
     node = browser.resolve(archive_path)
     with open(browser.paths[node.archive.name], 'rb') as stock:
-        table = Table(true_plain(stock, node.entry.offset))
+        return Table(true_plain(stock, node.entry.offset))
+
+
+def stock_row(browser, archive_path, name, holds=MAP_BOX):
+    """(table, row) of a stock file; holds: a column it has, since a map file and its models can share a name."""
+    table = stock_table(browser, archive_path)
     names, held = column_index(table, NAME_COLUMN), column_index(table, holds)
     return table, next(r for r in range(table.header.rows)
                        if bytes(table.value(r, names)) == name and table.value(r, held) is not None)
@@ -333,12 +340,17 @@ def row_content(browser, archive_path, table, row):
         return decode_payload(stock.read(location.stored_size), location.decoded_size)
 
 
+def read_content(browser, path):
+    """(content, system size) of a stock file."""
+    node = browser.resolve(path)
+    return node.archive.read(node.entry), node.entry.system_size
+
+
 def read_map(browser, path):
     """(content, decoded tree, system size) of a stock map file."""
-    node = browser.resolve(path)
-    content = node.archive.read(node.entry)
+    content, system_size = read_content(browser, path)
     with open(rpf9_fs.PSO_NAMES) as names_file:
-        return content, rpf9_fs.decode_json(content, json.load(names_file), node.entry.system_size), node.entry.system_size
+        return content, rpf9_fs.decode_json(content, json.load(names_file), system_size), system_size
 
 
 def build_archive(browser, new, donor, place):

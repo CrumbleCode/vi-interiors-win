@@ -87,7 +87,10 @@ def check_copies(folder, copies, models, paths, types_file, types_member):
         ok &= check('its definition has the stretched size', np.allclose(defined, size, atol=2 * MILLIMETRE), size.tolist())
         ok &= check('so has its mesh', np.allclose(mesh_box(content, system_size), size, atol=NEAR))
         solid = collision_corners(content, system_size).reshape(-1, 3)
-        ok &= check('and its collision', np.allclose([solid.min(axis=0), solid.max(axis=0)], size, atol=NEAR))
+        stock = rpf9_fs.Browser().resolve(path)
+        stock_solid = collision_corners(stock.archive.read(stock.entry), stock.entry.system_size).reshape(-1, 3) * stretch
+        ok &= check('and its collision', np.allclose([solid.min(axis=0), solid.max(axis=0)],
+                                                     [stock_solid.min(axis=0), stock_solid.max(axis=0)], atol=NEAR))
     return ok
 
 

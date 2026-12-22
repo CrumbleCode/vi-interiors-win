@@ -178,7 +178,7 @@ def copied_model(browser, folder, model, name, change):
 
 def stock_definition(browser, path, model):
     """(record, field offsets, whether it has extensions) of a model's definition in a stock file."""
-    content, _, system_size = pack.read_map(browser, path)
+    content, system_size = pack.read_content(browser, path)
     resource = ParsedResource(content, system_size=system_size)
     definition = resource.structs[MODEL_TYPE]
     offsets, size = field_offsets(definition), definition['size']

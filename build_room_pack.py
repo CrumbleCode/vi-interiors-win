@@ -64,6 +64,7 @@ WALL_ROOM = 0.3                                                    # metres outs
 MAP_LAYER, MAP_GROUP = 0xFFEC781A, 0x7850BF1A                      # tags of a placement: on every one of the open map;
 INDOORS, NO_GROUP = 0, -1                                          # a part tagged as outdoors vanishes from inside
 OUTSIDE = 0                                                        # every interior's room 0
+MOST_DEFINITION_FILES = 31                                         # the game keeps their count in five bits
 DOOR_OPENING = 2                                                   # which of the simple interior's three is its door's
 
 TABLE_OPENINGS_AT, RECORD_OPENINGS_AT = 16, 52                     # byte offsets of the opening count
@@ -415,10 +416,13 @@ def build(browser, new, layout, models, members_path):
     outside = sorted((turned_item(layout, p) for p in placed if p.get('outside')), key=lambda p: not p.get('door'))
     if sum(bool(p.get('door')) for p in outside) != 1:
         raise ValueError('an interior needs, for now, exactly one outer door')
-    stock_parts = {item['model'] for item in items if not item.get('outside') and item['stretch'] == layout_pack.NO_STRETCH}
+    stock_parts = {item['model'] for item in items if not item.get('outside') and item['stretch'] == layout_pack.NO_STRETCH
+                   and models[item['model']].definition}          # one only in a master list is left to that file
     paths = layout_pack.copy_paths(copies, models, members_path, stock_parts)
     own = own_definitions(browser, stock_parts, models, paths)
     needs = layout_pack.stock_types([item for item in items if item['model'] not in own], models) + [joaat(definition_name(new))]
+    if len(needs) > MOST_DEFINITION_FILES:
+        raise ValueError('the models need %d definition files; a map file can load %d' % (len(needs), MOST_DEFINITION_FILES))
     records = [*own.values(), *layout_pack.copy_definitions(browser, copies, models, paths)]
     archives = layout_pack.copy_archives(browser, new, copies, paths)
     if 'cutout' in layout:
