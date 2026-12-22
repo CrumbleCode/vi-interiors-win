@@ -1,0 +1,292 @@
+"""Build an add-on pack that places one more copy of a stock interior. No stock file is changed.
+
+Every placed interior is a map file of its own: the interior and, beside it, its outside doors. This copies
+one such file under a new name, with new entity ids, moved so that the interior stands at X Y Z.
+
+A furnished interior's shell, walls and floors are LOD children of a low-detail stand-in in another map file, which
+stays at the donor's place. The copy is unlinked from it.
+
+The archive has a plain table. The game skips decryption when header byte +46 is 0 (sub_140A348A0) and
+section1 has no table key entry (sub_141FB2300), so only its signature check has to be patched.
+
+Map rows carry reference columns, each an offset from the value to a list (sub_143E5BA20 reads them):
+  MAP_NAMES    {u32 offset, u32 count}              u32 names
+  MAP_RECORDS  {u32 offset, u32 count}              {u32 kind, u32 offset from the value, u32 size}, records
+  MAP_TYPES    {u32, u32 offset, u32 count}         u32 names of the archetype files the map file needs; with
+                                                    none found, the game makes no proxy and crashes on streaming in
+
+usage: build_interior_pack.py NEW DONOR X Y Z OUT      writes OUT/pack/NEW
+       DONOR: the stock map file, as rpf9_fs names it (levels/.../nm2_metadata/#541370ab9d87481d)
+"""
+import json
+import os
+import struct
+import sys
+
+import toolset  # noqa: F401  puts the toolset on the path
+import rpf9_fs   # puts psolib on the path
+from pres_decode import ParsedResource
+from build_addon_pack import CONTENT, SETUP2, write
+from rpf9_clone import chunked, MODE_LARGE_CHUNKS, _relocated
+from rpf9_fixchains import true_plain
+from rpf9_namehash import name_hash
+from rpf9_rename import joaat
+from rpf9_toc import LOCATION_RESOURCE, Table
+from rpf9_write import COMPRESSION_RECORD, JOAAT_COLUMN, NAME_COLUMN, _value_slot, serialize_table
+
+MAP_NAMES, MAP_RECORDS, MAP_TYPES = 0x2B551F38BCA38F34, 0x5A9C2ED48D5E0959, 0xEA2E64902A50E4B8
+MAP_BOX, INTERIOR = 0x658E1EF6E7B629CA, 0x938FA71DA04CF30D
+OFFSET_AT = {MAP_NAMES: 0, MAP_RECORDS: 0, MAP_TYPES: 4}   # where the offset sits in the value
+RECORD_ENTRY = 12
+REACH = 30.0                                  # metres from the interior's origin its parts can lie
+
+ENCRYPTED_BYTE, KEY_ENTRY, UNUSED_ENTRY = 46, 1, 0x7FFF
+HEADER, ROWS_AT, TOC_END_AT, BLOCK = 0x40, 36, 4, 16
+
+# fields of the map file's decoded tree
+ENTITIES, INSTANCE_TYPE = '0xccab9307', '0x9cc28be'
+# the interior's link to its low-detail stand-in: entity PARENT_ENTITY of the map file's dependency PARENT_MAP
+PARENT_MAP, PARENT_ENTITY, LOD_LEVEL, LOD_CHILDREN = 0x84799847, 0xD89231BD, 0x6C8F1715, 0xEE70DDD8
+LOD_ORPHAN, NO_PARENT = 5, -1
+LOD_CHILDREN_SIZE = 64                        # four empty arrays when zero
+BOXES = ('0xdd22821f', '0xa22ea335', '0x1c75bcf1', '0x6d074437')   # stream min, max; entity min, max
+
+# The group the level loader runs just before the map loads (sub_142279830). The map store and the reader of the
+# table's map columns are ready by then. At GROUP_EARLY_ON the map set-up task (sub_141DC7650) may not have run: it crashed.
+EARLY_GROUP = 'GROUP_EARLY_ON'      # what the add-on vehicle's setup2.xml names
+GROUP = 'INIT_LEVEL_WITH_MAP_UNLOADED'
+
+# Default flags, as in the add-on vehicle's change set, which the game is known to mount.
+CHANGESET = '''<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<CDataFileMgr__ContentChangeSetDef>
+  <id>{new}_vehicle</id>
+  <registrationGroup></registrationGroup>
+  <associatedMap></associatedMap>
+  <fileList>
+    <Item>
+      <filename>$(root)/levels/{new}_metadata.rpf</filename>
+      <flags>Persistent</flags>
+    </Item>
+  </fileList>
+  <flags>Default</flags>
+  <mapAddAtPhase value="0" />
+  <mapRemoveAtPhase value="0" />
+</CDataFileMgr__ContentChangeSetDef>
+'''
+
+
+def align(value):
+    return (value + BLOCK - 1) & -BLOCK
+
+
+def instance_of(tree):
+    return next(e for e in tree[ENTITIES] if e['_type'] == INSTANCE_TYPE)
+
+
+def split_donor(donor):
+    """(archive path, 8-byte table name) of a donor given as ARCHIVE/#hash."""
+    archive, _, name = donor.rpartition('/#')
+    return archive, bytes.fromhex(name)
+
+
+def replacements(content, tree, donor_name, new, place):
+    """[(old bytes, new bytes)] that turn the donor's file and table values into the new ones."""
+    pairs = {donor_name: name_hash(new), struct.pack('<I', int(tree['name'], 16)): struct.pack('<I', joaat(new))}
+    for i, entity in enumerate(tree[ENTITIES]):
+        pairs[struct.pack('<q', entity['id'])] = name_hash('%s/entity%d' % (new, i))
+    home = instance_of(tree)['position']
+    move = [to - at for to, at in zip(place, home)]
+    for vector in [tree[box] for box in BOXES] + [e['position'] for e in tree[ENTITIES]]:
+        at = find_vector(content, vector)
+        for axis in range(3):
+            old = content[at + 4 * axis:at + 4 * axis + 4]
+            moved = struct.pack('<f', struct.unpack('<f', old)[0] + move[axis])
+            if pairs.setdefault(old, moved) != moved:
+                raise ValueError('the value %r is on two axes: pick another donor' % (struct.unpack('<f', old),))
+    return list(pairs.items())
+
+
+def near(vector, home):
+    return all(abs(v - h) < REACH for v, h in zip(vector, home))
+
+
+def positions_in(content, home):
+    """Offsets of the x, y and z of every world position near home: plain vectors, and the last column of the 3x4
+    matrices that place the clutter scattered round an interior. Nothing else in a map file has such values."""
+    floats = struct.unpack_from('<%df' % (len(content) // 4), content)
+    for i in range(len(floats) - 2):
+        if near(floats[i:i + 3], home):
+            yield 4 * i, 4 * i + 4, 4 * i + 8
+    for i in range(len(floats) - 11):
+        if near(floats[i + 3:i + 12:4], home):
+            yield 4 * i + 12, 4 * i + 28, 4 * i + 44
+
+
+def moved_content(content, pairs, home, place):
+    """The new map file: names, ids and streaming boxes swapped by value, every position moved where it lies."""
+    out = bytearray(replaced(content, pairs))
+    for offsets in positions_in(content, home):
+        for at, start, end in zip(offsets, home, place):
+            struct.pack_into('<f', out, at, struct.unpack_from('<f', content, at)[0] + end - start)
+    return bytes(out)
+
+
+def without_lod_parent(content, system_size):
+    """content with its interior standing alone, as in the stock interiors that have no stand-in."""
+    out = bytearray(content)
+    resource = ParsedResource(content, system_size=system_size)
+    instance_type = int(INSTANCE_TYPE, 16)
+    base = next(b['pos'] for b in resource.blocks if b['type'] == instance_type)
+    offsets = dict(struct.unpack_from('<II', member) for member in resource.structs[instance_type]['members'])
+    struct.pack_into('<b', out, base + offsets[PARENT_MAP], NO_PARENT)
+    struct.pack_into('<h', out, base + offsets[PARENT_ENTITY], NO_PARENT)
+    struct.pack_into('<B', out, base + offsets[LOD_LEVEL], LOD_ORPHAN)
+    struct.pack_into('%dx' % LOD_CHILDREN_SIZE, out, base + offsets[LOD_CHILDREN])
+    return bytes(out)
+
+
+def find_vector(content, vector):
+    """Offset of the xyz vector in content; the decoder rounds, so it is compared to a millimetre."""
+    for at in range(0, len(content) - 11, 4):
+        if all(abs(a - b) < 1e-3 for a, b in zip(struct.unpack_from('<3f', content, at), vector)):
+            return at
+    raise ValueError('vector %r not in the file' % (vector,))
+
+
+def replaced(data, pairs):
+    """data with every 4-aligned occurrence of an old value swapped, each place at most once."""
+    out = bytearray(data)
+    for at in range(0, len(data), 4):
+        for old, new in pairs:
+            if data[at:at + len(old)] == old:
+                out[at:at + len(old)] = new
+    return bytes(out)
+
+
+def sections(table):
+    """Table offsets of section1 and section2."""
+    wide = table.header.align16
+    return HEADER, (HEADER + 8 * table.header.section1_count + 8 * wide + 7) & -(16 if wide else 8)
+
+
+def column_index(table, name):
+    return next(i for i, c in enumerate(table.columns) if c.name_hash == name)
+
+
+def target(table, row, column):
+    """Table offset of the list a reference value points at, or None."""
+    if table.value(row, column) is None:
+        return None
+    slot = _value_slot(table, row, column)[1]
+    return slot + struct.unpack_from('<I', table.buf, slot + OFFSET_AT[table.columns[column].name_hash])[0]
+
+
+def list_bytes(table, row, column):
+    """The list with everything stored after it up to the next row's list."""
+    start = target(table, row, column)
+    others = [target(table, r, column) for r in range(table.header.rows)]
+    end = min((t for t in others if t is not None and t > start), default=table.header.toc_end)
+    name = table.columns[column].name_hash
+    if name != MAP_RECORDS:
+        count = struct.unpack_from('<I', bytes(table.value(row, column)), OFFSET_AT[name] + 4)[0]
+        end = start + 4 * count
+    return bytes(table.buf[start:end])
+
+
+def attach_lists(table_bytes, lists, record_shift):
+    """Append the lists to a one-row table and point its values at them."""
+    out = bytearray(table_bytes)
+    table = Table(bytes(out))
+    for name, data in lists.items():
+        out += bytes(align(len(out)) - len(out))
+        list_at = len(out)
+        out += data
+        column = column_index(table, name)
+        slot = _value_slot(table, 0, column)[1]
+        struct.pack_into('<I', out, slot + OFFSET_AT[name], list_at - slot)
+        if name != MAP_RECORDS:
+            continue
+        for i in range(struct.unpack_from('<I', out, slot + 4)[0]):
+            entry = list_at + RECORD_ENTRY * i + 4
+            in_list = struct.unpack_from('<I', out, entry)[0] - record_shift
+            struct.pack_into('<I', out, entry, list_at + in_list - slot)
+    out += bytes(align(len(out)) - len(out))
+    struct.pack_into('<I', out, TOC_END_AT, len(out))
+    return bytes(out)
+
+
+def without_key(section1):
+    """section1 with its table key entry renamed, so the game finds no key and decrypts nothing."""
+    out = bytearray(section1)
+    for at in range(0, len(out), 8):
+        if struct.unpack_from('<H', out, at)[0] == KEY_ENTRY:
+            struct.pack_into('<H', out, at, UNUSED_ENTRY)
+    return bytes(out)
+
+
+def build_archive(browser, new, donor, place):
+    donor_archive, donor_name = split_donor(donor)
+    node = browser.resolve(donor_archive)
+    base = node.entry.offset
+    member = browser.resolve(donor).entry
+    content = node.archive.read(member)
+    with open(rpf9_fs.PSO_NAMES) as names_file:
+        tree = rpf9_fs.decode_json(content, json.load(names_file), member.system_size)
+    pairs = replacements(content, tree, donor_name, new, place)
+    with open(browser.paths[node.archive.name], 'rb') as stock:
+        table = Table(true_plain(stock, base))
+    names, interiors = column_index(table, NAME_COLUMN), column_index(table, INTERIOR)
+    row = next(r for r in range(table.header.rows)
+               if bytes(table.value(r, names)) == donor_name and table.value(r, interiors) is not None)
+
+    values = [None if table.value(row, c) is None else replaced(bytes(table.value(row, c)), pairs)
+              for c in range(len(table.columns))]
+    lists = {name: replaced(list_bytes(table, row, column_index(table, name)), pairs)
+             for name in OFFSET_AT}
+    record_column = column_index(table, MAP_RECORDS)
+    record_shift = target(table, row, record_column) - _value_slot(table, row, record_column)[1]
+
+    joaat_at, location = column_index(table, JOAAT_COLUMN), column_index(table, LOCATION_RESOURCE)
+    if values[joaat_at] is not None:
+        values[joaat_at] = struct.pack('<I', joaat(new))
+    moved = moved_content(content, pairs, instance_of(tree)['position'], place)
+    payload, descriptors = chunked(without_lod_parent(moved, member.system_size), member.system_size)
+    compression = column_index(table, COMPRESSION_RECORD)
+    tail = struct.unpack('<IHBB', values[compression])[2]
+    values[compression] = struct.pack('<IHBB', 0, len(descriptors) // 8, tail, MODE_LARGE_CHUNKS)
+
+    plain, s1, s2 = table.buf, table.header.section1_count, table.header.section2_size
+    s1_at, s2_at = sections(table)
+    header = bytearray(plain[:HEADER])
+    header[ENCRYPTED_BYTE] = 0
+    struct.pack_into('<I', header, ROWS_AT, 1)
+    trailing_from = len(table.columns) - table.header.trailing_columns
+    columns = [(c.name_hash, c.element_size, i >= trailing_from) for i, c in enumerate(table.columns)]
+    stock_location = values[location]
+
+    def table_at(offset):
+        values[location] = _relocated(LOCATION_RESOURCE, stock_location, offset, len(payload), len(content), False, True)
+        made = serialize_table(bytes(header), without_key(plain[s1_at:s1_at + 8 * s1]), bytes(plain[s2_at:s2_at + s2]),
+                               columns, [values], table.header.index_width, table.header.align16, {0: descriptors})
+        return attach_lists(made, lists, record_shift)
+
+    return table_at(len(table_at(0))) + payload
+
+
+def main(new, donor, place, out):
+    pack = os.path.join(out, 'pack', new)
+    archive = build_archive(rpf9_fs.Browser(), new, donor, place)
+    path = os.path.join(pack, 'levels', new + '_metadata.rpf')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'wb') as f:
+        f.write(archive)
+    write(os.path.join(pack, 'setup2.xml'), SETUP2.replace(EARLY_GROUP, GROUP).format(new=new))
+    write(os.path.join(pack, 'content.xml'), CONTENT.format(new=new))
+    write(os.path.join(pack, 'changesets', 'ccs_%s_vehicle.meta' % new), CHANGESET.format(new=new))
+    print('%s: %d bytes' % (path, len(archive)))
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 7:
+        raise SystemExit(__doc__)
+    main(sys.argv[1], sys.argv[2], [float(v) for v in sys.argv[3:6]], sys.argv[6])

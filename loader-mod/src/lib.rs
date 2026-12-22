@@ -1,0 +1,163 @@
+//! Loads add-on content packs without changing a stock game file (game build 1.0.2.1).
+//!
+//! - The archive signature check always passes, so archives we built are accepted. Their tables are
+//!   plain, which the game supports itself, so its cipher stays as it is and stock archives load as before.
+//! - Just before the game reads its own pack list, each pack in [`PACKS`] goes through the game's own
+//!   add-pack function.
+//!
+//! In the world it logs whether the game registered each pack's interior.
+
+use std::ffi::{CStr, c_char};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use pengvin_mod::hooks::Regs;
+use pengvin_mod::{Host, LogLevel, NativeMod, declare_mod};
+
+struct Pack {
+    path: &'static CStr,
+    /// The table name (murmur3) of its map file, which has the pack folder's name.
+    map_file: u64,
+    /// A point inside its interior.
+    inside: [f32; 3],
+}
+
+const PACKS: [Pack; 2] = [
+    Pack {
+        path: c"G:/pack/int_addon_test",
+        map_file: u64::from_le_bytes([0x64, 0x67, 0x10, 0x97, 0x62, 0x6D, 0xE6, 0x37]),
+        inside: [-762.4, 649.7, 63.1],
+    },
+    Pack {
+        path: c"G:/pack/int_door_test",
+        map_file: u64::from_le_bytes([0x8E, 0xEA, 0xD2, 0xC1, 0x91, 0x37, 0xF5, 0x72]),
+        inside: [-2270.0, -1210.0, 5.1],
+    },
+];
+
+const SIGNATURE_CHECK: usize = 0x28C_E530;
+const SIGNATURE_CHECK_BYTES: [u8; 6] = [0x56, 0x48, 0x83, 0xEC, 0x20, 0x83];
+const RETURN_ONE: [u8; 6] = [0xB8, 1, 0, 0, 0, 0xC3];
+
+/// Reads the pack list; its argument is the pack manager.
+const READ_PACK_LIST: usize = 0x1E1_9350;
+const READ_PACK_LIST_BYTES: [u8; 19] = [
+    0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0x98, 0x04, 0, 0,
+];
+
+/// `(manager, path, type, 0, 0, 0)`; false when the pack's setup2.xml is not found, or the pack is already added
+/// (the game reads its pack list twice).
+const ADD_PACK: usize = 0x275_9E60;
+type AddPack = unsafe extern "win64" fn(u64, *const c_char, i32, usize, usize, usize) -> u8;
+const PACK_FOLDER: i32 = 0;
+
+const GET_INTERIOR_AT_COORDS: u64 = 0xA3B9_6F8F_322C_9361;
+/// The game's map store: its name lookup is a chained hash of 16-byte {name, slot, next} entries.
+const MAP_STORE: usize = 0xA02_4230;
+const STORE_TAG: usize = 0x0C;
+const NAME_ENTRIES: usize = 0x80;
+const NAME_BUCKETS: usize = 0x90;
+const NAME_BUCKET_COUNT: usize = 0x98;
+const NO_ENTRY: u32 = u32::MAX;
+const SLOT_MASK: u32 = 0x3F_FFFF;
+/// `(store, slot)` to the map file's entry, or null.
+const MAP_ENTRY: usize = 0x4DA_24A0;
+/// Bits 25 to 29 of this field count the archetype files found; at 0 the game makes no interior proxy.
+const ENTRY_COUNTS: usize = 0x20;
+/// `(slot)` to the interior proxy of a map file, or null.
+const INTERIOR_PROXY: usize = 0x55B_0430;
+
+const FRAMES_BETWEEN_REPORTS: u32 = 600;
+const REPORTS: u32 = 3;
+
+static HOST: OnceLock<Host> = OnceLock::new();
+
+struct AddonPacks {
+    host: Host,
+    frames: AtomicU32,
+}
+
+/// Runs before the game reads its pack list, on the game's own thread.
+unsafe extern "C" fn add_packs(_user: usize, regs: *mut Regs) {
+    let Some(host) = HOST.get() else { return };
+    // SAFETY: the signature of the title function at this address in 1.0.2.1; `init` checked the build's bytes.
+    let add_pack: AddPack = unsafe { std::mem::transmute(host.title_base() + ADD_PACK) };
+    for Pack { path, .. } in PACKS {
+        // SAFETY: rcx is the pack manager the hooked function was called with; the path outlives the call.
+        let added = unsafe { add_pack((*regs).rcx, path.as_ptr(), PACK_FOLDER, 0, 0, 0) } != 0;
+        let result = if added { "added" } else { "not added (already added, or no setup2.xml there)" };
+        host.log(LogLevel::Info, &format!("pack {}: {result}", path.to_string_lossy()));
+    }
+}
+
+/// Whether the game registered the map file, found its archetype files and made its interior proxy.
+unsafe fn map_file_state(base: usize, name: u64) -> String {
+    let store = base + MAP_STORE;
+    // SAFETY (all reads): fields of the game's own store, laid out as its lookup in sub_141717990 reads them.
+    let word = |at: usize| unsafe { *(at as *const u32) };
+    let wide = |at: usize| unsafe { *(at as *const u64) };
+    let count = u64::from(word(store + NAME_BUCKET_COUNT));
+    if count == 0 {
+        return "the map store is empty".into();
+    }
+    let mut index = word(wide(store + NAME_BUCKETS) as usize + 4 * (name % count) as usize);
+    while index != NO_ENTRY {
+        let entry = wide(store + NAME_ENTRIES) as usize + 16 * index as usize;
+        if wide(entry) == name {
+            let slot = (word(entry + 8) & SLOT_MASK) | (word(store + STORE_TAG) & 0x3F) << 22;
+            // SAFETY: the signatures of the title functions at these addresses in 1.0.2.1.
+            let (map_entry, proxy): (extern "win64" fn(usize, u32) -> usize, extern "win64" fn(u32) -> usize) =
+                unsafe { (std::mem::transmute(base + MAP_ENTRY), std::mem::transmute(base + INTERIOR_PROXY)) };
+            let found = map_entry(store, slot);
+            let types = if found == 0 { 0 } else { word(found + ENTRY_COUNTS) >> 25 & 0x1F };
+            let made = if proxy(slot) == 0 { "NO interior proxy (don't teleport there)" } else { "interior proxy made" };
+            return format!("registered, {types} archetype file(s) found, {made}");
+        }
+        index = word(entry + 12);
+    }
+    "not registered".into()
+}
+
+impl NativeMod for AddonPacks {
+    fn init(host: Host) -> Result<Self, String> {
+        let _ = HOST.set(host);
+        let (base, hooks) = (host.title_base(), host.hooks());
+        // SAFETY: whole instructions of build 1.0.2.1, compared with the bytes given before anything is written.
+        let staged = unsafe {
+            hooks.stage_patch(base + SIGNATURE_CHECK, &SIGNATURE_CHECK_BYTES, &RETURN_ONE)
+                && hooks.stage_entry(base + READ_PACK_LIST, &READ_PACK_LIST_BYTES, Some(add_packs), None, 0, None)
+        };
+        if !staged {
+            return Err("not game build 1.0.2.1, or another mod changed the same code".into());
+        }
+        Ok(Self { host, frames: AtomicU32::new(0) })
+    }
+
+    fn tick(&self, _frame: u32, _dt: f64, player_ready: bool) {
+        if !player_ready {
+            return;
+        }
+        let frame = self.frames.fetch_add(1, Ordering::Relaxed);
+        if frame % FRAMES_BETWEEN_REPORTS != 0 || frame >= REPORTS * FRAMES_BETWEEN_REPORTS {
+            return;
+        }
+        for pack in PACKS {
+            // SAFETY: the player is in the world, so the map store and the proxy pool exist; `init` checked the build.
+            let state = unsafe { map_file_state(self.host.title_base(), pack.map_file) };
+            let interior = self.interior_at(pack.inside);
+            self.host.log(LogLevel::Info, &format!("{}: {state}, interior id {interior:?}", pack.path.to_string_lossy()));
+        }
+    }
+}
+
+impl AddonPacks {
+    /// The game's id for the interior at a point; 0 when it knows none there.
+    fn interior_at(&self, [x, y, z]: [f32; 3]) -> Option<u32> {
+        let position = [u64::from(x.to_bits()) | u64::from(y.to_bits()) << 32, u64::from(z.to_bits())];
+        // SAFETY: `tick` runs on the script thread; the native takes one 16-byte vector.
+        let result = unsafe { self.host.natives().call::<1>(GET_INTERIOR_AT_COORDS, &position) };
+        result.map(|[interior]| interior as u32)
+    }
+}
+
+declare_mod!(AddonPacks);
