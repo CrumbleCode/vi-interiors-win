@@ -50,7 +50,8 @@ A model's origin is mostly the middle of its foot, but not always: columns 6 to 
 | `cannot be reached` | widen the way: a person needs 0.6 m, better 0.9 m |
 | `LOOK ... are in the same place` | look at the picture: a chair under a table is right, a bed in a wardrobe is not |
 | `nothing cuts the door at any angle` fails | that door's old frame cannot be moved whole: take another door |
-| `share a corner` | the same |
+| `shares a corner` | the same |
+| `nothing solid of the building is in the rooms` fails, or `cannot be moved out` | part of the building's hidden filling is stuck there: make the shell smaller, or take another building |
 | `cannot be stretched` | use the model at its own size |
 | `definition files; a map file can load 31` | use fewer different models |
 | `metres in a wall` | place it with `against`, or move it |

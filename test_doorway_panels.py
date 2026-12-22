@@ -1,8 +1,8 @@
-"""Checks that a door can hang and swing in the doorway cut into a stock building.
+"""Checks that a door can swing in the doorway cut into a stock building, and that nothing solid is left in the rooms.
 usage: test_doorway_panels.py INTERIOR.json MEMBERS.tsv
 
 Each collision file is taken with the pieces moved as the loader mod moves them. Then the door leaf is put at angles from
-wide open inwards to wide open outwards, and no triangle of the building may cut it.
+wide open inwards to wide open outwards, and no triangle of the building may cut it. Nor may any be in a room.
 """
 import sys
 
@@ -11,6 +11,7 @@ import numpy as np
 import build_layout_pack as layout_pack
 import build_room_pack as room_pack
 import doorway_panels
+import fit_check
 import loader_data
 import rpf9_bounds as bounds
 import rpf9_fs
@@ -20,6 +21,8 @@ from test_interior_pack import check
 LEAF_LOW, LEAF_HIGH = np.array([0.0, -0.02, 0.0]), np.array([1.10, 0.02, 2.20])       # metres from the hinge; its panel
 HINGE_ROOM = 0.10                                                                   # metres by the hinge left out: it sits in the frame
 ANGLES = range(-80, 81, 10)                                                         # degrees
+INTO_ROOM = doorway_panels.REACH + 0.02                                              # metres its outer walls may reach in
+MOST_LEFT = 0.01                                                                    # square metres
 SAMPLES = 23                                                                        # points along each side of the leaf
 
 
@@ -55,6 +58,13 @@ def crossed(triangles, starts, ends):
     return count
 
 
+def area_in(triangles, low, high):
+    """Square metres of the triangles inside a box."""
+    near = ((triangles.max(axis=1) > low) & (triangles.min(axis=1) < high)).all(axis=1)
+    points, shares = fit_check.sampled(triangles[near])
+    return float(shares[((points > low) & (points < high)).all(axis=1)].sum())
+
+
 def leaf_lines():
     """Lines over the leaf's faces, up and across, from the hinge."""
     across, up = np.linspace(HINGE_ROOM, LEAF_HIGH[0], SAMPLES), np.linspace(LEAF_LOW[2], LEAF_HIGH[2], SAMPLES)
@@ -69,13 +79,16 @@ def main(layout_path, members_path):
     folder = loader_data.building_archive(layout, members_path)
     names = sorted({panel['file'] for panel in loader_data.collision_panels(browser, layout, folder)})
     ok &= check('the old doorway is in the collision', bool(names))
+    room = layout['rooms'][0]
+    low, high = np.add(room['low'], INTO_ROOM), np.subtract(room['high'], INTO_ROOM)
     door = room_pack.turned_item(layout, next(item for item in layout['items'] if item.get('door')))
     for name in names:
         node = browser.resolve('%s/#%s' % (folder, name))
         resource = rpf9_model.Resource(node.archive.read(node.entry), node.entry.system_size)
-        cuts = {}
-        for label, moved in (('before', []), ('after', doorway_panels.panels(browser, layout, folder, name))):
+        cuts, solid = {}, {}
+        for label, moved in (('before', []), ('after', doorway_panels.panels(layout, resource))):
             triangles, middle = triangles_of(resource, moved), np.array(door['position'])
+            solid[label] = area_in(doorway_panels.in_layout(layout, triangles.reshape(-1, 3)).reshape(-1, 3, 3), low, high)
             triangles = triangles[(np.abs(triangles.mean(axis=1) - middle) < 30).all(axis=1)]
             cuts[label] = {}
             for degrees in ANGLES:
@@ -86,6 +99,8 @@ def main(layout_path, members_path):
                 if hits:
                     cuts[label][degrees] = hits
         ok &= check('%s: nothing cuts the door at any angle' % name, not cuts['after'], 'stock: %s; ours: %s' % (cuts['before'], cuts['after']))
+        ok &= check('%s: nothing solid of the building is in the rooms' % name, solid['after'] < MOST_LEFT,
+                    'square metres, stock: %.1f; ours: %.1f' % (solid['before'], solid['after']))
     print('ALL OK' if ok else 'FAILED')
     return 0 if ok else 1
 

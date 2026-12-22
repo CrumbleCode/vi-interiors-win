@@ -57,16 +57,15 @@ def world_box(layout, box):
 
 
 def collision_panels(browser, layout, archive):
-    """The pieces of the old doorway in every collision file of the building's archive."""
+    """What is in the old doorway and in the rooms, in every collision file of the building's archive."""
     table, found = pack.stock_table(browser, archive), []
-    for row in rows_reaching(table, COLLISION_VERSION, room_collision.BOX_COLUMN, 0, *world_box(layout, layout['doorway'])):
+    boxes = [layout['doorway'], *layout['rooms']]
+    everything = {'low': np.min([box['low'] for box in boxes], axis=0), 'high': np.max([box['high'] for box in boxes], axis=0)}
+    for row in rows_reaching(table, COLLISION_VERSION, room_collision.BOX_COLUMN, 0, *world_box(layout, everything)):
         resource = rpf9_model.Resource(pack.row_content(browser, archive, table, row), table.location(row).system_size)
-        for at, transform in doorway_panels.geometries(resource, 0, np.eye(4)):
-            panel = doorway_panels.moved_corners(layout, resource, at, transform)
-            if panel:
-                corners_at, shift, corners = panel
-                found.append({'file': name_of(table, row).hex(), 'corners_at': corners_at, 'shift': shift,
-                              'corners': [[corner, *place] for corner, place in corners.items()]})
+        for corners_at, shift, corners in doorway_panels.panels(layout, resource):
+            found.append({'file': name_of(table, row).hex(), 'corners_at': corners_at, 'shift': shift,
+                          'corners': [[corner, *place] for corner, place in corners.items()]})
     return found
 
 
@@ -119,7 +118,7 @@ def main(new, layout_path, members_path, out_path):
     with open(out_path, 'w') as out:
         json.dump(data, out, separators=(',', ':'))
     made = data['building']
-    print('%s: %s' % (new, 'stands alone' if made is None else '%d collision files, %d pieces of the old doorway, %d occluders' % (
+    print('%s: %s' % (new, 'stands alone' if made is None else '%d collision files, %d corners of the old doorway and filling moved, %d occluders' % (
         len({p['file'] for p in made['panels']}), sum(len(p['corners']) for p in made['panels']), len(made['occluders']))))
 
 
