@@ -147,7 +147,7 @@ The mod's log, `MODS_FOLDER/.pengvin/logs/addon-packs.log`, has a line for each 
 
 ## What stock buildings and models hide
 
-Found the hard way. The tools take care of both, but know them when you see something odd or change a tool:
+Found the hard way. The tools take care of these, but know them when you see something odd or change a tool:
 
 - **An empty-looking building is often solid.** Its model is hollow, but its collision may fill it with blocks, sometimes with
   only a corridor between two doors, and have a floor of its own at another height. Never judge by the model alone. The mod
@@ -155,8 +155,11 @@ Found the hard way. The tools take care of both, but know them when you see some
 - **A model's size is written in many places.** The game skips what it thinks is out of view, down to small clusters of
   triangles that each have a middle and a radius. Whoever changes a model's shape has to change all of them, or parts of it
   vanish at some camera angles. `solid_copy.py` does so for `stretch`, and `test_solid_copy.py` checks it.
+- **Where something lies in a file matters.** The game loads the whole 64 KB pages of a file in one piece and the rest somewhere
+  else. Whatever lies across that last boundary loses its end, and the game crashes on it, or not, by how large the file
+  happens to be. No stock file has such a block. `BlockWriter` pads ours, and `test_layout_pack.py` checks it.
 
-If you see either in the game with an interior the checks passed, open an issue with a screenshot, where you stood and which
+If you see any of it in the game with an interior the checks passed, open an issue with a screenshot, where you stood and which
 way you looked. That is a fault in the tools, and it is in other interiors too.
 
 ## How it is built

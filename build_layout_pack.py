@@ -48,6 +48,7 @@ MODEL_TYPE = 0x82D6FC83
 MODEL_NAME, UNIQUE_IDS, EXTENSIONS = 0x8BFB6095, (0x9A7B6E6D, 0x1B60404D), 0xF17E7F28
 BOX_MIN, BOX_MAX, CENTRE, RADIUS = 0xD9EF8236, 0xE78AA618, 0xD61872FF, 0x82E8C5DE
 NO_STRETCH, NO_SCALE = [1, 1, 1], [1, 1]
+PAGE = 0x10000                                        # bytes the game loads in one piece
 EMPTY_LIST = 12                                       # bytes of a list: reference, count, room
 
 
@@ -252,6 +253,13 @@ def entity_record(template, offsets, new, index, item):
     return bytes(out)
 
 
+def crossing_blocks(resource, size):
+    """The blocks of a resource that lie across its last whole page. The game loads whole pages in one piece and what is left
+    after them somewhere else, so such a block would lose its end. No stock file has one."""
+    tail = size // PAGE * PAGE
+    return [block for block in resource.blocks if 0 < block['pos'] < tail < block['pos'] + block['size']]
+
+
 class BlockWriter:
     """Adds data to the blocks of a parsed resource. A changed block moves to the file's end."""
 
@@ -302,6 +310,8 @@ class BlockWriter:
         for number, data in self.changed.items():
             struct.pack_into('<IQ', out, table + (number - 1) * BLOCK_DEF + 4, len(data), VIRTUAL_BASE + len(out))
             out += data + bytes(pack.align(len(data)) - len(data))
+        if crossing_blocks(ParsedResource(bytes(out), system_size=len(out)), len(out)):
+            out += bytes(-len(out) % PAGE)               # without a tail there is nothing to cross into
         root = self.resource.root_block()
         offsets = field_offsets(self.resource.structs[root['type']])
         for field, (reference, count) in root_lists.items():

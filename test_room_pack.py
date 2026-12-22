@@ -18,7 +18,6 @@ import building_cut
 import room_collision
 import rpf9_fs
 import rpf9_model
-from pres_decode import ParsedResource
 from rpf9_namehash import name_hash
 from rpf9_rename import joaat
 from test_interior_pack import check, MILLIMETRE
@@ -133,10 +132,6 @@ def main(new, layout_path, models_path, members_path, folder):
                 int(definitions[-1][NAME], 16) == number(name) and made <= defined
                 and defined <= {number(name), *made, *known}, '%d models' % (len(defined) - 1))
     interior = definitions[-1]
-    content, system_size, _ = read_archive(folder, name + '_metadata.rpf')[2][name_hash(room_pack.definition_name(new))]
-    host, _, host_size = pack.read_map(rpf9_fs.Browser(), room_pack.DEFINITION_HOST)
-    ok &= check('it has the types of the one stock file that is known to load, and no others',
-                ParsedResource(content, system_size=system_size).structs == ParsedResource(host, system_size=host_size).structs)
     tree = member_tree(folder, pack.map_archive_name(new), new)
     instance, outside = tree[pack.ENTITIES][0], tree[pack.ENTITIES][1:]
     door_items = [item for item in items if item.get('door')]

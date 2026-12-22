@@ -47,7 +47,6 @@ import room_shell
 
 PORT = 'levels/levels/americas/map/environment/island_01/city/port/po_metadata/#'
 SIMPLE_MAP, SIMPLE_DEFINITION = PORT + '19f45357d0fa831c', PORT + '439bcd0e31a9634d'
-# The game loads a file fast only when it knows every type in it to the byte. One with other types than this has crashed it.
 DEFINITION_HOST = 'levels/levels/americas/interiors/instanced/int_brm_interiors_metadata/int_brm_2'
 
 INTERIOR_TYPE, ROOM_TYPE, PORTAL_TYPE, INSTANCE_TYPE = 0x10506455, 0x0B1811F1, 0x995072CA, 0x09CC28BE

@@ -14,6 +14,7 @@ import build_interior_pack as pack
 import build_layout_pack as layout_pack
 import solid_copy
 import rpf9_fs
+from pres_decode import ParsedResource
 import rpf9_model
 from rpf9_extract import decode_payload
 from rpf9_namehash import name_hash
@@ -32,6 +33,9 @@ CHANGED_ON_PURPOSE = {pack.ENTITIES, *pack.BOXES, 'name', '0x8bfb6095'}      # 0
 
 def close(a, b):
     return len(a) == len(b) and all(abs(x - y) < MILLIMETRE for x, y in zip(a, b))
+
+
+PARSED_VERSIONS = (11, 73, 74)                           # shells, maps, definitions
 
 
 def read_archive(folder, name, kind=None):
@@ -56,6 +60,9 @@ def check_archive(folder, name, expected_names):
     ok = check("%s: the game's loader accepts the table" % name, accepted)
     ok &= check('and leaves every byte as written', after == table_bytes)
     ok &= check('it holds what it should', set(members) == {name_hash(n) for n in expected_names}, expected_names)
+    crossing = [block for content, size, row in members.values() if table.location(row).resource_version in PARSED_VERSIONS
+                for block in layout_pack.crossing_blocks(ParsedResource(content, system_size=size), size)]
+    ok &= check('and nothing in it lies across the last page', not crossing, crossing)
     return ok
 
 
