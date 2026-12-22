@@ -285,6 +285,13 @@ class BlockWriter:
         self.content[block['pos'] + at:block['pos'] + at + len(record)] = record
         return number | at << REFERENCE_OFFSET_SHIFT
 
+    def put_all(self, number, records):
+        """References to the records, one after the other: in the places of the block's own if they fit there."""
+        if sum(map(len, records)) <= self.resource.blocks[number - 1]['size']:
+            return [self.overwrite(number, index, record) for index, record in enumerate(records)]
+        self.clear(number)
+        return [self.add(number, record) for record in records]
+
     def add_pointers(self, number, references):
         return self.add(number, struct.pack('<%dQ' % len(references), *references))
 

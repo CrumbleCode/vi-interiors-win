@@ -61,7 +61,7 @@ A model's origin is mostly the middle of its foot, but not always: columns 6 to 
 | `of the window ... can be seen through` | furniture or an inner wall is before it; or the building has something of its own there: take that opening out |
 | `one cannot walk to outer door` | something stands before it, or an inner wall has no way through |
 | `does not fit the wall` | an inner doorway, or a window, reaches past the end of its wall |
-| `too much for one interior` | fewer parts, or fewer windows: each takes some eight parts |
+| `has no place for record`, or `it needs 1 to 235 items` | fewer parts, or fewer windows: each takes some seven parts |
 
 **In the pictures** look for: fronts turned to the wall, things floating or sunk, things in each other, a lamp without a
 ceiling, empty rooms. The colours only tell things apart. Some models are made back to

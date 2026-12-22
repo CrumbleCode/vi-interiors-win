@@ -47,9 +47,8 @@ import room_shell
 
 PORT = 'levels/levels/americas/map/environment/island_01/city/port/po_metadata/#'
 SIMPLE_MAP, SIMPLE_DEFINITION = PORT + '19f45357d0fa831c', PORT + '439bcd0e31a9634d'
-# Stock files with one interior each: the records with an id must fit in the places of theirs. The first that has room is used.
-DEFINITION_HOSTS = ('levels/levels/americas/interiors/instanced/int_brm_interiors_metadata/int_brm_2',
-                    'levels/levels/americas/interiors/unique/lo_pen_interiors_metadata/#2ac1cc7f080827c8')
+# The game loads a file fast only when it knows every type in it to the byte. One with other types than this has crashed it.
+DEFINITION_HOST = 'levels/levels/americas/interiors/instanced/int_brm_interiors_metadata/int_brm_2'
 
 INTERIOR_TYPE, ROOM_TYPE, PORTAL_TYPE, INSTANCE_TYPE = 0x10506455, 0x0B1811F1, 0x995072CA, 0x09CC28BE
 POINTERS, NUMBERS, VECTORS = 0x07, 0x15, 0x33                      # block types of plain values
@@ -217,25 +216,12 @@ def room_bounds(layout, room_index):
     return np.min([low for low, _ in boxes], axis=0), np.max([high for _, high in boxes], axis=0)
 
 
-def definition_host(browser, needed):
-    """(content, system size) of the first host with room for so many records of each type."""
-    for path in DEFINITION_HOSTS:
-        content, _, system_size = pack.read_map(browser, path)
-        resource = ParsedResource(content, system_size=system_size)
-        room = {kind: next(b['size'] for b in resource.blocks if b['type'] == kind) // resource.structs[kind]['size'] for kind in needed}
-        if all(room[kind] >= count for kind, count in needed.items()):
-            return content, system_size
-    raise ValueError('too much for one interior: %d parts, %d openings, %d models of its own; the last file holds %d, %d and %d' % (
-        *(needed[k] for k in (ENTITY_TYPE, PORTAL_TYPE, layout_pack.MODEL_TYPE)), *(room[k] for k in (ENTITY_TYPE, PORTAL_TYPE, layout_pack.MODEL_TYPE))))
-
-
 def definition_file(browser, new, layout, parts, definitions):
     """The definition file: a stock one that now defines only our interior and, as stock ones do, the models in it.
-    definitions: their records. Records with an id go in the places of the stock ones, since the file has a table made
-    for exactly those."""
+    definitions: their records."""
     simple, _, simple_size = pack.read_map(browser, SIMPLE_DEFINITION)
     source = ParsedResource(simple, system_size=simple_size)
-    host, host_size = definition_host(browser, {ENTITY_TYPE: len(parts), PORTAL_TYPE: len(layout['openings']), layout_pack.MODEL_TYPE: len(definitions)})
+    host, _, host_size = pack.read_map(browser, DEFINITION_HOST)
     writer = layout_pack.BlockWriter(host, host_size)
     for record_type in (INTERIOR_TYPE, ROOM_TYPE, PORTAL_TYPE):
         if writer.resource.structs[record_type]['members'] != source.structs[record_type]['members']:
@@ -296,7 +282,7 @@ def definition_file(browser, new, layout, parts, definitions):
         interior.put(field, '8s', name_hash(interior_name(new) + '/definition'))
     interior.put_list(PARTS, writer.add_pointers(pointer_block, part_references), len(part_references))
     interior.put_list(ROOMS, writer.add(writer.block_of(ROOM_TYPE), b''.join(room.data for room in rooms)), len(rooms))
-    openings = [writer.overwrite(writer.block_of(PORTAL_TYPE), i, bytes(portal.data)) for i, portal in enumerate(portals)]
+    openings = writer.put_all(writer.block_of(PORTAL_TYPE), [bytes(portal.data) for portal in portals])
     interior.put_list(PORTALS, openings[0], len(openings))
     references = [writer.overwrite(writer.block_of(layout_pack.MODEL_TYPE), i, record) for i, record in enumerate(definitions)]
     references.append(writer.overwrite(writer.block_of(INTERIOR_TYPE), 0, bytes(interior.data)))
