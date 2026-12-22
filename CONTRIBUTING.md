@@ -13,7 +13,8 @@ in the game needed. The rest of this page is for people.
 - **Claim the building first.** Open an issue titled `Claim: MODEL_NAME`, or look whether there is one. A claim without a
   pull request for two weeks is free again. Two interiors at the same door cannot both be merged.
 - **JSON only.** No packs, models, textures or anything else taken out of the game, in the pull request or linked from it.
-- **Only the game's own models.** Say what a thing is by its model name.
+- **Any object of the game, and only those.** There are some 28,000 props, pieces of furniture and building parts to choose from,
+  all in the lists. What the houses here use is only an example. Say what a thing is by its model name; no models of your own.
 - **Fit the building.** What it looks like from outside is what it should be inside: a shop is a shop. Keep doorways and
   the ways between rooms at least 0.9 m clear.
 - **Say whether it was tried in the game.** `"tested": "NAME"` names who walked in, round, and out of it again. Without it an
