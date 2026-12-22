@@ -28,20 +28,21 @@ does not.
   size (`layouts/` has two); `test_layout_pack.py` checks it
 - `solid_copy.py`: the stretched copy of a model, collision included; `test_solid_copy.py` checks it
 - `tools/mapdump.c`: writes every model definition and placement of an archive as text; the builder's model list
-  (`gcc -O2 -I HEADERS -o mapdump tools/mapdump.c -lz`)
+  (`gcc -O2 -I../OpenVI/tools -o mapdump tools/mapdump.c -lz`)
 - `build_room_pack.py`: builds a pack with an interior of our own, at any heading, on its own or inside a stock building;
   `room_shell.py` and `room_collision.py` make its files, `building_cut.py` the building without its fake door;
   `test_room_pack.py` checks it
 - `doorway_panels.py`: lists what a stock building's collision has in a doorway, for the mod to move aside;
   `test_doorway_panels.py` checks that a door can swing there
 - `tools/doorscan.c`: how much clear space there is on both sides of map doors, to find buildings fit for an interior
-  (`gcc -O3 -fopenmp -I HEADERS -o doorscan tools/doorscan.c -lz -lm`)
+  (`gcc -O3 -fopenmp -I../OpenVI/tools -o doorscan tools/doorscan.c -lz -lm`)
 - `loader-mod/`: the PengVIn mod that mounts the packs; it loads every interior it has a file for
   (`src/interior.rs`), and opens the doorway of the building each is in (`src/doorway.rs`)
 
 Needs [OpenVI](https://github.com/PhialsBasement/OpenVI) beside this folder (or `OPENVI`), and its `RPF9_GAME`, `RPF9_CRYPT_CFG`,
-`RPF9_KEYBANK` and `RPF9_EXE`. `tools/*.c` made the lists that come with a release; nobody else has to run them. HEADERS is a
-folder with `rpf9_decode.h` and `rpf9_table.h`, which are not in OpenVI yet.
+`RPF9_KEYBANK` and `RPF9_EXE`. `tools/*.c` made the lists that come with a
+release: nobody has to run them, but after an update of the game they make new ones. Their table folder is what OpenVI's
+`rpf9_nested.py` writes.
 
 The mod builds against PengVIn's `pengvin-mod` crate: have PengVIn's source beside this folder, as `pengvin`.
 
