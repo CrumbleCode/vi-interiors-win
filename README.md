@@ -40,9 +40,9 @@ does not.
   (`src/interior.rs`), and opens the doorway of the building each is in (`src/doorway.rs`)
 
 Needs [OpenVI](https://github.com/PhialsBasement/OpenVI) beside this folder (or `OPENVI`), and its `RPF9_GAME`, `RPF9_CRYPT_CFG`,
-`RPF9_KEYBANK` and `RPF9_EXE`. `tools/*.c` made the lists that come with a
-release: nobody has to run them, but after an update of the game they make new ones. Their table folder is what OpenVI's
-`rpf9_nested.py` writes.
+`RPF9_KEYBANK` and `RPF9_EXE`. The lists come with a release, so nobody has to make them. After an update of the game,
+`tools/mapdump.c` writes new `levels.*.tsv` from the table folder that OpenVI's `rpf9_nested.py` makes, and
+`find_buildings.py` a new `buildings.tsv`. There is no tool here yet for `members.tsv`, the names and paths of all files.
 
 The mod builds against PengVIn's `pengvin-mod` crate: have PengVIn's source beside this folder, as `pengvin`.
 
