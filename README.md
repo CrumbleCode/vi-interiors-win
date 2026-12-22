@@ -19,6 +19,7 @@ does not.
 - `submit_interior.sh`: opens the pull request
 - `make_interior.sh`, `release.sh`, `install.sh`: build one, build the tested ones with the mod, put them in place
 - `loader_data.py`: what the mod must open in the building an interior is in
+- `kerosene/`: an optional patch that lets Kerosene's Spooner save an interior
 - `spooner/`, `blender/`: furnish an interior in the game with Kerosene, or in Blender
 - `build_interior_pack.py`: builds a pack with a copy of a stock interior, its doors and clutter at any position
 - `test_interior_pack.py`: checks a built pack, including with the game's own table loader under emulation
@@ -41,7 +42,7 @@ Needs [OpenVI](https://github.com/PhialsBasement/OpenVI) beside this folder (or 
 `RPF9_KEYBANK` and `RPF9_EXE`. `tools/*.c` made the lists that come with a release; nobody else has to run them. HEADERS is a
 folder with `rpf9_decode.h` and `rpf9_table.h`, which are not in OpenVI yet.
 
-The mod builds against the `pengvin-mod` crate named in `loader-mod/Cargo.toml`.
+The mod builds against PengVIn's `pengvin-mod` crate: have PengVIn's source beside this folder, as `pengvin`.
 
 A copy cannot be rotated yet, and has no low-detail stand-in, so nothing shows in its place from far away.
 

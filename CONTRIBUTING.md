@@ -25,7 +25,7 @@ in the game needed. The rest of this page is for people.
 | To do | You need |
 |---|---|
 | Check a file (`check_interiors.py`) | Python 3.10, nothing else |
-| Furnish an interior that exists | the game under PengVIn, a release of this mod, Kerosene with *Save as Interior* |
+| Furnish an interior that exists | the game under PengVIn, a release of this mod, Kerosene with [*Save as Interior*](kerosene/README.md) |
 | Make a new interior, or build one | also [OpenVI](https://github.com/PhialsBasement/OpenVI) with its requirements, Blender for pictures, and the lists below |
 
 The game is build 1.0.2.1 (Xbox). Clone OpenVI beside this folder, or set `OPENVI` to where it is. Its README explains

@@ -1,0 +1,254 @@
+diff --git a/src/spooner.cpp b/src/spooner.cpp
+index aad65c42..c4b2cbae 100644
+--- a/src/spooner.cpp
++++ b/src/spooner.cpp
+@@ -275,10 +275,14 @@ uint64_t keyFrom(const std::string& s) { return isHexKey(s) ? strtoull(s.c_str()
+ 
+ 
+ // objects.txt: "category|name" or "category|name|0xKEY", grouped by category in the order they first appear.
+-void loadLists() {
++// check: list only the objects the game can spawn here and now (their definitions come and go with the map). Script
++// thread only.
++size_t g_objHidden = 0;  // objects.txt's objects left out by the check
++void loadLists(bool check) {
+     ++g_listsGen;
+     for (auto& g : g_groups) g.clear();
+     g_objNames.clear();
++    g_objHidden = 0;
+     auto catOf = [](std::vector<Cat>& v, const std::string& name) -> Cat& {
+         for (Cat& c : v)
+             if (c.name == name) return c;
+@@ -294,6 +298,7 @@ void loadLists() {
+         it.key = f.size() > 2 && isHexKey(util::trim(f[2])) ? keyFrom(util::trim(f[2])) : util::modelKey(it.name);
+         if (it.name.empty() || !it.key) continue;
+         g_objNames.emplace(it.key, it.name);
++        if (check && !game::modelValid(it.key)) { ++g_objHidden; continue; }
+         catOf(g_groups[kObject], util::trim(f[0])).items.push_back(it);
+     }
+     const models::Kind kinds[2] = {models::VEHICLES, models::PEDS};
+@@ -1007,6 +1012,8 @@ M3 fromDeg(Vector3 d) {  // x pitch, y roll, z yaw
+ Vector3 toDeg(const M3& r) {
+     const float k = 57.2957795f;
+     const float x = std::asin(std::clamp(r.m[2][1], -1.f, 1.f));
++    // Tipped a quarter turn, yaw and roll are the same turn: all of it goes to yaw.
++    if (std::fabs(r.m[2][1]) > 0.99999f) return vec(x * k, 0.f, std::atan2(r.m[1][0], r.m[0][0]) * k);
+     return vec(x * k, std::atan2(-r.m[2][0], r.m[2][2]) * k, std::atan2(-r.m[0][1], r.m[1][1]) * k);
+ }
+ 
+@@ -1108,6 +1115,151 @@ void detach(Rec& r) {
+     util::notify("Detached %s", r.name.c_str());
+ }
+ 
++// ============================================================================================
++//  interiors: what you placed, saved to a file for the interior builder, and put back from one
++// ============================================================================================
++// <data>\\interiors\\NAME.txt, a line per object the Spooner spawned: name|0xKEY|x|y|z|qx|qy|qz|qw (metres, and the
++// turn as a unit quaternion, both in the world). NAME.built is the save the installed interior was made with, put there by
++// the interior builder: Load Interior hides those pieces, so only the ones you can edit are seen.
++constexpr float kAxisReach = 100.f;  // metres along an axis to measure it at: the world's coordinates are coarse floats
++constexpr size_t kInteriorFields = 9;
++struct Quat { float x, y, z, w; };
++
++M3 exactAxes(const Entity& e) {
++    const Vector3 o = game::coords(e);
++    const Vector3 c[3] = {mul(sub(game::offset(e, kAxisReach, 0.f, 0.f), o), 1.f / kAxisReach),
++                          mul(sub(game::offset(e, 0.f, kAxisReach, 0.f), o), 1.f / kAxisReach),
++                          mul(sub(game::offset(e, 0.f, 0.f, kAxisReach), o), 1.f / kAxisReach)};
++    M3 r;
++    for (int j = 0; j < 3; ++j) {
++        r.m[0][j] = c[j].x;
++        r.m[1][j] = c[j].y;
++        r.m[2][j] = c[j].z;
++    }
++    return r;
++}
++Quat toQuat(const M3& r) {
++    const float xx = r.m[0][0], yy = r.m[1][1], zz = r.m[2][2];
++    auto half = [](float v) { return std::sqrt(std::max(0.f, v)) * 0.5f; };
++    Quat q{std::copysign(half(1.f + xx - yy - zz), r.m[2][1] - r.m[1][2]),
++           std::copysign(half(1.f - xx + yy - zz), r.m[0][2] - r.m[2][0]),
++           std::copysign(half(1.f - xx - yy + zz), r.m[1][0] - r.m[0][1]), half(1.f + xx + yy + zz)};
++    if (q.w < 0.001f) {  // a half turn: the signs come from the other places
++        q.y = std::copysign(q.y, q.x * (r.m[0][1] + r.m[1][0]));
++        q.z = q.x > 0.001f || q.x < -0.001f ? std::copysign(q.z, q.x * (r.m[0][2] + r.m[2][0]))
++                                            : std::copysign(q.z, q.y * (r.m[1][2] + r.m[2][1]));
++    }
++    const float l = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
++    return l > 0.f ? Quat{q.x / l, q.y / l, q.z / l, q.w / l} : Quat{0.f, 0.f, 0.f, 1.f};
++}
++M3 fromQuat(const Quat& q) {
++    M3 r;
++    r.m[0][0] = 1 - 2 * (q.y * q.y + q.z * q.z); r.m[0][1] = 2 * (q.x * q.y - q.z * q.w); r.m[0][2] = 2 * (q.x * q.z + q.y * q.w);
++    r.m[1][0] = 2 * (q.x * q.y + q.z * q.w); r.m[1][1] = 1 - 2 * (q.x * q.x + q.z * q.z); r.m[1][2] = 2 * (q.y * q.z - q.x * q.w);
++    r.m[2][0] = 2 * (q.x * q.z - q.y * q.w); r.m[2][1] = 2 * (q.y * q.z + q.x * q.w); r.m[2][2] = 1 - 2 * (q.x * q.x + q.y * q.y);
++    return r;
++}
++
++// The file for a name the user typed, or empty when it has anything but letters, digits, - and _ in it.
++std::wstring interiorFile(const std::string& name) {
++    if (name.empty() || name.size() > 64) return L"";
++    for (const char ch : name)
++        if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '-' && ch != '_') return L"";
++    return util::dataDir() + L"interiors\\" + util::toWide(name) + L".txt";
++}
++// The hide natives take the 64-bit model key; the SDK's declarations cut it to 32 bits.
++constexpr uint64_t kHideMapModel = 0x65554E822EC9F6F5ull;   // CREATE_MODEL_HIDE_EXCLUDING_SCRIPT_OBJECTS
++constexpr uint64_t kShowMapModel = 0x8909DEC5C0C7567Aull;   // REMOVE_MODEL_HIDE
++constexpr float kHideRadius = 0.05f;                        // metres round a piece's own place
++struct Hidden { Vector3 pos; uint64_t key; };
++std::vector<Hidden> g_hidden;  // pieces of the installed interior that are hidden now
++
++void showBuilt() {
++    for (const Hidden& h : g_hidden) vh::invoke<void>(kShowMapModel, h.pos, kHideRadius, h.key, FALSE);
++    g_hidden.clear();
++}
++void hideBuilt(const std::vector<SpawnReq>& pieces) {
++    showBuilt();
++    if (!game::nativeOk(kHideMapModel) || !game::nativeOk(kShowMapModel)) return;
++    for (const SpawnReq& q : pieces) {
++        vh::invoke<void>(kHideMapModel, q.pos, kHideRadius, q.key, TRUE);
++        g_hidden.push_back({q.pos, q.key});
++    }
++}
++
++void saveInterior(const std::string& name) {
++    const std::wstring path = interiorFile(name);
++    if (path.empty()) {
++        util::notify("A name can have letters, digits, - and _");
++        return;
++    }
++    prune();
++    std::string text = "# Kerosene Spooner interior: name|0xKEY|x|y|z|qx|qy|qz|qw\n";
++    int saved = 0;
++    for (const Rec& r : g_db) {
++        if (!r.spawned || r.att.valid() || isVeh(r.e) || isPedE(r.e)) continue;
++        const Vector3 p = game::coords(r.e);
++        const Quat q = toQuat(exactAxes(r.e));
++        text += util::fmt("%s|0x%016llX|%.4f|%.4f|%.4f|%.7f|%.7f|%.7f|%.7f\n", r.name.c_str(), (unsigned long long)r.key, p.x, p.y, p.z,
++                          q.x, q.y, q.z, q.w);
++        ++saved;
++    }
++    if (!saved) {
++        util::notify("Nothing to save: place some objects first");
++        return;
++    }
++    CreateDirectoryW((util::dataDir() + L"interiors").c_str(), nullptr);
++    if (util::writeFile(path, text)) util::notify("Saved %d objects as %s", saved, name.c_str());
++    else util::notify("Couldn't write %s", name.c_str());
++}
++// One line of the file as something to spawn; false for a comment or a line that isn't right.
++bool readObject(const std::string& line, SpawnReq* out) {
++    const std::vector<std::string> f = util::split(util::trim(line), '|');
++    if (f.size() != kInteriorFields || !isHexKey(f[1])) return false;
++    float v[7];
++    for (int i = 0; i < 7; ++i) {
++        v[i] = strtof(f[size_t(i) + 2].c_str(), nullptr);
++        if (!std::isfinite(v[i])) return false;
++    }
++    out->name = f[0];
++    out->key = keyFrom(f[1]);
++    out->pos = vec(v[0], v[1], v[2]);
++    out->rot = toDeg(fromQuat({v[3], v[4], v[5], v[6]}));
++    out->rotGiven = true;
++    return out->key != 0;
++}
++std::vector<SpawnReq> readInterior(const std::wstring& path) {
++    std::vector<SpawnReq> objects;
++    for (const std::string& line : util::readLines(path)) {
++        SpawnReq q;
++        if (readObject(line, &q)) objects.push_back(q);
++    }
++    return objects;
++}
++void loadInterior(const std::string& name) {
++    const std::wstring path = interiorFile(name);
++    if (path.empty() || !util::fileExists(path)) {
++        util::notify("There's no saved interior called %s", name.c_str());
++        return;
++    }
++    const std::vector<SpawnReq> objects = readInterior(path);
++    hideBuilt(readInterior(path.substr(0, path.size() - 4) + L".built"));
++    jobs::post(("Spooner: loading " + name).c_str(), [objects, name] {
++        const size_t before = g_db.size();
++        for (const SpawnReq& q : objects) spawnJob(q);
++        util::notify("%s: %zu of %zu objects placed", name.c_str(), g_db.size() - before, objects.size());
++    });
++}
++void askInterior(const char* prompt, void (*then)(const std::string&)) {
++    static std::string last = "house";
++    ui::textInput(prompt, last, [then](const std::string& typed) {
++        const std::string name = util::trim(typed);
++        if (name.empty()) return;
++        last = name;
++        then(name);
++    });
++}
++
+ // ============================================================================================
+ //  actions on the selection
+ // ============================================================================================
+@@ -1302,7 +1454,7 @@ void browserOpen(bool on) {
+     if (on == g_br.open) return;
+     g_br.open = on;
+     if (on) {
+-        if (g_groups[kObject].empty() && g_groups[kVehicle].empty()) loadLists();
++        loadLists(true);  // what can be spawned changes as you move about
+         g_br.dirty = true;
+         g_br.wheel = 0;
+         g_lbBrowser = g_rbBrowser = Bumper{};
+@@ -2193,7 +2345,7 @@ void buildControls(ui::Menu& m) {
+ }
+ 
+ void buildSpawn(ui::Menu& m) {
+-    loadLists();  // on every visit: Reload Data Files and the Vehicle / Ped checks show up here
++    loadLists(true);  // on every visit: Reload Data Files and the Vehicle / Ped checks show up here
+     m.action("Spawn by Model Name", "Type a model's internal name, or a 64-bit key (0x...).", [] {
+         ui::textInput("Model name or 0x key:", "", [](const std::string& s) {
+             const std::string t = util::trim(s);
+@@ -2203,7 +2355,7 @@ void buildSpawn(ui::Menu& m) {
+     m.action("Spawn Last Again", "The last model you spawned. In Spooner Mode: " + keyOf(aAgain) + ".", spawnAgain);
+     for (int g = 0; g < 3; ++g)
+         m.link(util::fmt("%s (%zu)", kGroupNames[g], groupSize(g)), g_groupM,
+-               g == 0 ? "Props from objects.txt, by category. Not every object in the game: Spawn by Model Name takes any other." :g == 1 ? "Every vehicle in Kerosene's list." : "Every ped in Kerosene's list.",
++               g == 0 ? "Every object in objects.txt that can be spawned where you are, by category." :g == 1 ? "Every vehicle in Kerosene's list." : "Every ped in Kerosene's list.",
+                [g] { g_group = g; });
+ }
+ 
+@@ -2212,10 +2364,9 @@ void buildGroup(ui::Menu& m) {
+     const std::vector<Cat>& cats = g_groups[g_group];
+     if (cats.empty()) m.info(g_group == 0 ? "objects.txt is missing or empty" : "Nothing in the list", "");
+     else if (g_group == 0)
+-        m.info("Not every object in the game",
+-               "GTA VI's lists of model names are obfuscated, so objects.txt only has the names (about 4,800) read from the "
+-               "running game across the map. Spawn by Model Name takes any other model name or key; you can add lines to objects.txt "
+-               "(category|name).");
++        m.info(util::fmt("%zu more aren't loaded here", g_objHidden),
++               "The game loads the definitions of many objects only in some places, and can't spawn them anywhere else. The list "
++               "shows what works where you are now. You can add lines to objects.txt (category|name).");
+     for (size_t c = 0; c < cats.size(); ++c)
+         m.link(util::fmt("%s (%zu)", cats[c].name.c_str(), cats[c].items.size()), g_catM, "Pick one to spawn it.", [c] { g_cat = int(c); });
+ }
+@@ -2264,7 +2415,7 @@ void recoverAfterReload() {
+ 
+ int buildMenu() {
+     loadPrefs();
+-    loadLists();
++    loadLists(false);
+     g_mainM = ui::create("Spooner");
+     ui::get(g_mainM).newIn = "0.12.0";  // NEW on the Spooner link until it's opened
+     g_controlsM = ui::create("Controls");
+@@ -2299,6 +2450,14 @@ int buildMenu() {
+         .link("Selected", g_editM, "Exact position and rotation, freeze, collision, visibility, copy, delete.")
+         .link("Attach to Vehicle", g_attachM, "Attach the selection to a vehicle and move it there.")
+         .link("Spooner Objects", g_dbM, "Everything the Spooner spawned or took over.")
++        .action("Save as Interior", "Save every object the Spooner spawned, with its exact place and turn, to interiors\\NAME.txt. The "
++                "interior builder makes a pack of it, and Load Interior puts it back.", [] { askInterior("Save as:", saveInterior); })
++        .action("Edit Interior", "Spawn everything in a saved interior where it was, to go on working on it. The furniture built into "
++                "the installed interior is hidden meanwhile.", [] { askInterior("Edit:", loadInterior); })
++        .action("Finish Editing", "Delete everything the Spooner spawned and show the built-in furniture again. Save first.", [] {
++            deleteAllSpawned();
++            showBuilt();
++        })
+         .info("---- Settings ----", "")
+         .real("Flight Speed", &g_speed, 0.05f, 20.f, 0.05f, "%.2fx", "10 m/s times this. The wheel changes it in Spooner Mode when nothing is held.", savePrefs)
+         .real("Camera FOV", &g_fov, 20.f, 110.f, 5.f, "%.0f", "The Spooner camera's field of view.", savePrefs)

@@ -16,13 +16,13 @@ for file in $(grep -l '"tested"' interiors/*.json); do
 done
 
 # The compiler would write the folders of whoever builds it into the mod.
-export RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=$(realpath loader-mod/..)=/vi-interiors --remap-path-prefix=$(realpath "$(sed -n 's/^pengvin-mod = .*path = "\(.*\)".*/loader-mod\/\1/p' loader-mod/Cargo.toml)")=/pengvin-mod"
+export RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=$(realpath ..)=/source"
 target=${CARGO_TARGET_DIR:-loader-mod/target}
 (cd loader-mod && cargo build --release --quiet)
 (cd loader-mod && VI_RELEASED_MOD="$release/mods/addon-packs" cargo test --release --quiet > /dev/null)
 cp "$target/release/libaddon_packs.so" "$release/mods/addon-packs/addon-packs.so"
 sed "s/^version = .*/version = \"$version\"/" loader-mod/mod.toml > "$release/mods/addon-packs/mod.toml"
-if grep -qaF "$HOME" "$release/mods/addon-packs/addon-packs.so"; then echo "the mod names the home folder of whoever built it"; exit 1; fi
+if grep -qaE "$HOME|$(realpath ..)" "$release/mods/addon-packs/addon-packs.so"; then echo "the mod names a folder of whoever built it"; exit 1; fi
 cp install.sh "$release/"
 cp loader-mod/PLAYERS.md "$release/README.md"
 cp loader-mod/PLAYERS.md "$release/mods/addon-packs/README.md"
