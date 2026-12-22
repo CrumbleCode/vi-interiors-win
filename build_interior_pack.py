@@ -18,6 +18,7 @@ Map rows carry reference columns, each an offset from the value to a list (sub_1
 usage: build_interior_pack.py NEW DONOR X Y Z OUT      writes OUT/pack/NEW
        DONOR: the stock map file, as rpf9_fs names it (levels/.../nm2_metadata/#541370ab9d87481d)
 """
+from collections import namedtuple
 import json
 import os
 import struct
@@ -36,7 +37,12 @@ from rpf9_write import COMPRESSION_RECORD, JOAAT_COLUMN, NAME_COLUMN, _value_slo
 
 MAP_NAMES, MAP_RECORDS, MAP_TYPES = 0x2B551F38BCA38F34, 0x5A9C2ED48D5E0959, 0xEA2E64902A50E4B8
 MAP_BOX, INTERIOR = 0x658E1EF6E7B629CA, 0x938FA71DA04CF30D
-OFFSET_AT = {MAP_NAMES: 0, MAP_RECORDS: 0, MAP_TYPES: 4}   # where the offset sits in the value
+MODEL_TEXTURES, MODEL_SHADERS = 0xD07A10F04686160D, 0x97C27D974803FFEC
+ListFormat = namedtuple('ListFormat', 'offset_at count_at count_format item_size')      # of a reference value
+LISTS = {MAP_NAMES: ListFormat(0, 4, '<I', 4), MAP_RECORDS: ListFormat(0, 4, '<I', None),
+         MAP_TYPES: ListFormat(4, 8, '<I', 4),
+         MODEL_TEXTURES: ListFormat(0, 4, '<I', 4), MODEL_SHADERS: ListFormat(0, 4, '<H', 2)}
+Member = namedtuple('Member', 'values lists record_shift payload descriptors size system_size')
 RECORD_ENTRY = 12
 REACH = 30.0                                  # metres from the interior's origin its parts can lie
 
@@ -63,16 +69,23 @@ CHANGESET = '''<?xml version="1.0" encoding="utf-8" standalone="yes"?>
   <registrationGroup></registrationGroup>
   <associatedMap></associatedMap>
   <fileList>
-    <Item>
-      <filename>$(root)/levels/{new}_metadata.rpf</filename>
-      <flags>Persistent</flags>
-    </Item>
-  </fileList>
+{items}  </fileList>
   <flags>Default</flags>
   <mapAddAtPhase value="0" />
   <mapRemoveAtPhase value="0" />
 </CDataFileMgr__ContentChangeSetDef>
 '''
+
+
+CHANGESET_ITEM = '''    <Item>
+      <filename>$(root)/levels/{name}</filename>
+      <flags>Persistent</flags>
+    </Item>
+'''
+
+
+def map_archive_name(new):
+    return new + '_metadata.rpf'
 
 
 def align(value):
@@ -178,7 +191,7 @@ def target(table, row, column):
     if table.value(row, column) is None:
         return None
     slot = _value_slot(table, row, column)[1]
-    return slot + struct.unpack_from('<I', table.buf, slot + OFFSET_AT[table.columns[column].name_hash])[0]
+    return slot + struct.unpack_from('<I', table.buf, slot + LISTS[table.columns[column].name_hash].offset_at)[0]
 
 
 def list_bytes(table, row, column):
@@ -188,13 +201,13 @@ def list_bytes(table, row, column):
     end = min((t for t in others if t is not None and t > start), default=table.header.toc_end)
     name = table.columns[column].name_hash
     if name != MAP_RECORDS:
-        count = struct.unpack_from('<I', bytes(table.value(row, column)), OFFSET_AT[name] + 4)[0]
-        end = start + 4 * count
+        form = LISTS[name]
+        end = start + form.item_size * struct.unpack_from(form.count_format, bytes(table.value(row, column)), form.count_at)[0]
     return bytes(table.buf[start:end])
 
 
-def attach_lists(table_bytes, lists, record_shift):
-    """Append the lists to a one-row table and point its values at them."""
+def attach_lists(table_bytes, row, lists, record_shift):
+    """Append the lists of a row to the table and point its values at them."""
     out = bytearray(table_bytes)
     table = Table(bytes(out))
     for name, data in lists.items():
@@ -202,8 +215,8 @@ def attach_lists(table_bytes, lists, record_shift):
         list_at = len(out)
         out += data
         column = column_index(table, name)
-        slot = _value_slot(table, 0, column)[1]
-        struct.pack_into('<I', out, slot + OFFSET_AT[name], list_at - slot)
+        slot = _value_slot(table, row, column)[1]
+        struct.pack_into('<I', out, slot + LISTS[name].offset_at, list_at - slot)
         if name != MAP_RECORDS:
             continue
         for i in range(struct.unpack_from('<I', out, slot + 4)[0]):
@@ -224,54 +237,82 @@ def without_key(section1):
     return bytes(out)
 
 
-def stock_row(browser, archive_path, name):
-    """(table, row) of a stock map file."""
+def stock_row(browser, archive_path, name, holds=MAP_BOX):
+    """(table, row) of a stock file; holds: a column it has, since a map file and its models can share a name."""
     node = browser.resolve(archive_path)
     with open(browser.paths[node.archive.name], 'rb') as stock:
         table = Table(true_plain(stock, node.entry.offset))
-    names, boxes = column_index(table, NAME_COLUMN), column_index(table, MAP_BOX)
+    names, held = column_index(table, NAME_COLUMN), column_index(table, holds)
     return table, next(r for r in range(table.header.rows)
-                       if bytes(table.value(r, names)) == name and table.value(r, boxes) is not None)
+                       if bytes(table.value(r, names)) == name and table.value(r, held) is not None)
 
 
-def map_archive(table, row, new, content, system_size, pairs, types=None):
-    """An archive holding one map file, its table row made from a stock one by swapping the pairs.
-    types: names of the archetype files it needs, if not the stock row's."""
+def member(table, row, new, content, system_size, pairs, types=None):
+    """One file for archive(): its table row made from a stock one by swapping the pairs, its lists and its content.
+    types: names of the archetype files a map file needs, if not the stock row's."""
     values = [None if table.value(row, c) is None else replaced(bytes(table.value(row, c)), pairs)
               for c in range(len(table.columns))]
-    present = [name for name in OFFSET_AT if table.value(row, column_index(table, name)) is not None]
+    present = [c.name_hash for i, c in enumerate(table.columns) if c.name_hash in LISTS and values[i] is not None]
     lists = {name: replaced(list_bytes(table, row, column_index(table, name)), pairs) for name in present}
     if types is not None:
         lists[MAP_TYPES] = struct.pack('<%dI' % len(types), *types)
         column = column_index(table, MAP_TYPES)
         values[column] = values[column][:8] + struct.pack('<I', len(types))
-    record_column = column_index(table, MAP_RECORDS)
-    record_shift = target(table, row, record_column) - _value_slot(table, row, record_column)[1]
-
-    joaat_at, location = column_index(table, JOAAT_COLUMN), column_index(table, LOCATION_RESOURCE)
+    record_shift = None
+    if MAP_RECORDS in lists:
+        column = column_index(table, MAP_RECORDS)
+        record_shift = target(table, row, column) - _value_slot(table, row, column)[1]
+    joaat_at = column_index(table, JOAAT_COLUMN)
     if values[joaat_at] is not None:
         values[joaat_at] = struct.pack('<I', joaat(new))
     payload, descriptors = chunked(content, system_size)
-    compression = column_index(table, COMPRESSION_RECORD)
-    tail = struct.unpack('<IHBB', values[compression])[2]
-    values[compression] = struct.pack('<IHBB', 0, len(descriptors) // 8, tail, MODE_LARGE_CHUNKS)
+    return Member(values, lists, record_shift, payload, descriptors, len(content), system_size)
 
+
+def row_order(member, table):
+    """The game's order: rows without a 32-bit name first, by the 64-bit one, then the others by the 32-bit one."""
+    short = member.values[column_index(table, JOAAT_COLUMN)]
+    if short is None:
+        return 0, struct.unpack('<Q', member.values[column_index(table, NAME_COLUMN)])[0]
+    return 1, struct.unpack('<I', short)[0]
+
+
+def archive(table, members):
+    """An archive holding the members; the table is the stock one their rows came from."""
+    members = sorted(members, key=lambda m: row_order(m, table))
+    location, compression = column_index(table, LOCATION_RESOURCE), column_index(table, COMPRESSION_RECORD)
     plain, s1, s2 = table.buf, table.header.section1_count, table.header.section2_size
     s1_at, s2_at = sections(table)
     header = bytearray(plain[:HEADER])
     header[ENCRYPTED_BYTE] = 0
-    struct.pack_into('<I', header, ROWS_AT, 1)
+    struct.pack_into('<I', header, ROWS_AT, len(members))
     trailing_from = len(table.columns) - table.header.trailing_columns
     columns = [(c.name_hash, c.element_size, i >= trailing_from) for i, c in enumerate(table.columns)]
-    stock_location = struct.pack('<I', system_size) + values[location][4:]
+
+    def rows_from(offset):
+        for number, m in enumerate(members):
+            values = list(m.values)
+            for name in m.lists:     # equal values share one slot: the row number keeps those that will differ apart
+                column = column_index(table, name)
+                value = bytearray(values[column])
+                struct.pack_into('<I', value, LISTS[name].offset_at, number)
+                values[column] = bytes(value)
+            tail = struct.unpack('<IHBB', values[compression])[2]
+            values[compression] = struct.pack('<IHBB', number, len(m.descriptors) // 8, tail, MODE_LARGE_CHUNKS)
+            stock_location = struct.pack('<I', m.system_size) + values[location][4:]
+            values[location] = _relocated(LOCATION_RESOURCE, stock_location, offset, len(m.payload), m.size, False, True)
+            offset += len(m.payload)
+            yield values
 
     def table_at(offset):
-        values[location] = _relocated(LOCATION_RESOURCE, stock_location, offset, len(payload), len(content), False, True)
         made = serialize_table(bytes(header), without_key(plain[s1_at:s1_at + 8 * s1]), bytes(plain[s2_at:s2_at + s2]),
-                               columns, [values], table.header.index_width, table.header.align16, {0: descriptors})
-        return attach_lists(made, lists, record_shift)
+                               columns, list(rows_from(offset)), table.header.index_width, table.header.align16,
+                               {number: m.descriptors for number, m in enumerate(members)})
+        for number, m in enumerate(members):
+            made = attach_lists(made, number, m.lists, m.record_shift)
+        return made
 
-    return table_at(len(table_at(0))) + payload
+    return table_at(len(table_at(0))) + b''.join(m.payload for m in members)
 
 
 def read_map(browser, path):
@@ -287,24 +328,26 @@ def build_archive(browser, new, donor, place):
     content, tree, system_size = read_map(browser, donor)
     pairs = replacements(content, tree, donor_name, new, place)
     moved = moved_content(content, pairs, instance_of(tree)['position'], place)
-    return map_archive(*stock_row(browser, donor_archive, donor_name), new, without_lod_parent(moved, system_size),
-                       system_size, pairs)
+    table, row = stock_row(browser, donor_archive, donor_name)
+    return archive(table, [member(table, row, new, without_lod_parent(moved, system_size), system_size, pairs)])
 
 
-def write_pack(new, archive, out):
+def write_pack(new, archives, out):
+    """archives: {file name in the pack's levels folder: bytes}, mounted in this order."""
     pack = os.path.join(out, 'pack', new)
-    path = os.path.join(pack, 'levels', new + '_metadata.rpf')
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, 'wb') as f:
-        f.write(archive)
+    os.makedirs(os.path.join(pack, 'levels'), exist_ok=True)
+    for name, data in archives.items():
+        with open(os.path.join(pack, 'levels', name), 'wb') as f:
+            f.write(data)
+        print('%s: %d bytes' % (name, len(data)))
     write(os.path.join(pack, 'setup2.xml'), SETUP2.replace(EARLY_GROUP, GROUP).format(new=new))
     write(os.path.join(pack, 'content.xml'), CONTENT.format(new=new))
-    write(os.path.join(pack, 'changesets', 'ccs_%s_vehicle.meta' % new), CHANGESET.format(new=new))
-    print('%s: %d bytes' % (path, len(archive)))
+    items = ''.join(CHANGESET_ITEM.format(name=name) for name in archives)
+    write(os.path.join(pack, 'changesets', 'ccs_%s_vehicle.meta' % new), CHANGESET.format(new=new, items=items))
 
 
 def main(new, donor, place, out):
-    write_pack(new, build_archive(rpf9_fs.Browser(), new, donor, place), out)
+    write_pack(new, {map_archive_name(new): build_archive(rpf9_fs.Browser(), new, donor, place)}, out)
 
 
 if __name__ == '__main__':

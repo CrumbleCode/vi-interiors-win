@@ -1,0 +1,5 @@
+[
+ {"model": "prefab_am_wall_partition_04a", "position": [-2280, -1190, 4.12], "rotation": [0, 0, 0, 1], "stretch": [1.5, 1, 1.5]},
+ {"model": "prefab_am_wall_partition_04a", "position": [-2280, -1184, 4.20], "rotation": [0.70710678, 0, 0, 0.70710678], "stretch": [1.5, 1, 1.5]},
+ {"model": "prefab_am_wall_partition_04a", "position": [-2280, -1178, 4.12], "rotation": [0, 0, 0, 1], "scale": [1, 1]}
+]

@@ -1,12 +1,14 @@
-"""Checks of a pack built by build_layout_pack.py. usage: test_layout_pack.py NEW LAYOUT.json MODELS.tsv PACK_DIR
+"""Checks of a pack built by build_layout_pack.py. usage: test_layout_pack.py NEW LAYOUT.json MODELS.tsv MEMBERS.tsv PACK_DIR
 
-The archive goes through the game's own table loader, emulated; then every entity is read back and compared with the
+Every archive goes through the game's own table loader, emulated; then every entity is read back and compared with the
 layout, and everything but the entities with the stock map file it was made from.
 """
 import json
 import os
 import struct
 import sys
+
+import numpy as np
 
 import build_interior_pack as pack
 import build_layout_pack as layout_pack
@@ -17,9 +19,12 @@ from rpf9_rename import joaat
 from rpf9_toc import Table
 from rpf9_write import NAME_COLUMN
 from test_interior_pack import check, loaded_by_game, MILLIMETRE
+from test_solid_copy import collision_corners, mesh_box
 
 SCALE_XY, SCALE_Z, MODEL, PARENT = '0x9ca32637', '0x10fb7c42', '0xc8a7b90a', '0x84799847'
 NO_PARENT = -1
+MODEL_NAME = '0x8bfb6095'
+NEAR = 0.01                                    # metres: the stock mesh, collision and definition differ by this much
 CHANGED_ON_PURPOSE = {pack.ENTITIES, *pack.BOXES, 'name', '0x8bfb6095'}      # 0x8bfb6095: the file's own 64-bit name
 
 
@@ -27,33 +32,91 @@ def close(a, b):
     return len(a) == len(b) and all(abs(x - y) < MILLIMETRE for x, y in zip(a, b))
 
 
-def main(new, layout_path, models_path, folder):
-    layout = layout_pack.read_layout(layout_path)
-    models = layout_pack.read_models(models_path, {item['model'] for item in layout})
-    with open(os.path.join(folder, 'levels', new + '_metadata.rpf'), 'rb') as f:
+def read_archive(folder, name):
+    """(table bytes, table, {64-bit name: (content, system size, row)}) of an archive of the pack."""
+    with open(os.path.join(folder, 'levels', name), 'rb') as f:
         archive = f.read()
     table_bytes = archive[:struct.unpack_from('<I', archive, pack.TOC_END_AT)[0]]
-    accepted, after = loaded_by_game(table_bytes)
-    ok = check("the game's loader accepts the table", accepted)
-    ok &= check('and leaves every byte as written', after == table_bytes)
+    table, members = Table(table_bytes), {}
+    for row in range(table.header.rows):
+        at = table.location(row)
+        content = decode_payload(archive[at.offset:at.offset + at.stored_size], at.decoded_size)
+        members[bytes(table.value(row, pack.column_index(table, NAME_COLUMN)))] = content, at.system_size, row
+    return table_bytes, table, members
 
-    table = Table(table_bytes)
-    location = table.location(0)
-    ok &= check('one member, under the new name', table.header.rows == 1
-                and bytes(table.value(0, pack.column_index(table, NAME_COLUMN))) == name_hash(new))
-    ok &= check('and nothing else is stored', len(archive) == location.offset + location.stored_size)
-    content = decode_payload(archive[location.offset:location.offset + location.stored_size], location.decoded_size)
-    ok &= check('its size in the table is its real size', len(content) == location.system_size == location.decoded_size)
+
+def check_archive(folder, name, expected_names):
+    table_bytes, table, members = read_archive(folder, name)
+    accepted, after = loaded_by_game(table_bytes)
+    ok = check("%s: the game's loader accepts the table" % name, accepted)
+    ok &= check('and leaves every byte as written', after == table_bytes)
+    ok &= check('it holds what it should', set(members) == {name_hash(n) for n in expected_names}, expected_names)
+    return ok
+
+
+def check_copies(new, folder, copies, models, paths):
+    """The solid copies: their archives, their lists, and that model, collision and definition have one size."""
+    if not copies:
+        return True
+    browser = rpf9_fs.Browser()
+    names = json.load(open(rpf9_fs.PSO_NAMES))
+    types_file = layout_pack.types_name(new) + '.rpf'
+    ok = check_archive(folder, types_file, [layout_pack.types_name(new)])
+    content, system_size, row = read_archive(folder, types_file)[2][name_hash(layout_pack.types_name(new))]
+    definitions = {int(a[MODEL_NAME], 16): a for a in rpf9_fs.decode_json(content, names, system_size)['Archetypes']}
+    ok &= check('the definition file defines every copy',
+                set(definitions) == {struct.unpack('<Q', name_hash(n))[0] for n in copies.values()})
+    model_files = sorted(f for f in os.listdir(os.path.join(folder, 'levels')) if '_models' in f)
+    archives = {file: read_archive(folder, file) for file in model_files}
+    for file, (_, _, members) in archives.items():
+        ok &= check_archive(folder, file, [n for n in copies.values() if name_hash(n) in members])
+    for (model, stretch), name in copies.items():
+        file = next(f for f in archives if name_hash(name) in archives[f][2])
+        table_bytes, table, members = archives[file]
+        content, system_size, row = members[name_hash(name)]
+        path = paths[model, layout_pack.MODEL_VERSION]
+        stock_table, stock_row = pack.stock_row(browser, path.rpartition('/')[0], name_hash(model), pack.MODEL_SHADERS)
+        same_lists = all(pack.list_bytes(table, row, pack.column_index(table, c)) ==
+                         pack.list_bytes(stock_table, stock_row, pack.column_index(stock_table, c))
+                         for c in (pack.MODEL_SHADERS, pack.MODEL_TEXTURES))
+        ok &= check('%s has the shader and texture lists of its model' % name, same_lists)
+        size = np.array([models[model].low, models[model].high]) * stretch
+        definition = definitions[struct.unpack('<Q', name_hash(name))[0]]
+        defined = np.array([definition['0xd9ef8236'], definition['0xe78aa618']])
+        ok &= check('its definition has the stretched size', np.allclose(defined, size, atol=2 * MILLIMETRE), size.tolist())
+        ok &= check('so has its mesh', np.allclose(mesh_box(content, system_size), size, atol=NEAR))
+        solid = collision_corners(content, system_size).reshape(-1, 3)
+        ok &= check('and its collision', np.allclose([solid.min(axis=0), solid.max(axis=0)], size, atol=NEAR))
+    return ok
+
+
+def main(new, layout_path, models_path, members_path, folder):
+    layout = layout_pack.read_layout(layout_path)
+    models = layout_pack.read_models(models_path, {item['model'] for item in layout})
+    copies = layout_pack.copies_of(new, layout)
+    paths = layout_pack.read_members(members_path, {(model, layout_pack.MODEL_VERSION) for model, _ in copies})
+    ok = check_copies(new, folder, copies, models, paths)
+    map_name = pack.map_archive_name(new)
+    ok &= check_archive(folder, map_name, [new])
+    table_bytes, table, members = read_archive(folder, map_name)
+    content, system_size, _ = members[name_hash(new)]
+    ok &= check('its size in the table is its real size', len(content) == system_size == table.location(0).decoded_size)
+    with open(os.path.join(folder, 'changesets', 'ccs_%s_vehicle.meta' % new)) as f:
+        mounts = f.read()
+    ok &= check('the pack mounts every archive, the map last',
+                all('/levels/%s<' % a in mounts for a in os.listdir(os.path.join(folder, 'levels')))
+                and mounts.rindex('/levels/') == mounts.index('/levels/%s<' % map_name))
 
     with open(rpf9_fs.PSO_NAMES) as names_file:
-        tree = rpf9_fs.decode_json(content, json.load(names_file), location.system_size)
+        tree = rpf9_fs.decode_json(content, json.load(names_file), system_size)
     stock = pack.read_map(rpf9_fs.Browser(), layout_pack.TEMPLATE)[1]
     placed = tree[pack.ENTITIES]
     ok &= check('every item of the layout is placed', len(placed) == len(layout), len(placed))
     for item, entity in zip(layout, placed):
         x, y, z, w = item['rotation']
-        ok &= check('%s: right model, place, rotation and size' % item['model'],
-                    int(entity[MODEL], 16) == struct.unpack('<Q', name_hash(item['model']))[0]
+        model = copies.get((item['model'], tuple(item['stretch'])), item['model'])
+        ok &= check('%s: right model, place, rotation and scale' % model,
+                    int(entity[MODEL], 16) == struct.unpack('<Q', name_hash(model))[0]
                     and close(entity['position'], item['position']) and close(entity['Rotation'], [-x, -y, -z, w])
                     and close([entity[SCALE_XY], entity[SCALE_Z]], item['scale']), item['scale'])
     ok &= check('every entity has an id of its own', len({e['id'] for e in placed}) == len(placed)
@@ -69,9 +132,11 @@ def main(new, layout_path, models_path, folder):
     types_slot = pack._value_slot(table, 0, pack.column_index(table, pack.MAP_TYPES))[1]
     _, types_at, count = struct.unpack_from('<III', table_bytes, types_slot)
     types = set(struct.unpack_from('<%dI' % count, table_bytes, types_slot + types_at))
-    ok &= check('it names a regional file and a master list for each model that has them',
-                all(not files or types & set(files) for m in models.values() for files in m[2:]), len(types))
-    ok &= check('stretched models, and only they, have the flag for it',
+    stock_models = [models[item['model']] for item in layout if item['stretch'] == layout_pack.NO_STRETCH]
+    ok &= check('it names a regional file and a master list for each stock model that has them',
+                all(not files or types & set(files) for m in stock_models for files in (m.regional, m.masters)), len(types))
+    ok &= check('and our own definitions if it has copies', (joaat(layout_pack.types_name(new)) in types) == bool(copies))
+    ok &= check('scaled models, and only they, have the flag for it',
                 all(bool(entity['flags'] & layout_pack.SCALED_FLAG) == (item['scale'] != [1, 1]) for item, entity in zip(layout, placed)))
     in_table = [f for f, in struct.iter_unpack('<f', bytes(table.value(0, pack.column_index(table, pack.MAP_BOX))))]
     ok &= check('the table has the same boxes',
@@ -81,6 +146,6 @@ def main(new, layout_path, models_path, folder):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 5:
+    if len(sys.argv) != 6:
         raise SystemExit(__doc__)
-    raise SystemExit(main(*sys.argv[1:5]))
+    raise SystemExit(main(*sys.argv[1:6]))

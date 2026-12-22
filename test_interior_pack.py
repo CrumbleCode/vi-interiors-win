@@ -58,7 +58,8 @@ def loaded_by_game(table_bytes):
 
 
 def lists_of(table, row):
-    return {name: pack.list_bytes(table, row, pack.column_index(table, name)) for name in pack.OFFSET_AT}
+    return {name: pack.list_bytes(table, row, pack.column_index(table, name)) for name in pack.LISTS
+            if name in {c.name_hash for c in table.columns} and table.value(row, pack.column_index(table, name)) is not None}
 
 
 def check(name, passed, detail=''):

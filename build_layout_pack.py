@@ -1,14 +1,18 @@
 """Build an add-on pack that places stock models, each at any position, rotation and size.
 
 LAYOUT.json: [{"model": name, "position": [x, y, z], "rotation": [x, y, z, w], "scale": [width and depth, height]}]
+An item can have "stretch": [x, y, z] in place of "scale": it then uses a copy of the model made at that size, which
+stays solid (solid_copy.py). The copies and their definitions are archives of their own in the pack.
 Rotations are world rotations. The game scales a model's x and y together, and its z on its own. A plain model is
 scaled only with the flag that every scaled one in the stock maps has, and is then not solid (seen in game).
 
 The map file is a small stock one with its entity list replaced: such a file is three blocks, the map, its entities
 and the pointers to them.
 
-usage: build_layout_pack.py NEW LAYOUT.json MODELS.tsv OUT      writes OUT/pack/NEW; MODELS.tsv: from tools/mapdump
+usage: build_layout_pack.py NEW LAYOUT.json MODELS.tsv MEMBERS.tsv OUT      writes OUT/pack/NEW
+       MODELS.tsv: from tools/mapdump; MEMBERS.tsv: name, resource version and path of every stock file
 """
+from collections import namedtuple
 import itertools
 import json
 import math
@@ -20,6 +24,7 @@ import rpf9_fs
 from pres_decode import BLOCK_DEF, BLOCKS_PTR, ParsedResource, VIRTUAL_BASE
 from rpf9_namehash import name_hash
 from rpf9_rename import joaat
+import solid_copy
 
 TEMPLATE = 'levels/levels/americas/map/environment/island_01/city/virginia_keys/vk_metadata/#4e67d114f7fe7ad6'
 ENTITY_BLOCK, POINTER_BLOCK = 2, 3                    # 1-based, as references number them; the map itself is 1
@@ -35,22 +40,40 @@ UNIT_TOLERANCE = 1e-3
 MAX_ENTITIES = 0xFFFF                                 # the list's count is 16 bits
 
 
+TYPES_TEMPLATE = 'levels/levels/americas/map/environment/island_01/city/port/po_metadata/#2db1deac9d180d78'
+TYPES_POINTER_BLOCK, TYPES_MODEL_BLOCK = 2, 3
+TYPES_LIST = 'Archetypes'
+MODEL_VERSION, TYPES_VERSION = '2', '74'
+MODEL_TYPE = 0x82D6FC83
+MODEL_NAME, UNIQUE_IDS, EXTENSIONS = 0x8BFB6095, (0x9A7B6E6D, 0x1B60404D), 0xF17E7F28
+BOX_MIN, BOX_MAX, CENTRE, RADIUS = 0xD9EF8236, 0xE78AA618, 0xD61872FF, 0x82E8C5DE
+NO_STRETCH, NO_SCALE = [1, 1, 1], [1, 1]
+
+
 def read_layout(path):
     with open(path) as f:
         layout = json.load(f)
     if not 1 <= len(layout) <= MAX_ENTITIES:
         raise ValueError('%s places %d models' % (path, len(layout)))
     for i, item in enumerate(layout):
-        numbers = item['position'] + item['rotation'] + item['scale']
-        if [len(item[k]) for k in ('position', 'rotation', 'scale')] != [3, 4, 2] or not all(map(math.isfinite, numbers)):
-            raise ValueError('item %d: bad position, rotation or scale' % i)
-        if abs(math.hypot(*item['rotation']) - 1) > UNIT_TOLERANCE or min(item['scale']) <= 0:
-            raise ValueError('item %d: the rotation is no unit quaternion, or the scale is not positive' % i)
+        if 'stretch' in item and 'scale' in item:
+            raise ValueError('item %d: give it a scale or a stretch, not both' % i)
+        item.setdefault('scale', NO_SCALE)
+        item.setdefault('stretch', NO_STRETCH)
+        fields = [item[k] for k in ('position', 'rotation', 'scale', 'stretch')]
+        if [len(f) for f in fields] != [3, 4, 2, 3] or not all(math.isfinite(v) for f in fields for v in f):
+            raise ValueError('item %d: bad position, rotation, scale or stretch' % i)
+        if abs(math.hypot(*item['rotation']) - 1) > UNIT_TOLERANCE or min(item['scale'] + item['stretch']) <= 0:
+            raise ValueError('item %d: the rotation is no unit quaternion, or the size is not positive' % i)
     return layout
 
 
+Model = namedtuple('Model', 'low high regional masters definition')
+
+
 def read_models(path, wanted):
-    """{model name: (box min, box max, its regional archetype files, its master lists)}
+    """{model name: Model}: its box, the 32-bit names of the regional files and master lists that define it, and the
+    64-bit name of one regional file.
 
     Stock maps load a regional file (its name is unknown, "?") for each model that has one, and a master list beside
     it; some master lists do not work alone."""
@@ -62,8 +85,11 @@ def read_models(path, wanted):
                 continue
             fields = rest.rstrip('\n').split('\t')
             box = [float(v) for v in fields[4:10]]
-            model = models.setdefault(name, (box[:3], box[3:], [], []))
-            model[2 if fields[12] == UNKNOWN_NAME else 3].append(int(fields[11], 16))
+            is_regional = fields[12] == UNKNOWN_NAME
+            model = models.setdefault(name, Model(box[:3], box[3:], [], [], fields[10] if is_regional else None))
+            (model.regional if is_regional else model.masters).append(int(fields[11], 16))
+            if is_regional and model.definition is None:
+                models[name] = model._replace(definition=fields[10])
     if wanted - set(models):
         raise ValueError('unknown models: %s' % ', '.join(sorted(wanted - set(models))))
     return models
@@ -78,9 +104,10 @@ def rotated(q, v):
 
 def corners(item, models):
     """The world corners of a placed model's box."""
-    low, high = models[item['model']][:2]
-    size = (item['scale'][0], item['scale'][0], item['scale'][1])
-    for corner in itertools.product(*zip(low, high)):
+    model = models[item['model']]
+    scale = (item['scale'][0], item['scale'][0], item['scale'][1])
+    size = [a * b for a, b in zip(scale, item['stretch'])]
+    for corner in itertools.product(*zip(model.low, model.high)):
         turned = rotated(item['rotation'], [c * s for c, s in zip(corner, size)])
         yield [p + t for p, t in zip(item['position'], turned)]
 
@@ -89,10 +116,94 @@ def archetype_files(layout, models):
     """Archetype files that together define every model."""
     chosen = []
     for item in layout:
-        for files in models[item['model']][2:]:
+        model = models[item['model']]
+        for files in (model.regional, model.masters):
             if files and not set(files) & set(chosen):
                 chosen.append(files[0])
     return chosen
+
+
+def copies_of(new, layout):
+    """{(model, stretch): name of the solid copy} for every stretched item."""
+    wanted = dict.fromkeys((item['model'], tuple(item['stretch'])) for item in layout if item['stretch'] != NO_STRETCH)
+    return {key: '%s_solid%d' % (new, i) for i, key in enumerate(wanted)}
+
+
+def read_members(path, wanted):
+    """{(name, version): path} of the wanted stock files."""
+    found = {}
+    with open(path) as f:
+        for line in f:
+            name, version, member_path = line.rstrip('\n').split('\t')
+            if (name, version) in wanted:
+                found.setdefault((name, version), member_path)
+    if wanted - set(found):
+        raise ValueError('no stock file for %s' % sorted(wanted - set(found)))
+    return found
+
+
+def field_offsets(definition):
+    return dict(struct.unpack_from('<II', member) for member in definition['members'])
+
+
+def model_archives(browser, copies, paths):
+    """One archive per stock archive the copied models come from, holding the copies."""
+    sources = {}
+    for (model, stretch), name in copies.items():
+        folder, _, _ = paths[model, MODEL_VERSION].rpartition('/')
+        sources.setdefault(folder, []).append((model, stretch, name))
+    archives = []
+    for folder, wanted in sources.items():
+        members = []
+        for model, stretch, name in wanted:
+            node = browser.resolve('%s/%s' % (folder, model))
+            system_size = node.entry.system_size
+            content = solid_copy.stretched(node.archive.read(node.entry), system_size, stretch)
+            table, row = pack.stock_row(browser, folder, name_hash(model), pack.MODEL_SHADERS)
+            pairs = [(name_hash(model), name_hash(name))]
+            members.append(pack.member(table, row, name, content, system_size, pairs))
+        archives.append(pack.archive(table, members))
+    return archives
+
+
+def definition_record(browser, path, model, stretch, name):
+    """The stock definition of a model, changed to define its copy."""
+    content, _, system_size = pack.read_map(browser, path)
+    resource = ParsedResource(content, system_size=system_size)
+    definition = resource.structs[MODEL_TYPE]
+    offsets, size = field_offsets(definition), definition['size']
+    starts = [at for block in resource.blocks if block['type'] == MODEL_TYPE
+              for at in range(block['pos'], block['pos'] + block['size'], size)]
+    start = next(at for at in starts if content[at + offsets[MODEL_NAME]:][:8] == name_hash(model))
+    record = content[start:start + size]
+    if struct.unpack_from('<QH', record, offsets[EXTENSIONS])[1]:
+        raise ValueError('%s has extensions, which a copy cannot have yet' % model)
+    out = bytearray(pack.replaced(record, [(name_hash(model), name_hash(name)),
+                                           (struct.pack('<I', joaat(model)), struct.pack('<I', joaat(name)))]))
+    for field in UNIQUE_IDS:
+        out[offsets[field]:offsets[field] + 8] = name_hash(name + '/definition')
+    box = []
+    for field in (BOX_MIN, BOX_MAX, CENTRE):
+        box.append([v * f for v, f in zip(struct.unpack_from('<3f', record, offsets[field]), stretch)])
+        struct.pack_into('<3f', out, offsets[field], *box[-1])
+    struct.pack_into('<f', out, offsets[RADIUS], math.dist(box[0], box[1]) / 2)
+    return bytes(out)
+
+
+def types_archive(browser, new, copies, models, paths):
+    """The archive of the file that defines the copies."""
+    archive_path, template_name = pack.split_donor(TYPES_TEMPLATE)
+    content, _, system_size = pack.read_map(browser, TYPES_TEMPLATE)
+    records = [definition_record(browser, paths['#' + models[model].definition, TYPES_VERSION], model, stretch, name)
+               for (model, stretch), name in copies.items()]
+    made = with_records(content, system_size, TYPES_LIST, (TYPES_POINTER_BLOCK, TYPES_MODEL_BLOCK), MODEL_TYPE, records)
+    table, row = pack.stock_row(browser, archive_path, template_name, pack.JOAAT_COLUMN)
+    pairs = [(template_name, name_hash(types_name(new)))]
+    return pack.archive(table, [pack.member(table, row, types_name(new), made, len(made), pairs)])
+
+
+def types_name(new):
+    return new + '_types'
 
 
 def entity_record(template, offsets, new, index, item):
@@ -109,38 +220,49 @@ def entity_record(template, offsets, new, index, item):
     put(ROTATION, '<4f', -x, -y, -z, w)               # entities store the inverse rotation
     put(SCALE_XY, '<f', item['scale'][0])
     put(SCALE_Z, '<f', item['scale'][1])
-    if item['scale'] != [1, 1]:
+    if item['scale'] != NO_SCALE:
         put(FLAGS, '<I', struct.unpack_from('<I', template, offsets[FLAGS])[0] | SCALED_FLAG)
     put(LIGHT_A, 'B', FULL_LIGHT)
     put(LIGHT_B, 'B', FULL_LIGHT)
     return bytes(out)
 
 
-def with_entities(content, system_size, new, layout):
-    """content with its entity list replaced; the new blocks go to its end."""
+def with_records(content, system_size, list_field, block_numbers, record_type, records):
+    """content with the list in its root replaced; the new blocks go to its end.
+    block_numbers: of the list's pointers and of its records, 1-based."""
+    pointer_block, record_block = block_numbers
     resource = ParsedResource(content, system_size=system_size)
-    definition = resource.structs[ENTITY_TYPE]
-    offsets = dict(struct.unpack_from('<II', member) for member in definition['members'])
-    first = resource.blocks[ENTITY_BLOCK - 1]
-    if len(resource.blocks) != POINTER_BLOCK or first['type'] != ENTITY_TYPE:
-        raise ValueError('the template map file is not the expected one')
-    size = definition['size']
-    template = content[first['pos']:first['pos'] + size]
-    entities = b''.join(entity_record(template, offsets, new, i, item) for i, item in enumerate(layout))
-    pointers = struct.pack('<%dQ' % len(layout), *(ENTITY_BLOCK | i * size << REFERENCE_OFFSET_SHIFT for i in range(len(layout))))
-
+    size = resource.structs[record_type]['size']
+    if resource.blocks[record_block - 1]['type'] != record_type or {len(r) for r in records} != {size}:
+        raise ValueError('the template file or a record is not the expected one')
+    pointers = struct.pack('<%dQ' % len(records),
+                           *(record_block | i * size << REFERENCE_OFFSET_SHIFT for i in range(len(records))))
     out = bytearray(content)
     table = struct.unpack_from('<Q', content, BLOCKS_PTR)[0] - VIRTUAL_BASE
-    for number, data in ((ENTITY_BLOCK, entities), (POINTER_BLOCK, pointers)):
+    for number, data in ((record_block, b''.join(records)), (pointer_block, pointers)):
         struct.pack_into('<IQ', out, table + (number - 1) * BLOCK_DEF + 4, len(data), VIRTUAL_BASE + len(out))
         out += data + bytes(pack.align(len(data)) - len(data))
     root = resource.root_block()
-    members = dict(struct.unpack_from('<II', member) for member in resource.structs[root['type']]['members'])
-    struct.pack_into('<QHH', out, root['pos'] + members[int(pack.ENTITIES, 16)], POINTER_BLOCK, len(layout), len(layout))
+    at = root['pos'] + field_offsets(resource.structs[root['type']])[field_hash(list_field)]
+    struct.pack_into('<QHH', out, at, pointer_block, len(records), len(records))
     return bytes(out)
 
 
-def build(browser, new, layout, models):
+def field_hash(name):
+    return int(name, 16) if name.startswith('0x') else joaat(name)
+
+
+def with_entities(content, system_size, new, layout):
+    resource = ParsedResource(content, system_size=system_size)
+    definition = resource.structs[ENTITY_TYPE]
+    first = resource.blocks[ENTITY_BLOCK - 1]['pos']
+    template = content[first:first + definition['size']]
+    records = [entity_record(template, field_offsets(definition), new, i, item) for i, item in enumerate(layout)]
+    return with_records(content, system_size, pack.ENTITIES, (POINTER_BLOCK, ENTITY_BLOCK), ENTITY_TYPE, records)
+
+
+def map_file_archive(browser, new, layout, models, copies):
+    """The archive of the map file that places everything."""
     archive_path, template_name = pack.split_donor(TEMPLATE)
     content, tree, system_size = pack.read_map(browser, TEMPLATE)
     points = [corner for item in layout for corner in corners(item, models)]
@@ -150,18 +272,36 @@ def build(browser, new, layout, models):
     for field, box in zip(pack.BOXES, boxes):
         at = pack.find_vector(content, tree[field][:3])
         pairs += [(content[at + 4 * axis:at + 4 * axis + 4], struct.pack('<f', box[axis])) for axis in range(3)]
-    made = with_entities(pack.replaced(content, pairs), system_size, new, layout)
-    return pack.map_archive(*pack.stock_row(browser, archive_path, template_name), new, made, len(made), pairs,
-                            archetype_files(layout, models))
+    placed = [{**item, 'model': copies.get((item['model'], tuple(item['stretch'])), item['model'])} for item in layout]
+    made = with_entities(pack.replaced(content, pairs), system_size, new, placed)
+    types = archetype_files([item for item in layout if item['stretch'] == NO_STRETCH], models)
+    types += [joaat(types_name(new))] if copies else []
+    table, row = pack.stock_row(browser, archive_path, template_name)
+    return pack.archive(table, [pack.member(table, row, new, made, len(made), pairs, types)])
 
 
-def main(new, layout_path, models_path, out):
+def build(browser, new, layout, models, members_path):
+    """{file name: archive}; what a file needs is mounted before it."""
+    copies = copies_of(new, layout)
+    archives = {}
+    if copies:
+        wanted = {(model, MODEL_VERSION) for model, _ in copies}
+        wanted |= {('#' + models[model].definition, TYPES_VERSION) for model, _ in copies}
+        paths = read_members(members_path, wanted)
+        for i, data in enumerate(model_archives(browser, copies, paths)):
+            archives['%s_models%d.rpf' % (new, i)] = data
+        archives[types_name(new) + '.rpf'] = types_archive(browser, new, copies, models, paths)
+    archives[pack.map_archive_name(new)] = map_file_archive(browser, new, layout, models, copies)
+    return archives
+
+
+def main(new, layout_path, models_path, members_path, out):
     layout = read_layout(layout_path)
     models = read_models(models_path, {item['model'] for item in layout})
-    pack.write_pack(new, build(rpf9_fs.Browser(), new, layout, models), out)
+    pack.write_pack(new, build(rpf9_fs.Browser(), new, layout, models, members_path), out)
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 5:
+    if len(sys.argv) != 6:
         raise SystemExit(__doc__)
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:6])
