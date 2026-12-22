@@ -15,8 +15,8 @@ interior in the game can say that it works. The rules are in [CONTRIBUTING.md](C
 ## Each interior
 
 ```sh
-python3 survey_building.py MODEL "$VI_MAPDUMP/levels.placements.tsv" "$VI_MAPDUMP/members.tsv" [X Y]   # its fake doors
-python3 start_interior.py ID MODEL DOOR [X Y]     # writes interiors/ID.json: the place, the doorway, a hung door
+python3 survey_building.py MODEL [X Y]            # its fake doors and windows
+python3 start_interior.py ID MODEL DOORS [X Y]    # writes interiors/ID.json: the place, doors hung at 1 or 1,3, all windows
 # write examples/ID.py with rooms.py: walls, floors, lights, furniture. Run it: python3 -m examples.ID
 ./try_interior.sh ID                              # builds it, checks it, takes pictures. Look at every picture
 ./submit_interior.sh ID                           # opens the pull request. Ask the person first: this publishes it
@@ -25,12 +25,15 @@ python3 start_interior.py ID MODEL DOOR [X Y]     # writes interiors/ID.json: th
 Go round the middle two until nothing is wrong. [`examples/orchard_house.py`](examples/orchard_house.py) is a whole one,
 and the top of [`rooms.py`](rooms.py) has every call.
 
-**Pick a door** of about 1.1 x 2.2 m with several metres clear inwards and to the sides. `survey_building.py` refuses a
-building that is placed turned or scaled; take another. To find buildings of a kind:
+**Pick a building** from `buildings.tsv`, which comes with the lists (`find_buildings.py` makes it). To find those of a kind:
 
 ```sh
-awk -F'\t' '$1 ~ /house/ && $9-$6 > 8 && $10-$7 > 8 {print $1}' "$VI_MAPDUMP/levels.models.tsv" | sort -u
+awk -F'\t' '$1 ~ /house/ && $5 ~ /,/ && $6 > 4' "$VI_MAPDUMP/buildings.tsv"      # two doors or more, five windows or more
 ```
+
+**Doors and windows.** Take every outer door that makes sense, and hang them all: `1,3`. `shell` keeps the windows that lie in its
+walls and drops the others, so put its walls close to the building's. Do not end an inner wall in a window, and do not put
+tall furniture before one.
 
 **Find furniture** by name, with its size in metres. Names start with `prop_am_` or `mint_`; leave out `_batchlod`:
 
@@ -55,6 +58,10 @@ A model's origin is mostly the middle of its foot, but not always: columns 6 to 
 | `cannot be stretched` | use the model at its own size |
 | `definition files; a map file can load 31` | use fewer different models |
 | `metres in a wall` | place it with `against`, or move it |
+| `of the window ... can be seen through` | furniture or an inner wall is before it; or the building has something of its own there: take that opening out |
+| `one cannot walk to outer door` | something stands before it, or an inner wall has no way through |
+| `does not fit the wall` | an inner doorway, or a window, reaches past the end of its wall |
+| `too much for one interior` | fewer parts, or fewer windows: each takes some eight parts |
 
 **In the pictures** look for: fronts turned to the wall, things floating or sunk, things in each other, a lamp without a
 ceiling, empty rooms. The colours only tell things apart. Some models are made back to

@@ -12,8 +12,9 @@ does not.
 
 ## The parts
 
-- `interiors/`: the database; `check_interiors.py` checks it and writes its index, `test_check_interiors.py` and `test_fit_check.py` check the checks
-- `survey_building.py`: a stock building's place, turn, fake doors and free space, as the start of an interior file
+- `interiors/`: the database; `check_interiors.py` checks it and writes its index, `test_check_interiors.py`, `test_fit_check.py` and `test_geometry.py` check the checks
+- `find_buildings.py`: lists every building of the map that an interior can go in
+- `survey_building.py`: a stock building's place, turn, fake doors, windows and free space, as the start of an interior file
 - `start_interior.py`, `rooms.py`: start one in a building, and make its rooms from a script (`examples/`)
 - `try_interior.sh`: all that can be known without the game: builds it, `fit_check.py` walks it, `blender/pictures.py` shows it
 - `submit_interior.sh`: opens the pull request

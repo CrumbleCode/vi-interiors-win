@@ -13,7 +13,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import build_layout_pack as layout_pack
 import build_room_pack as room_pack
 import numpy as np
-import doorway_panels
 import interior_files
 
 FIELDS = 9                                     # name|0xKEY|x|y|z|qx|qy|qz|qw
@@ -39,7 +38,7 @@ def saved_items(path, layout):
             if fields[0].startswith('0x'):
                 raise ValueError('line %d: the object has no name, only the key %s' % (number, fields[1]))
             values = [float(v) for v in fields[2:]]
-            position = doorway_panels.in_layout(layout, np.array(values[:3])).tolist()
+            position = room_pack.in_layout(layout, np.array(values[:3])).tolist()
             items.append({'model': fields[0], 'position': [round(v, 4) for v in position],
                           'rotation': [round(v, 8) for v in turned_back(layout, values[3:])], FROM_SPOONER: True})
     return items

@@ -52,26 +52,29 @@ The easiest start, and it needs no tools.
 
 ### 1. Pick a building
 
-Stand in front of it, or choose one from the map. It must be hollow, and its door must be a piece of its own. The survey
-tells you both:
+Take one from `buildings.tsv`, which comes with the lists: every building of the map that an interior can go in as far as its
+files tell, with its doors, how many windows it has on the same floor, and where it is. Or stand in front of one you like. Then
+look at it closer:
 
 ```sh
-python3 survey_building.py MODEL "$VI_MAPDUMP/levels.placements.tsv" "$VI_MAPDUMP/members.tsv" [X Y]
+python3 survey_building.py MODEL [X Y]        # X Y: near which one, if the map has several
 ```
 
-It prints the building's turn and, for each fake door it finds, the start of an interior file: `origin`, `heading`,
-`openings`, `cutout` and `doorway`. It also says how far the way is clear inside. Look for:
+It prints the building's turn and, for each fake door it finds, the start of an interior file, and how far the way is clear
+inside. Then its windows. Look for:
 
 - a door of about 1.1 x 2.2 m. Other sizes are often a window or a panel;
-- several metres clear inwards and to the sides, and 2.5 m or more upwards. Under a metre means it is not hollow there.
+- several metres clear inwards and to the sides, and 2.5 m or more upwards. Under a metre means it is not hollow there;
+- no `the game has a real door there`: that one would stay in the doorway, locked.
 
-The survey names candidates: look at the door in the game before you believe it. Not possible yet: a building whose model is
-placed turned or scaled (the survey refuses it, which is common), one whose door is part of the wall, more than one outer
-door, and seeing out of its windows.
+The survey names candidates: look at the doors in the game before you believe it. How the building is turned does not matter.
+Not possible yet: a door that is part of the wall, more than one floor, and windows of plain glass: only those with a room
+painted behind the glass can be seen through.
 
 ### 2. Write the file
 
-`python3 start_interior.py ID MODEL DOOR` writes `interiors/ID.json` with everything about the building and a hung door. Fill
+`python3 start_interior.py ID MODEL DOORS` writes `interiors/ID.json` with everything about the building, a hung door in each
+of the doorways (`1` or `1,3`) and all windows of that floor; `shell` keeps those that are in its walls. Fill
 in the rest with a script, as [`examples/orchard_house.py`](examples/orchard_house.py) does with [`rooms.py`](rooms.py), in
 Blender (`blender/`), or by hand. The file has:
 
@@ -82,19 +85,19 @@ Blender (`blender/`), or by hand. The file has:
 | `origin` | a point on the floor inside. Every other place is written as if the building were not turned about it |
 | `heading` | how far the building is turned, in degrees, counterclockwise |
 | `rooms` | one box from wall to wall and floor to ceiling. Inner walls are items: to the game it is all one room |
-| `openings` | the outer doorway: a flat box where the door hangs, and the `side` it leads out of |
-| `cutout` | the building's `model` and `position`, and `boxes` round what is cut out of what you see: door, threshold |
-| `doorway` | a box round everything solid of the old doorway, frame and threshold too, and how far `aside` it goes, along the wall |
+| `openings` | each outer doorway: a flat box where the door hangs, and the `side` it leads out of. With `"window": true` it is a window: a flat box at its glass. It stays solid |
+| `cutout` | the building's `model` and `position`, and `boxes` round what is cut out of what you see: doors, thresholds. A building placed turned or scaled has its `rotation` or `scale` too. The glass of the windows is cut out by itself |
+| `doorways` | for each outer doorway, a box round everything solid of the old one, frame and threshold too, and how far `aside` it goes, along the wall |
 | `items` | everything else |
 
 An item has a `model`, a `position` and a `rotation` (a quaternion, `[x, y, z, w]`), and may have:
 
 - `stretch`: `[x, y, z]` factors that make a solid copy at another size. For walls and floors; not every model can be;
-- `"outside": true, "door": true`: on the outer door, exactly one. A door like `prop_am_door_res_07a_l` has its hinge at
+- `"outside": true, "door": true`: on each outer door. A door like `prop_am_door_res_07a_l` has its hinge at
   its position and its leaf along its own x axis.
 
 `prefab_am_wall_partition_04c` is a clean wall on both sides, `mint_doorframe_1m1_01a` fits a 1.22 x 2.26 m gap. The door hangs
-3 cm above the step, or it jams.
+5 cm above the step, or it jams.
 
 ### 3. Check it
 
@@ -120,13 +123,14 @@ walls and a ceiling that came and went. So before you put your name under `teste
    above it nor in it.
 3. **Stand at both ends of every room and turn the camera all the way round, up and down too.** Walls, floor and ceiling must
    stay. What vanishes at some angles only is easy to miss.
-4. Walk out, close the door, and look at the house from all sides: nothing may stick out of it.
-5. Go some 150 m away, come back, and go in again.
+4. Look out of every window, and in through each from outside: the furniture must show, and nothing of the house may be missing.
+5. Use every outer door, both ways. Then look at the house from all sides: nothing may stick out of it.
+6. Go away from it slowly, up to some 150 m, watching the windows, come back, and go in again.
 
 | What you see | What it usually is |
 |---|---|
 | The fake door is still there | its box in `cutout` does not hold it whole |
-| The door does not open | `doorway` leaves part of the frame or threshold, or the door hangs too low |
+| The door does not open | its box in `doorways` leaves part of the frame or threshold, or the door hangs too low |
 | An invisible wall in the doorway | the same, or `rooms` and `openings` do not meet |
 | The room is empty until you are inside | an occluder: see the mod's log; tell us, it should have been found |
 | An invisible wall in a room, or you float above the floor | the building's own hidden collision: see below |

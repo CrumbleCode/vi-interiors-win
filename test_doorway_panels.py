@@ -16,6 +16,7 @@ import loader_data
 import rpf9_bounds as bounds
 import rpf9_fs
 import rpf9_model
+from rooms import upright
 from test_interior_pack import check
 
 LEAF_LOW, LEAF_HIGH = np.array([0.0, -0.02, 0.0]), np.array([1.10, 0.02, 2.20])       # metres from the hinge; its panel
@@ -34,8 +35,9 @@ def triangles_of(resource, moved):
         corners_at = resource.deref(at + bounds.VERTICES_AT)
         for where, shift, corners in moved:
             if where == corners_at:
-                scale = np.array([np.frombuffer(resource.data, '<f4', 3, at + bounds.SCALE_AT)])[0]
-                geometry.vertices[list(corners)] += np.array(shift) * scale
+                scale, offset = (np.frombuffer(resource.data, '<f4', 3, at + field) for field in (bounds.SCALE_AT, bounds.OFFSET_AT))
+                places = np.array(list(corners.values())) + shift
+                geometry.vertices[list(corners)] = places.astype('<i2') * scale.astype(float) + offset     # 16 bits wrap, as in the mod
         vertices, triangles = bounds.geometry_mesh(geometry)
         parts.append((np.c_[vertices, np.ones(len(vertices))] @ transform)[:, :3][triangles])
     return np.concatenate(parts)
@@ -74,6 +76,20 @@ def leaf_lines():
     return np.array(lines)
 
 
+def cuts_of(door, triangles):
+    """{angle: how many lines over the door's leaf a triangle cuts there}, where any does."""
+    middle, cuts = np.array(door['position']), {}
+    near = triangles[(np.abs(triangles.mean(axis=1) - middle) < 30).all(axis=1)]
+    for degrees in ANGLES:
+        swing = upright(degrees)
+        lines = [[np.add(middle, layout_pack.rotated(door['rotation'], layout_pack.rotated(swing, point))) for point in line]
+                 for line in leaf_lines()]
+        hits = crossed(near, *np.moveaxis(np.array(lines), 1, 0))
+        if hits:
+            cuts[degrees] = hits
+    return cuts
+
+
 def main(layout_path, members_path):
     layout, browser, ok = room_pack.read_room_layout(layout_path), rpf9_fs.Browser(), True
     folder = loader_data.building_archive(layout, members_path)
@@ -81,26 +97,17 @@ def main(layout_path, members_path):
     ok &= check('the old doorway is in the collision', bool(names))
     room = layout['rooms'][0]
     low, high = np.add(room['low'], INTO_ROOM), np.subtract(room['high'], INTO_ROOM)
-    door = room_pack.turned_item(layout, next(item for item in layout['items'] if item.get('door')))
+    doors = [room_pack.turned_item(layout, item) for item in layout['items'] if item.get('door')]
     for name in names:
         node = browser.resolve('%s/#%s' % (folder, name))
         resource = rpf9_model.Resource(node.archive.read(node.entry), node.entry.system_size)
-        cuts, solid = {}, {}
-        for label, moved in (('before', []), ('after', doorway_panels.panels(layout, resource))):
-            triangles, middle = triangles_of(resource, moved), np.array(door['position'])
-            solid[label] = area_in(doorway_panels.in_layout(layout, triangles.reshape(-1, 3)).reshape(-1, 3, 3), low, high)
-            triangles = triangles[(np.abs(triangles.mean(axis=1) - middle) < 30).all(axis=1)]
-            cuts[label] = {}
-            for degrees in ANGLES:
-                swing = [0, 0, np.sin(np.radians(degrees) / 2), np.cos(np.radians(degrees) / 2)]
-                lines = [[np.add(middle, layout_pack.rotated(door['rotation'], layout_pack.rotated(swing, point))) for point in line]
-                         for line in leaf_lines()]
-                hits = crossed(triangles, *np.moveaxis(np.array(lines), 1, 0))
-                if hits:
-                    cuts[label][degrees] = hits
-        ok &= check('%s: nothing cuts the door at any angle' % name, not cuts['after'], 'stock: %s; ours: %s' % (cuts['before'], cuts['after']))
-        ok &= check('%s: nothing solid of the building is in the rooms' % name, solid['after'] < MOST_LEFT,
-                    'square metres, stock: %.1f; ours: %.1f' % (solid['before'], solid['after']))
+        stock, ours = triangles_of(resource, []), triangles_of(resource, doorway_panels.panels(layout, resource))
+        for number, door in enumerate(doors, 1):
+            before, after = cuts_of(door, stock), cuts_of(door, ours)
+            ok &= check('%s: nothing cuts door %d at any angle' % (name, number), not after, 'stock: %s; ours: %s' % (before, after))
+        before, after = (area_in(room_pack.in_layout(layout, corners.reshape(-1, 3)).reshape(-1, 3, 3), low, high) for corners in (stock, ours))
+        ok &= check('%s: nothing solid of the building is in the rooms' % name, after < MOST_LEFT,
+                    'square metres, stock: %.1f; ours: %.1f' % (before, after))
     print('ALL OK' if ok else 'FAILED')
     return 0 if ok else 1
 

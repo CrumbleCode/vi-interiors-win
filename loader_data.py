@@ -57,9 +57,9 @@ def world_box(layout, box):
 
 
 def collision_panels(browser, layout, archive):
-    """What is in the old doorway and in the rooms, in every collision file of the building's archive."""
+    """What is in the old doorways and in the rooms, in every collision file of the building's archive."""
     table, found = pack.stock_table(browser, archive), []
-    boxes = [layout['doorway'], *layout['rooms']]
+    boxes = [*layout['doorways'], *layout['rooms']]
     everything = {'low': np.min([box['low'] for box in boxes], axis=0), 'high': np.max([box['high'] for box in boxes], axis=0)}
     for row in rows_reaching(table, COLLISION_VERSION, room_collision.BOX_COLUMN, 0, *world_box(layout, everything)):
         resource = rpf9_model.Resource(pack.row_content(browser, archive, table, row), table.location(row).system_size)

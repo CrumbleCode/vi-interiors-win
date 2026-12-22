@@ -14,12 +14,13 @@ ID = re.compile(r'[a-z0-9_]{3,40}$')
 MODEL = re.compile(r'[a-z0-9_]{3,80}$')
 SIDES = ('north', 'south', 'east', 'west')
 NEEDED = {'name', 'author', 'description', 'outside', 'origin', 'heading', 'rooms', 'openings', 'items'}
-IN_A_BUILDING = {'cutout', 'doorway'}
+IN_A_BUILDING = {'cutout', 'doorways'}
 TESTED = 'tested'                                        # who walked through it in the game; only such ones are released
 ITEM_KEYS = {'model', 'position', 'rotation', 'scale', 'stretch', 'outside', 'door', 'spooner'}
-MOST_TEXT, MOST_ITEMS = 300, 235                         # the stock file the builder starts from has 239 places
+MOST_TEXT, MOST_ITEMS, MOST_OPENINGS = 300, 365, 31      # the largest stock file the builder starts from has 370 places and 31
 MAP_LIMIT = 20000                                        # metres from the middle of the map
 WALL_MARGIN = 1.0                                        # metres an item's origin may be outside the rooms
+DOOR_REACH = 0.5                                         # metres an outer door's hinge can be from its opening
 DOORS_APART = 1.5                                        # metres: nearer than this, two interiors claim one door
 UNIT_TOLERANCE = 1e-3
 
@@ -32,6 +33,11 @@ def is_numbers(value, count):
 def is_box(value):
     return isinstance(value, dict) and all(is_numbers(value.get(end), 3) for end in ('low', 'high')) and all(
         a <= b for a, b in zip(value['low'], value['high']))
+
+
+def gap(point, box):
+    """Metres from a point to a box."""
+    return math.dist(point, [min(max(v, low), high) for v, low, high in zip(point, box['low'], box['high'])])
 
 
 def problems_of_item(item, rooms):
@@ -60,7 +66,7 @@ def problems_of(name, interior):
     found += ['it lacks %s' % ', '.join(sorted(missing))] if missing else []
     found += ['it has unknown keys: %s' % ', '.join(sorted(unknown))] if unknown else []
     if len(IN_A_BUILDING & set(interior)) == 1:
-        found.append('one in a stock building needs both a cutout and a doorway')
+        found.append('one in a stock building needs both a cutout and doorways')
     if missing:
         return found
     for key in ('name', 'author', 'description', *({TESTED} & set(interior))):
@@ -72,34 +78,40 @@ def problems_of(name, interior):
     rooms, openings, items = interior['rooms'], interior['openings'], interior['items']
     if not isinstance(rooms, list) or not rooms or not all(map(is_box, rooms)):
         return found + ['its rooms are not boxes']
-    if not isinstance(openings, list) or len(openings) != 1 or not all(is_box(o) and o.get('side') in SIDES for o in openings):
-        found.append('it needs exactly one opening, for now: a box with a side')
+    if not isinstance(openings, list) or not 1 <= len(openings) <= MOST_OPENINGS or not all(is_box(o) and o.get('side') in SIDES for o in openings):
+        return found + ['it needs 1 to %d openings: boxes with a side' % MOST_OPENINGS]
     if 'cutout' in interior and not (MODEL.match(str(interior['cutout'].get('model'))) and is_numbers(interior['cutout'].get('position'), 3)
                                      and interior['cutout'].get('boxes') and all(map(is_box, interior['cutout']['boxes']))):
         found.append('its cutout is not a model, a position and boxes')
-    if 'doorway' in interior and not (is_box(interior['doorway']) and is_numbers(interior['doorway'].get('aside'), 3)):
-        found.append('its doorway is not a box with an aside')
+    if 'doorways' in interior and not (isinstance(interior['doorways'], list) and all(is_box(d) and is_numbers(d.get('aside'), 3) for d in interior['doorways'])):
+        found.append('its doorways are not boxes with an aside')
     if not isinstance(items, list) or not 1 <= len(items) <= MOST_ITEMS:
         return found + ['it needs 1 to %d items' % MOST_ITEMS]
     for number, item in enumerate(items, 1):
         found += ['item %d (%s) %s' % (number, item.get('model') if isinstance(item, dict) else '?', p) for p in problems_of_item(item, rooms)]
-    if sum(bool(isinstance(i, dict) and i.get('door') and i.get('outside')) for i in items) != 1:
-        found.append('it needs exactly one outer door: an item with "outside" and "door"')
+    doors = [i for i in items if isinstance(i, dict) and i.get('door') and i.get('outside') and is_numbers(i.get('position'), 3)]
+    doorways = [o for o in openings if not o.get('window')]
+    if not doors:
+        found.append('it needs an outer door: an item with "outside" and "door"')
+    if any(all(gap(d['position'], o) > DOOR_REACH for o in doorways) for d in doors):
+        found.append('an outer door hangs in no opening')
+    if any(all(gap(d['position'], o) > DOOR_REACH for d in doors) for o in doorways):
+        found.append('an opening has neither a door nor "window": true')
     return found
 
 
-def turned_door(interior):
-    """Where the outer door is in the world."""
-    door, (ox, oy, oz) = next(i for i in interior['items'] if i.get('door')), interior['origin']
-    x, y, z = door['position']
-    turn = math.radians(interior['heading'])
-    return (ox + (x - ox) * math.cos(turn) - (y - oy) * math.sin(turn), oy + (x - ox) * math.sin(turn) + (y - oy) * math.cos(turn), z)
+def turned_doors(interior):
+    """Where the outer doors are in the world."""
+    (ox, oy, _), turn = interior['origin'], math.radians(interior['heading'])
+    places = [i['position'] for i in interior['items'] if i.get('door')]
+    return [(ox + (x - ox) * math.cos(turn) - (y - oy) * math.sin(turn), oy + (x - ox) * math.sin(turn) + (y - oy) * math.cos(turn), z)
+            for x, y, z in places]
 
 
 def shared_doors(interiors):
-    doors = [(name, turned_door(interior)) for name, interior in sorted(interiors.items())]
-    return ['%s and %s have the same door' % (a, b) for i, (a, at) in enumerate(doors) for b, other in doors[i + 1:]
-            if math.dist(at, other) < DOORS_APART]
+    doors = [(name, turned_doors(interior)) for name, interior in sorted(interiors.items())]
+    return ['%s and %s have the same door' % (a, b) for i, (a, own) in enumerate(doors) for b, others in doors[i + 1:]
+            if any(math.dist(at, other) < DOORS_APART for at in own for other in others)]
 
 
 def index_of(interiors):

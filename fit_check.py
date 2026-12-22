@@ -3,7 +3,7 @@
 usage: fit_check.py MESH_DIR        MESH_DIR: what blender/scene_meshes.py wrote. Writes MESH_DIR/spots.json, where pictures are taken
 
 Something is wrong when: the way in is blocked; a part of the floor cannot be reached; the building sticks into the rooms;
-furniture stands in a wall.
+furniture stands in a wall; an outer door cannot be reached; a window is walled up or furniture stands before most of it.
 Things standing in each other are only listed: a cup on a table is right. Look at the pictures for those.
 """
 import itertools
@@ -28,6 +28,8 @@ SWINGS = re.compile(r'(prop|mint)_.*door_')              # an inner door is not 
 WALL = re.compile(r'wall_partition|concretewall')
 SHELL = re.compile(r'wall|floor|ceiling|frame|rug|carpet|door|painting')
 WAY_IN = {'south': (0, 1), 'north': (0, -1), 'west': (1, 0), 'east': (-1, 0)}
+WINDOW_RAYS, LOOK_OUT, LOOK_IN = 12, 0.5, 0.8             # each way over a window; metres outside and inside it
+LEAST_CLEAR = 0.4                                        # share of a window: bars take some of it
 SPOTS, DIRECTIONS, EYE = 6, 16, 1.6
 
 
@@ -117,6 +119,33 @@ def walking_problems(free, seen):
     return problems
 
 
+def seen_through(window, corners):
+    """The share of a window that one can see through from inside, between the building, the walls and the furniture."""
+    axis = 0 if WAY_IN[window['side']][0] else 1
+    low, high, way = np.array(window['low']), np.array(window['high']), np.array([*WAY_IN[window['side']], 0.0])
+    steps = (np.arange(WINDOW_RAYS) + 0.5) / WINDOW_RAYS
+    clear = 0
+    near = corners[((corners.max(axis=1) > low - LOOK_IN) & (corners.min(axis=1) < high + LOOK_IN)).all(axis=1)]
+    for across, up in itertools.product(steps, steps):
+        at = low + (high - low) * np.array([across, across, up])
+        at[axis] = low[axis]
+        clear += not crossed(near, at - way * LOOK_OUT, at + way * LOOK_IN)
+    return clear / WINDOW_RAYS ** 2
+
+
+def crossed(triangles, start, end):
+    """Whether a triangle lies between two points."""
+    a, e1, e2, way = triangles[:, 0], triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0], end - start
+    p = np.cross(way, e2)
+    size = (e1 * p).sum(axis=1)
+    flat = np.abs(size) < 1e-12
+    size = np.where(flat, 1, size)
+    s = start - a
+    q = np.cross(s, e1)
+    u, v, t = (s * p).sum(axis=1) / size, q @ way / size, (e2 * q).sum(axis=1) / size
+    return bool((~flat & (u >= 0) & (v >= 0) & (u + v <= 1) & (t >= 0) & (t <= 1)).any())
+
+
 def sticking_in(points, areas, room):
     inside = ((points > np.array(room['low']) + MARGIN) & (points < np.array(room['high']) - MARGIN)).all(axis=1)
     return points[inside], float(areas[inside].sum())
@@ -158,11 +187,12 @@ def main(folder):
     with open(os.path.join(folder, 'scene.json')) as f:
         scene = json.load(f)
     arrays, room, problems = np.load(os.path.join(folder, 'meshes.npz')), scene['rooms'][0], []
-    floor, boxes, walls = Floor(room['low'], room['high']), [], []
+    floor, boxes, walls, solid = Floor(room['low'], room['high']), [], [], [np.empty((0, 3, 3))]
     for number, item in enumerate(scene['items'], 1):
         if SWINGS.match(item['model']) and 'frame' not in item['model']:
             continue
         corners = rotated(item['rotation'], arrays[item['model'] + '_points'] * item['size']) + item['position']
+        solid.append(corners[arrays[item['model'] + '_triangles']])
         floor.block(sampled(corners[arrays[item['model'] + '_triangles']])[0])
         box = corners.min(axis=0), corners.max(axis=0)
         if not SHELL.search(item['model']):
@@ -174,17 +204,28 @@ def main(folder):
         if deepest > DEEP:
             problems.append('%s is %.2f metres in a wall' % (name, deepest))
     if scene['building']:
+        solid.append(arrays['building_points'][arrays['building_triangles']])
         points, area = sticking_in(*sampled(arrays['building_points'][arrays['building_triangles']]), room)
         if area > MOST_STICKING_IN:
             problems.append('%.2f square metres of the building are in the room, from %s to %s' % (
                 area, points.min(axis=0).round(2).tolist(), points.max(axis=0).round(2).tolist()))
+    everything = np.concatenate(solid)
+    windows = [opening for opening in scene['openings'] if opening.get('window')]
+    for window in windows:
+        share = seen_through(window, everything)
+        if share < LEAST_CLEAR:
+            problems.append('only %.0f %% of the window on the %s side at %s can be seen through' % (
+                100 * share, window['side'], np.round(window['low'], 1).tolist()))
+    if windows:
+        print('%d windows' % len(windows))
     free, spots = floor.free(), []
-    start = start_cell(floor, free, scene['openings'][0])
+    start, *others = [start_cell(floor, free, opening) for opening in scene['openings'] if not opening.get('window')]
     if start is None:
         problems.append('the way in is blocked: nobody fits just inside the outer door')
     else:
         seen = reached(free, start)
         spots = picture_spots(floor, seen)
+        problems += ['one cannot walk to outer door %d' % number for number, cell in enumerate(others, 2) if cell is None or not seen[cell]]
         print('%.1f square metres to walk on, %.1f of them from the door' % (free.sum() * CELL ** 2, seen.sum() * CELL ** 2))
         for part in walking_problems(free, seen):
             problems.append('%.1f square metres round %s cannot be reached' % (

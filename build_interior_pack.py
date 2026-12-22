@@ -337,7 +337,8 @@ def row_content(browser, archive_path, table, row):
     node, location = browser.resolve(archive_path), table.location(row)
     with open(browser.paths[node.archive.name], 'rb') as stock:
         stock.seek(node.entry.offset + location.offset)
-        return decode_payload(stock.read(location.stored_size), location.decoded_size)
+        parts = [location.system_size, location.decoded_size - location.system_size]
+        return decode_payload(stock.read(location.stored_size), location.decoded_size, parts)
 
 
 def read_content(browser, path):

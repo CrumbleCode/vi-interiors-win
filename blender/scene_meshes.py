@@ -13,7 +13,7 @@ import numpy as np
 
 import build_layout_pack as layout_pack
 import build_room_pack as room_pack
-import doorway_panels
+import building_cut
 import rpf9_fs
 import rpf9_model
 from rpf9_namehash import name_hash
@@ -58,7 +58,7 @@ def building_mesh(new, layout, pack_dir):
     name = room_pack.cutout_name(new)
     content, system_size, _ = read_archive(pack_dir, name + '.rpf')[2][name_hash(name)]
     points, triangles = mesh_of(content, system_size, '2')
-    around = doorway_panels.in_layout(layout, points + layout['cutout']['position']) - layout['origin']
+    around = room_pack.in_layout(layout, building_cut.placed(layout['cutout'], points)) - layout['origin']
     return {'building_points': around, 'building_triangles': triangles}
 
 
@@ -81,7 +81,7 @@ def main(new, layout_path, members_path, pack_dir, out_dir):
                         'size': i['stretch'] if i['stretch'] != layout_pack.NO_STRETCH else [i['scale'][0], i['scale'][0], i['scale'][1]]}
                        for i in layout['items']],
              'rooms': [{end: place(room[end]) for end in ('low', 'high')} for room in layout['rooms']],
-             'openings': [{'side': o['side'], **{end: place(o[end]) for end in ('low', 'high')}} for o in layout['openings']]}
+             'openings': [{'side': o['side'], 'window': o.get('window', False), **{end: place(o[end]) for end in ('low', 'high')}} for o in layout['openings']]}
     with open(os.path.join(out_dir, 'scene.json'), 'w') as out:
         json.dump(scene, out, indent=1)
 

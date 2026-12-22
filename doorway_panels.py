@@ -1,6 +1,6 @@
-"""Find what a stock building's collision has in a doorway and in the rooms, for the loader mod to move out of the way.
+"""Find what a stock building's collision has in the doorways and in the rooms, for the loader mod to move out of the way.
 
-A piece belongs to the old doorway when it lies whole in the layout's "doorway" box: the fake door, its handle, frame
+A piece belongs to the old doorway when it lies whole in the layout's "doorways": the fake door, its handle, frame
 and threshold. The walls round it reach further and stay. The pieces move sideways into the wall, by the layout's
 "aside", in the building's own axes.
 """
@@ -17,12 +17,6 @@ INDEX_MASK, KIND_MASK = 0x7FFF, 7
 CORNERS_OF = {0: (2, 3, 4), 1: (0,), 2: (0, 4), 3: (2, 3, 4, 5), 4: (0, 4)}     # 16-bit words of a piece, by its kind
 STEP_LIMIT = 32767
 REACH = 0.1                                              # metres a stock piece may reach into a room, as its outer walls do
-
-
-def in_layout(layout, points):
-    """World points in the layout's own coordinates."""
-    turn = np.array([room_pack.turned({**layout, 'origin': [0, 0, 0]}, axis) for axis in np.eye(3)])
-    return (points - layout['origin']) @ turn.T + layout['origin']
 
 
 class Pieces:
@@ -42,7 +36,7 @@ class Pieces:
     def placed(self, stored):
         """Where stored corners are, in the layout's coordinates."""
         world = np.c_[stored * self.scale + self.offset, np.ones(len(stored))] @ self.transform
-        return in_layout(self.layout, world[:, :3])
+        return room_pack.in_layout(self.layout, world[:, :3])
 
     def box(self, piece):
         """The corners of the box round a piece. A stock box is stored as four of its corners, no two on one edge."""
@@ -63,19 +57,19 @@ class Pieces:
         return self.corners_at, shift.astype('<i2').tolist(), {c: self.stored[c].tolist() for c in corners}
 
 
-def in_doorway(pieces):
-    """The pieces that lie whole in the doorway's box."""
-    low, high = pieces.layout['doorway']['low'], pieces.layout['doorway']['high']
+def in_doorway(pieces, doorway):
+    """The pieces that lie whole in a doorway's box."""
+    low, high = doorway['low'], doorway['high']
     inside = ((pieces.places >= low) & (pieces.places <= high)).all(axis=1)
     return {i for i, owned in enumerate(pieces.owned) if inside[owned].all()}
 
 
-def out_of_doorway(pieces):
+def out_of_doorway(pieces, doorway):
     """The old doorway's pieces moved aside, or None."""
-    moving = in_doorway(pieces)
+    moving = in_doorway(pieces, doorway)
     if not moving:
         return None
-    way = np.array(layout_pack.rotated(room_pack.rotation_of(pieces.layout), pieces.layout['doorway']['aside']))
+    way = np.array(layout_pack.rotated(room_pack.rotation_of(pieces.layout), doorway['aside']))
     shift = np.round(way @ np.linalg.inv(pieces.transform[:3, :3]) / pieces.scale).astype(int)
     return pieces.moved(pieces.corners_of(moving), shift)
 
@@ -83,8 +77,9 @@ def out_of_doorway(pieces):
 def out_of_rooms(pieces):
     """What the building has in the interior's rooms, moved right out of it, or None. Many buildings are filled with solid
     blocks. The game looks for a piece only where it was, so one that is moved this far is nowhere."""
-    rooms, doorway = pieces.layout['rooms'], in_doorway(pieces)
-    moving = {i for i in range(len(pieces.owned)) if i not in doorway and any(reaches_into(*pieces.box(i), room) for room in rooms)}
+    rooms = pieces.layout['rooms']
+    gone = set().union(*(in_doorway(pieces, doorway) for doorway in pieces.layout['doorways']))
+    moving = {i for i in range(len(pieces.owned)) if i not in gone and any(reaches_into(*pieces.box(i), room) for room in rooms)}
     if not moving:
         return None
     corners = pieces.corners_of(moving)
@@ -99,7 +94,8 @@ def out_of_rooms(pieces):
 
 
 def reaches_into(low, high, room):
-    return bool((np.minimum(high, room['high']) - np.maximum(low, room['low']) > REACH).all())
+    """Whether a box comes further into a room than REACH, from the wall it is nearest to."""
+    return bool((np.minimum(high - room['low'], room['high'] - low) > REACH).all())
 
 
 def geometries(resource, at, transform):
@@ -122,5 +118,5 @@ def panels(layout, resource):
     found = []
     for at, transform in geometries(resource, 0, np.eye(4)):
         pieces = Pieces(layout, resource, at, transform)
-        found += [out_of_doorway(pieces), out_of_rooms(pieces)]
+        found += [*(out_of_doorway(pieces, doorway) for doorway in layout['doorways']), out_of_rooms(pieces)]
     return [panel for panel in found if panel]

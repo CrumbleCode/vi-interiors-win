@@ -1,6 +1,7 @@
-"""Start an interior in a stock building: writes interiors/ID.json with its place, doorway, cutout and a hung door.
+"""Start an interior in a stock building: writes interiors/ID.json with its place, doorways, cutout, hung
+doors, and every window that can be seen through; Rooms.shell keeps those that are in its walls.
 
-usage: start_interior.py ID MODEL [DOOR [X Y]]       DOOR: its number from survey_building.py, 1 if not given
+usage: start_interior.py ID MODEL [DOORS [X Y]]      DOORS: numbers from survey_building.py, such as 1,3; 1 if not given
        needs VI_MAPDUMP, and the variables of OpenVI
 
 It prints a box that is probably empty behind the door, for Rooms.shell (rooms.py). try_interior.sh tells whether it is.
@@ -13,6 +14,7 @@ import sys
 import numpy as np
 
 import toolset  # noqa: F401  puts the toolset on the path
+import fit_check
 import interior_files
 import rpf9_fs
 import survey_building as survey
@@ -24,12 +26,13 @@ HINGE = 0.55                                             # metres from the middl
 IN_FRONT = 2.5                                           # metres from the door to the spot outside
 OUTER_WALL = 0.32                                        # metres from the door to the inner face of our wall
 OFF_WALLS = 0.35                                         # metres kept from the building's walls, for ours
-HIGHEST = 2.7
+EDGE = 1.5                                               # metres: a door further in is not on that edge
+INSIDE, ABOVE_FLOOR = 1.0, 0.1                           # metres: where one stands inside the door; what is no floor
+HIGHEST, HIGHEST_WINDOW, OVER_WINDOW = 2.7, 3.2, 0.1    # metres: a ceiling without windows; what one is raised for
 WAY_OUT = {'south': (0, -1), 'east': (1, 0), 'north': (0, 1), 'west': (-1, 0)}
 
 
-def door_items(start):
-    opening = start['openings'][0]
+def door_items(opening):
     x, y, z = (np.array(opening['low']) + opening['high']) / 2
     z = opening['low'][2] + rooms.SILL
     facing = rooms.WALL_TURN[opening['side']]
@@ -40,47 +43,95 @@ def door_items(start):
             {'model': DOOR, 'position': survey.rounded(hinge), 'rotation': rooms.upright(facing + 180), 'outside': True, 'door': True}]
 
 
-def empty_box(start, clear, building):
-    """(low, high) from the origin: as far as the way was clear, and never out of the building."""
+def in_door(window, opening):
+    """Whether a window is the glass of an old door, which goes with it."""
+    middle = (np.array(window['low']) + window['high']) / 2
+    return bool((middle > np.array(opening['low']) - OUTER_WALL).all() and (middle < np.array(opening['high']) + OUTER_WALL).all())
+
+
+def empty_box(start, clear, building, heads):
+    """((low x, y), (high x, y), ceiling) from the origin: round a spot inside the door, as large as the building leaves it.
+    heads: how high its windows reach above the floor."""
     opening = start['openings'][0]
-    out = np.array(WAY_OUT[opening['side']])
-    through = int(out[1] != 0)
-    door = (np.array(opening['low']) + opening['high'])[:2] / 2 - start['origin'][:2]
-    corners = survey.doorway_panels.in_layout(start, building.triangles.reshape(-1, 3))[:, :2] - start['origin'][:2]
-    low, high = corners.min(axis=0) + OFF_WALLS, corners.max(axis=0) - OFF_WALLS
-    along = 1 - through
-    low[along] = max(low[along], door[along] - clear['to the other'] + OFF_WALLS)
-    high[along] = min(high[along], door[along] + clear['to one side'] - OFF_WALLS)
-    near, far = door[through] - out[through] * OUTER_WALL, door[through] - out[through] * (1 + clear['in'] - OFF_WALLS)
-    low[through], high[through] = max(low[through], min(near, far)), min(high[through], max(near, far))
-    return low, high, min(HIGHEST, survey.EYE + clear['up'] - OFF_WALLS)
+    out, origin = np.array(WAY_OUT[opening['side']]), np.array(start['origin'])
+    door = (np.array(opening['low']) + opening['high'])[:2] / 2 - origin[:2]
+    under = survey.EYE + clear['up'] - OFF_WALLS
+    ceiling = min(max([HIGHEST, *(head + OVER_WINDOW for head in heads if head < HIGHEST_WINDOW)]), under)
+    points = room_pack.in_layout(start, fit_check.sampled(building.triangles)[0]) - origin
+    walls = points[(points[:, 2] > ABOVE_FLOOR) & (points[:, 2] < ceiling)][:, :2]
+    low, high = walls.min(axis=0) + OFF_WALLS, walls.max(axis=0) - OFF_WALLS
+    low, high = behind_doors(start, low, high)
+    spot = door - out * INSIDE
+    while True:
+        inside = walls[((walls > low) & (walls < high)).all(axis=1)]
+        if not len(inside):
+            return *behind_doors(start, low, high), ceiling
+        low, high = without(low, high, spot, inside[np.linalg.norm(inside - spot, axis=1).argmin()])
 
 
-def main(name, model, number='1', *near):
+def behind_doors(start, low, high):
+    """The box with room for our wall behind each outer door that is on its edge."""
+    low, high = low.copy(), high.copy()
+    for opening in start['openings']:
+        if opening.get('window'):
+            continue
+        out = WAY_OUT[opening['side']]
+        through = int(out[1] != 0)
+        face = opening['low'][through] - start['origin'][through] - out[through] * OUTER_WALL
+        if out[through] < 0 and low[through] < face < low[through] + EDGE:
+            low[through] = face
+        elif out[through] > 0 and high[through] - EDGE < face < high[through]:
+            high[through] = face
+    return low, high
+
+
+def without(low, high, spot, point):
+    """The box with the side drawn in that leaves most of it, so that it keeps the spot and clears the point."""
+    left = []
+    for axis in range(2):
+        smaller_low, smaller_high = low.copy(), high.copy()
+        if point[axis] < spot[axis]:
+            smaller_low[axis] = point[axis] + OFF_WALLS
+        else:
+            smaller_high[axis] = point[axis] - OFF_WALLS
+        if smaller_low[axis] < spot[axis] < smaller_high[axis]:
+            left.append((float(np.prod(smaller_high - smaller_low)), axis, smaller_low, smaller_high))
+    if not left:
+        raise SystemExit('there is no room behind that door')
+    return max(left)[2:]
+
+
+def main(name, model, numbers='1', *near):
     lists = os.environ['VI_MAPDUMP']
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interiors', name + '.json')
     if os.path.exists(path):
         raise SystemExit('%s is there already' % path)
     browser = rpf9_fs.Browser()
-    building = survey.Building(browser, model, lists + '/levels.placements.tsv', lists + '/members.tsv', [float(v) for v in near] or None)
-    doors = survey.doors_of(browser, building.archive, building.layout, building.low, building.high)
-    if not 1 <= int(number) <= len(doors):
-        raise SystemExit('%s has %d fake doors' % (model, len(doors)))
-    start, clear = survey.start_of_interior(building, *doors[int(number) - 1])
-    opening = start['openings'][0]
+    building = survey.find_building(browser, model, lists, [float(v) for v in near] or None)
+    found = survey.doors_of(browser, building.archive, building.layout, building.low, building.high)
+    wanted = [int(number) for number in numbers.split(',')]
+    if not all(1 <= number <= len(found) for number in wanted):
+        raise SystemExit('%s has %d fake doors' % (model, len(found)))
+    first = survey.Door(building, *found[wanted[0] - 1])
+    doors = [first, *(survey.Door(building, *found[number - 1], first.layout) for number in wanted[1:])]
+    windows = survey.windows_of(building, first.layout)
+    floor = first.layout['origin'][2]
+    start = survey.start_of_interior(doors, [w for w in windows if floor < w['low'][2] and w['high'][2] < floor + HIGHEST_WINDOW
+                                             and not any(in_door(w, door.opening) for door in doors)])
+    opening = first.opening
     out = np.array([*WAY_OUT[opening['side']], 0])
-    spot = room_pack.turned(start, [*((np.array(opening['low']) + opening['high']) / 2 + out * IN_FRONT)[:2], start['origin'][2] + 1])
+    spot = room_pack.turned(start, [*((np.array(opening['low']) + opening['high']) / 2 + out * IN_FRONT)[:2], floor + 1])
     facing_in = math.radians(start['heading'] + rooms.WALL_TURN[opening['side']])
-    low, high, ceiling = empty_box(start, clear, building)
+    low, high, ceiling = empty_box(start, first.clear(), building, [o['high'][2] - floor for o in start['openings'] if o.get('window')])
     interior = {'name': name, 'author': 'YOUR NAME', 'description': 'SAY WHAT IT IS',
                 'outside': [round(v, 2) for v in (*spot, (facing_in + math.pi) % (2 * math.pi) - math.pi)], **start,
                 'rooms': [{'low': survey.rounded(np.add(start['origin'], [*low, 0])),
                            'high': survey.rounded(np.add(start['origin'], [*high, ceiling]))}],
-                'items': door_items(start)}
+                'items': [item for door in doors for item in door_items(door.opening)]}
     with open(path, 'w') as f:
         f.write(interior_files.text_of(interior))
-    print('%s\nprobably empty: shell(%.2f, %.2f, %.2f, %.2f, ceiling=%.2f)    the door is on the %s side' % (
-        path, low[0], high[0], low[1], high[1], ceiling, opening['side']))
+    print('%s\nprobably empty: shell(%.2f, %.2f, %.2f, %.2f, ceiling=%.2f)    door on the %s side, %d windows' % (
+        path, low[0], high[0], low[1], high[1], ceiling, ' and '.join(d.side for d in doors), len(start['openings']) - len(doors)))
 
 
 if __name__ == '__main__':

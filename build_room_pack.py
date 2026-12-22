@@ -4,16 +4,18 @@ LAYOUT.json, all in world coordinates (metres):
   {"origin": [x, y, z],
    "heading":  degrees the finished interior is turned by, counterclockwise about its origin; 0 when left out,
    "rooms":    [{"low": [x, y, z], "high": [x, y, z]}],
-   "openings": [{"room": index, "side": "north" | "south" | "east" | "west", "low": [x, y, z], "high": [x, y, z]}],
+   "openings": [{"room": index, "side": "north" | "south" | "east" | "west", "low": [x, y, z], "high": [x, y, z],
+                 "window": true when it is no doorway}],
    "items":    [as in build_layout_pack.py, and "outside": true for what belongs to the open map, "door": true with it
-                for the outer door],
-   "cutout":   {"model": name, "position": [x, y, z], "boxes": [{"low": [x, y, z], "high": [x, y, z]}]} and
-   "doorway":  {"low": [x, y, z], "high": [x, y, z], "aside": [x, y, z]}, for one in a stock building}
-All but the origin and the cutout's position are written as if the heading were 0.
+                for each outer door],
+   "cutout":   {"model": name, "position": [x, y, z], "boxes": [{"low": [x, y, z], "high": [x, y, z]}], and when the
+                building is placed so "rotation": [x, y, z, w], "scale": [across, up]} and
+   "doorways": [{"low": [x, y, z], "high": [x, y, z], "aside": [x, y, z]}], for one in a stock building}
+All but the origin and the cutout's place are written as if the heading were 0.
 A room is a box, from wall to wall and from floor to ceiling. An opening is where a room can be entered or seen into from outside; its box is flat, and side is the
-way out through it. 
-A cutout is a copy of the building's model, NEW_cutout, without the triangles in the boxes: the fake door and threshold.
-The doorway is where the building's collision is cleared, and how far aside its pieces go (doorway_panels.py). The pack only
+way out through it. An outer door belongs to the doorway it hangs in; a window is only seen through, and stays solid.
+A cutout is a copy of the building's model, NEW_cutout, without the triangles in the boxes: the fake doors and thresholds.
+The painted glass in its windows is left out too. A doorway is where the building's collision is cleared, and how far aside its pieces go (doorway_panels.py). The pack only
 defines it. The loader mod has the game show it in place of the building, and opens the building's collision.
 The game draws an interior's own parts from inside, and from outside only through its openings. What shows from outside,
 the outer walls and the roof, belongs to the open map, and is not drawn from inside. So a building needs both.
@@ -45,7 +47,9 @@ import room_shell
 
 PORT = 'levels/levels/americas/map/environment/island_01/city/port/po_metadata/#'
 SIMPLE_MAP, SIMPLE_DEFINITION = PORT + '19f45357d0fa831c', PORT + '439bcd0e31a9634d'
-DEFINITION_HOST = 'levels/levels/americas/interiors/instanced/int_brm_interiors_metadata/int_brm_2'
+# Stock files with one interior each: the records with an id must fit in the places of theirs. The first that has room is used.
+DEFINITION_HOSTS = ('levels/levels/americas/interiors/instanced/int_brm_interiors_metadata/int_brm_2',
+                    'levels/levels/americas/interiors/unique/lo_pen_interiors_metadata/#2ac1cc7f080827c8')
 
 INTERIOR_TYPE, ROOM_TYPE, PORTAL_TYPE, INSTANCE_TYPE = 0x10506455, 0x0B1811F1, 0x995072CA, 0x09CC28BE
 POINTERS, NUMBERS, VECTORS = 0x07, 0x15, 0x33                      # block types of plain values
@@ -59,7 +63,12 @@ ROOM_OPENINGS, ROOM_PARTS = 0x41E225B3, 0x8E05312C
 INDOOR_LIGHT, INDOOR_LIGHT_2 = 0xB94808FA, 0xEFC59B0E              # as in int_trl_5's room
 OPENING_ID, OPENING_FROM, OPENING_TO, CORNERS = 0x1B60404D, 0xF470D2FD, 0x9B649621, 0x4F42AEB3
 INSTANCE_OPENINGS = 0x1F837FB7
+INSTANCE_DOORS, DOOR_VALUES_AT = 0x4578D050, 32                    # for each outer door: its opening's id; and a number, 0
+IDS, FLOATS = 0x08, 0x14                                           # block types of plain values
+SEEN_FROM = 110.0                                                  # metres one with windows is drawn from: further than its building's copy
+WINDOW_ROUND, WINDOW_DEEP = 0.03, 0.06                             # metres round a window in which painted glass is cut out
 WAY_OUT = {'north': (1, True), 'south': (1, False), 'east': (0, True), 'west': (0, False)}
+DOOR_REACH = 0.5                                                   # metres an outer door's hinge can be from its opening
 WALL_ROOM = 0.3                                                    # metres outside a room for its walls
 MAP_LAYER, MAP_GROUP = 0xFFEC781A, 0x7850BF1A                      # tags of a placement: on every one of the open map;
 INDOORS, NO_GROUP = 0, -1                                          # a part tagged as outdoors vanishes from inside
@@ -68,6 +77,7 @@ MOST_DEFINITION_FILES = 31                                         # the game ke
 DOOR_OPENING = 2                                                   # which of the simple interior's three is its door's
 
 TABLE_OPENINGS_AT, RECORD_OPENINGS_AT = 16, 52                     # byte offsets of the opening count
+TABLE_DOORS_AT, RECORD_DOORS_AT = 88, 72                           # and of the door count
 TABLE_ROTATION_AT = 68                                             # as in the map file: not inverted, unlike a placement's
 RECORD_TURN_AT = 56                                                # its z and w only; the collision is placed by this one
 TABLE_EMPTY_AT, RECORD_EMPTY_AT, FURNISHED = 92, 0, 0              # 1 on exactly the interiors without collision
@@ -81,9 +91,9 @@ def read_room_layout(path):
     layout['items'] = layout_pack.checked_items(layout['items'])
     if not math.isfinite(layout.setdefault('heading', 0)):
         raise ValueError('bad heading %r' % layout['heading'])
-    boxes = layout['rooms'] + layout['openings'] + [*layout.get('cutout', {}).get('boxes', []), *(layout[k] for k in ('doorway',) if k in layout)]
-    if not layout['rooms'] or len(layout['openings']) != 1:
-        raise ValueError('a layout needs a room and, for now, exactly one opening')
+    boxes = layout['rooms'] + layout['openings'] + [*layout.get('cutout', {}).get('boxes', []), *layout.get('doorways', [])]
+    if not layout['rooms'] or not layout['openings']:
+        raise ValueError('a layout needs a room and an opening')
     for box in boxes:
         if not all(math.isfinite(v) for v in box['low'] + box['high']) or any(a > b for a, b in zip(box['low'], box['high'])):
             raise ValueError('bad box %r' % box)
@@ -128,6 +138,12 @@ def turned(layout, point):
     return [o + v for o, v in zip(layout['origin'], layout_pack.rotated(rotation_of(layout), local(point, layout['origin'])))]
 
 
+def in_layout(layout, points):
+    """World points in the layout's own coordinates."""
+    turn = np.array([turned({**layout, 'origin': [0, 0, 0]}, axis) for axis in np.eye(3)])
+    return (points - layout['origin']) @ turn.T + layout['origin']
+
+
 def turned_item(layout, item):
     (ax, ay, az, aw), (bx, by, bz, bw) = rotation_of(layout), item['rotation']
     rotation = [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
@@ -164,11 +180,22 @@ def outer_box(layout):
             for end, pick, margin in (('low', min, -WALL_ROOM), ('high', max, WALL_ROOM))]
 
 
-def openings_of(layout, room_index):
+def opening_of(layout, door):
+    """Number of the doorway that an outer door hangs in."""
+    def distance(opening):
+        return math.dist(door['position'], [min(max(v, a), b) for v, a, b in zip(door['position'], opening['low'], opening['high'])])
+    doorways = [i for i, opening in enumerate(layout['openings']) if not opening.get('window')]
+    nearest = min(doorways, key=lambda i: distance(layout['openings'][i]), default=None)
+    if nearest is None or distance(layout['openings'][nearest]) > DOOR_REACH:
+        raise ValueError('the outer door at %s hangs in no opening' % door['position'])
+    return nearest
+
+
+def openings_of(layout, room_index, doorways_only=False):
     """[(axis, whether towards its high end, low, high)] of a room's openings, in the interior's own coordinates."""
     origin = layout['origin']
     return [(*WAY_OUT[o['side']], np.array(local(o['low'], origin)), np.array(local(o['high'], origin)))
-            for o in layout['openings'] if o['room'] == room_index]
+            for o in layout['openings'] if o['room'] == room_index and not (doorways_only and o.get('window'))]
 
 
 def room_boxes(layout, room_index):
@@ -190,13 +217,25 @@ def room_bounds(layout, room_index):
     return np.min([low for low, _ in boxes], axis=0), np.max([high for _, high in boxes], axis=0)
 
 
+def definition_host(browser, needed):
+    """(content, system size) of the first host with room for so many records of each type."""
+    for path in DEFINITION_HOSTS:
+        content, _, system_size = pack.read_map(browser, path)
+        resource = ParsedResource(content, system_size=system_size)
+        room = {kind: next(b['size'] for b in resource.blocks if b['type'] == kind) // resource.structs[kind]['size'] for kind in needed}
+        if all(room[kind] >= count for kind, count in needed.items()):
+            return content, system_size
+    raise ValueError('too much for one interior: %d parts, %d openings, %d models of its own; the last file holds %d, %d and %d' % (
+        *(needed[k] for k in (ENTITY_TYPE, PORTAL_TYPE, layout_pack.MODEL_TYPE)), *(room[k] for k in (ENTITY_TYPE, PORTAL_TYPE, layout_pack.MODEL_TYPE))))
+
+
 def definition_file(browser, new, layout, parts, definitions):
     """The definition file: a stock one that now defines only our interior and, as stock ones do, the models in it.
     definitions: their records. Records with an id go in the places of the stock ones, since the file has a table made
     for exactly those."""
     simple, _, simple_size = pack.read_map(browser, SIMPLE_DEFINITION)
     source = ParsedResource(simple, system_size=simple_size)
-    host, _, host_size = pack.read_map(browser, DEFINITION_HOST)
+    host, host_size = definition_host(browser, {ENTITY_TYPE: len(parts), PORTAL_TYPE: len(layout['openings']), layout_pack.MODEL_TYPE: len(definitions)})
     writer = layout_pack.BlockWriter(host, host_size)
     for record_type in (INTERIOR_TYPE, ROOM_TYPE, PORTAL_TYPE):
         if writer.resource.structs[record_type]['members'] != source.structs[record_type]['members']:
@@ -249,7 +288,10 @@ def definition_file(browser, new, layout, parts, definitions):
     low, high = (local(point, origin) for point in outer_box(layout))
     interior.put(LOW, '<3f', *low)
     interior.put(HIGH, '<3f', *high)
-    interior.put(LOD_DISTANCE, '<f', LOD_RADII * math.dist(low, high) / 2)
+    distance = LOD_RADII * math.dist(low, high) / 2
+    if any(opening.get('window') for opening in layout['openings']):
+        distance = max(distance, SEEN_FROM)              # else one looks right through the hollow building
+    interior.put(LOD_DISTANCE, '<f', distance)
     for field in layout_pack.UNIQUE_IDS:
         interior.put(field, '8s', name_hash(interior_name(new) + '/definition'))
     interior.put_list(PARTS, writer.add_pointers(pointer_block, part_references), len(part_references))
@@ -292,7 +334,7 @@ def room_files_archive(browser, new, layout):
     the collision; without that the game never loads it."""
     table, row, donor = room_collision.donor_file(browser)
     pairs = [(room_collision.DONOR, name_hash(interior_name(new)))]
-    rooms = [(*room_boxes(layout, i)[0], openings_of(layout, i)) for i in range(len(layout['rooms']))]
+    rooms = [(*room_boxes(layout, i)[0], openings_of(layout, i, doorways_only=True)) for i in range(len(layout['rooms']))]
     made, low, high = room_collision.collision_file(donor, rooms)
     collision = pack.member(table, row, interior_name(new), made, len(made), pairs)
     collision.values[pack.column_index(table, room_collision.BOX_COLUMN)] = struct.pack('<6fI', *low, *high, 0)
@@ -302,8 +344,8 @@ def room_files_archive(browser, new, layout):
 
 
 def map_archive(browser, new, layout, outside, models, needs):
-    """The archive of the map file: the instance, its outer door and the outside of the building.
-    outside: the placed items, the door first."""
+    """The archive of the map file: the instance, its outer doors and the outside of the building.
+    outside: the placed items, the doors first."""
     folder, stock_name = pack.split_donor(SIMPLE_MAP)
     content, tree, system_size = pack.read_map(browser, SIMPLE_MAP)
     simple, _, simple_size = pack.read_map(browser, SIMPLE_DEFINITION)
@@ -312,13 +354,14 @@ def map_archive(browser, new, layout, outside, models, needs):
     stock_door, = (e for e in tree[pack.ENTITIES] if e is not stock_instance)
     stock_opening = Record(simple_resource, simple, PORTAL_TYPE, DOOR_OPENING)
 
+    door_openings = [opening_id(new, opening_of(layout, item)) for item in layout['items'] if item.get('door')]
     points = [*(turned(layout, corner) for corner in itertools.product(*zip(*outer_box(layout)))), *(c for item in outside for c in layout_pack.corners(item, models))]
     low, high = np.min(points, axis=0).tolist(), np.max(points, axis=0).tolist()
     boxes = ([v - layout_pack.STREAM_MARGIN for v in low], [v + layout_pack.STREAM_MARGIN for v in high], low, high)
     pairs = [(stock_name, name_hash(new)), (struct.pack('<I', int(tree['name'], 16)), struct.pack('<I', joaat(new))),
              (struct.pack('<q', stock_instance['id']), name_hash(new + '/instance')),
              (struct.pack('<q', stock_door['id']), layout_pack.entity_id(new, 0)),
-             (bytes(stock_opening.data[stock_opening.offsets[OPENING_ID]:][:8]), opening_id(new, 0))]
+             (bytes(stock_opening.data[stock_opening.offsets[OPENING_ID]:][:8]), door_openings[0])]
     pairs += interior_names(Record(simple_resource, simple, INTERIOR_TYPE), new)
     moves = [(stock_instance['position'], layout['origin'])] + [(tree[f][:3], box) for f, box in zip(pack.BOXES, boxes)]
     for old, target in moves:
@@ -332,6 +375,11 @@ def map_archive(browser, new, layout, outside, models, needs):
     instance = Record(writer.resource, changed, INSTANCE_TYPE)
     instance.put(INSTANCE_OPENINGS, '<I', len(layout['openings']))
     instance.put(layout_pack.ROTATION, '<4f', *rotation_of(layout))
+    # The stock list is right for one door.
+    for block, at, values in () if len(door_openings) == 1 else ((IDS, 0, door_openings), (FLOATS, DOOR_VALUES_AT, [struct.pack('<f', 0)] * len(door_openings))):
+        writer.clear(writer.block_of(block))
+        struct.pack_into('<QHH', instance.data, instance.offsets[INSTANCE_DOORS] + at,
+                         writer.add(writer.block_of(block), b''.join(values)), len(values), len(values))
     offsets = field_offsets(writer.resource.structs[ENTITY_TYPE])
     entity = bytes(plain_entity(browser).data)
     for number in (writer.block_of(INSTANCE_TYPE), writer.block_of(ENTITY_TYPE)):
@@ -344,25 +392,31 @@ def map_archive(browser, new, layout, outside, models, needs):
 
     table, row = pack.stock_row(browser, folder, stock_name)
     member = pack.member(table, row, new, made, len(made), pairs, needs)
-    set_table_record(member, table, len(layout['openings']), rotation_of(layout))
+    doors = [layout_pack.entity_id(new, i) for i in range(len(door_openings))]
+    set_table_record(member, table, len(layout['openings']), rotation_of(layout), doors)
     return pack.archive(table, [member])
 
 
-def set_table_record(member, table, count, rotation):
+def set_table_record(member, table, count, rotation, doors):
     """What the table says of the interior, in its interior value and in the first packed record: its turn, how many
-    openings it has, and that it is a furnished one, with collision of its own."""
+    openings it has, the ids of its outer doors, and that it is a furnished one, with collision of its own."""
     column = pack.column_index(table, pack.INTERIOR)
     value = bytearray(member.values[column])
     struct.pack_into('<I', value, TABLE_OPENINGS_AT, count)
     struct.pack_into('<I', value, TABLE_EMPTY_AT, FURNISHED)
     struct.pack_into('<4f', value, TABLE_ROTATION_AT, *rotation)
+    struct.pack_into('<I', value, TABLE_DOORS_AT, len(doors))
     member.values[column] = bytes(value)
+    member.lists[pack.INTERIOR] = b''.join(doors)
     records = bytearray(member.lists[pack.MAP_RECORDS])
     first_record = struct.unpack_from('<I', records, 4)[0] - member.record_shift
     struct.pack_into('<I', records, first_record + RECORD_OPENINGS_AT, count)
     struct.pack_into('<I', records, first_record + RECORD_EMPTY_AT, FURNISHED)
     struct.pack_into('<2f', records, first_record + RECORD_TURN_AT, *rotation[2:])
-    member.lists[pack.MAP_RECORDS] = bytes(records)
+    struct.pack_into('<I', records, first_record + RECORD_DOORS_AT, len(doors))
+    if not records.endswith(doors[0]):
+        raise ValueError('the stock record does not end with its door')
+    member.lists[pack.MAP_RECORDS] = bytes(records) + b''.join(doors[1:])
 
 
 def own_definitions(browser, stock_parts, models, paths):
@@ -381,21 +435,32 @@ def cutout_name(new):
     return new + '_cutout'
 
 
+def cut_boxes(layout):
+    """[(low, high, which meshes)] to cut out of the building: the fake doors, and the painted glass of the windows."""
+    boxes = [(box['low'], box['high'], lambda mesh: True) for box in layout['cutout']['boxes']]
+    for opening in layout['openings']:
+        if not opening.get('window'):
+            continue
+        grown = np.full(3, WINDOW_ROUND)
+        grown[WAY_OUT[opening['side']][0]] = WINDOW_DEEP
+        boxes.append((np.subtract(opening['low'], grown), np.add(opening['high'], grown), building_cut.is_painted_window))
+    return boxes
+
+
 def cutout(browser, new, layout, models, members_path):
-    """(archive, definition) of the copy of the building without its fake door."""
+    """(archive, definition) of the copy of the building without its fake doors and painted windows."""
     cut, name = layout['cutout'], cutout_name(new)
     model = cut['model']
-    turn = np.array([turned({**layout, 'origin': [0, 0, 0]}, axis) for axis in np.eye(3)])
 
-    def in_box(points, box):
-        in_layout = (points + cut['position'] - layout['origin']) @ turn.T + layout['origin']
-        return ((in_layout >= box['low']) & (in_layout <= box['high'])).all(axis=1)
+    def in_box(points, low, high):
+        places = in_layout(layout, building_cut.placed(cut, points))
+        return ((places >= low) & (places <= high)).all(axis=1)
 
     def change(data, system_size):
-        for box in cut['boxes']:
-            data, removed = building_cut.without_box(data, system_size, lambda points, box=box: in_box(points, box))
+        for low, high, wanted in cut_boxes(layout):
+            data, removed = building_cut.without_box(data, system_size, lambda points: in_box(points, low, high), wanted)
             if not removed:
-                raise ValueError('nothing of %s is in %r' % (model, box))
+                raise ValueError('nothing of %s to cut out from %s to %s' % (model, low, high))
         return data
 
     paths = layout_pack.copy_paths({(model, None): name}, models, members_path)
@@ -414,8 +479,11 @@ def build(browser, new, layout, models, members_path):
     placed = layout_pack.placed_items(items, copies)
     parts = [p for p in placed if not p.get('outside')]
     outside = sorted((turned_item(layout, p) for p in placed if p.get('outside')), key=lambda p: not p.get('door'))
-    if sum(bool(p.get('door')) for p in outside) != 1:
-        raise ValueError('an interior needs, for now, exactly one outer door')
+    if not any(p.get('door') for p in outside):
+        raise ValueError('an interior needs an outer door')
+    outer_doors = {opening_of(layout, item) for item in items if item.get('door')}
+    if any(i not in outer_doors and not opening.get('window') for i, opening in enumerate(layout['openings'])):
+        raise ValueError('an opening has neither a door nor "window"')
     stock_parts = {item['model'] for item in items if not item.get('outside') and item['stretch'] == layout_pack.NO_STRETCH
                    and models[item['model']].definition}          # one only in a master list is left to that file
     paths = layout_pack.copy_paths(copies, models, members_path, stock_parts)

@@ -14,6 +14,7 @@ import numpy as np
 import build_interior_pack as pack
 import build_layout_pack as layout_pack
 import build_room_pack as room_pack
+import building_cut
 import room_collision
 import rpf9_fs
 import rpf9_model
@@ -78,17 +79,22 @@ def check_cutout(folder, new, layout, models, members_path):
     content, system_size, _ = read_archive(folder, name + '.rpf')[2][name_hash(name)]
     after = solid_triangles(content, system_size)
     left = {triangle.tobytes() for triangle in after}
-    gone = np.array([triangle for triangle in before if triangle.tobytes() not in left]) + cut['position']
-    low, high = (pick([box[end] for box in cut['boxes']], axis=0) for end, pick in (('low', np.min), ('high', np.max)))
-    box = np.array([room_pack.turned(layout, corner) for corner in itertools.product(*zip(low, high))])
-    ok &= check('the building lost triangles only round the doorway', len(gone)
-                and (gone >= box.min(axis=0) - MILLIMETRE).all() and (gone <= box.max(axis=0) + MILLIMETRE).all(),
+    gone = np.array([triangle for triangle in before if triangle.tobytes() not in left])
+    gone = building_cut.placed(cut, gone.reshape(-1, 3)).reshape(-1, 3, 3)
+    places = room_pack.in_layout(layout, gone.reshape(-1, 3)).reshape(-1, 3, 3)
+    held = [((places >= np.array(low) - MILLIMETRE) & (places <= np.array(high) + MILLIMETRE)).all(axis=(1, 2))
+            for low, high, _ in room_pack.cut_boxes(layout)]
+    ok &= check('the building lost triangles in every doorway and window, and nowhere else', np.any(held, axis=0).all() and np.any(held, axis=1).all(),
                 '%d of %d' % (len(gone), len(before)))
-    door = cut['boxes'][0]
-    middle = (np.array(door['low']) + door['high']) / 2
-    across = [np.array(room_pack.turned(layout, middle + [0, metres, 0])) for metres in (-1, 1)]
-    ok &= check('nothing of it is left across the doorway, where the stock one has its door', crossings(before + cut['position'], *across)
-                and not crossings(after + cut['position'], *across), across[0].round(2).tolist())
+    before, after = (building_cut.placed(cut, corners.reshape(-1, 3)).reshape(-1, 3, 3) for corners in (before, after))
+    for opening in layout['openings']:
+        if opening.get('window'):
+            continue
+        middle, out = (np.array(opening['low']) + opening['high']) / 2, np.zeros(3)
+        out[room_pack.WAY_OUT[opening['side']][0]] = 1
+        across = [np.array(room_pack.turned(layout, middle + metres * out)) for metres in (-1, 1)]
+        ok &= check('nothing of it is left across the doorway, where the stock one has its door', crossings(before, *across)
+                    and not crossings(after, *across), across[0].round(2).tolist())
     return ok
 
 
@@ -128,7 +134,8 @@ def main(new, layout_path, models_path, members_path, folder):
     interior = definitions[-1]
     tree = member_tree(folder, pack.map_archive_name(new), new)
     instance, outside = tree[pack.ENTITIES][0], tree[pack.ENTITIES][1:]
-    doors = outside[:1]
+    door_items = [item for item in items if item.get('door')]
+    doors = outside[:len(door_items)]
     ok &= check('the map file places it at the origin', int(instance[MODEL], 16) == number(name)
                 and np.allclose(instance['position'], layout['origin'], atol=MILLIMETRE), instance['position'])
 
@@ -187,19 +194,19 @@ def main(new, layout_path, models_path, members_path, folder):
     ok &= check('the table links the shell to the collision', files_table.header.rows == 2 and name_hash(name) == pack.list_bytes(
         files_table, shell_row, pack.column_index(files_table, pack.SHELL_COLLISION)))
     boxes = [(low + instance['position'], high + instance['position'], material) for low, high, material in boxes_of(collision)]
-    room, opening = layout['rooms'][0], layout['openings'][0]
+    room = layout['rooms'][0]
     middle = (np.array(room['low']) + room['high']) / 2
-    doorway = (np.array(opening['low']) + opening['high']) / 2
-    ok &= check('its collision has a floor, and leaves the room and the doorway open',
+    ways = {kind: [(np.array(o['low']) + o['high']) / 2 for o in layout['openings'] if bool(o.get('window')) == kind] for kind in (False, True)}
+    ok &= check('its collision has a floor, and leaves the room and the doorways open',
                 solid_at(boxes, np.array([*middle[:2], room['low'][2] - 0.05])) and not solid_at(boxes, middle)
-                and not solid_at(boxes, doorway), '%d boxes' % len(boxes))
+                and not any(solid_at(boxes, way) for way in ways[False]), '%d boxes' % len(boxes))
     in_table = struct.unpack('<6fI', files_table.value(collision_row, pack.column_index(files_table, room_collision.BOX_COLUMN)))
     ok &= check('and the table has its box', np.allclose(in_table[:3], np.min([b[0] for b in boxes], axis=0) - instance['position'], atol=MILLIMETRE)
                 and np.allclose(in_table[3:6], np.max([b[1] for b in boxes], axis=0) - instance['position'], atol=MILLIMETRE))
 
     ids = [p['id'] for p in portals]
-    ok &= check('the instance knows its openings', instance[OPENING_COUNT] == len(portals)
-                and instance[OPENING_LIST]['id'] == ids, ids)
+    ok &= check('the instance knows its openings, and which one each outer door is in', instance[OPENING_COUNT] == len(portals)
+                and instance[OPENING_LIST]['id'] == [ids[room_pack.opening_of(layout, item)] for item in door_items], ids)
     table_bytes, table, _ = read_archive(folder, pack.map_archive_name(new))
     door_ids = b''.join(struct.pack('<q', door['id']) for door in doors)
     ok &= check('the table links it to its outer doors, in both places',
