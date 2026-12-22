@@ -3,6 +3,7 @@
 Every archive goes through the game's own table loader, emulated. Then the interior is read back: its parts must stand
 where the layout puts them, and its rooms and openings follow the rules seen in the stock interiors.
 """
+import itertools
 import json
 import os
 import struct
@@ -15,6 +16,7 @@ import build_layout_pack as layout_pack
 import build_room_pack as room_pack
 import room_collision
 import rpf9_fs
+import rpf9_model
 from rpf9_namehash import name_hash
 from rpf9_rename import joaat
 from test_interior_pack import check, MILLIMETRE
@@ -49,10 +51,66 @@ def member_tree(folder, file_name, member, kind=None):
         return rpf9_fs.decode_json(content, json.load(names_file), system_size)
 
 
+def table_rotations(folder, new):
+    """The interior's rotation as the table has it: in its interior value, and in its first packed record, z and w only."""
+    _, table, _ = read_archive(folder, pack.map_archive_name(new))
+    in_value = struct.unpack_from('<4f', table.value(0, pack.column_index(table, pack.INTERIOR)), room_pack.TABLE_ROTATION_AT)
+    column = pack.column_index(table, pack.MAP_RECORDS)
+    slot = pack._value_slot(table, 0, column)[1]
+    first_record = slot + struct.unpack_from('<I', table.buf, pack.target(table, 0, column) + 4)[0]
+    return in_value, (0, 0, *struct.unpack_from('<2f', table.buf, first_record + room_pack.RECORD_TURN_AT))
+
+
+def solid_triangles(data, system_size):
+    """The corners of every triangle that has an area."""
+    meshes = [mesh for _, _, _, mesh in rpf9_model.drawable_meshes(rpf9_model.Resource(data, system_size))]
+    corners = np.concatenate([np.asarray(m.positions)[:, :3][np.asarray(m.triangles)] for m in meshes])
+    return corners[(corners[:, 0] != corners[:, 1]).any(axis=1) | (corners[:, 0] != corners[:, 2]).any(axis=1)]
+
+
+def check_cutout(folder, new, layout, models, members_path):
+    """The copy of the building has a hole where the door was, and is otherwise the building."""
+    cut, name = layout['cutout'], room_pack.cutout_name(new)
+    ok = check_archive(folder, name + '.rpf', [name])
+    path = layout_pack.read_members(members_path, {(cut['model'], layout_pack.MODEL_VERSION)}).popitem()[1]
+    node = rpf9_fs.Browser().resolve(path)
+    before = solid_triangles(node.archive.read(node.entry), node.entry.system_size)
+    content, system_size, _ = read_archive(folder, name + '.rpf')[2][name_hash(name)]
+    after = solid_triangles(content, system_size)
+    left = {triangle.tobytes() for triangle in after}
+    gone = np.array([triangle for triangle in before if triangle.tobytes() not in left]) + cut['position']
+    low, high = (pick([box[end] for box in cut['boxes']], axis=0) for end, pick in (('low', np.min), ('high', np.max)))
+    box = np.array([room_pack.turned(layout, corner) for corner in itertools.product(*zip(low, high))])
+    ok &= check('the building lost triangles only round the doorway', len(gone)
+                and (gone >= box.min(axis=0) - MILLIMETRE).all() and (gone <= box.max(axis=0) + MILLIMETRE).all(),
+                '%d of %d' % (len(gone), len(before)))
+    door = cut['boxes'][0]
+    middle = (np.array(door['low']) + door['high']) / 2
+    across = [np.array(room_pack.turned(layout, middle + [0, metres, 0])) for metres in (-1, 1)]
+    ok &= check('nothing of it is left across the doorway, where the stock one has its door', crossings(before + cut['position'], *across)
+                and not crossings(after + cut['position'], *across), across[0].round(2).tolist())
+    return ok
+
+
+def crossings(triangles, start, end):
+    """How many triangles a line from start to end goes through."""
+    way, a = end - start, triangles[:, 0]
+    e1, e2 = triangles[:, 1] - a, triangles[:, 2] - a
+    p = np.cross(way, e2)
+    size = (e1 * p).sum(axis=1)
+    flat = np.abs(size) < 1e-9
+    size[flat] = 1
+    s = start - a
+    q = np.cross(s, e1)
+    u, v, t = (s * p).sum(axis=1) / size, q @ way / size, (e2 * q).sum(axis=1) / size
+    return int((~flat & (u >= 0) & (v >= 0) & (u + v <= 1) & (t >= 0) & (t <= 1)).sum())
+
+
 def main(new, layout_path, models_path, members_path, folder):
     layout = room_pack.read_room_layout(layout_path)
     items = layout['items']
-    models = layout_pack.read_models(models_path, {item['model'] for item in items})
+    cut = layout.get('cutout')
+    models = layout_pack.read_models(models_path, {item['model'] for item in items} | ({cut['model']} if cut else set()))
     copies = layout_pack.copies_of(new, items)
     paths = layout_pack.read_members(members_path, {(model, layout_pack.MODEL_VERSION) for model, _ in copies})
     name = room_pack.interior_name(new)
@@ -62,10 +120,11 @@ def main(new, layout_path, models_path, members_path, folder):
     ok &= check_archive(folder, pack.map_archive_name(new), [new])
     definitions = member_tree(folder, name + '_metadata.rpf', room_pack.definition_name(new))['Archetypes']
     defined = {int(d[NAME], 16) for d in definitions}
+    made = {*(number(n) for n in copies.values()), *([number(room_pack.cutout_name(new))] if cut else [])}
     known = {number(item['model']): item['model'] for item in items}
     ok &= check('the definition file defines our interior, the models made for it and other models in it',
-                int(definitions[-1][NAME], 16) == number(name) and {number(n) for n in copies.values()} <= defined
-                and defined <= {number(name), *(number(n) for n in copies.values()), *known}, '%d models' % (len(defined) - 1))
+                int(definitions[-1][NAME], 16) == number(name) and made <= defined
+                and defined <= {number(name), *made, *known}, '%d models' % (len(defined) - 1))
     interior = definitions[-1]
     tree = member_tree(folder, pack.map_archive_name(new), new)
     instance, outside = tree[pack.ENTITIES][0], tree[pack.ENTITIES][1:]
@@ -73,7 +132,13 @@ def main(new, layout_path, models_path, members_path, folder):
     ok &= check('the map file places it at the origin', int(instance[MODEL], 16) == number(name)
                 and np.allclose(instance['position'], layout['origin'], atol=MILLIMETRE), instance['position'])
 
-    placed = layout_pack.placed_items(items, copies)
+    ok &= check('turned by the heading, in the map file and both places of the table', all(
+        np.allclose(rotation, room_pack.rotation_of(layout), atol=MILLIMETRE) for rotation in (instance['Rotation'], *table_rotations(folder, new))),
+        '%.2f degrees' % layout['heading'])
+    if cut:
+        ok &= check_cutout(folder, new, layout, models, members_path)
+
+    placed = [room_pack.turned_item(layout, item) if item.get('outside') else item for item in layout_pack.placed_items(items, copies)]
     for label, expected, found, origin in (
             ('parts', [p for p in placed if not p.get('outside')], interior[PARTS], np.array(instance['position'])),
             ('door and outer walls', sorted((p for p in placed if p.get('outside')), key=lambda p: not p.get('door')), outside, np.zeros(3))):

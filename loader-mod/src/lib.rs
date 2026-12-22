@@ -4,6 +4,7 @@
 //!   plain, which the game supports itself, so its cipher stays as it is and stock archives load as before.
 //! - Just before the game reads its own pack list, each pack in [`PACKS`] goes through the game's own
 //!   add-pack function.
+//! - It opens the doorway of the building that an interior is in ([`doorway`]).
 //!
 //! In the world it logs whether the game registered each pack's interior.
 
@@ -14,6 +15,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use pengvin_mod::hooks::Regs;
 use pengvin_mod::{Host, LogLevel, NativeMod, declare_mod};
 
+mod doorway;
+
 struct Pack {
     path: &'static CStr,
     /// The table name (murmur3) of its map file, which has the pack folder's name.
@@ -22,7 +25,7 @@ struct Pack {
     inside: [f32; 3],
 }
 
-const PACKS: [Pack; 5] = [
+const PACKS: [Pack; 6] = [
     Pack {
         path: c"G:/pack/int_addon_test",
         map_file: u64::from_le_bytes([0x64, 0x67, 0x10, 0x97, 0x62, 0x6D, 0xE6, 0x37]),
@@ -47,6 +50,11 @@ const PACKS: [Pack; 5] = [
         path: c"G:/pack/int_stretch_test",
         map_file: u64::from_le_bytes([0x31, 0x5E, 0x44, 0xC1, 0x82, 0x7F, 0x8F, 0x92]),
         inside: [-2280.0, -1186.0, 5.4],
+    },
+    Pack {
+        path: c"G:/pack/int_farmhouse",
+        map_file: u64::from_le_bytes([0xDD, 0xA8, 0xA0, 0xD1, 0x2B, 0x52, 0xB7, 0x58]),
+        inside: [-2912.4, -1723.5, 3.7],
     },
 ];
 
@@ -82,6 +90,7 @@ const ENTRY_COUNTS: usize = 0x20;
 /// `(slot)` to the interior proxy of a map file, or null.
 const INTERIOR_PROXY: usize = 0x55B_0430;
 
+const FRAMES_BETWEEN_DOORWAY_CHECKS: u32 = 10;
 const FRAMES_BETWEEN_REPORTS: u32 = 600;
 const REPORTS: u32 = 3;
 
@@ -105,32 +114,40 @@ unsafe extern "C" fn add_packs(_user: usize, regs: *mut Regs) {
     }
 }
 
-/// Whether the game registered the map file, found its archetype files and made its interior proxy.
-unsafe fn map_file_state(base: usize, name: u64) -> String {
-    let store = base + MAP_STORE;
+/// The slot that a store of the game has for a name.
+unsafe fn slot_of(store: usize, name: u64) -> Option<u32> {
     // SAFETY (all reads): fields of the game's own store, laid out as its lookup in sub_141717990 reads them.
     let word = |at: usize| unsafe { *(at as *const u32) };
     let wide = |at: usize| unsafe { *(at as *const u64) };
     let count = u64::from(word(store + NAME_BUCKET_COUNT));
     if count == 0 {
-        return "the map store is empty".into();
+        return None;
     }
     let mut index = word(wide(store + NAME_BUCKETS) as usize + 4 * (name % count) as usize);
     while index != NO_ENTRY {
         let entry = wide(store + NAME_ENTRIES) as usize + 16 * index as usize;
         if wide(entry) == name {
-            let slot = (word(entry + 8) & SLOT_MASK) | (word(store + STORE_TAG) & 0x3F) << 22;
-            // SAFETY: the signatures of the title functions at these addresses in 1.0.2.1.
-            let (map_entry, proxy): (extern "win64" fn(usize, u32) -> usize, extern "win64" fn(u32) -> usize) =
-                unsafe { (std::mem::transmute(base + MAP_ENTRY), std::mem::transmute(base + INTERIOR_PROXY)) };
-            let found = map_entry(store, slot);
-            let types = if found == 0 { 0 } else { word(found + ENTRY_COUNTS) >> 25 & 0x1F };
-            let made = if proxy(slot) == 0 { "NO interior proxy (don't teleport there)" } else { "interior proxy made" };
-            return format!("registered, {types} archetype file(s) found, {made}");
+            return Some(word(entry + 8) & SLOT_MASK);
         }
         index = word(entry + 12);
     }
-    "not registered".into()
+    None
+}
+
+/// Whether the game registered the map file, found its archetype files and made its interior proxy.
+unsafe fn map_file_state(base: usize, name: u64) -> String {
+    let store = base + MAP_STORE;
+    // SAFETY: the map store, and a field of its own entries.
+    let word = |at: usize| unsafe { *(at as *const u32) };
+    let Some(slot) = (unsafe { slot_of(store, name) }) else { return "not registered".into() };
+    let slot = slot | (word(store + STORE_TAG) & 0x3F) << 22;
+    // SAFETY: the signatures of the title functions at these addresses in 1.0.2.1.
+    let (map_entry, proxy): (extern "win64" fn(usize, u32) -> usize, extern "win64" fn(u32) -> usize) =
+        unsafe { (std::mem::transmute(base + MAP_ENTRY), std::mem::transmute(base + INTERIOR_PROXY)) };
+    let found = map_entry(store, slot);
+    let types = if found == 0 { 0 } else { word(found + ENTRY_COUNTS) >> 25 & 0x1F };
+    let made = if proxy(slot) == 0 { "NO interior proxy (don't teleport there)" } else { "interior proxy made" };
+    format!("registered, {types} archetype file(s) found, {made}")
 }
 
 impl NativeMod for AddonPacks {
@@ -153,6 +170,9 @@ impl NativeMod for AddonPacks {
             return;
         }
         let frame = self.frames.fetch_add(1, Ordering::Relaxed);
+        if frame % FRAMES_BETWEEN_DOORWAY_CHECKS == 0 {
+            doorway::update(&self.host);
+        }
         if frame % FRAMES_BETWEEN_REPORTS != 0 || frame >= REPORTS * FRAMES_BETWEEN_REPORTS {
             return;
         }

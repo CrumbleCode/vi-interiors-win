@@ -48,6 +48,7 @@ MODEL_TYPE = 0x82D6FC83
 MODEL_NAME, UNIQUE_IDS, EXTENSIONS = 0x8BFB6095, (0x9A7B6E6D, 0x1B60404D), 0xF17E7F28
 BOX_MIN, BOX_MAX, CENTRE, RADIUS = 0xD9EF8236, 0xE78AA618, 0xD61872FF, 0x82E8C5DE
 NO_STRETCH, NO_SCALE = [1, 1, 1], [1, 1]
+EMPTY_LIST = 12                                       # bytes of a list: reference, count, room
 
 
 def read_layout(path):
@@ -159,14 +160,20 @@ def model_archives(browser, copies, paths):
     for folder, wanted in sources.items():
         members = []
         for model, stretch, name in wanted:
-            node = browser.resolve('%s/%s' % (folder, model))
-            system_size = node.entry.system_size
-            content = solid_copy.stretched(node.archive.read(node.entry), system_size, stretch)
-            table, row = pack.stock_row(browser, folder, name_hash(model), pack.MODEL_SHADERS)
-            pairs = [(name_hash(model), name_hash(name))]
-            members.append(pack.member(table, row, name, content, system_size, pairs))
+            table, member = copied_model(browser, folder, model, name, lambda data, system_size, stretch=stretch:
+                                         solid_copy.stretched(data, system_size, stretch))
+            members.append(member)
         archives.append(pack.archive(table, members))
     return archives
+
+
+def copied_model(browser, folder, model, name, change):
+    """(the stock archive's table, an archive member): the model under a new name; change: (bytes, system size) to bytes."""
+    node = browser.resolve('%s/%s' % (folder, model))
+    system_size = node.entry.system_size
+    content = change(node.archive.read(node.entry), system_size)
+    table, row = pack.stock_row(browser, folder, name_hash(model), pack.MODEL_SHADERS)
+    return table, pack.member(table, row, name, content, system_size, [(name_hash(model), name_hash(name))])
 
 
 def stock_definition(browser, path, model):
@@ -182,15 +189,16 @@ def stock_definition(browser, path, model):
     return record, offsets, struct.unpack_from('<QH', record, offsets[EXTENSIONS])[1] > 0
 
 
-def definition_record(browser, path, model, stretch, name):
+def definition_record(browser, path, model, stretch, name, drop_extensions=False):
     """The stock definition of a model, changed to define its copy."""
     record, offsets, extended = stock_definition(browser, path, model)
-    if extended:
+    if extended and not drop_extensions:
         raise ValueError('%s has extensions, which a copy cannot have yet' % model)
     out = bytearray(pack.replaced(record, [(name_hash(model), name_hash(name)),
                                            (struct.pack('<I', joaat(model)), struct.pack('<I', joaat(name)))]))
     for field in UNIQUE_IDS:
         out[offsets[field]:offsets[field] + 8] = name_hash(name + '/definition')
+    out[offsets[EXTENSIONS]:offsets[EXTENSIONS] + EMPTY_LIST] = bytes(EMPTY_LIST)
     box = []
     for field in (BOX_MIN, BOX_MAX, CENTRE):
         box.append([v * f for v, f in zip(struct.unpack_from('<3f', record, offsets[field]), stretch)])

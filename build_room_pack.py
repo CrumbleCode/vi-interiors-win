@@ -2,12 +2,19 @@
 
 LAYOUT.json, all in world coordinates (metres):
   {"origin": [x, y, z],
+   "heading":  degrees the finished interior is turned by, counterclockwise about its origin; 0 when left out,
    "rooms":    [{"low": [x, y, z], "high": [x, y, z]}],
    "openings": [{"room": index, "side": "north" | "south" | "east" | "west", "low": [x, y, z], "high": [x, y, z]}],
    "items":    [as in build_layout_pack.py, and "outside": true for what belongs to the open map, "door": true with it
-                for the outer door]}
+                for the outer door],
+   "cutout":   {"model": name, "position": [x, y, z], "boxes": [{"low": [x, y, z], "high": [x, y, z]}]} and
+   "doorway":  {"low": [x, y, z], "high": [x, y, z], "aside": [x, y, z]}, for one in a stock building}
+All but the origin and the cutout's position are written as if the heading were 0.
 A room is a box, from wall to wall and from floor to ceiling. An opening is where a room can be entered or seen into from outside; its box is flat, and side is the
 way out through it. 
+A cutout is a copy of the building's model, NEW_cutout, without the triangles in the boxes: the fake door and threshold.
+The doorway is where the building's collision is cleared, and how far aside its pieces go (doorway_panels.py). The pack only
+defines it. The loader mod has the game show it in place of the building, and opens the building's collision.
 The game draws an interior's own parts from inside, and from outside only through its openings. What shows from outside,
 the outer walls and the roof, belongs to the open map, and is not drawn from inside. So a building needs both.
 
@@ -17,6 +24,7 @@ stock interior: one instance, one outer door.
 
 usage: build_room_pack.py NEW LAYOUT.json MODELS.tsv MEMBERS.tsv OUT      writes OUT/pack/NEW
 """
+import itertools
 import json
 import math
 import struct
@@ -31,6 +39,7 @@ import rpf9_fs
 from pres_decode import ParsedResource
 from rpf9_namehash import name_hash
 from rpf9_rename import joaat
+import building_cut
 import room_collision
 import room_shell
 
@@ -58,6 +67,8 @@ OUTSIDE = 0                                                        # every inter
 DOOR_OPENING = 2                                                   # which of the simple interior's three is its door's
 
 TABLE_OPENINGS_AT, RECORD_OPENINGS_AT = 16, 52                     # byte offsets of the opening count
+TABLE_ROTATION_AT = 68                                             # as in the map file: not inverted, unlike a placement's
+RECORD_TURN_AT = 56                                                # its z and w only; the collision is placed by this one
 TABLE_EMPTY_AT, RECORD_EMPTY_AT, FURNISHED = 92, 0, 0              # 1 on exactly the interiors without collision
 # Seen from inside, an opening's corners start at its top right and go down first. The right-hand end by side:
 RIGHT_END = {'north': (0, 'high'), 'south': (0, 'low'), 'east': (1, 'low'), 'west': (1, 'high')}
@@ -67,7 +78,9 @@ def read_room_layout(path):
     with open(path) as f:
         layout = json.load(f)
     layout['items'] = layout_pack.checked_items(layout['items'])
-    boxes = layout['rooms'] + layout['openings']
+    if not math.isfinite(layout.setdefault('heading', 0)):
+        raise ValueError('bad heading %r' % layout['heading'])
+    boxes = layout['rooms'] + layout['openings'] + [*layout.get('cutout', {}).get('boxes', []), *(layout[k] for k in ('doorway',) if k in layout)]
     if not layout['rooms'] or len(layout['openings']) != 1:
         raise ValueError('a layout needs a room and, for now, exactly one opening')
     for box in boxes:
@@ -102,6 +115,23 @@ def opening_corners(opening, origin):
         corner[axis], corner[2] = ends[end], z
         corners.append(corner + [0.0])
     return corners
+
+
+def rotation_of(layout):
+    half = math.radians(layout['heading']) / 2
+    return [0.0, 0.0, math.sin(half), math.cos(half)]
+
+
+def turned(layout, point):
+    """Where a point of the layout is in the world."""
+    return [o + v for o, v in zip(layout['origin'], layout_pack.rotated(rotation_of(layout), local(point, layout['origin'])))]
+
+
+def turned_item(layout, item):
+    (ax, ay, az, aw), (bx, by, bz, bw) = rotation_of(layout), item['rotation']
+    rotation = [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+                aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz]
+    return {**item, 'position': turned(layout, item['position']), 'rotation': rotation}
 
 
 def room_of(item, rooms):
@@ -281,7 +311,7 @@ def map_archive(browser, new, layout, outside, models, needs):
     stock_door, = (e for e in tree[pack.ENTITIES] if e is not stock_instance)
     stock_opening = Record(simple_resource, simple, PORTAL_TYPE, DOOR_OPENING)
 
-    points = [*outer_box(layout), *(c for item in outside for c in layout_pack.corners(item, models))]
+    points = [*(turned(layout, corner) for corner in itertools.product(*zip(*outer_box(layout)))), *(c for item in outside for c in layout_pack.corners(item, models))]
     low, high = np.min(points, axis=0).tolist(), np.max(points, axis=0).tolist()
     boxes = ([v - layout_pack.STREAM_MARGIN for v in low], [v + layout_pack.STREAM_MARGIN for v in high], low, high)
     pairs = [(stock_name, name_hash(new)), (struct.pack('<I', int(tree['name'], 16)), struct.pack('<I', joaat(new))),
@@ -300,6 +330,7 @@ def map_archive(browser, new, layout, outside, models, needs):
     writer = layout_pack.BlockWriter(changed, system_size)
     instance = Record(writer.resource, changed, INSTANCE_TYPE)
     instance.put(INSTANCE_OPENINGS, '<I', len(layout['openings']))
+    instance.put(layout_pack.ROTATION, '<4f', *rotation_of(layout))
     offsets = field_offsets(writer.resource.structs[ENTITY_TYPE])
     entity = bytes(plain_entity(browser).data)
     for number in (writer.block_of(INSTANCE_TYPE), writer.block_of(ENTITY_TYPE)):
@@ -312,22 +343,24 @@ def map_archive(browser, new, layout, outside, models, needs):
 
     table, row = pack.stock_row(browser, folder, stock_name)
     member = pack.member(table, row, new, made, len(made), pairs, needs)
-    set_table_record(member, table, len(layout['openings']))
+    set_table_record(member, table, len(layout['openings']), rotation_of(layout))
     return pack.archive(table, [member])
 
 
-def set_table_record(member, table, count):
-    """What the table says of the interior, in its interior value and in the first packed record: how many openings it
-    has, and that it is a furnished one, with collision of its own."""
+def set_table_record(member, table, count, rotation):
+    """What the table says of the interior, in its interior value and in the first packed record: its turn, how many
+    openings it has, and that it is a furnished one, with collision of its own."""
     column = pack.column_index(table, pack.INTERIOR)
     value = bytearray(member.values[column])
     struct.pack_into('<I', value, TABLE_OPENINGS_AT, count)
     struct.pack_into('<I', value, TABLE_EMPTY_AT, FURNISHED)
+    struct.pack_into('<4f', value, TABLE_ROTATION_AT, *rotation)
     member.values[column] = bytes(value)
     records = bytearray(member.lists[pack.MAP_RECORDS])
     first_record = struct.unpack_from('<I', records, 4)[0] - member.record_shift
     struct.pack_into('<I', records, first_record + RECORD_OPENINGS_AT, count)
     struct.pack_into('<I', records, first_record + RECORD_EMPTY_AT, FURNISHED)
+    struct.pack_into('<2f', records, first_record + RECORD_TURN_AT, *rotation[2:])
     member.lists[pack.MAP_RECORDS] = bytes(records)
 
 
@@ -343,6 +376,34 @@ def own_definitions(browser, stock_parts, models, paths):
     return own
 
 
+def cutout_name(new):
+    return new + '_cutout'
+
+
+def cutout(browser, new, layout, models, members_path):
+    """(archive, definition) of the copy of the building without its fake door."""
+    cut, name = layout['cutout'], cutout_name(new)
+    model = cut['model']
+    turn = np.array([turned({**layout, 'origin': [0, 0, 0]}, axis) for axis in np.eye(3)])
+
+    def in_box(points, box):
+        in_layout = (points + cut['position'] - layout['origin']) @ turn.T + layout['origin']
+        return ((in_layout >= box['low']) & (in_layout <= box['high'])).all(axis=1)
+
+    def change(data, system_size):
+        for box in cut['boxes']:
+            data, removed = building_cut.without_box(data, system_size, lambda points, box=box: in_box(points, box))
+            if not removed:
+                raise ValueError('nothing of %s is in %r' % (model, box))
+        return data
+
+    paths = layout_pack.copy_paths({(model, None): name}, models, members_path)
+    folder, _, _ = paths[model, layout_pack.MODEL_VERSION].rpartition('/')
+    table, member = layout_pack.copied_model(browser, folder, model, name, change)
+    path = paths['#' + models[model].definition, layout_pack.TYPES_VERSION]
+    return pack.archive(table, [member]), layout_pack.definition_record(browser, path, model, layout_pack.NO_STRETCH, name, True)
+
+
 def build(browser, new, layout, models, members_path):
     """{file name: archive}; what a file needs is mounted before it."""
     items = layout['items']
@@ -351,7 +412,7 @@ def build(browser, new, layout, models, members_path):
         raise ValueError('a stretched model cannot be outside yet: its definition is the interior\'s own')
     placed = layout_pack.placed_items(items, copies)
     parts = [p for p in placed if not p.get('outside')]
-    outside = sorted((p for p in placed if p.get('outside')), key=lambda p: not p.get('door'))
+    outside = sorted((turned_item(layout, p) for p in placed if p.get('outside')), key=lambda p: not p.get('door'))
     if sum(bool(p.get('door')) for p in outside) != 1:
         raise ValueError('an interior needs, for now, exactly one outer door')
     stock_parts = {item['model'] for item in items if not item.get('outside') and item['stretch'] == layout_pack.NO_STRETCH}
@@ -360,6 +421,9 @@ def build(browser, new, layout, models, members_path):
     needs = layout_pack.stock_types([item for item in items if item['model'] not in own], models) + [joaat(definition_name(new))]
     records = [*own.values(), *layout_pack.copy_definitions(browser, copies, models, paths)]
     archives = layout_pack.copy_archives(browser, new, copies, paths)
+    if 'cutout' in layout:
+        archives[cutout_name(new) + '.rpf'], record = cutout(browser, new, layout, models, members_path)
+        records.append(record)
     archives[interior_name(new) + '.rpf'] = room_files_archive(browser, new, layout)
     archives[interior_name(new) + '_metadata.rpf'] = definition_archive(browser, new, layout, parts, records)
     archives[pack.map_archive_name(new)] = map_archive(browser, new, layout, outside, models, needs)
@@ -368,7 +432,8 @@ def build(browser, new, layout, models, members_path):
 
 def main(new, layout_path, models_path, members_path, out):
     layout = read_room_layout(layout_path)
-    models = layout_pack.read_models(models_path, {item['model'] for item in layout['items']})
+    wanted = {item['model'] for item in layout['items']} | {layout[k]['model'] for k in ('cutout',) if k in layout}
+    models = layout_pack.read_models(models_path, wanted)
     pack.write_pack(new, build(rpf9_fs.Browser(), new, layout, models, members_path), out)
 
 

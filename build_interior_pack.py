@@ -267,16 +267,20 @@ def member(table, row, new, content, system_size, pairs, types=None):
     if MAP_RECORDS in lists:
         column = column_index(table, MAP_RECORDS)
         record_shift = target(table, row, column) - _value_slot(table, row, column)[1]
-    joaat_at = column_index(table, JOAAT_COLUMN)
-    if values[joaat_at] is not None:
-        values[joaat_at] = struct.pack('<I', joaat(new))
+    if short_name(values, table) is not None:
+        values[column_index(table, JOAAT_COLUMN)] = struct.pack('<I', joaat(new))
     payload, descriptors = chunked(content, system_size)
     return Member(values, lists, record_shift, payload, descriptors, len(content), system_size)
 
 
+def short_name(values, table):
+    """The 32-bit name among a row's values, or None: a row can lack it, and an archive the column."""
+    return next((value for value, c in zip(values, table.columns) if c.name_hash == JOAAT_COLUMN), None)
+
+
 def row_order(member, table):
     """The game's order: rows without a 32-bit name first, by the 64-bit one, then the others by the 32-bit one."""
-    short = member.values[column_index(table, JOAAT_COLUMN)]
+    short = short_name(member.values, table)
     if short is None:
         return 0, struct.unpack('<Q', member.values[column_index(table, NAME_COLUMN)])[0]
     return 1, struct.unpack('<I', short)[0]

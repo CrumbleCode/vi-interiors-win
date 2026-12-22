@@ -1,0 +1,92 @@
+"""Checks that a door can hang and swing in the doorway cut into a stock building.
+usage: test_doorway_panels.py LAYOUT.json FOLDER NAME...       (as doorway_panels.py)
+
+Each collision file is taken with the pieces moved as the loader mod moves them. Then the door leaf is put at angles from
+wide open inwards to wide open outwards, and no triangle of the building may cut it.
+"""
+import sys
+
+import numpy as np
+
+import build_layout_pack as layout_pack
+import build_room_pack as room_pack
+import doorway_panels
+import rpf9_bounds as bounds
+import rpf9_fs
+import rpf9_model
+from test_interior_pack import check
+
+LEAF_LOW, LEAF_HIGH = np.array([0.0, -0.02, 0.0]), np.array([1.10, 0.02, 2.20])       # metres from the hinge; its panel
+HINGE_ROOM = 0.10                                                                   # metres by the hinge left out: it sits in the frame
+ANGLES = range(-80, 81, 10)                                                         # degrees
+SAMPLES = 23                                                                        # points along each side of the leaf
+
+
+def triangles_of(resource, moved):
+    """Every collision triangle, in the world, with the doorway's pieces at their new places."""
+    parts = []
+    for at, transform in doorway_panels.geometries(resource, 0, np.eye(4)):
+        geometry = bounds.read_bound(resource, at)
+        corners_at = resource.deref(at + bounds.VERTICES_AT)
+        for where, shift, corners in moved:
+            if where == corners_at:
+                scale = np.array([np.frombuffer(resource.data, '<f4', 3, at + bounds.SCALE_AT)])[0]
+                geometry.vertices[list(corners)] += np.array(shift) * scale
+        vertices, triangles = bounds.geometry_mesh(geometry)
+        parts.append((np.c_[vertices, np.ones(len(vertices))] @ transform)[:, :3][triangles])
+    return np.concatenate(parts)
+
+
+def crossed(triangles, starts, ends):
+    """How many of the lines go through a triangle."""
+    a, e1, e2 = triangles[:, 0], triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]
+    count = 0
+    for start, end in zip(starts, ends):
+        way = end - start
+        p = np.cross(way, e2)
+        size = (e1 * p).sum(axis=1)
+        flat = np.abs(size) < 1e-12
+        size[flat] = 1
+        s = start - a
+        q = np.cross(s, e1)
+        u, v, t = (s * p).sum(axis=1) / size, q @ way / size, (e2 * q).sum(axis=1) / size
+        count += bool((~flat & (u >= 0) & (v >= 0) & (u + v <= 1) & (t >= 0) & (t <= 1)).any())
+    return count
+
+
+def leaf_lines():
+    """Lines over the leaf's faces, up and across, from the hinge."""
+    across, up = np.linspace(HINGE_ROOM, LEAF_HIGH[0], SAMPLES), np.linspace(LEAF_LOW[2], LEAF_HIGH[2], SAMPLES)
+    lines = []
+    for y in (LEAF_LOW[1], LEAF_HIGH[1]):
+        lines += [([x, y, up[0]], [x, y, up[-1]]) for x in across] + [([across[0], y, z], [across[-1], y, z]) for z in up]
+    return np.array(lines)
+
+
+def main(layout_path, folder, *names):
+    layout, browser, ok = room_pack.read_room_layout(layout_path), rpf9_fs.Browser(), True
+    door = room_pack.turned_item(layout, next(item for item in layout['items'] if item.get('door')))
+    for name in names:
+        node = browser.resolve('%s/#%s' % (folder, name))
+        resource = rpf9_model.Resource(node.archive.read(node.entry), node.entry.system_size)
+        cuts = {}
+        for label, moved in (('before', []), ('after', doorway_panels.panels(browser, layout, folder, name))):
+            triangles, middle = triangles_of(resource, moved), np.array(door['position'])
+            triangles = triangles[(np.abs(triangles.mean(axis=1) - middle) < 30).all(axis=1)]
+            cuts[label] = {}
+            for degrees in ANGLES:
+                swing = [0, 0, np.sin(np.radians(degrees) / 2), np.cos(np.radians(degrees) / 2)]
+                lines = [[np.add(middle, layout_pack.rotated(door['rotation'], layout_pack.rotated(swing, point))) for point in line]
+                         for line in leaf_lines()]
+                hits = crossed(triangles, *np.moveaxis(np.array(lines), 1, 0))
+                if hits:
+                    cuts[label][degrees] = hits
+        ok &= check('%s: nothing cuts the door at any angle' % name, not cuts['after'], 'stock: %s; ours: %s' % (cuts['before'], cuts['after']))
+    print('ALL OK' if ok else 'FAILED')
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    if len(sys.argv) < 4:
+        raise SystemExit(__doc__)
+    raise SystemExit(main(*sys.argv[1:]))
