@@ -448,7 +448,7 @@ def cutout(browser, new, layout, models, members_path):
                 raise ValueError('nothing of %s to cut out from %s to %s' % (model, low, high))
         return data
 
-    paths = layout_pack.copy_paths({layout_pack.Copy(model, None, None): name}, models, members_path)
+    paths = layout_pack.copy_paths({layout_pack.Copy(model, None): name}, models, members_path)
     folder, _, _ = paths[model, layout_pack.MODEL_VERSION].rpartition('/')
     table, member = layout_pack.copied_model(browser, folder, model, name, change)
     path = paths[models[model].source, layout_pack.TYPES_VERSION]

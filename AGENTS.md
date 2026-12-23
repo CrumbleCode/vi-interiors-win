@@ -46,6 +46,7 @@ tall furniture before one.
 
 **Storeys.** Each is 3.31 m above the last, which is what the game's stairs climb and near what its houses have. The survey tells how
 high each window is: those of an upper floor should end up 0.5 to 1.2 m above yours. If they do not, make the house of one storey.
+Give each room a wallpaper that suits it, before the walls: `house.paper('bedroom', x0, x1, y0, y1)`; `WALLPAPERS` in `rooms.py` lists them.
 Put the stairs along an inner wall, with 1.5 m before their foot and where they end; what is under them is lost.
 
 **Find furniture** by name, with its size in metres. Any object of the game will do, some 28,000 of them: do not keep to those in

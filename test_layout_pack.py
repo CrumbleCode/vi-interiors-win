@@ -91,7 +91,7 @@ def check_copies(folder, copies, models, paths, types_file, types_member):
     archives = {file: read_archive(folder, file) for file in model_files}
     for file, (_, _, members) in archives.items():
         ok &= check_archive(folder, file, [n for n in copies.values() if name_hash(n) in members])
-    for (model, stretch, paper), name in copies.items():
+    for (model, stretch, paper, *_), name in copies.items():
         file = next(f for f in archives if name_hash(name) in archives[f][2])
         table_bytes, table, members = archives[file]
         content, system_size, row = members[name_hash(name)]
@@ -102,6 +102,9 @@ def check_copies(folder, copies, models, paths, types_file, types_member):
             donor = browser.resolve(paths[paper, layout_pack.MODEL_VERSION])
             looks = [wall_paper.look_of(data, size_of) for data, size_of in ((content, system_size), (donor.archive.read(donor.entry), donor.entry.system_size))]
             ok &= check('%s has the textures of %s' % (name, paper), looks[0] == looks[1], looks[0])
+            sizes = wall_paper.tile_sizes(content, system_size)
+            ok &= check('its paper is nowhere stretched', all(min(abs(size - tile) for tile in (wall_paper.TILE, wall_paper.FLAT_TILE)) < NEAR for size in sizes),
+                        '%.3f to %.3f metres a tile' % (min(sizes, default=0), max(sizes, default=0)))
         else:
             ok &= check('%s has the shader and texture lists of its model' % name, same_lists)
         size = np.array([models[model].low, models[model].high]) * stretch

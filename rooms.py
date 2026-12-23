@@ -2,6 +2,7 @@
 
     from rooms import Rooms
     house = Rooms('ID')                                  # interiors/ID.json, as start_interior.py wrote it
+    house.paper('tiles', 1, 3, 1, 4)                     # what is on the walls round x 1 to 3 and y 1 to 4: one of WALLPAPERS
     house.shell(-4, 3, -2.7, 4, ceiling=2.6)             # outer walls round x -4 to 3 and y -2.7 to 4, floor, ceiling
     house.floor('wood', -4, 3, -2.7, 4)
     house.wall('x', -4, 3, at=1, doors=[-2])             # along x, from -4 to 3, at y 1, with a doorway at x -2
@@ -14,6 +15,7 @@ shell keeps every window of the building that is in one of its walls. An inner w
 With shell(..., storeys=2) there is a floor above, STOREY metres up. Everything goes into the storey that was named last:
     house.stairs(x, y, 'north')                          # the floor above, a hole in it, and stairs up to x, y, going north
     house.storey(1)                                      # from here on upstairs, again with its floor at 0
+Name the papers before the walls. Walls without one get PLAIN. A wall between two rooms has a paper on each side.
 facing: degrees counterclockwise from how the model is made, which for nearly all is with the front to the south.
 """
 import itertools
@@ -27,6 +29,17 @@ import settings
 FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interiors')
 WALL, WALL_LONG, WALL_THICK, WALL_HIGH = 'prefab_am_wall_partition_04c', 6.0, 0.212, 3.6
 PLASTERED = 0.8835                       # share of its height; bare studs above, which must not be seen
+# What walls can look like: walls of the game's own rooms, whose look they get.
+WALLPAPERS = {
+    'plain': 'int_con_1_gfa_bed_walls_04',
+    'living': 'int_brm_2_wall',
+    'kitchen': 'int_con_1_gfa_living_wall_05',
+    'bedroom': 'int_hse_8_gfa_bed_2_wall_001',
+    'hall': 'int_brm_3_cor_wall',
+    'tiles': 'int_con_3b_bathroom_tiles_1',
+}
+PLAIN, CEILING_PAPER = 'plain', 'int_hse_1_gfa_bedroom_1_ceiling'
+LONGEST_PAPERED = 9.0                    # metres of one piece of wall: a paper cannot be laid on much more
 SLAB, SLAB_THICK, SLAB_WIDE, SLAB_LONG = 'prefab_sqr_concretewall_square', 0.308, 4.258, 4.101
 FRAME, DOOR_WIDE, DOOR_HIGH = 'mint_doorframe_1m1_01a', 1.22, 2.26
 FLOORS = {                               # kind: [(model, the middle of it from its origin, its size)], larger ones first
@@ -54,6 +67,7 @@ UP = {'east': 0, 'north': 90, 'west': 180, 'south': 270}  # how it is turned; as
 UNDER_UPPER_FLOOR = 0.01                 # metres the sheets of an upper floor are below what covers them
 BETWEEN = STOREY - WALL_THICK - 0.03     # the ceiling of a storey with another above
 PARAPET_HIGH, PARAPET_THICK = 1.0, 0.08
+LEAST_PIECE, BESIDE = 0.05, 0.05         # metres: the shortest piece of wall; how far off a wall its room is looked up
 BOARD_THICK, OFF_GLASS, TINY = 0.02, 0.03, 1e-6
 DEEPEST_WINDOW = 0.9                     # metres from the wall's inner face to the glass: further, it is in another wall
 UNIT = {'x': (1, 0, 0), 'y': (0, 1, 0)}
@@ -117,13 +131,28 @@ class Rooms:
             self.interior = json.load(f)
         self.items = [i for i in self.interior['items'] if i.get('outside')]
         self.ceiling, self.floors, self.boxes = None, 0, {}
+        self.papered = []                                # (storey's height, x0, x1, y0, y1, paper), the last one counts
         self.base, self.space, self.top_ceiling, self.storeys, self.holes = 0, None, None, 1, {}
 
     def place(self, x, y, z):
         return [round(o + v, 4) for o, v in zip(self.interior['origin'], (x, y, z))]
 
-    def add(self, model, x, y, z, rotation, stretch=None):
+    def paper(self, name, x0, x1, y0, y1):
+        """What the walls round a part of this storey look like from there: one of WALLPAPERS."""
+        if name not in WALLPAPERS:
+            raise ValueError('no wallpaper %s: there are %s' % (name, ', '.join(WALLPAPERS)))
+        self.papered.append((self.base, x0, x1, y0, y1, name))
+
+    def paper_at(self, x, y):
+        for base, x0, x1, y0, y1, name in reversed(self.papered):
+            if base == self.base and x0 <= x <= x1 and y0 <= y <= y1:
+                return name
+        return PLAIN
+
+    def add(self, model, x, y, z, rotation, stretch=None, paper=None):
         item = {'model': model, 'position': self.place(x, y, z + self.base), 'rotation': rotation}
+        if paper:
+            item['paper'] = paper
         if stretch:
             item['stretch'] = [round(v, 5) for v in stretch]
         self.items.append(item)
@@ -203,7 +232,7 @@ class Rooms:
         for at, length, lift in ((start, abs(first), SHEET_LIFT), (start + first, abs(end - start - first), 0)):
             across, along = (way, 0, 0), (0, way, 0)
             self.add(WALL, (x0 + x1) / 2, at, z + lift, turn_of(across, cross(along, across), along),
-                     ((x1 - x0) / WALL_LONG, 1, length / PLASTERED / WALL_HIGH))
+                     ((x1 - x0) / WALL_LONG, 1, length / PLASTERED / WALL_HIGH), CEILING_PAPER)
 
     def stairs(self, x, y, up):
         """The floor of the storey above, and stairs to it: they end at x, y, going up to the 'north', 'east', 'south' or 'west'."""
@@ -240,14 +269,44 @@ class Rooms:
                 self.panel(along, start - PARAPET_THICK, end + PARAPET_THICK, at, 0, PARAPET_HIGH, hanging=True, thin=thin)
 
     def panel(self, along, start, end, at, low, high, hanging=False, thin=1):
-        """A plastered wall from low to high. Its bare end goes on above that, or below it for one that hangs from high."""
+        """A plastered wall from low to high, papered as the rooms on its two sides are."""
+        cuts = {start, end}
+        for base, x0, x1, y0, y1, _ in self.papered:
+            if base == self.base:
+                cuts.update(cut for cut in ((x0, x1) if along == 'x' else (y0, y1)) if start + LEAST_PIECE < cut < end - LEAST_PIECE)
+        cuts = sorted(cuts)
+        for a, b in zip(cuts, cuts[1:]):
+            count = math.ceil((b - a) / LONGEST_PAPERED)
+            for i in range(count):
+                self.papered_panel(along, a + (b - a) * i / count, a + (b - a) * (i + 1) / count, at, low, high, hanging, thin)
+
+    def papered_panel(self, along, start, end, at, low, high, hanging, thin):
+        """One piece, or two back to back when its sides differ."""
+        middle, half = (start + end) / 2, WALL_THICK * thin / 2
+        papers = [self.paper_at(*((middle, at + side) if along == 'x' else (at + side, middle))) for side in (-half - BESIDE, half + BESIDE)]
+        if self.space and not self.inside(along, at - half - BESIDE):
+            papers[0] = papers[1]
+        if self.space and not self.inside(along, at + half + BESIDE):
+            papers[1] = papers[0]
+        if papers[0] == papers[1]:
+            self.piece(along, start, end, at, low, high, hanging, thin, papers[0])
+            return
+        for side, paper in zip((-1, 1), papers):
+            self.piece(along, start, end, at + side * half / 2, low, high, hanging, thin / 2, paper)
+
+    def inside(self, along, at):
+        low, high = self.space[2:] if along == 'x' else self.space[:2]
+        return low < at < high
+
+    def piece(self, along, start, end, at, low, high, hanging, thin, paper):
+        """Its bare end goes on above high, or below low for one that hangs."""
         middle, tall = (start + end) / 2, (high - low) / PLASTERED + OVER
         x, y = (middle, at) if along == 'x' else (at, middle)
         stretch = ((end - start) / WALL_LONG, thin, tall / WALL_HIGH)
         if hanging:
-            self.add(WALL, x, y, high, turn_of([-v for v in UNIT[along]], UNIT['y' if along == 'x' else 'x'], (0, 0, -1)), stretch)
+            self.add(WALL, x, y, high, turn_of([-v for v in UNIT[along]], UNIT['y' if along == 'x' else 'x'], (0, 0, -1)), stretch, WALLPAPERS[paper])
             return
-        self.add(WALL, x, y, low, upright(0 if along == 'x' else 90), stretch)
+        self.add(WALL, x, y, low, upright(0 if along == 'x' else 90), stretch, WALLPAPERS[paper])
 
     def whole(self, along, start, end, at):
         """A wall from floor to ceiling. With a storey above, its bare end goes into the ground: it would come up through that floor."""
@@ -281,11 +340,13 @@ class Rooms:
         depth = (abs(glass - inner) - OFF_GLASS) / WALL_LONG
         middle = (inner + glass - math.copysign(OFF_GLASS, glass - inner)) / 2
         across, up, half = UNIT[along], (0, 0, 1), BOARD_THICK / 2
+        beside = inner - math.copysign(BESIDE, glass - inner)
+        paper = WALLPAPERS[self.paper_at(*(((hole.start + hole.end) / 2, beside) if along == 'x' else (beside, (hole.start + hole.end) / 2)))]
 
         def board(side, z, long_way, flat_way, length):
             # Its depth lies along the model's length; its bare end runs on into the wall.
             x, y = (side, middle) if along == 'x' else (middle, side)
-            self.add(WALL, x, y, z, turn_of(cross(flat_way, long_way), flat_way, long_way), (depth, BOARD_THICK / WALL_THICK, length / PLASTERED / WALL_HIGH))
+            self.add(WALL, x, y, z, turn_of(cross(flat_way, long_way), flat_way, long_way), (depth, BOARD_THICK / WALL_THICK, length / PLASTERED / WALL_HIGH), paper)
 
         for side in (hole.start + half, hole.end - half):
             board(side, hole.low, up, across, hole.high - hole.low)

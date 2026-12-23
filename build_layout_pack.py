@@ -49,6 +49,7 @@ MODEL_TYPE = 0x82D6FC83
 MODEL_NAME, UNIQUE_IDS, EXTENSIONS = 0x8BFB6095, (0x9A7B6E6D, 0x1B60404D), 0xF17E7F28
 BOX_MIN, BOX_MAX, CENTRE, RADIUS = 0xD9EF8236, 0xE78AA618, 0xD61872FF, 0x82E8C5DE
 NO_STRETCH, NO_SCALE = [1, 1, 1], [1, 1]
+AXES = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
 PAGE = 0x10000                                        # bytes the game loads in one piece
 EMPTY_LIST = 12                                       # bytes of a list: reference, count, room
 
@@ -74,7 +75,8 @@ def checked_items(layout):
     return layout
 
 
-Copy = namedtuple('Copy', 'model stretch paper')      # paper: the model whose look a wall gets, or None
+# paper: the model whose look a wall gets, or None; place and rotation: where a papered one stands, as far as its paper shows it
+Copy = namedtuple('Copy', 'model stretch paper place rotation', defaults=(None, None, None))
 Model = namedtuple('Model', 'low high regional masters definition source')
 
 
@@ -137,7 +139,10 @@ def is_copied(item):
 
 
 def copy_for(item):
-    return Copy(item['model'], tuple(item['stretch']), item.get('paper'))
+    if 'paper' not in item:
+        return Copy(item['model'], tuple(item['stretch']))
+    place = tuple(round(v % wall_paper.FLAT_TILE, 3) for v in item['position'])
+    return Copy(item['model'], tuple(item['stretch']), item['paper'], place, tuple(item['rotation']))
 
 
 def copies_of(new, layout):
@@ -175,12 +180,12 @@ def model_archives(browser, copies, paths):
         for copy, name in wanted:
             table, member = copied_model(browser, folder, copy.model, name, lambda data, system_size, copy=copy:
                                          solid_copy.stretched(data, system_size, copy.stretch))
-            members.append(papered_member(browser, member, table, paths[copy.paper, MODEL_VERSION]) if copy.paper else member)
+            members.append(papered_member(browser, member, table, copy, paths[copy.paper, MODEL_VERSION]) if copy.paper else member)
         archives.append(pack.archive(table, members))
     return archives
 
 
-def papered_member(browser, member, table, donor_path):
+def papered_member(browser, member, table, copy, donor_path):
     """The copy with the look of the donor, whose texture files are added to its own."""
     donor, donor_size = pack.read_content(browser, donor_path)
     folder, _, donor_name = donor_path.rpartition('/')
@@ -192,7 +197,8 @@ def papered_member(browser, member, table, donor_path):
     value = bytearray(values[column])
     struct.pack_into(form.count_format, value, form.count_at, len(files))
     values[column] = bytes(value)
-    content = wall_paper.papered(member.content, member.system_size, donor, donor_size)
+    content = wall_paper.papered(member.content, member.system_size, donor, donor_size, copy.place,
+                                 [rotated(copy.rotation, axis) for axis in AXES])
     return pack.with_content(member, content)._replace(values=values, lists={**member.lists, pack.MODEL_TEXTURES: b''.join(files)})
 
 

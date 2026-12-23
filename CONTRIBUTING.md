@@ -93,6 +93,8 @@ Blender (`blender/`), or by hand. The file has:
 
 An item has a `model`, a `position` and a `rotation` (a quaternion, `[x, y, z, w]`), and may have:
 
+- `paper`: for a plastered wall, the model of the game's own rooms whose look it gets. `rooms.py` sets it: `house.paper('tiles', x0, x1, y0, y1)`
+  before the walls; `WALLPAPERS` there lists them. Each piece with a paper is a model of its own;
 - `stretch`: `[x, y, z]` factors that make a solid copy at another size. For walls and floors; not every model can be;
 - `"outside": true, "door": true`: on each outer door. A door like `prop_am_door_res_07a_l` has its hinge at
   its position and its leaf along its own x axis.
@@ -134,7 +136,7 @@ walls and a ceiling that came and went. So before you put your name under `teste
 | The fake door is still there | its box in `cutout` does not hold it whole |
 | The door does not open | its box in `doorways` leaves part of the frame or threshold, or the door hangs too low |
 | An invisible wall in the doorway | the same, or `rooms` and `openings` do not meet |
-| The room is empty until you are inside | an occluder: see the mod's log; tell us, it should have been found |
+| The room is empty until you are inside | something of the game's still hides it: tell us. Every occluder of the map is in `occluder_files.tsv`, and those in the rooms are taken away |
 | An invisible wall in a room, or you float above the floor | the building's own hidden collision: see below |
 | A wall or ceiling vanishes when you turn the camera | the game has a wrong size for that model: see below |
 | Everything vanishes inside | `openings` is not on the side it says, or not at the door |
@@ -166,6 +168,6 @@ way you looked. That is a fault in the tools, and it is in other interiors too.
 ## How it is built
 
 `build_room_pack.py` makes the pack: the interior's definition, shell, collision and map file. `loader_data.py` finds what
-the mod must open in the stock building: the old doorway's collision, moved into the wall beside it, and the occluder that
-would hide the room. The mod compares every byte with the game's before it changes any, and only in memory.
+the mod must open in the stock building: the old doorway's collision, moved into the wall beside it, and whatever
+would hide the room from outside: `occluder_files.tsv` lists every map file with such shapes (from `tools/occluders.c`). The mod compares every byte with the game's before it changes any, and only in memory.
 `release.sh VERSION OUT` builds every tested interior, and writes the index.
