@@ -1,9 +1,9 @@
-"""Puts OpenVI's archive tools on the import path. OPENVI: its folder, if it is not beside this one."""
+"""Puts OpenVI's archive tools on the import path, with the settings they need."""
 import os
 import sys
 
-BESIDE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'OpenVI')
-TOOLS = os.path.join(os.environ.get('OPENVI', BESIDE), 'openvi')
-if not os.path.isdir(TOOLS):
-    raise SystemExit('OpenVI is not at %s: clone https://github.com/PhialsBasement/OpenVI there, or set OPENVI' % os.path.dirname(TOOLS))
+import settings
+
+settings.load()
+TOOLS = os.path.join(os.environ['OPENVI'], 'openvi')
 sys.path[:0] = [TOOLS, os.path.join(TOOLS, 'psolib')]

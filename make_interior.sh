@@ -6,6 +6,7 @@ set -euo pipefail
 [ $# = 3 ] || { sed -n 2,4p "$0"; exit 2; }
 name=int_$1 interior=$(realpath "$2") out=$(realpath -m "$3")
 cd "$(dirname "$0")"
+python3 settings.py > /dev/null
 [ ! -f settings.sh ] || . ./settings.sh
 export PYTHONWARNINGS=ignore
 arguments=("$name" "$interior" "$VI_MAPDUMP/levels.models.tsv" "$VI_MAPDUMP/members.tsv")

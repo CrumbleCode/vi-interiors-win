@@ -40,7 +40,7 @@ fi
 rm -rf "$here/local"
 mv "$new" "$here/local"
 {
-	echo "# Written by setup.sh. The scripts here read it; for the Python ones: source settings.sh"
+	echo "# Written by setup.sh; the scripts here read it by themselves"
 	printf 'export OPENVI=%q RPF9_GAME=%q RPF9_EXE=%q\n' "$openvi" "$game" "$exe"
 	printf 'export RPF9_KEYBANK=%q RPF9_CRYPT_CFG=%q VI_MAPDUMP=%q\n' "$here/local/keybank" "$here/local/crypt.cfg" "$here/local/lists"
 } > "$here/settings.sh"

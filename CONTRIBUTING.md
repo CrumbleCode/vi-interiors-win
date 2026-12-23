@@ -33,7 +33,6 @@ The game is build 1.0.2.1 (Xbox). Set your computer up once, before your agent s
 
 ```sh
 ./setup.sh GAME_FOLDER          # the folder with game_scarlett_master.exe
-source settings.sh              # in each new shell
 ```
 
 It gets OpenVI, finds the keys to the game's archives in your own copy of the game, and downloads the lists of every model, place

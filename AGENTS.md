@@ -3,31 +3,17 @@
 You can do all of this without the game and without a person, up to the last step: only somebody who walked through an
 interior in the game can say that it works. The rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## What you are asked to do, and what not
-
-Making an interior is writing a short Python script and a JSON file: where walls, windows and furniture go. The tools here then
-build it from the person's own copy of the game and check it. You do not change the game, the mod or the tools for it.
-
-So that nothing surprises you, this is what the rest of the project does:
-
-- **The mod** (`loader-mod/`) lets the game load packs that people built themselves. The game takes only archives signed by its
-  maker, so while it runs, the mod makes that one check pass, in memory. It also moves collision out of the way in houses with an
-  interior. No file of the game is changed. The mod is built and released already: making an interior needs no work on it.
-- **OpenVI** reads the game's archives, which are encrypted, with keys it finds in the person's own copy of the game. No keys or
-  game files are in either repository, and none may be put there.
-- **`try_interior.sh`** runs the game's own table reader in an emulator, with that same check passing, to see that a pack is well
-  formed. It does not start the game or go online.
-
-If you would rather not do one of these steps, say which, and leave that one to the person. The set-up is theirs anyway, and they can run
-`try_interior.sh` and `install.sh` themselves, and tell you what it printed; the design of the house is still yours to make.
-
 ## Before you start
 
-The person sets this computer up once, themselves: `./setup.sh GAME_FOLDER`, which its first lines describe. It is theirs to run
-because it gets the keys to the game's archives out of their own copy. If there is no `settings.sh`, ask them to; do not do
-it for them unless they tell you to.
+You write where walls, windows and furniture go: a short Python script, and the JSON file that comes of it. The tools build and
+check it. Nothing in the game, the mod or the tools has to be changed or gone through for that.
 
-Then, in each shell: `source settings.sh`. `./try_interior.sh farmhouse` ends with `ready to be tried in the game` when all works.
+```sh
+python3 settings.py
+```
+
+When it does not say `set up`, show the person what it says and wait: setting up is theirs to do, on their own copy of the game.
+What `setup.sh` and the mod do is in the [README](README.md#what-the-mod-and-the-set-up-do), for whoever wants to know.
 
 ## Each interior
 
@@ -47,7 +33,7 @@ and the top of [`rooms.py`](rooms.py) has every call.
 **Pick a building** from `buildings.tsv`, which comes with the lists (`find_buildings.py` makes it). To find those of a kind:
 
 ```sh
-awk -F'\t' '$1 ~ /house/ && $5 ~ /,/ && $6 > 4' "$VI_MAPDUMP/buildings.tsv"      # two doors or more, five windows or more
+awk -F'\t' '$1 ~ /house/ && $5 ~ /,/ && $6 > 4' "local/lists/buildings.tsv"      # two doors or more, five windows or more
 ```
 
 **Doors and windows.** Take every outer door that makes sense, and hang them all: `1,3`. `shell` keeps the windows that lie in its
@@ -63,7 +49,7 @@ the examples, and make a house look like whose it is. Names start with `prop_am_
 
 ```sh
 awk -F'\t' '$1 ~ /^(prop_am|mint)_.*sofa/ && !seen[$1]++ {printf "%s %.2f x %.2f x %.2f\n", $1, $9-$6, $10-$7, $11-$8}' \
-    "$VI_MAPDUMP/levels.models.tsv"
+    "local/lists/levels.models.tsv"
 ```
 
 Two limits: the different models of one interior may need at most 31 definition files, and the builder says so when they need

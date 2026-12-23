@@ -22,6 +22,7 @@ import math
 import os
 
 import interior_files
+import settings
 
 FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interiors')
 WALL, WALL_LONG, WALL_THICK, WALL_HIGH = 'prefab_am_wall_partition_04c', 6.0, 0.212, 3.6
@@ -144,6 +145,7 @@ class Rooms:
 
     def box_of(self, model):
         if not self.boxes:
+            settings.load()
             with open(os.path.join(os.environ['VI_MAPDUMP'], 'levels.models.tsv')) as lines:
                 next(lines)
                 for line in lines:

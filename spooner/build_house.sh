@@ -8,6 +8,7 @@ set -euo pipefail
 name=${1:?usage: build_house.sh SAVE_NAME [ID]}
 id=${2:-farmhouse}
 cd "$(dirname "$0")/.."
+python3 settings.py > /dev/null
 [ ! -f settings.sh ] || . ./settings.sh
 made=$(mktemp -d)
 trap 'rm -rf "$made"' EXIT

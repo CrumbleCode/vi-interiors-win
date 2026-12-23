@@ -13,7 +13,7 @@ does not.
 ## The parts
 
 - `interiors/`: the database; `check_interiors.py` checks it and writes its index, `test_check_interiors.py`, `test_fit_check.py` and `test_geometry.py` check the checks
-- `setup.sh`: sets a computer up, once
+- `setup.sh`: sets a computer up, once; `settings.py` tells whether it is
 - `find_buildings.py`: lists every building of the map that an interior can go in
 - `survey_building.py`: a stock building's place, turn, fake doors, windows and free space, as the start of an interior file
 - `start_interior.py`, `rooms.py`: start one in a building, and make its rooms from a script (`examples/`)
@@ -53,5 +53,15 @@ Picking models: general props (`prop_am_*`, `prefab_am_*` walls) carry their own
 (`int_*`, `mint_ky35_*` walls) have none in the model. Of the wall kit `prefab_am_wall_partition_*`, a to f have
 plasterboard and g and h are bare studs. The game scales a model's width and depth together, its height on its own, and
 a scaled plain model is not solid. An item's `stretch` makes a solid copy at that size instead, on each axis separately.
+
+## What the mod and the set-up do
+
+- **The mod** (`loader-mod/`) lets the game load packs that people built themselves. The game takes only archives signed by its
+  maker, so while it runs, the mod makes that one check pass, in memory. It also moves collision out of the way in houses with an
+  interior. No file of the game is changed.
+- **`setup.sh`** has [OpenVI](https://github.com/PhialsBasement/OpenVI) find the keys to the game's encrypted archives in your own
+  copy of the game, so that the tools can read its models. They stay in `local/`. No keys or game files are in this repository.
+- **`try_interior.sh`** runs the game's own table reader in an emulator, with that same check passing, to see that a pack is well
+  formed. It does not start the game or go online.
 
 GPL, version 3 or later: [LICENSE](LICENSE).
