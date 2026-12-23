@@ -28,7 +28,8 @@ from rpf9_namehash import name_hash
 
 MAP_VERSION, COLLISION_VERSION = 73, 6
 MAP_BOX_AT = 48                                          # in a map file's box value: the box of what is in it
-METADATA = '_metadata'                                   # the archive of an area's map files, beside that of its models
+# The archives of an area's map files, beside that of its models. In the city the occluders have archives of their own.
+METADATA = ('_metadata', '_occl_metadata', '_occl_2_metadata', '_occl2_metadata')
 OCCLUDERS, OCCLUDER_LOW, OCCLUDER_HIGH = '0x7f1998dd', '0x78e9a1bf', '0xbff5efeb'
 OCCLUDER_SHAPE = '0x72ea9ef'                             # its bytes: points of three floats, then triangles of three numbers
 POINT_BYTES, TRIANGLE_BYTES = 12, 3
@@ -71,7 +72,7 @@ def collision_panels(browser, layout, archive):
 
 
 def occluders(browser, layout, archive):
-    """The occluders in the area's map files that reach into the rooms."""
+    """The occluders in an archive of map files that reach into the rooms."""
     boxes = [world_box(layout, room) for room in layout['rooms']]
     low, high = np.min([b[0] for b in boxes], axis=0), np.max([b[1] for b in boxes], axis=0)
     table, found = pack.stock_table(browser, archive), []
@@ -95,6 +96,14 @@ def occluders(browser, layout, archive):
     return found
 
 
+def exists(browser, path):
+    try:
+        browser.resolve(path)
+    except LookupError:
+        return False
+    return True
+
+
 def building_archive(layout, members_path):
     """The archive that holds the building's model, and its collision."""
     return layout_pack.read_members(members_path, {(layout['cutout']['model'], layout_pack.MODEL_VERSION)}).popitem()[1].rpartition('/')[0]
@@ -102,12 +111,13 @@ def building_archive(layout, members_path):
 
 def building(browser, new, layout, members_path):
     cut, archive = layout['cutout'], building_archive(layout, members_path)
-    maps = os.path.dirname(archive) + '/' + os.path.basename(archive).removesuffix('_merged') + METADATA
+    area = os.path.dirname(archive) + '/' + os.path.basename(archive).removesuffix('_merged')
+    maps = [area + kind for kind in METADATA if exists(browser, area + kind)]
     panels = collision_panels(browser, layout, archive)
     if not panels:
         raise ValueError('nothing solid of %s is in the doorway: is its box right?' % cut['model'])
     return {'position': cut['position'], 'model': name_hash(cut['model']).hex(),
-            'cutout': name_hash(room_pack.cutout_name(new)).hex(), 'panels': panels, 'occluders': occluders(browser, layout, maps)}
+            'cutout': name_hash(room_pack.cutout_name(new)).hex(), 'panels': panels, 'occluders': [shape for folder in maps for shape in occluders(browser, layout, folder)]}
 
 
 def loader_data(browser, new, layout, members_path):
