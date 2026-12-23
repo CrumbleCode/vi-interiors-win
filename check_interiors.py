@@ -12,15 +12,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FOLDER, INDEX = os.path.join(HERE, 'interiors'), os.path.join(HERE, 'interiors', 'README.md')
 ID = re.compile(r'[a-z0-9_]{3,40}$')
 MODEL = re.compile(r'[a-z0-9_]{3,80}$')
+NUMBERED = re.compile(r'#[0-9a-f]{16}$')                 # a model whose name nobody knows
 SIDES = ('north', 'south', 'east', 'west')
+MOST_ROOMS = 31                                          # their number has five bits
 NEEDED = {'name', 'author', 'description', 'outside', 'origin', 'heading', 'rooms', 'openings', 'items'}
-IN_A_BUILDING = {'cutout', 'doorways'}
+IN_A_BUILDING, HIDDEN = {'cutout', 'doorways'}, 'hidden'
 TESTED = 'tested'                                        # who walked through it in the game; only such ones are released
-ITEM_KEYS = {'model', 'position', 'rotation', 'scale', 'stretch', 'paper', 'outside', 'door', 'spooner'}
-MOST_TEXT, MOST_ITEMS, MOST_OPENINGS = 300, 1000, 60     # stock interiors have thousands of parts; nobody needs so many
+ITEM_KEYS = {'model', 'position', 'rotation', 'scale', 'stretch', 'paper', 'outside', 'door', 'lift', 'paper_at', 'spooner'}
+MOST_TEXT, MOST_ITEMS, MOST_OPENINGS = 300, 6000, 166    # stock interiors have as many openings; the game has room for tens of thousands of things
 MAP_LIMIT = 20000                                        # metres from the middle of the map
 WALL_MARGIN = 2.0                                        # metres an item's origin may be outside the rooms: deep windows, lamps under a ridge
 DOOR_REACH = 0.5                                         # metres an outer door's hinge can be from its opening
+LIFT_STOPS = (2, 13)                                     # how many doors a lift can have (lift_file.py)
 DOORS_APART = 1.5                                        # metres: nearer than this, two interiors claim one door
 UNIT_TOLERANCE = 1e-3
 
@@ -33,6 +36,11 @@ def is_numbers(value, count):
 def is_box(value):
     return isinstance(value, dict) and all(is_numbers(value.get(end), 3) for end in ('low', 'high')) and all(
         a <= b for a, b in zip(value['low'], value['high']))
+
+
+def boxes_of(room):
+    """The boxes that a room is made of."""
+    return room.get('boxes', [room])
 
 
 def gap(point, box):
@@ -57,12 +65,26 @@ def problems_of_item(item, rooms):
     return found
 
 
+def problems_of_lifts(items, openings):
+    """items: those with a position. A lift is all items with its number, one in each opening to its shaft."""
+    found, stops = [], {}
+    for item in items:
+        if 'lift' in item:
+            stops.setdefault(str(item['lift']), []).append(item)
+    for number, doors in sorted(stops.items()):
+        if not number.isdigit() or not LIFT_STOPS[0] <= len(doors) <= LIFT_STOPS[1]:
+            found.append('lift %s: it needs a number, and %d to %d doors' % (number, *LIFT_STOPS))
+        if any(all('to' not in o or gap(door['position'], o) > DOOR_REACH for o in openings) for door in doors):
+            found.append('lift %s has a door that hangs in no opening "to" its shaft' % number)
+    return found
+
+
 def problems_of(name, interior):
     """What is wrong with one interior, as sentences."""
     found = [] if ID.match(name) else ['its file name can have a to z, 0 to 9 and _, 3 to 40 of them']
     if not isinstance(interior, dict):
         return found + ['it is not an object']
-    missing, unknown = NEEDED - set(interior), set(interior) - NEEDED - IN_A_BUILDING - {TESTED}
+    missing, unknown = NEEDED - set(interior), set(interior) - NEEDED - IN_A_BUILDING - {TESTED, HIDDEN}
     found += ['it lacks %s' % ', '.join(sorted(missing))] if missing else []
     found += ['it has unknown keys: %s' % ', '.join(sorted(unknown))] if unknown else []
     if len(IN_A_BUILDING & set(interior)) == 1:
@@ -76,8 +98,8 @@ def problems_of(name, interior):
     if not is_numbers(interior['outside'], 4) or not is_numbers(interior['origin'], 3) or not is_numbers([interior['heading']], 1):
         found.append('outside, origin or heading is not in numbers')
     rooms, openings, items = interior['rooms'], interior['openings'], interior['items']
-    if not isinstance(rooms, list) or not rooms or not all(map(is_box, rooms)):
-        return found + ['its rooms are not boxes']
+    if not isinstance(rooms, list) or not 1 <= len(rooms) <= MOST_ROOMS or not all(is_box(room) and all(map(is_box, boxes_of(room))) for room in rooms):
+        return found + ['its rooms are not boxes, or more than %d' % MOST_ROOMS]
     if not isinstance(openings, list) or not 1 <= len(openings) <= MOST_OPENINGS or not all(is_box(o) and o.get('side') in SIDES for o in openings):
         return found + ['it needs 1 to %d openings: boxes with a side' % MOST_OPENINGS]
     if 'cutout' in interior and not (MODEL.match(str(interior['cutout'].get('model'))) and is_numbers(interior['cutout'].get('position'), 3)
@@ -85,10 +107,13 @@ def problems_of(name, interior):
         found.append('its cutout is not a model, a position and boxes')
     if 'doorways' in interior and not (isinstance(interior['doorways'], list) and all(is_box(d) and is_numbers(d.get('aside'), 3) for d in interior['doorways'])):
         found.append('its doorways are not boxes with an aside')
+    if not all(isinstance(prop, dict) and (MODEL.match(str(prop.get('model'))) or NUMBERED.match(str(prop.get('model')))) and is_numbers(prop.get('position'), 3) for prop in interior.get(HIDDEN, [])):
+        found.append('what it hides is not models with positions')
     if not isinstance(items, list) or not 1 <= len(items) <= MOST_ITEMS:
         return found + ['it needs 1 to %d items' % MOST_ITEMS]
     for number, item in enumerate(items, 1):
         found += ['item %d (%s) %s' % (number, item.get('model') if isinstance(item, dict) else '?', p) for p in problems_of_item(item, rooms)]
+    found += problems_of_lifts([i for i in items if isinstance(i, dict) and is_numbers(i.get('position'), 3)], openings)
     doors = [i for i in items if isinstance(i, dict) and i.get('door') and i.get('outside') and is_numbers(i.get('position'), 3)]
     doorways = [o for o in openings if not o.get('window') and 'to' not in o]
     if not doors:

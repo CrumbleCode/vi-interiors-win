@@ -30,6 +30,7 @@ MIDDLE_ZERO, MIDDLE_STEP = 2047.5, 1 / 16             # the number for 0; metres
 TURNED_BOXES_AT = 0xB0                                # in a drawable: holder of {boxes, u16 count} at +0x40, or null
 TURNED_LIST_AT, TURNED_COUNT_AT, TURNED_BOX = 0x40, 0x48, 80   # box: min, max, then its three axes, 16 bytes each
 
+LIFTED = 0.005                                        # metres a part of the mesh reaches out of the model, to count as lifted off it
 BOX_BOUND = 3
 RADIUS_AT, MARGIN_AT, CENTRE_AT, MASS_CENTRE_AT, INERTIA_AT, VOLUME_AT = 0x14, 0x2C, 0x40, 0x50, 0x60, 0x6C
 MARGIN_SHARE, MARGIN_MAX = 0.25, 0.04                 # of a box's thinnest half size; metres
@@ -71,14 +72,29 @@ def stretch_mesh(edit):
             stretch_geometry(edit, geometry)
 
 
+def lifted_off(edit, geometry):
+    """(factors, shift) for a part of the mesh. What is seen from afar has its dirt some centimetres off the surface: such a part, which
+    reaches further than the model, keeps that distance, or it would float in the air."""
+    points = np.asarray(rpf9_model.geometry_mesh(edit.resource, geometry).positions)[:, :3].astype(np.float64)
+    low, high = points.min(axis=0), points.max(axis=0)
+    model_low, model_high = edit.vector(DRAWABLE_BOX_AT), edit.vector(DRAWABLE_BOX_AT + 16)
+    under, over = np.minimum(low - model_low, 0), np.maximum(high - model_high, 0)
+    apart = np.maximum(over, -under) > LIFTED
+    if not apart.any():
+        return edit.factors, np.zeros(3)
+    new_low, new_high = (low - under) * edit.factors + under, (high - over) * edit.factors + over
+    factors = np.where(apart, (new_high - new_low) / np.maximum(high - low, LIFTED), edit.factors)
+    return factors, np.where(apart, new_low - low * factors, 0)
+
+
 def stretch_geometry(edit, geometry):
     resource = edit.resource
     vertices = resource.deref(resource.deref(geometry + GEOMETRY_VERTICES_AT) + VERTEX_DATA_AT)
-    narrow_axis = resource.u32(vertices + NARROW_AXIS_AT)
-    order = edit.factors[rpf9_model.field_axes(narrow_axis)]
-    edit.scale(vertices + ORIGIN_AT, order)
-    edit.scale(vertices + STEP_AT, order)
-    stretch_meshlets(edit, geometry)
+    order = rpf9_model.field_axes(resource.u32(vertices + NARROW_AXIS_AT))
+    factors, shift = lifted_off(edit, geometry)
+    edit.put(vertices + ORIGIN_AT, edit.vector(vertices + ORIGIN_AT) * factors[order] + shift[order])
+    edit.scale(vertices + STEP_AT, factors[order])
+    stretch_meshlets(edit, geometry, factors, shift)
 
 
 def meshlets_of(resource, geometry):
@@ -98,18 +114,18 @@ def meshlet_sphere(data, at):
     return (steps - MIDDLE_ZERO) * MIDDLE_STEP, struct.unpack_from('<e', data, at + MESHLET_RADIUS_AT)[0]
 
 
-def stretch_meshlets(edit, geometry):
+def stretch_meshlets(edit, geometry, factors, shift):
     """A stretched sphere fits in one as much larger as the most stretched axis; its faces may point any way."""
     if (edit.factors == 1).all():
         return
     for at in meshlets_of(edit.resource, geometry):
         middle, radius = meshlet_sphere(edit.resource.data, at)
-        steps = np.round(middle * edit.factors / MIDDLE_STEP + MIDDLE_ZERO).astype(int)
+        steps = np.round((middle * factors + shift) / MIDDLE_STEP + MIDDLE_ZERO).astype(int)
         if steps.min() < 0 or steps.max() >= MIDDLE_LIMIT:
             raise ValueError('stretched too far: a part of the model is more than 128 metres from its origin')
         packed = sum(int(step) << bit for step, bit in zip(steps, MIDDLE_FIRST_BITS))
         edit.out[at + MESHLET_MIDDLE_AT:at + MESHLET_MIDDLE_AT + 8] = packed.to_bytes(8, 'little')
-        struct.pack_into('<e', edit.out, at + MESHLET_RADIUS_AT, (radius + MIDDLE_STEP) * float(edit.factors.max()) + MIDDLE_STEP)
+        struct.pack_into('<e', edit.out, at + MESHLET_RADIUS_AT, (radius + MIDDLE_STEP) * float(factors.max()) + MIDDLE_STEP)
 
 
 def stretch_turned_boxes(edit):

@@ -67,7 +67,7 @@ def tree_holds(data, boxes):
 
 def main():
     donor = room_collision.donor_file(rpf9_fs.Browser())[2]
-    made, low, high = room_collision.collision_file(donor, [(ROOM_LOW, ROOM_HIGH, [DOORWAY]), NEXT_ROOM])
+    made, low, high = room_collision.collision_file(donor, [([(ROOM_LOW, ROOM_HIGH, [DOORWAY])], []), ([NEXT_ROOM], [])])
     boxes = boxes_of(made)
     ok = check('the file can be read back', len(boxes) > 0, '%d boxes' % len(boxes))
     wall = room_collision.THICKNESS / 2

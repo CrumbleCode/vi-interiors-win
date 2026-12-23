@@ -4,11 +4,15 @@ A piece belongs to the old doorway when it lies whole in the layout's "doorways"
 and threshold. The walls round it reach further and stay. The pieces move sideways into the wall, by the layout's
 "aside", in the building's own axes.
 """
+import os
 import struct
+import subprocess
+import tempfile
 
 import numpy as np
 
 import toolset  # noqa: F401  puts the toolset on the path
+import compiled
 import build_layout_pack as layout_pack
 import build_room_pack as room_pack
 import rpf9_bounds as bounds
@@ -18,6 +22,8 @@ TRIANGLE = 0
 CORNERS_OF = {0: (2, 3, 4), 1: (0,), 2: (0, 4), 3: (2, 3, 4, 5), 4: (0, 4)}     # 16-bit words of a piece, by its kind
 STEP_LIMIT = 32767
 REACH = 0.1                                              # metres a stock piece may reach into a room, as its outer walls do
+BALCONY = 3.5                                            # metres round a way to a balcony that nothing may be moved to
+LOOK, LEAVE, MOVE = 0, 1, 2                              # what tools/clearrooms.c does with a piece: move it if it is in the way, or not, or in any case
 
 
 class Pieces:
@@ -58,12 +64,6 @@ class Pieces:
         marked[self.flat[~np.repeat(taken, [len(owned) for owned in self.owned])]] = True
         return marked
 
-    def reaching_into(self, room):
-        """The pieces that come further into a room than its outer walls do. Of a triangle, such as a sloping roof's, not only its box."""
-        deep = (np.minimum(self.highs - room['low'], room['high'] - self.lows) > REACH).all(axis=1)
-        low, high = np.add(room['low'], REACH), np.subtract(room['high'], REACH)
-        return {int(i) for i in np.nonzero(deep)[0] if self.kinds[i] != TRIANGLE or cuts_box(self.places[self.owned[i]], low, high)}
-
     def corners_of(self, moving):
         """The corners of the moving pieces, which no other piece may stand on."""
         taken = np.zeros(len(self.owned), bool)
@@ -79,6 +79,15 @@ class Pieces:
             raise ValueError('the pieces do not fit in the file at their new place')
         # As 16 bits, which wrap: the mod adds them so.
         return self.part, shift.astype('<i2').tolist(), {c: self.stored[c].tolist() for c in corners}
+
+    def for_checker(self, orders):
+        """This geometry as tools/clearrooms.c reads it. orders: one of LOOK, LEAVE and MOVE for each piece."""
+        origin, *ends = self.placed(np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]]))
+        pieces = np.zeros((len(self.owned), 7), '<i4')
+        for row, kind, owned, order in zip(pieces, self.kinds, self.owned, orders):
+            row[0], row[1], row[2:2 + len(owned)], row[6] = kind, len(owned), owned, order
+        return (struct.pack('<2i', len(self.stored), len(pieces)) + np.array([*(end - origin for end in ends), origin, self.scale], '<f8').tobytes()
+                + self.stored.astype('<i2').tobytes() + pieces.tobytes())
 
 
 def clipped(points, axis, limit, side):
@@ -116,62 +125,47 @@ def in_doorway(pieces, doorway):
     return {int(i) for i in np.nonzero(whole)[0]}
 
 
-def out_of_doorway(pieces, doorway):
-    """The old doorway's pieces moved aside, or out of the rooms any way when the file cannot hold them there; None without any."""
+def out_of_doorway(pieces, doorway, orders):
+    """The old doorway's pieces moved aside; None without any. Those that the file cannot hold there are left for out_of_rooms, in orders."""
     moving = in_doorway(pieces, doorway)
     if not moving:
         return None
     way = np.array(layout_pack.rotated(room_pack.rotation_of(pieces.layout), doorway['aside']))
     shift = np.round(way @ np.linalg.inv(pieces.transform[:3, :3]) / pieces.scale).astype(int)
     corners = pieces.corners_of(moving)
-    if np.abs(pieces.stored[corners] + shift).max() > STEP_LIMIT:
-        shift = way_out(pieces, corners, must=True)
-    return pieces.moved(corners, shift)
+    fits = np.abs(pieces.stored[corners] + shift).max() <= STEP_LIMIT
+    orders[list(moving)] = LEAVE if fits else MOVE
+    return pieces.moved(corners, shift) if fits else None
 
 
-def out_of_rooms(pieces):
-    """What the building has in the interior's rooms, moved right out of them, as panels. Many buildings are filled with solid
-    blocks. The game looks for a piece only where it was, so one that is moved this far is nowhere."""
-    rooms = pieces.layout['rooms']
-    gone = set().union(*(in_doorway(pieces, doorway) for doorway in pieces.layout['doorways']))
-    moving = set().union(*(pieces.reaching_into(room) for room in rooms)) - gone
-    if not moving:
-        return []
-    everything = pieces.corners_of(moving)
-    together = way_out(pieces, everything)
-    if together is not None:
-        return [pieces.moved(everything, together)]
-    return [pieces.moved(corners, way_out(pieces, corners, must=True)) for corners in joined(pieces, moving)]
+def balcony(way):
+    """A box round where one stands outside a way."""
+    return {'low': np.subtract(way['low'], [BALCONY, BALCONY, 0]), 'high': np.add(way['high'], [BALCONY, BALCONY, 0])}
 
 
-def way_out(pieces, corners, must=False):
-    """The farthest shift that the file can hold and that leaves the corners out of every room, or None."""
-    stored = pieces.stored[corners].astype(int)
-    shifts = [np.eye(3, dtype=int)[axis] * steps for axis in range(3)
-              for steps in (STEP_LIMIT - stored[:, axis].max(), -STEP_LIMIT - stored[:, axis].min())]
-    for shift in sorted(shifts, key=lambda shift: -np.linalg.norm(shift * pieces.scale)):
-        places = pieces.placed(stored + shift)
-        if not any(reaches_into(places.min(axis=0), places.max(axis=0), room) for room in pieces.layout['rooms']):
-            return shift
-    if must:
-        low, high = pieces.places[corners].min(axis=0), pieces.places[corners].max(axis=0)
-        raise ValueError('a piece of the building, %s metres, cannot be moved out of the rooms' % ' x '.join('%.1f' % v for v in high - low))
-    return None
+def written(boxes):
+    return np.array([[*box['low'], *box['high']] for box in boxes], '<f8').tobytes()
 
 
-def joined(pieces, moving):
-    """The corners of the pieces, those of pieces that share one together."""
-    groups = []
-    for i in sorted(moving):
-        corners = {int(c) for c in pieces.owned[i]}
-        apart = [group for group in groups if not group & corners]
-        groups = [*apart, corners.union(*(group for group in groups if group & corners))]
-    return [sorted(group) for group in groups]
-
-
-def reaches_into(low, high, room):
-    """Whether a box comes further into a room than REACH, from the wall it is nearest to."""
-    return bool((np.minimum(high - room['low'], room['high'] - low) > REACH).all())
+def out_of_rooms(layout, geometries_of_file):
+    """What the building has in the interior's rooms and across its ways out, moved right out of them, as panels. Many buildings are
+    filled with solid blocks. The game looks for a piece only where it was, so one that is moved this far is nowhere. tools/clearrooms.c
+    does the work."""
+    rooms, ways = room_pack.spaces(layout), room_pack.ways_out(layout)
+    clear = [*rooms, *(balcony(way) for way in ways)]
+    with tempfile.TemporaryDirectory() as made:
+        given, found = os.path.join(made, 'given'), os.path.join(made, 'found')
+        with open(given, 'wb') as out:
+            out.write(struct.pack('<4i', len(rooms), len(ways), len(clear), len(geometries_of_file)) + written(rooms) + written(ways) + written(clear))
+            for pieces, orders in geometries_of_file:
+                out.write(pieces.for_checker(orders))
+        done = subprocess.run([compiled.program('clearrooms'), given, found], capture_output=True, text=True)
+        if done.returncode:
+            raise ValueError(done.stderr.strip() or 'clearrooms failed')
+        with open(found) as lines:
+            groups = [[int(word) for word in line.split()] for line in lines]
+    # A group is a geometry's number, its shift, how many corners it has, and those.
+    return [geometries_of_file[group[0]][0].moved(group[5:], np.array(group[1:4])) for group in groups]
 
 
 def geometries(resource, at, transform, part=()):
@@ -193,8 +187,10 @@ def geometries(resource, at, transform, part=()):
 
 def panels(layout, resource):
     """What has to move in one collision file."""
-    found = []
+    found, parts = [], []
     for part, at, transform in geometries(resource, 0, np.eye(4)):
         pieces = Pieces(layout, resource, part, at, transform)
-        found += [*(out_of_doorway(pieces, doorway) for doorway in layout['doorways']), *out_of_rooms(pieces)]
-    return [panel for panel in found if panel]
+        orders = np.full(len(pieces.owned), LOOK)
+        found += [out_of_doorway(pieces, doorway, orders) for doorway in layout['doorways']]
+        parts.append((pieces, orders))
+    return [panel for panel in found if panel] + out_of_rooms(layout, parts)

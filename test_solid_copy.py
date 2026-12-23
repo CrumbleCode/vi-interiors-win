@@ -10,11 +10,13 @@ import rpf9_model
 import solid_copy
 from test_interior_pack import check, MILLIMETRE
 
+FRAME, FRAME_STRETCH = 'levels/levels/americas/props/interiors/modular_doorframes/mint_doorframe_2m6_01a', (1.4, 20, 1)          # its dirt is 39 mm off it, seen from afar
 PANEL = 'levels/levels/americas/props/building/am_walls/prefab_am_wall_partition_04a'
 SAME_SIZE, STRETCH = (1, 1, 1), (1.5, 1, 2)
 CEILING_STRETCH = (1.342, 1, 3.854)                                         # of the first ceiling that vanished in the game
 FIRST_TRIANGLE_AT = 6                                                       # in a meshlet
 STOCK_SPHERE_ERROR = solid_copy.MIDDLE_STEP                                 # metres: the game rounds the middles
+ROUNDING = 0.02                                                             # metres: half a step of a stretched vertex
 RELATIVE_ERROR = 2e-3          # the stock tools rounded some of the values this recomputes
 
 
@@ -80,6 +82,13 @@ def main():
     for stretch in (STRETCH, CEILING_STRETCH):
         outside = farthest_outside(solid_copy.stretched(stock, system_size, stretch), system_size)
         ok &= check('and so do ours, stretched %s' % (stretch,), outside <= 0, '%.3f metres outside' % outside)
+    node = rpf9_fs.Browser().resolve(FRAME)
+    frame, frame_size = node.archive.read(node.entry), node.entry.system_size
+    made_frame, listed = solid_copy.stretched(frame, frame_size, FRAME_STRETCH), np.array(struct.unpack_from('<8f', frame, solid_copy.DRAWABLE_BOX_AT)).reshape(2, 4)[:, :3]
+    lifted, lifted_made = np.abs(mesh_box(frame, frame_size) - listed), np.abs(mesh_box(made_frame, frame_size) - listed * FRAME_STRETCH)
+    ok &= check('what is lifted off a frame stays as far off it', (lifted_made < lifted + ROUNDING).all(), '%.0f mm, now %.0f mm' % (1000 * lifted.max(), 1000 * lifted_made.max()))
+    outside = farthest_outside(made_frame, frame_size)
+    ok &= check('and its meshlets too are in their spheres', outside <= 0, '%.3f metres outside' % outside)
     boxes = collision_corners(made, system_size)
     resource = rpf9_model.Resource(made, system_size)
     tree = resource.deref(resource.deref(solid_copy.COLLISION_AT) + solid_copy.TREE_AT)

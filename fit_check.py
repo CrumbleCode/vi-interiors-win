@@ -3,7 +3,7 @@
 usage: fit_check.py MESH_DIR CHECKER        MESH_DIR: what blender/scene_meshes.py wrote. CHECKER: tools/fitcheck.c, compiled: it
 does the work, and writes MESH_DIR/spots.json, where pictures are taken
 
-Each storey is walked on its own; stairs lead from one to the next. Rooms that are not joined are walked each from its own door.
+Each storey is walked on its own; stairs or a lift lead from one to the next. Rooms that are not joined are walked each from its own door.
 Something is wrong when: the way in is blocked; stairs cannot be used; a part of the floor cannot be reached; the building sticks into the rooms;
 furniture stands in a wall; a wall comes through the floor above; an outer door cannot be reached; a window is walled up or furniture stands before most of it.
 Things standing in each other are only listed: a cup on a table is right. Look at the pictures for those.
@@ -16,7 +16,7 @@ import sys
 
 import numpy as np
 
-SWINGS, WALL, SHELL, STAIRS, UPRIGHT = 1, 2, 4, 8, 16    # what an item is, as tools/fitcheck.c has it
+SWINGS, WALL, SHELL, STAIRS, UPRIGHT, LIFT, LIFT_NUMBER_SHIFT = 1, 2, 4, 8, 16, 32, 8    # what an item is, as tools/fitcheck.c has it
 KINDS = ((SWINGS, re.compile(r'(prop|mint)_(?!.*frame).*door_')),                    # an inner door is not in the way: it opens
          (WALL, re.compile(r'wall_partition|concretewall')),
          (SHELL, re.compile(r'wall|floor|ceiling|frame|rug|carpet|door|painting')),
@@ -32,6 +32,8 @@ ITEM = np.dtype([('model', '<i4'), ('kind', '<i4'), ('name', 'S%d' % NAME_BYTES)
 
 def kind_of(item):
     kind = sum(flag for flag, pattern in KINDS if pattern.search(item['model']))
+    if 'lift' in item:
+        kind |= LIFT | item['lift'] << LIFT_NUMBER_SHIFT
     x, y, z, w = item['rotation']
     return kind | UPRIGHT * (abs(2 * (y * z + w * x)) < LEANING)       # how far up its own y, a wall's thickness, points
 
@@ -44,7 +46,8 @@ def write_input(path, scene, arrays):
                       for i in scene['items']], ITEM)
     building = arrays['building_points'][arrays['building_triangles']] if scene['building'] else np.zeros((0, 3, 3))
     with open(path, 'wb') as out:
-        np.array([len(scene['rooms']), len(openings), len(building), len(names), len(items)], '<i4').tofile(out)
+        grounds = np.array([[*ground['low'], *ground['high']] for ground in scene.get('grounds', [])], '<f8')
+        np.array([len(scene['rooms']), len(openings), len(building), len(names), len(items), len(grounds)], '<i4').tofile(out)
         np.array([[*room['low'], *room['high']] for room in scene['rooms']], '<f8').tofile(out)
         openings.tofile(out)
         building.astype('<f4').tofile(out)
@@ -53,6 +56,7 @@ def write_input(path, scene, arrays):
             np.array([len(triangles)], '<i4').tofile(out)
             triangles.astype('<f4').tofile(out)
         items.tofile(out)
+        grounds.tofile(out)
 
 
 def main(folder, checker):

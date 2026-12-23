@@ -11,10 +11,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use pengvin_mod::{Host, LogLevel};
 
-use crate::interior::{Building, Occluder, OccluderBox, Panel};
+use crate::interior::{Building, HiddenProp, Occluder, OccluderBox, Panel};
 
 const CREATE_MODEL_SWAP: u64 = 0xDF49_0A53_EF4D_DE7C;
 const REMOVE_MODEL_SWAP: u64 = 0x5EB3_47E8_7DB1_E3D9;
+const CREATE_MODEL_HIDE: u64 = 0x6555_4E82_2EC9_F6F5;
 const PLAYER_PED_ID: u64 = 0x6471_F11F_F69D_8A77;
 const GET_ENTITY_COORDS: u64 = 0x6C66_0BB2_5792_A0F9;
 
@@ -34,6 +35,8 @@ const SHOW_WITHIN: f32 = 95.0;
 const HIDE_BEYOND: f32 = 105.0;
 /// Metres round the building's origin in which the swap looks for it.
 const SWAP_RADIUS: f32 = 3.0;
+/// The same for a prop to hide; there can be another of its kind next door.
+const HIDE_RADIUS: f32 = 1.0;
 /// A loaded collision file is a bound: a composite of others, or a geometry. The game does not keep a file in one piece, so
 /// everything in it is found by the pointers it holds, never by where it was in the file.
 const BOUND_KIND: usize = 0x10;
@@ -60,11 +63,13 @@ const BOX_AXES: usize = 8;
 pub struct Doorway {
     building: Building,
     swapped: AtomicBool,
+    /// Whether the props in its rooms are hidden. They stay so: nobody misses them from afar.
+    emptied: AtomicBool,
 }
 
 impl Doorway {
     pub fn new(building: Building) -> Self {
-        Self { building, swapped: AtomicBool::new(false) }
+        Self { building, swapped: AtomicBool::new(false), emptied: AtomicBool::new(false) }
     }
 
     /// Keeps the doorway open; call it now and then from the script thread, with the player in the world.
@@ -98,6 +103,9 @@ impl Doorway {
         if swapped || distance > SHOW_WITHIN || !model_is_loaded(host.title_base(), self.building.cutout.0) {
             return;
         }
+        if !self.emptied.swap(true, Ordering::Relaxed) {
+            self.building.hidden.iter().for_each(|prop| hide_prop(host, prop));
+        }
         swap_model(host, CREATE_MODEL_SWAP, &self.building);
         self.swapped.store(true, Ordering::Relaxed);
         host.log(LogLevel::Info, &format!("{name}: the building is shown with its doorway"));
@@ -121,6 +129,13 @@ fn swap_model(host: &Host, native: u64, building: &Building) {
     let values = [x | y << 32, z, u64::from(SWAP_RADIUS.to_bits()), building.model.0, building.cutout.0, 1];
     // SAFETY: the script thread; a 16-byte position, a radius, two model names and a flag.
     unsafe { host.natives().call_void(native, &values) };
+}
+
+fn hide_prop(host: &Host, prop: &HiddenProp) {
+    let [x, y, z] = prop.position.map(|v| u64::from(v.to_bits()));
+    let values = [x | y << 32, z, u64::from(HIDE_RADIUS.to_bits()), prop.model.0, 1];
+    // SAFETY: the script thread; a 16-byte position, a radius, a model name and a flag, as the swap takes them.
+    unsafe { host.natives().call_void(CREATE_MODEL_HIDE, &values) };
 }
 
 fn model_is_loaded(base: usize, model: u64) -> bool {

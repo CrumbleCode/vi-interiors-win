@@ -63,6 +63,14 @@ pub struct OccluderBox {
     pub stored: [u32; 20],
 }
 
+/// A prop of the stock map that stands where the rooms are, such as a fake lobby behind a window.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HiddenProp {
+    pub position: [f32; 3],
+    pub model: Name,
+}
+
 /// The stock building an interior is in.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -76,6 +84,9 @@ pub struct Building {
     /// Files made before 0.4.0 have none.
     #[serde(default)]
     pub occluder_boxes: Vec<OccluderBox>,
+    /// Files made before 0.7.0 have none.
+    #[serde(default)]
+    pub hidden: Vec<HiddenProp>,
 }
 
 #[derive(Deserialize)]
@@ -104,7 +115,9 @@ fn parse(text: &str) -> Result<Interior, String> {
     if interior.pack.is_empty() || interior.pack.len() > 64 || !interior.pack.chars().all(plain) {
         return Err("the pack's name can have a to z, 0 to 9 and _".into());
     }
-    let places = interior.inside.iter().chain(interior.building.iter().flat_map(|building| &building.position));
+    let building = interior.building.as_ref();
+    let props = building.into_iter().flat_map(|building| &building.hidden).flat_map(|prop| &prop.position);
+    let places = interior.inside.iter().chain(building.into_iter().flat_map(|building| &building.position)).chain(props);
     if !places.copied().all(f32::is_finite) {
         return Err("a position is not a number".into());
     }

@@ -22,6 +22,14 @@
 #define MOST_STICKING_IN 0.02 // square metres
 #define DEEP 0.05             // that two things must share, each way, to be listed
 #define LANDING 0.45          // from either end of stairs, where one stands
+#define LEAF_WIDE 1.05     // of an inner door, from its hinge
+#define LEAF_HIGH 2.1
+#define LEAF_ROOM 0.09     // that its handles take on each side
+#define MOST_IN_SWING 0.01 // square metres of a thing that may be where a door swings
+#define BEFORE_LIFT 0.7        // from its door, where one waits
+#define HEADROOM 2.3        // over the steps: seen in the game, which throws one off the stairs with less
+#define OVER_STEPS 1.1      // above the handrails, from where it is looked at
+#define HALF_LANE 0.35
 #define STEP_OFF 0.6          // how far to look for a place there
 #define COVERING 0.08         // above the storey's floor
 #define MOST_BARE 0.1         // square metres
@@ -34,17 +42,22 @@
 #define LOOK_IN 0.8 // outside and inside a window
 #define LEAST_CLEAR 0.4 // share of a window: bars take some of it
 #define SPOTS 6
+#define FEW_LEVELS 3     // of a building with more, only TALL_SPOTS pictures are taken on each
+#define TALL_SPOTS 2
+#define STANDING 1.0     // metres of a room over a level, for one to be in it there
 #define DIRECTIONS 16
 #define EYE 1.6
-#define MOST_LEVELS 8
+#define MOST_LEVELS 32
+#define MOST_FLIGHTS 64
+#define SAME_LEVEL 0.1
 
-enum { SWINGS = 1, WALL = 2, SHELL = 4, STAIRS = 8, UPRIGHT = 16 };
+enum { SWINGS = 1, WALL = 2, SHELL = 4, STAIRS = 8, UPRIGHT = 16, LIFT = 32, LIFT_NUMBER_SHIFT = 8 }; // a lift's number is above the flags
 enum { SOUTH, NORTH, WEST, EAST };
 static const char *const SIDE_NAMES[] = {"south", "north", "west", "east"};
 static const double WAY_IN[][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
 
 struct counts {
-	int32_t rooms, openings, building, models, items;
+	int32_t rooms, openings, building, models, items, grounds;
 };
 
 struct box {
@@ -78,6 +91,7 @@ struct placed {
 
 struct flight {
 	double top, bottom, head[2], foot[2];
+	int stairs; // the number of the item, or -1 for a lift
 };
 
 struct grid {
@@ -87,13 +101,13 @@ struct grid {
 };
 
 static struct counts counts;
-static struct box *rooms;
+static struct box *rooms, *grounds; // grounds: what is solid under floors and steps and cannot be seen
 static struct opening *openings;
 static struct item *items;
 static struct placed *placed;
 static struct triangle *triangles; // the building's first, then those of every item that does not swing
 static int triangle_count;
-static struct flight flights[MOST_LEVELS];
+static struct flight flights[MOST_FLIGHTS];
 static int flight_count, problems;
 static struct {
 	char *text;
@@ -152,13 +166,45 @@ static void place_items(const struct model *models) {
 	}
 }
 
+static struct flight *new_flight(void) {
+	if (flight_count == MOST_FLIGHTS) {
+		fprintf(stderr, "too many stairs and lift doors\n");
+		exit(2);
+	}
+	return &flights[flight_count++];
+}
+
+static void before_door(const struct item *door, double place[2]) {
+	double front[3];
+	rotate(door->turn, (double[3]){0, -BEFORE_LIFT, 0}, front);
+	place[0] = door->position[0] + front[0];
+	place[1] = door->position[1] + front[1];
+}
+
+// A lift's door is where one comes to from its next door below.
+static void note_lift_door(const struct item *door) {
+	const struct item *below = NULL;
+	for (int i = 0; i < counts.items; i++) {
+		const struct item *other = &items[i];
+		if (other->kind & LIFT && other->kind >> LIFT_NUMBER_SHIFT == door->kind >> LIFT_NUMBER_SHIFT && other->position[2] < door->position[2] &&
+		    (!below || other->position[2] > below->position[2])) {
+			below = other;
+		}
+	}
+	if (!below) {
+		return;
+	}
+	struct flight *flight = new_flight();
+	flight->top = door->position[2];
+	flight->bottom = below->position[2];
+	flight->stairs = -1;
+	before_door(door, flight->head);
+	before_door(below, flight->foot);
+}
+
 static void note_flight(int number) {
 	const struct item *item = &items[number];
 	double ahead[3], first = INFINITY, last = -INFINITY;
-	if (flight_count == MOST_LEVELS - 1) {
-		fprintf(stderr, "too many stairs\n");
-		exit(2);
-	}
 	rotate(item->turn, (double[3]){1, 0, 0}, ahead);
 	for (int k = 0; k < 3 * placed[number].count; k++) {
 		const double *point = triangles[placed[number].first + k / 3].corner[k % 3];
@@ -166,9 +212,10 @@ static void note_flight(int number) {
 		first = fmin(first, along);
 		last = fmax(last, along);
 	}
-	struct flight *flight = &flights[flight_count++];
+	struct flight *flight = new_flight();
 	flight->top = item->position[2];
 	flight->bottom = placed[number].box.low[2];
+	flight->stairs = number;
 	for (int k = 0; k < 2; k++) {
 		flight->head[k] = item->position[k] + ahead[k] * (last + LANDING);
 		flight->foot[k] = item->position[k] + ahead[k] * (first - LANDING);
@@ -295,12 +342,114 @@ static void check_furniture(void) {
 	}
 }
 
+struct swing {
+	const struct item *door;
+	double area;
+};
+
+static void add_in_swing(void *to, const double point[3], double area) {
+	struct swing *swing = to;
+	const double *q = swing->door->turn, back[4] = {-q[0], -q[1], -q[2], q[3]};
+	double from_hinge[3], own[3];
+	for (int k = 0; k < 3; k++) {
+		from_hinge[k] = point[k] - swing->door->position[k];
+	}
+	rotate(back, from_hinge, own);
+	int is_right = strstr(swing->door->name, "_r") && !strcmp(swing->door->name + strlen(swing->door->name) - 2, "_r");
+	double along = is_right ? -own[0] : own[0];
+	if (along > -LEAF_ROOM && hypot(own[0], own[1]) < LEAF_WIDE && fabs(own[1]) > LEAF_ROOM && own[2] > BODY_LOW / 2 && own[2] < LEAF_HIGH) {
+		swing->area += area;
+	}
+}
+
+// An inner door opens both ways: nothing may stand where it does.
+static void check_swings(void) {
+	for (int d = 0; d < counts.items; d++) {
+		if (!(items[d].kind & SWINGS) || items[d].kind & LIFT || strncmp(items[d].name, "mint_door_", 10)) {
+			continue;
+		}
+		for (int i = 0; i < counts.items; i++) {
+			struct swing swing = {&items[d], 0};
+			const struct box *box = &placed[i].box;
+			if (!is_furniture(i) || fabs((box->low[2] + box->high[2]) / 2 - items[d].position[2]) > LEAF_HIGH || box->high[0] < items[d].position[0] - LEAF_WIDE ||
+			    box->low[0] > items[d].position[0] + LEAF_WIDE || box->high[1] < items[d].position[1] - LEAF_WIDE || box->low[1] > items[d].position[1] + LEAF_WIDE) {
+				continue;
+			}
+			for (int k = 0; k < placed[i].count; k++) {
+				sample(&triangles[placed[i].first + k], add_in_swing, &swing);
+			}
+			if (swing.area > MOST_IN_SWING) {
+				problems++;
+				fprintf(problem, "PROBLEM  %d %s is in the way of the door at [%.1f, %.1f, %.1f]\n", i + 1, items[i].name, items[d].position[0],
+				        items[d].position[1], items[d].position[2]);
+			}
+		}
+	}
+}
+
 static void list_shared(void) {
 	for (int i = 0; i < counts.items; i++) {
 		for (int k = i + 1; k < counts.items && is_furniture(i); k++) {
 			if (is_furniture(k) && depth(&placed[i].box, &placed[k].box) > DEEP) {
 				printf("LOOK     %d %s and %d %s are in the same place\n", i + 1, items[i].name, k + 1, items[k].name);
 			}
+		}
+	}
+}
+
+struct over_flight {
+	const struct flight *flight;
+	double area, lowest;
+};
+
+static void add_over_flight(void *to, const double point[3], double area) {
+	struct over_flight *over = to;
+	const struct flight *f = over->flight;
+	double way[2] = {f->head[0] - f->foot[0], f->head[1] - f->foot[1]}, length = hypot(way[0], way[1]);
+	double off[2] = {point[0] - f->foot[0], point[1] - f->foot[1]};
+	double along = (off[0] * way[0] + off[1] * way[1]) / length, aside = (off[0] * way[1] - off[1] * way[0]) / length;
+	// Both ends are LANDING beyond the steps.
+	double share = (along - LANDING) / (length - 2 * LANDING), height = point[2] - (f->bottom + (f->top - f->bottom) * share);
+	if (share > 0 && share < 1 && fabs(aside) < HALF_LANE && height > OVER_STEPS && height < HEADROOM) {
+		over->area += area;
+		over->lowest = fmin(over->lowest, height);
+	}
+}
+
+// The underside of a box, as two triangles.
+static void sample_underside(const struct box *box, use_point use, void *to) {
+	double corner[4][3];
+	for (int i = 0; i < 4; i++) {
+		corner[i][0] = i & 1 ? box->high[0] : box->low[0];
+		corner[i][1] = i & 2 ? box->high[1] : box->low[1];
+		corner[i][2] = box->low[2];
+	}
+	for (int half = 0; half < 2; half++) {
+		struct triangle t;
+		for (int i = 0; i < 3; i++) {
+			memcpy(t.corner[i], corner[i + half], sizeof(corner[0]));
+		}
+		sample(&t, use, to);
+	}
+}
+
+static void check_headroom(void) {
+	for (int f = 0; f < flight_count; f++) {
+		struct over_flight over = {&flights[f], 0, INFINITY};
+		for (int i = 0; flights[f].stairs >= 0 && i < counts.items; i++) {
+			if (i == flights[f].stairs || placed[i].box.high[2] < flights[f].bottom + OVER_STEPS || placed[i].box.low[2] > flights[f].top + HEADROOM) {
+				continue;
+			}
+			for (int k = 0; k < placed[i].count; k++) {
+				sample(&triangles[placed[i].first + k], add_over_flight, &over);
+			}
+		}
+		for (int i = 0; flights[f].stairs >= 0 && i < counts.grounds; i++) {
+			sample_underside(&grounds[i], add_over_flight, &over);
+		}
+		if (over.area > MOST_STICKING_IN) {
+			problems++;
+			fprintf(problem, "PROBLEM  only %.2f metres of headroom on the stairs up to %.2f: it takes %.1f\n", over.lowest, flights[f].top, HEADROOM);
 		}
 	}
 }
@@ -464,15 +613,22 @@ static void mark(void *to, const double point[3], double area) {
 	}
 }
 
-static int is_in_a_room(const double middle[2]) {
+static int is_there(const struct box *box, double level) {
+	return box->low[2] < level + BODY_LOW && box->high[2] > level + STANDING;
+}
+
+static int is_in_a_room(const double middle[2], double level) {
 	for (int r = 0; r < counts.rooms; r++) {
+		if (!is_there(&rooms[r], level)) {
+			continue;
+		}
 		if (middle[0] >= rooms[r].low[0] && middle[0] <= rooms[r].high[0] && middle[1] >= rooms[r].low[1] && middle[1] <= rooms[r].high[1]) {
 			return 1;
 		}
 	}
 	for (int i = 0; i < counts.openings; i++) {
 		const struct box *box = &openings[i].box;
-		if (openings[i].between && middle[0] >= box->low[0] - WAY_DEEP && middle[0] <= box->high[0] + WAY_DEEP && middle[1] >= box->low[1] - WAY_DEEP &&
+		if (openings[i].between && is_there(box, level) && middle[0] >= box->low[0] - WAY_DEEP && middle[0] <= box->high[0] + WAY_DEEP && middle[1] >= box->low[1] - WAY_DEEP &&
 		    middle[1] <= box->high[1] + WAY_DEEP) {
 			return 1;
 		}
@@ -560,8 +716,12 @@ static void inside_door(const struct opening *opening, double place[2]) {
 	}
 }
 
-// Walks in through the first door of each group of rooms, and looks whether its other doors can be reached.
-static void walk_from_doors(struct grid *grid, const char *name, int *waiting) {
+static int is_on(const struct opening *opening, double level) {
+	return fabs(opening->box.low[2] - level) < SAME_LEVEL;
+}
+
+// Walks in through the first door on this level of each group of rooms, and looks whether its other doors can be reached.
+static void walk_from_doors(struct grid *grid, double level, const char *name, int *waiting) {
 	uint8_t *own = malloc((size_t)grid->wide * grid->deep + 1);
 	int number = 0;
 	for (int i = 0; own && i < counts.openings; i++) {
@@ -571,8 +731,11 @@ static void walk_from_doors(struct grid *grid, const char *name, int *waiting) {
 			continue;
 		}
 		number++;
+		if (!is_on(&openings[i], level)) {
+			continue;
+		}
 		for (int k = 0; k < i; k++) {
-			first &= openings[k].window || openings[k].between || group_of(openings[k].room) != group_of(openings[i].room);
+			first &= openings[k].window || openings[k].between || !is_on(&openings[k], level) || group_of(openings[k].room) != group_of(openings[i].room);
 		}
 		if (!first) {
 			continue;
@@ -594,7 +757,7 @@ static void walk_from_doors(struct grid *grid, const char *name, int *waiting) {
 			}
 			other++;
 			inside_door(&openings[k], place);
-			if (group_of(openings[k].room) == group_of(openings[i].room) && nearest(grid, own, place, NEAR_START) < 0) {
+			if (is_on(&openings[k], level) && group_of(openings[k].room) == group_of(openings[i].room) && nearest(grid, own, place, NEAR_START) < 0) {
 				problems++;
 				fprintf(problem, "PROBLEM  one cannot walk to outer door %d\n", other);
 			}
@@ -655,8 +818,8 @@ static int clear_steps(const struct grid *grid, int cell, double x_way, double y
 }
 
 // Places far from each other, each looking the longest way.
-static void write_spots(const struct grid *grid, double level, FILE *spots, int *written) {
-	int cells = grid->wide * grid->deep, wanted = counts.rooms > SPOTS ? counts.rooms : SPOTS, at = -1;
+static void write_spots(const struct grid *grid, double level, int level_count, FILE *spots, int *written) {
+	int cells = grid->wide * grid->deep, wanted = level_count > FEW_LEVELS ? TALL_SPOTS : counts.rooms > SPOTS ? counts.rooms : SPOTS, at = -1;
 	double *away = malloc((cells + 1) * sizeof(*away)), least = INFINITY;
 	for (int cell = 0; away && cell < cells; cell++) {
 		double corner = cell / grid->deep + cell % grid->deep;
@@ -714,23 +877,35 @@ static void look_at_storey(struct grid *grid, double level) {
 	for (int cell = 0; cell < grid->wide * grid->deep; cell++) {
 		double middle[2];
 		middle_of(grid, cell, middle);
-		grid->solid[cell] |= !is_in_a_room(middle) || (level > 0 && !grid->ground[cell]);
+		grid->solid[cell] |= !is_in_a_room(middle, level) || (level > 0 && !grid->ground[cell]);
 	}
 	find_free(grid);
 }
 
+static void note_level(double *levels, int *count, double level) {
+	for (int k = 0; k < *count; k++) {
+		if (fabs(levels[k] - level) < SAME_LEVEL) {
+			return;
+		}
+	}
+	if (*count == MOST_LEVELS) {
+		fprintf(stderr, "too many floors\n");
+		exit(2);
+	}
+	levels[(*count)++] = level;
+}
+
 static void walk(FILE *spots) {
 	double levels[MOST_LEVELS] = {0};
-	int level_count = 1, written = 0, is_begun[MOST_LEVELS] = {1};
+	int level_count = 1, written = 0, is_begun[MOST_LEVELS] = {0};
 	const double *begins[MOST_LEVELS] = {0};
 	double total = 0, reachable = 0;
 	for (int f = 0; f < flight_count; f++) {
-		int known = 0;
-		for (int k = 0; k < level_count; k++) {
-			known |= levels[k] == flights[f].top;
-		}
-		if (!known) {
-			levels[level_count++] = flights[f].top;
+		note_level(levels, &level_count, flights[f].top);
+	}
+	for (int i = 0; i < counts.openings; i++) {
+		if (!openings[i].window && !openings[i].between) {
+			note_level(levels, &level_count, openings[i].box.low[2]);
 		}
 	}
 	qsort(levels, level_count, sizeof(*levels), rising);
@@ -749,10 +924,8 @@ static void walk(FILE *spots) {
 		if (!waiting) {
 			exit(2);
 		}
-		if (!number) {
-			walk_from_doors(&grid, name, waiting);
-		}
-		int start = number && is_begun[number] ? nearest(&grid, grid.free, begins[number], STEP_OFF) : -1;
+		walk_from_doors(&grid, levels[number], name, waiting);
+		int start = is_begun[number] ? nearest(&grid, grid.free, begins[number], STEP_OFF) : -1;
 		if (start >= 0) {
 			flood(&grid, grid.seen, start, 1, waiting, sums);
 		}
@@ -764,11 +937,11 @@ static void walk(FILE *spots) {
 		reachable += seen;
 		if (number && !seen) {
 			problems++;
-			fprintf(problem, "PROBLEM  nobody can get %s: the stairs to it end at a wall or a thing, or cannot be reached\n", name);
+			fprintf(problem, "PROBLEM  nobody can get %s: the stairs or the lift to it end at a wall or a thing, or cannot be reached\n", name);
 		}
 		for (int f = 0; seen && f < flight_count; f++) {
 			for (int k = number + 1; k < level_count; k++) {
-				if (flights[f].top == levels[k] && fabs(flights[f].bottom - levels[number]) < BODY_LOW && nearest(&grid, grid.seen, flights[f].foot, STEP_OFF) >= 0) {
+				if (fabs(flights[f].top - levels[k]) < SAME_LEVEL && fabs(flights[f].bottom - levels[number]) < BODY_LOW && nearest(&grid, grid.seen, flights[f].foot, STEP_OFF) >= 0) {
 					is_begun[k] = 1;
 					begins[k] = flights[f].head;
 				}
@@ -777,7 +950,7 @@ static void walk(FILE *spots) {
 		if (seen) {
 			check_cut_off(&grid, name, waiting);
 			look_for_bare_floor(&grid, name);
-			write_spots(&grid, levels[number], spots, &written);
+			write_spots(&grid, levels[number], level_count, spots, &written);
 		}
 		free(waiting);
 		delete_grid(&grid);
@@ -787,7 +960,7 @@ static void walk(FILE *spots) {
 }
 
 static void read_input(FILE *in) {
-	if (fread(&counts, sizeof(counts), 1, in) != 1 || counts.rooms < 1 || counts.openings < 0 || counts.building < 0 || counts.models < 0 || counts.items < 0) {
+	if (fread(&counts, sizeof(counts), 1, in) != 1 || counts.rooms < 1 || counts.openings < 0 || counts.building < 0 || counts.models < 0 || counts.items < 0 || counts.grounds < 0) {
 		fprintf(stderr, "that is no input for this\n");
 		exit(2);
 	}
@@ -801,6 +974,7 @@ static void read_input(FILE *in) {
 		free(count);
 	}
 	items = read_items(in, counts.items, sizeof(*items));
+	grounds = read_items(in, counts.grounds, sizeof(*grounds));
 	placed = calloc(counts.items + 1, sizeof(*placed));
 	size_t most = counts.building;
 	for (int i = 0; i < counts.items; i++) {
@@ -823,6 +997,9 @@ static void read_input(FILE *in) {
 		if (items[i].kind & STAIRS) {
 			note_flight(i);
 		}
+		if (items[i].kind & LIFT) {
+			note_lift_door(&items[i]);
+		}
 	}
 }
 
@@ -836,8 +1013,10 @@ int main(int argc, char **argv) {
 	read_input(in);
 	fclose(in);
 	check_furniture();
+	check_swings();
 	check_building();
 	check_walls_below();
+	check_headroom();
 	check_windows();
 	walk(spots);
 	list_shared();

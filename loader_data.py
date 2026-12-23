@@ -67,7 +67,7 @@ def world_box(layout, box):
 def collision_files(browser, layout, archive):
     """(name, resource) of every collision file of the building's archive that reaches the old doorways or the rooms."""
     table = pack.stock_table(browser, archive)
-    boxes = [*layout['doorways'], *layout['rooms']]
+    boxes = [*layout['doorways'], *room_pack.spaces(layout)]
     everything = {'low': np.min([box['low'] for box in boxes], axis=0), 'high': np.max([box['high'] for box in boxes], axis=0)}
     for row in rows_reaching(table, COLLISION_VERSION, room_collision.BOX_COLUMN, 0, *world_box(layout, everything)):
         yield name_of(table, row).hex(), rpf9_model.Resource(pack.row_content(browser, archive, table, row), table.location(row).system_size)
@@ -86,7 +86,12 @@ def collision_panels(browser, layout, archive):
 def reaches_rooms(layout, triangles):
     """Whether any of the triangles is in a room, seen square to the house. A shape can be of several houses, or of the ground."""
     corners = room_pack.in_layout(layout, triangles.reshape(-1, 3)).reshape(-1, 3, 3)
-    for room in layout['rooms']:
+    rooms = room_pack.spaces(layout)
+    low, high = np.min([room['low'] for room in rooms], axis=0), np.max([room['high'] for room in rooms], axis=0)
+    corners = corners[((corners.min(axis=1) <= high) & (corners.max(axis=1) >= low)).all(axis=1)]
+    if not len(corners):
+        return False
+    for room in rooms:
         near = (corners.min(axis=1) <= room['high']).all(axis=1) & (corners.max(axis=1) >= room['low']).all(axis=1)
         if any(doorway_panels.cuts_box(triangle, room['low'], room['high']) for triangle in corners[near]):
             return True
@@ -148,7 +153,7 @@ def occluder_boxes(layout, name, content, blocks):
             data = content[block['pos'] + at:][:BOX_BYTES]
             corners = room_pack.in_layout(layout, box_corners(np.frombuffer(data, '<f4').reshape(5, 4)))
             low, high = corners.min(axis=0), corners.max(axis=0)
-            if any((low <= room['high']).all() and (high >= room['low']).all() for room in layout['rooms']):
+            if any((low <= room['high']).all() and (high >= room['low']).all() for room in room_pack.spaces(layout)):
                 found.append({'file': name, 'block': number, 'at': at, 'stored': list(struct.unpack('<20I', data))})
     return found
 
@@ -158,12 +163,17 @@ def building_archive(layout, members_path):
     return layout_pack.read_members(members_path, {(layout['cutout']['model'], layout_pack.MODEL_VERSION)}).popitem()[1].rpartition('/')[0]
 
 
+def model_name(model):
+    """The hex of a model's table name; one whose name nobody knows is given as # and its number."""
+    return bytes.fromhex(model[1:])[::-1].hex() if model.startswith('#') else name_hash(model).hex()
+
+
 def building(browser, new, layout, members_path):
     cut, archive = layout['cutout'], building_archive(layout, members_path)
     panels = collision_panels(browser, layout, archive)
     if not panels:
         raise ValueError('nothing solid of %s is in the doorway: is its box right?' % cut['model'])
-    ends = [world_box(layout, room) for room in layout['rooms']]
+    ends = [world_box(layout, room) for room in room_pack.spaces(layout)]
     files = files_with_occluders(browser, np.min([low for low, _ in ends], axis=0), np.max([high for _, high in ends], axis=0))
     shapes = []
     for *file, is_ground in files:
@@ -173,6 +183,7 @@ def building(browser, new, layout, members_path):
         shapes += reaching
     return {'position': cut['position'], 'model': name_hash(cut['model']).hex(),
             'cutout': name_hash(room_pack.cutout_name(new)).hex(), 'panels': panels,
+            'hidden': [{'position': prop['position'], 'model': model_name(prop['model'])} for prop in layout.get('hidden', [])],
             'occluders': shapes, 'occluder_boxes': [box for file in files for box in occluder_boxes(layout, *file[:3])]}
 
 

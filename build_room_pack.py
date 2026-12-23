@@ -3,15 +3,19 @@
 LAYOUT.json, all in world coordinates (metres):
   {"origin": [x, y, z],
    "heading":  degrees the finished interior is turned by, counterclockwise about its origin; 0 when left out,
-   "rooms":    [{"low": [x, y, z], "high": [x, y, z]}],
+   "rooms":    [{"low": [x, y, z], "high": [x, y, z], "boxes": [{"low", "high"}] for one that is no single box: what it is made of,
+                each side by side with another; low and high are round them all, and "floors": [{"low", "high"}] for what one stands on in it
+                above its lowest floor, as in a stairwell: without these the game does not know which room one is in}],
    "openings": [{"room": index, "side": "north" | "south" | "east" | "west", "low": [x, y, z], "high": [x, y, z],
-                 "window": true when it is no doorway, "to": index of the room it leads to, for one between two rooms}],
+                 "window": true when it is no doorway, "glass": true with it when the building has clear glass there, "way": a box
+                 for the part of it where one can go out, which is cleared of the building, "to": index of the room it leads to, for one between two rooms}],
    "items":    [as in build_layout_pack.py, and "outside": true for what belongs to the open map, "door": true with it
-                for each outer door],
+                for each outer door, "lift": number for each landing door of a lift, which hangs in an opening "to" its shaft],
    "cutout":   {"model": name, "position": [x, y, z], "boxes": [{"low": [x, y, z], "high": [x, y, z]}], and when the
                 building is placed so "rotation": [x, y, z, w], "scale": [across, up]} and
+   "hidden":   [{"model": name, "position": [x, y, z]}] for props of the stock map that stand in the rooms, such as a fake lobby, and
    "doorways": [{"low": [x, y, z], "high": [x, y, z], "aside": [x, y, z]}], for one in a stock building}
-All but the origin and the cutout's place are written as if the heading were 0.
+All but the origin, the cutout's place and the hidden props' are written as if the heading were 0.
 A room is a box, from wall to wall and from floor to ceiling. An opening is where a room can be entered or seen into from outside; its box is flat, and side is the
 way out through it; one between two rooms lies in the middle of the wall between them. An outer door belongs to the doorway it hangs in; a window is only seen through, and stays solid.
 A cutout is a copy of the building's model, NEW_cutout, without the triangles in the boxes: the fake doors and thresholds.
@@ -42,6 +46,7 @@ from pres_decode import ParsedResource
 from rpf9_namehash import name_hash
 from rpf9_rename import joaat
 import building_cut
+import lift_file
 import room_collision
 import room_shell
 
@@ -93,6 +98,7 @@ def read_room_layout(path):
     boxes = layout['rooms'] + layout['openings'] + [*layout.get('cutout', {}).get('boxes', []), *layout.get('doorways', [])]
     if not layout['rooms'] or not layout['openings']:
         raise ValueError('a layout needs a room and an opening')
+    boxes += [box for room in layout['rooms'] for key in ('boxes', 'floors') for box in room.get(key, ())]
     for box in boxes:
         if not all(math.isfinite(v) for v in box['low'] + box['high']) or any(a > b for a, b in zip(box['low'], box['high'])):
             raise ValueError('bad box %r' % box)
@@ -102,6 +108,25 @@ def read_room_layout(path):
         if 'to' in opening and (opening['to'] == opening['room'] or not 0 <= opening['to'] < len(layout['rooms'])):
             raise ValueError('an opening leads to no other room: %r' % opening)
     return layout
+
+
+def ways_out(layout):
+    """The boxes in which one goes out through a window: to a balcony."""
+    return [opening['way'] for opening in layout['openings'] if 'way' in opening]
+
+
+def boxes_of(room):
+    """The boxes that a room is made of."""
+    return room.get('boxes', [room])
+
+
+def spaces(layout):
+    """The boxes of all rooms."""
+    return [box for room in layout['rooms'] for box in boxes_of(room)]
+
+
+def instance_id(new):
+    return name_hash(new + '/instance')
 
 
 def interior_name(new):
@@ -155,7 +180,7 @@ def turned_item(layout, item):
 def room_of(item, rooms):
     """1-based room that holds the item's origin; the nearest when none does, as for a wall between two."""
     def distance(room):
-        return math.dist(item['position'], [min(max(v, a), b) for v, a, b in zip(item['position'], room['low'], room['high'])])
+        return min(math.dist(item['position'], [min(max(v, a), b) for v, a, b in zip(item['position'], box['low'], box['high'])]) for box in boxes_of(room))
     return 1 + min(range(len(rooms)), key=lambda i: distance(rooms[i]))
 
 
@@ -192,26 +217,58 @@ def opening_of(layout, door):
     return nearest
 
 
+def shaft_opening_of(layout, item):
+    """Number of the opening that a lift's landing door hangs in, or None for any other item."""
+    if 'lift' not in item:
+        return None
+    between = [i for i, opening in enumerate(layout['openings']) if 'to' in opening]
+    distances = {i: math.dist(item['position'], [min(max(v, a), b) for v, a, b in zip(
+        item['position'], layout['openings'][i]['low'], layout['openings'][i]['high'])]) for i in between}
+    nearest = min(distances, key=distances.get, default=None)
+    if nearest is None or distances[nearest] > DOOR_REACH:
+        raise ValueError("a lift's door at %s hangs in no opening to a shaft" % item['position'])
+    return nearest
+
+
 def openings_of(layout, room_index, doorways_only=False):
     """[(axis, whether towards its high end, low, high)] of a room's openings, in the interior's own coordinates."""
     origin = layout['origin']
     found = []
     for opening in layout['openings']:
-        if room_index not in (opening['room'], opening.get('to')) or doorways_only and opening.get('window'):
+        if room_index not in (opening['room'], opening.get('to')) or doorways_only and opening.get('window') and 'way' not in opening:
             continue
         axis, towards_high = WAY_OUT[opening['side']]
         if opening['room'] != room_index:                # from the other side it leads the other way
             towards_high = not towards_high
-        found.append((axis, towards_high, np.array(local(opening['low'], origin)), np.array(local(opening['high'], origin))))
+        low, high = np.array(local(opening['low'], origin)), np.array(local(opening['high'], origin))
+        if doorways_only and 'way' in opening:
+            way_low, way_high = (np.array(local(opening['way'][end], origin)) for end in ('low', 'high'))
+            low[1 - axis], high[1 - axis] = max(low[1 - axis], way_low[1 - axis]), min(high[1 - axis], way_high[1 - axis])
+        found.append((axis, towards_high, low, high))
     return found
+
+
+def own_boxes(layout, room_index):
+    """[(low, high)] of a room, in the interior's own coordinates."""
+    return [tuple(np.array(local(box[end], layout['origin'])) for end in ('low', 'high')) for box in boxes_of(layout['rooms'][room_index])]
+
+
+def box_at(boxes, opening):
+    """Number of the box whose side an opening is in: the nearest of those that it faces."""
+    axis, top, low, high = opening
+    middle = (low + high) / 2
+    def distance(box):
+        nearest = np.clip(middle, *box)
+        nearest[axis] = box[1][axis] if top else box[0][axis]
+        return math.dist(middle, nearest)
+    return min(range(len(boxes)), key=lambda i: distance(boxes[i]))
 
 
 def room_boxes(layout, room_index):
     """The boxes that make up the inside of a room: itself, and each doorway as far as its opening."""
-    room = layout['rooms'][room_index]
-    low, high = (np.array(local(room[end], layout['origin'])) for end in ('low', 'high'))
-    boxes = [(low, high)]
+    boxes = own_boxes(layout, room_index)
     for axis, top, opening_low, opening_high in openings_of(layout, room_index):
+        low, high = boxes[box_at(boxes[:len(boxes_of(layout['rooms'][room_index]))], (axis, top, opening_low, opening_high))]
         doorway_low, doorway_high = opening_low.copy(), opening_high.copy()
         doorway_low[axis], doorway_high[axis] = ((high[axis], opening_high[axis]) if top else
                                                  (opening_low[axis], low[axis]))
@@ -247,10 +304,12 @@ def definition_file(browser, new, layout, parts, definitions):
     part_references = writer.put_all(writer.block_of(ENTITY_TYPE), [layout_pack.entity_record(
         entity, field_offsets(entity_type), interior_name(new), i, part) for i, part in enumerate(local_parts)])
 
+    # As in stock ones, a lift's landing door belongs to its opening and to no room.
+    openings_held = [shaft_opening_of(layout, part) for part in parts]
     rooms = [Record(source, simple, ROOM_TYPE, OUTSIDE)]
     for number, box in enumerate(layout['rooms'], 1):
         room = Record(source, simple, ROOM_TYPE, 1)
-        held = [i for i, part in enumerate(parts) if room_of(part, layout['rooms']) == number]
+        held = [i for i, part in enumerate(parts) if openings_held[i] is None and room_of(part, layout['rooms']) == number]
         low, high = room_bounds(layout, number - 1)
         room.put(ROOM_NAME, '<I', joaat('%s_room%d' % (new, number)))
         room.put(LOW, '<4f', *low, low[0])
@@ -278,6 +337,9 @@ def definition_file(browser, new, layout, parts, definitions):
         if 'to' in opening:
             portal.put(OPENING_TO, '<I', opening['to'] + 1)
             portal.put(FLAGS, '<I', BETWEEN_ROOMS)
+        held = [part for part, opening_held in enumerate(openings_held) if opening_held == i]
+        if held:
+            portal.put_list(ROOM_PARTS, writer.add(number_block, struct.pack('<%dI' % len(held), *held)), len(held))
         portal.put_list(CORNERS, writer.add(writer.block_of(VECTORS), b''.join(struct.pack('<4f', *c) for c in corners)), 4)
         portals.append(portal)
 
@@ -319,6 +381,19 @@ def plain_entity(browser):
     return Record(ParsedResource(content, system_size=system_size), content, ENTITY_TYPE)
 
 
+def lifts_of(new, layout, parts):
+    """The stops of each lift, from the lowest up, as lift_file.lift_file takes them."""
+    lifts = {}
+    for i, part in enumerate(parts):
+        if 'lift' not in part:
+            continue
+        door = lift_file.object_id(layout_pack.entity_id(interior_name(new), i), instance_id(new))
+        x, y, z, w = part['rotation']
+        turn = math.degrees(math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)))
+        lifts.setdefault(part['lift'], []).append((turned(layout, part['position']), layout['heading'] + turn, door))
+    return [sorted(lifts[number], key=lambda stop: stop[0][2]) for number in sorted(lifts)]
+
+
 def definition_archive(browser, new, layout, parts, definitions):
     made = definition_file(browser, new, layout, parts, definitions)
     folder, name = pack.split_donor(layout_pack.TYPES_TEMPLATE)
@@ -332,7 +407,11 @@ def room_files_archive(browser, new, layout):
     the collision; without that the game never loads it."""
     table, row, donor = room_collision.donor_file(browser)
     pairs = [(room_collision.DONOR, name_hash(interior_name(new)))]
-    rooms = [(*room_boxes(layout, i)[0], openings_of(layout, i, doorways_only=True)) for i in range(len(layout['rooms']))]
+    rooms = []
+    for i in range(len(layout['rooms'])):
+        boxes, openings = own_boxes(layout, i), openings_of(layout, i, doorways_only=True)
+        floors = [tuple(np.array(local(box[end], layout['origin'])) for end in ('low', 'high')) for box in layout['rooms'][i].get('floors', ())]
+        rooms.append(([(low, high, [o for o in openings if box_at(boxes, o) == number]) for number, (low, high) in enumerate(boxes)], floors))
     made, low, high = room_collision.collision_file(donor, rooms)
     collision = pack.member(table, row, interior_name(new), made, len(made), pairs)
     collision.values[pack.column_index(table, room_collision.BOX_COLUMN)] = struct.pack('<6fI', *low, *high, 0)
@@ -357,7 +436,7 @@ def map_archive(browser, new, layout, outside, models, needs):
     low, high = np.min(points, axis=0).tolist(), np.max(points, axis=0).tolist()
     boxes = ([v - layout_pack.STREAM_MARGIN for v in low], [v + layout_pack.STREAM_MARGIN for v in high], low, high)
     pairs = [(stock_name, name_hash(new)), (struct.pack('<I', int(tree['name'], 16)), struct.pack('<I', joaat(new))),
-             (struct.pack('<q', stock_instance['id']), name_hash(new + '/instance')),
+             (struct.pack('<q', stock_instance['id']), instance_id(new)),
              (struct.pack('<q', stock_door['id']), layout_pack.entity_id(new, 0)),
              (bytes(stock_opening.data[stock_opening.offsets[OPENING_ID]:][:8]), door_openings[0])]
     pairs += interior_names(Record(simple_resource, simple, INTERIOR_TYPE), new)
@@ -435,9 +514,9 @@ def cutout_name(new):
 
 def cut_boxes(layout):
     """[(low, high, which meshes)] to cut out of the building: the fake doors, and the painted glass of the windows."""
-    boxes = [(box['low'], box['high'], lambda mesh: True) for box in layout['cutout']['boxes']]
+    boxes = [(box['low'], box['high'], lambda mesh: True) for box in layout['cutout']['boxes'] + ways_out(layout)]
     for opening in layout['openings']:
-        if not opening.get('window'):
+        if not opening.get('window') or opening.get('glass'):
             continue
         grown = np.full(3, WINDOW_ROUND)
         grown[WAY_OUT[opening['side']][0]] = WINDOW_DEEP
@@ -494,6 +573,9 @@ def build(browser, new, layout, models, members_path):
     if 'cutout' in layout:
         archives[cutout_name(new) + '.rpf'], record = cutout(browser, new, layout, models, members_path)
         records.append(record)
+    lifts = lifts_of(new, layout, parts)
+    if lifts:
+        archives[lift_file.FILE_NAMES] = lift_file.lift_file(browser, new, lifts)
     archives[interior_name(new) + '.rpf'] = room_files_archive(browser, new, layout)
     archives[interior_name(new) + '_metadata.rpf'] = definition_archive(browser, new, layout, parts, records)
     archives[pack.map_archive_name(new)] = map_archive(browser, new, layout, outside, models, needs)

@@ -17,6 +17,7 @@ does not.
 - `find_buildings.py`: lists every building of the map that an interior can go in
 - `survey_building.py`: a stock building's place, turn, fake doors, windows and free space, as the start of an interior file
 - `start_interior.py`, `rooms.py`: start one in a building, and make its rooms from a script (`examples/`)
+- `lifts.py`, `stairwell.py`: a lift and fire stairs for tall buildings; `lift_file.py` writes the lift file that the game reads, `test_lift_file.py` checks it
 - `try_interior.sh`: all that can be known without the game: builds it, `fit_check.py` walks it, `blender/pictures.py` shows it
 - `submit_interior.sh`: opens the pull request
 - `make_interior.sh`, `release.sh`, `install.sh`: build one, build the tested ones with the mod, put them in place
@@ -34,7 +35,8 @@ does not.
   `room_shell.py` and `room_collision.py` make its files, `building_cut.py` the building without its fake door;
   `test_room_pack.py` checks it
 - `doorway_panels.py`: lists what a stock building's collision has in a doorway, for the mod to move aside;
-  `test_doorway_panels.py` checks that a door can swing there
+  `tools/clearrooms.c` finds what is in the rooms; `test_doorway_panels.py` checks that a door can swing there
+- `compiled.py`: compiles the tools in C that the scripts need, when they are first used
 - `tools/doorscan.c`: how much clear space there is on both sides of map doors, to find buildings fit for an interior
   (`gcc -O3 -fopenmp -I../OpenVI/tools -o doorscan tools/doorscan.c -lz -lm`)
 - `loader-mod/`: the PengVIn mod that mounts the packs; it loads every interior it has a file for

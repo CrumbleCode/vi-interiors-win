@@ -59,6 +59,20 @@ round its own outer door. [`examples/motel.py`](examples/motel.py) furnishes thi
 centimetre or two at the top, `house.hang_doors(0.005)` before `shell` hangs them lower. A window that can hardly be seen through though
 nothing of yours is before it is boarded up: leave it out of `house.candidates`.
 
+**Tall buildings.** [`examples/hotel.py`](examples/hotel.py) is a whole one: a lobby, twelve floors of guest rooms, a lift, fire stairs and balconies.
+
+- `house.floor_at(height, parts, ceiling)` is a floor of any shape: `parts` are the boxes it is made of, side by side. Make its walls with
+  `house.wall` and `house.outer_wall`; `leaves=True` hangs doors that open. Floors can be as near as 2.6 m: put them at the building's balconies.
+- `lifts.py` has the game's own lift. Make it before `shell`. Every room with its wall at the lift gets a door. It has up to 13 stops.
+- `stairwell.py` makes fire stairs to those floors, with a way out at the bottom.
+- `outer_wall` gives windows that reach down to the floor doors to the balcony. Say `balcony=False` where there is none.
+- Give `floor_at` a `paper_shift`, its height above the first floor like it: what they have alike is made once. Use one wallpaper for a floor:
+  a wall between two papers is two walls.
+- An interior can have 31 rooms and 166 openings. A floor is one room, whatever walls are in it.
+
+**A fake room behind the glass** of a lobby is a prop of the map and shows through yours. Name it under `"hidden"` with its position. There are often two
+at one place, one of them without a name: give that as `#` and its number from the list of placements.
+
 **Find furniture** by name, with its size in metres. Any object of the game will do, some 28,000 of them: do not keep to those in
 the examples, and make a house look like whose it is. Names start with `prop_am_` or `mint_`; leave out all with `batch` or `lod` in them:
 
@@ -90,6 +104,8 @@ A model's origin is mostly the middle of its foot, but not always: columns 6 to 
 | `of the window ... can be seen through` | furniture or an inner wall is before it; or the building has something of its own there: take that opening out |
 | `nobody can get on storey` | keep the foot of the stairs, and where they end, clear of walls and furniture |
 | `the stairs do not fit` | they need 3.4 x 1.2 m; their place is that of the top step |
+| `metres of headroom on the stairs` | keep 2.3 m over the steps clear, also of the next flight: the game throws one off |
+| `is in the way of the door at` | an inner door opens both ways, 1.1 m from its hinge: move what stands there, or the door |
 | `it cannot be made to size` | there is no wood for such a small or odd part of a floor: use `carpet` or `tiles` there |
 | `there is no room for that many storeys` | the building is lower than it looks |
 | `one cannot walk to outer door` | something stands before it, or an inner wall has no way through |

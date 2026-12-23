@@ -83,11 +83,15 @@ CHANGESET = '''<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 '''
 
 
+LIFT_FILE_TYPE = 'ELEVATOR_FILE'
 CHANGESET_ITEM = '''    <Item>
       <filename>$(root)/levels/{name}</filename>
-      <flags>Persistent</flags>
+{kind}      <flags>Persistent</flags>
     </Item>
 '''
+
+
+FILE_KIND = '      <fileType>{kind}</fileType>\n'
 
 
 def map_archive_name(new):
@@ -382,16 +386,18 @@ def build_archive(browser, new, donor, place):
 
 
 def write_pack(new, archives, out):
-    """archives: {file name in the pack's levels folder: bytes}, mounted in this order."""
+    """archives: {file name in the pack's levels folder: bytes}, mounted in this order. A lift file has all its names as one key."""
     pack = os.path.join(out, 'pack', new)
     os.makedirs(os.path.join(pack, 'levels'), exist_ok=True)
-    for name, data in archives.items():
-        with open(os.path.join(pack, 'levels', name), 'wb') as f:
-            f.write(data)
-        print('%s: %d bytes' % (name, len(data)))
+    for names, data in archives.items():
+        for name in [names] if isinstance(names, str) else names:
+            with open(os.path.join(pack, 'levels', name), 'wb') as f:
+                f.write(data)
+            print('%s: %d bytes' % (name, len(data)))
     write(os.path.join(pack, 'setup2.xml'), SETUP2.replace(EARLY_GROUP, GROUP).format(new=new))
     write(os.path.join(pack, 'content.xml'), CONTENT.format(new=new))
-    items = ''.join(CHANGESET_ITEM.format(name=name) for name in archives)
+    items = ''.join(CHANGESET_ITEM.format(name=names, kind='') if isinstance(names, str)
+                    else CHANGESET_ITEM.format(name=names[0], kind=FILE_KIND.format(kind=LIFT_FILE_TYPE)) for names in archives)
     write(os.path.join(pack, 'changesets', 'ccs_%s_vehicle.meta' % new), CHANGESET.format(new=new, items=items))
 
 

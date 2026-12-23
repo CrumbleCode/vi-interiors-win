@@ -31,6 +31,7 @@ BOX_KIND = 3
 ALTERNATE_CORNERS = ((1, 1, 0), (0, 1, 1), (1, 0, 1), (0, 0, 0))      # of (low, high) on each axis, as stock boxes turn
 WALL_SURFACE, FLOOR_SURFACE = 0x5C6E, 0x63BE  # those of the donor
 ROOM_SHIFT = 16
+SAME_PLACE = 1e-3                             # metres between two boxes of a room that touch
 THICKNESS = 0.2                               # metres, outwards from the room
 
 
@@ -49,14 +50,25 @@ def without(pieces, hole_low, hole_high):
     return left
 
 
-def plates(low, high, openings):
-    """[(box low, box high, surface)] round a room, with its openings left out.
-    openings: [(axis they lead out along, whether towards its high end, low, high)]"""
+def joins(low, high, others):
+    """Openings, as plates takes them, where a box of a room meets the others of the same room."""
+    found = []
+    for axis in range(3):
+        for top, face, facing in ((True, high, 0), (False, low, 1)):
+            found += [(axis, top, other[0], other[1]) for other in others if abs(other[facing][axis] - face[axis]) < SAME_PLACE]
+    return found
+
+
+def plates(low, high, openings, corners=THICKNESS):
+    """[(box low, box high, surface)] round a box of a room, with its openings left out.
+    openings: [(axis they lead out along, whether towards its high end, low, high)]
+    corners: how far upright plates go on beyond the box's edges; 0 for one of several, where they would stand in the next."""
     boxes = []
     for axis in range(3):
         across = [k for k in range(3) if k != axis]
         for top in (False, True):
-            grown_low, grown_high = low[across] - THICKNESS, high[across] + THICKNESS
+            more = THICKNESS if axis == 2 else np.array([corners, THICKNESS])
+            grown_low, grown_high = low[across] - more, high[across] + more
             pieces = [(grown_low, grown_high)]
             for way, end, hole_low, hole_high in openings:
                 if (way, end) == (axis, top):
@@ -76,9 +88,15 @@ def donor_file(browser):
 
 
 def collision_file(donor, rooms):
-    """(file bytes, low, high); rooms: [(low, high, openings)] in the interior's own coordinates."""
-    boxes = [(low, high, surface | number << ROOM_SHIFT) for number, room in enumerate(rooms, 1)
-             for low, high, surface in plates(np.array(room[0]), np.array(room[1]), room[2])]
+    """(file bytes, low, high); rooms: for each its boxes, [(low, high, openings)], and its floors above the lowest, [(low, high)], in the
+    interior's own coordinates."""
+    boxes = []
+    for number, (parts, floors) in enumerate(rooms, 1):
+        boxes += [(np.array(low), np.array(high), FLOOR_SURFACE | number << ROOM_SHIFT) for low, high in floors]
+        ends = [(np.array(low), np.array(high)) for low, high, _ in parts]
+        for i, (own, (_, _, openings)) in enumerate(zip(ends, parts)):
+            boxes += [(low, high, surface | number << ROOM_SHIFT) for low, high, surface in plates(
+                *own, [*openings, *joins(*own, ends[:i] + ends[i + 1:])], corners=0 if len(parts) > 1 else THICKNESS)]
     low, high = np.min([b[0] for b in boxes], axis=0), np.max([b[1] for b in boxes], axis=0)
     centre, half = (low + high) / 2, (high - low) / 2
     step = half / STEPS

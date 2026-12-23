@@ -20,6 +20,7 @@ import rpf9_bounds as bounds
 import rpf9_fs
 from test_interior_pack import check
 
+SLIDES = re.compile('_sliding_')
 RIGHT_HAND = re.compile('_r$')                                                       # its leaf runs the other way from the hinge
 
 
@@ -43,8 +44,8 @@ def write_input(path, layout, stock, ours):
     def here(corners):
         return room_pack.in_layout(layout, corners.reshape(-1, 3)) - layout['origin']
     doors = [[*np.subtract(item['position'], layout['origin']), *item['rotation'], -1 if RIGHT_HAND.search(item['model']) else 1]
-             for item in layout['items'] if item.get('door')]
-    rooms = [[*np.subtract(room['low'], layout['origin']), *np.subtract(room['high'], layout['origin'])] for room in layout['rooms']]
+             for item in layout['items'] if item.get('door') and not SLIDES.search(item['model'])]
+    rooms = [[*np.subtract(room['low'], layout['origin']), *np.subtract(room['high'], layout['origin'])] for room in room_pack.spaces(layout)]
     with open(path, 'wb') as out:
         np.array([len(stock), len(ours), len(doors), len(rooms)], '<i4').tofile(out)
         for part in (here(stock), here(ours), doors, rooms):

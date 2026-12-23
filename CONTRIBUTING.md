@@ -85,8 +85,9 @@ Blender (`blender/`), or by hand. The file has:
 | `outside` | `[x, y, z, heading]` of a spot in front of the door, in the world; heading in radians |
 | `origin` | a point on the floor inside. Every other place is written as if the building were not turned about it |
 | `heading` | how far the building is turned, in degrees, counterclockwise |
-| `rooms` | a box from wall to wall and from the lowest floor to the highest ceiling. Inner walls, upper floors and stairs are items: to the game a house is all one room. Large buildings have one for each space of its own height, with an opening between them that says which room it leads `to` |
-| `openings` | each outer doorway: a flat box where the door hangs, and the `side` it leads out of. With `"window": true` it is a window: a flat box at its glass. It stays solid |
+| `rooms` | a box from wall to wall and from the lowest floor to the highest ceiling. Inner walls, upper floors and stairs are items: to the game a house is all one room. Large buildings have one for each space of its own height, with an opening between them that says which room it leads `to`. One that is no single box has `boxes`, side by side; a stairwell has `floors`, what one stands on in it |
+| `openings` | each outer doorway: a flat box where the door hangs, and the `side` it leads out of. With `"window": true` it is a window: a flat box at its glass. It stays solid. `"glass": true` with it is for clear glass; a `way` is the part of it with doors to a balcony |
+| `hidden` | props of the map that stand where the rooms are, such as a fake lobby: `model` and `position` of each |
 | `cutout` | the building's `model` and `position`, and `boxes` round what is cut out of what you see: doors, thresholds. A building placed turned or scaled has its `rotation` or `scale` too. The glass of the windows is cut out by itself |
 | `doorways` | for each outer doorway, a box round everything solid of the old one, frame and threshold too, and how far `aside` it goes, along the wall |
 | `items` | everything else |

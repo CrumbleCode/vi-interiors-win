@@ -110,10 +110,15 @@ def check_copies(folder, copies, models, paths, types_file, types_member):
         size = np.array([models[model].low, models[model].high]) * stretch
         definition = definitions[struct.unpack('<Q', name_hash(name))[0]]
         defined = np.array([definition['0xd9ef8236'], definition['0xe78aa618']])
-        ok &= check('its definition has the stretched size', np.allclose(defined, size, atol=2 * MILLIMETRE), size.tolist())
-        ok &= check('so has its mesh', np.allclose(mesh_box(content, system_size), size, atol=NEAR))
+        more = np.maximum(1, stretch)                    # the list has sizes to a millimetre, which stretching makes more
+        ok &= check('its definition has the stretched size', (np.abs(defined - size) < 2 * MILLIMETRE * more).all(), size.tolist())
         stock = browser.resolve(path)
-        solids = [has_collision(data, size_of) for data, size_of in ((content, system_size), (stock.archive.read(stock.entry), stock.entry.system_size))]
+        stock_content, stock_size = stock.archive.read(stock.entry), stock.entry.system_size
+        # What the stock mesh has further out than the list says stays as far out: solid_copy.lifted_off.
+        stock_off = np.abs(mesh_box(stock_content, stock_size) - [models[model].low, models[model].high])
+        off = np.abs(mesh_box(content, system_size) - size)
+        ok &= check('so has its mesh', (off < stock_off + NEAR * more).all(), '%.1f mm off' % (1000 * off.max()))
+        solids = [has_collision(data, size_of) for data, size_of in ((content, system_size), (stock_content, stock_size))]
         if solids == [False, False]:
             continue                                     # only seen, as a floor's covering
         solid = collision_corners(content, system_size).reshape(-1, 3)

@@ -5,6 +5,7 @@ where the layout puts them, and its rooms and openings follow the rules seen in 
 """
 import itertools
 import json
+import math
 import os
 import struct
 import sys
@@ -15,6 +16,7 @@ import build_interior_pack as pack
 import build_layout_pack as layout_pack
 import build_room_pack as room_pack
 import building_cut
+import lift_file
 import room_collision
 import rpf9_fs
 import rpf9_model
@@ -31,6 +33,7 @@ LOW, HIGH, MODEL, NAME, OPENING_COUNT = '0xd9ef8236', '0xe78aa618', '0xc8a7b90a'
 FROM, TO = '0xf470d2fd', '0x9b649621'
 COLLISION_VERSION, SHELL_VERSION = 6, 11
 LAYER, GROUP, INDOOR_TAGS = '0xffec781a', '0x7850bf1a', (0, -1)      # the tags of nearly every part of a stock interior
+LIFTS, STOPS, STOP_PLACE, STOP_DOORS, LIFT_CAB = '0xe4b6e788', '0xd1dd65aa', '0xc928991', ('0x250c04d5', '0x6e2522fa'), '0xabd56717'
 OPENING_LIST = '0x4578d050'                    # of an instance: the ids of the openings its doors are in
 
 
@@ -98,6 +101,28 @@ def check_cutout(folder, new, layout, models, members_path):
     return ok
 
 
+def check_lifts(folder, layout, interior, instance, portals, doors):
+    """doors: which of the interior's parts are landing doors."""
+    in_openings = {i: portal for portal in portals for i in portal[HELD]}
+    ok = check('each door of a lift is held by an opening between two rooms, that is where it is', sorted(in_openings) == doors and all(
+        portal[TO] and math.dist(np.mean(portal[CORNERS], axis=0)[:2], interior[PARTS][i]['position'][:2]) < room_pack.DOOR_REACH
+        for i, portal in in_openings.items()), len(doors))
+    files = [open(os.path.join(folder, 'levels', name), 'rb').read() for name in lift_file.FILE_NAMES]
+    with open(rpf9_fs.PSO_NAMES) as names:
+        lifts = rpf9_fs.decode_json(files[0], json.load(names), None)[LIFTS]
+    own_id = struct.pack('<q', instance['id'])
+    expected = {lift_file.object_id(struct.pack('<q', interior[PARTS][i]['id']), own_id): room_pack.turned(
+        layout, np.add(layout['origin'], interior[PARTS][i]['position'])) for i in doors}
+    stops = {stop[key] & lift_file.MASK: stop[STOP_PLACE][:3] for lift in lifts for stop in lift[STOPS] for key in STOP_DOORS}
+    ok &= check('the lift file has a stop at each of these doors, with its id', stops.keys() == expected.keys()
+                and all(np.allclose(stops[door], expected[door], atol=2 * MILLIMETRE) for door in expected), len(stops))
+    ok &= check('each lift has the game make its cab, and goes up from stop to stop', all(
+        lift[LIFT_CAB] == 0 and [s[STOP_PLACE][2] for s in lift[STOPS]] == sorted(s[STOP_PLACE][2] for s in lift[STOPS]) for lift in lifts), len(lifts))
+    with open(os.path.join(folder, 'changesets', 'ccs_%s_vehicle.meta' % os.path.basename(folder))) as changeset:
+        ok &= check('the pack names the file as a lift file', '<fileType>%s</fileType>' % pack.LIFT_FILE_TYPE in changeset.read() and len(set(files)) == 1)
+    return ok
+
+
 def crossings(triangles, start, end):
     """How many triangles a line from start to end goes through."""
     way, a = end - start, triangles[:, 0]
@@ -161,13 +186,17 @@ def main(new, layout_path, models_path, members_path, folder):
 
     rooms, portals = interior[ROOMS], interior[PORTALS]
     held = [i for room in rooms for i in room[HELD]]
+    lift_doors = [i for i, part in enumerate(p for p in placed if not p.get('outside')) if 'lift' in part]
     ok &= check('there is the outside and a room for each in the layout', len(rooms) == 1 + len(layout['rooms']))
-    ok &= check('every part is in one room, none in the outside', sorted(held) == list(range(len(interior[PARTS])))
+    ok &= check('every part but the doors of a lift is in one room, none in the outside',
+                sorted(held + lift_doors) == list(range(len(interior[PARTS])))
                 and not rooms[0][HELD], len(held))
     boxes = np.array([[room[LOW][:3], room[HIGH][:3]] for room in rooms])
     together = [boxes[1:, 0].min(axis=0), boxes[1:, 1].max(axis=0)]
     ok &= check('the interior covers all its rooms together, as every stock one does', np.allclose(boxes[0], together, atol=MILLIMETRE)
                 and (boxes[0, 1] > boxes[0, 0]).all(), boxes[0].round(2).tolist())
+    if lift_doors:
+        ok &= check_lifts(folder, layout, interior, instance, portals, lift_doors)
     in_room = all((np.array(corner[:3]) >= boxes[p[FROM], 0] - MILLIMETRE).all() and (np.array(corner[:3]) <= boxes[p[FROM], 1] + MILLIMETRE).all()
                   for p in portals for corner in p[CORNERS])
     ok &= check('and each room holds its openings', in_room)
@@ -194,7 +223,7 @@ def main(new, layout_path, models_path, members_path, folder):
     ok &= check('the table links the shell to the collision', files_table.header.rows == 2 and name_hash(name) == pack.list_bytes(
         files_table, shell_row, pack.column_index(files_table, pack.SHELL_COLLISION)))
     boxes = [(low + instance['position'], high + instance['position'], material) for low, high, material in boxes_of(collision)]
-    room = layout['rooms'][0]
+    room = room_pack.spaces(layout)[0]
     middle = (np.array(room['low']) + room['high']) / 2
     ways = {kind: [(np.array(o['low']) + o['high']) / 2 for o in layout['openings'] if bool(o.get('window')) == kind] for kind in (False, True)}
     ok &= check('its collision has a floor, and leaves the room and the doorways open',

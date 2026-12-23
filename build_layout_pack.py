@@ -141,7 +141,7 @@ def is_copied(item):
 def copy_for(item):
     if 'paper' not in item:
         return Copy(item['model'], tuple(item['stretch']))
-    place = tuple(round(v % wall_paper.FLAT_TILE, 3) for v in item['position'])
+    place = tuple(round(v % wall_paper.FLAT_TILE, 3) for v in item.get('paper_at', item['position']))
     return Copy(item['model'], tuple(item['stretch']), item['paper'], place, tuple(item['rotation']))
 
 
