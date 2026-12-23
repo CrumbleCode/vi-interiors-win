@@ -1,7 +1,7 @@
 """Checks that a door can swing in the doorway cut into a stock building, and that nothing solid is left in the rooms.
 usage: test_doorway_panels.py INTERIOR.json MEMBERS.tsv
 
-Each collision file is taken with the pieces moved as the loader mod moves them. Then the door leaf is put at angles from
+Every collision file there is taken, also one in which nothing moves, with the pieces moved as the loader mod moves them. Then the door leaf is put at angles from
 wide open inwards to wide open outwards, and no triangle of the building may cut it. Nor may any be in a room.
 """
 import re
@@ -107,21 +107,18 @@ def in_the_way(layout, door, triangles):
 def main(layout_path, members_path):
     layout, browser, ok = room_pack.read_room_layout(layout_path), rpf9_fs.Browser(), True
     folder = loader_data.building_archive(layout, members_path)
-    names = sorted({panel['file'] for panel in loader_data.collision_panels(browser, layout, folder)})
-    ok &= check('the old doorway is in the collision', bool(names))
-    room = layout['rooms'][0]
-    low, high = np.add(room['low'], INTO_ROOM), np.subtract(room['high'], INTO_ROOM)
+    files = list(loader_data.collision_files(browser, layout, folder))
+    ok &= check('the old doorway is in the collision', bool(loader_data.collision_panels(browser, layout, folder)), '%d files' % len(files))
     doors = [room_pack.turned_item(layout, item) for item in layout['items'] if item.get('door')]
-    for name in names:
-        node = browser.resolve('%s/#%s' % (folder, name))
-        resource = rpf9_model.Resource(node.archive.read(node.entry), node.entry.system_size)
+    for name, resource in files:
         stock, ours = triangles_of(resource, []), triangles_of(resource, doorway_panels.panels(layout, resource))
         for number, door in enumerate(doors, 1):
             before, after = cuts_of(door, stock), cuts_of(door, ours)
             ok &= check('%s: nothing cuts door %d at any angle' % (name, number), not after, 'stock: %s; ours: %s' % (before, after))
             for place in in_the_way(layout, door, ours) if after else ():
                 print('        in its way: %s. If it is of the old doorway, make the box in "doorways" hold it whole' % place)
-        before, after = (area_in(room_pack.in_layout(layout, corners.reshape(-1, 3)).reshape(-1, 3, 3), low, high) for corners in (stock, ours))
+        before, after = (sum(area_in(room_pack.in_layout(layout, corners.reshape(-1, 3)).reshape(-1, 3, 3), np.add(room['low'], INTO_ROOM),
+                                     np.subtract(room['high'], INTO_ROOM)) for room in layout['rooms']) for corners in (stock, ours))
         ok &= check('%s: nothing solid of the building is in the rooms' % name, after < MOST_LEFT,
                     'square metres, stock: %.1f; ours: %.1f' % (before, after))
     print('ALL OK' if ok else 'FAILED')

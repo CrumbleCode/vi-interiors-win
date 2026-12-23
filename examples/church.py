@@ -14,11 +14,13 @@ NAVE_START = HALL_END - 2 * WALL_THICK
 ALTAR_WALL = NAVE_START - NAVE_LONG
 FIRST_PEW, PEW_ROWS, PEW_APART, PEW_MIDDLE = NAVE_START - 3.2, 14, 1.2, 1.95
 ALTAR = ALTAR_WALL + 2.6
+OLD_DOOR_HIGH = 2.7                                      # one solid block is as high as the glass over the old doors
 COLUMN_HIGH = 2.8                                        # as it is made
 LYING_ACROSS = [-math.sqrt(0.5), 0, 0, math.sqrt(0.5)]   # what stands up as made lies along y
 
 house = Rooms('church')
 house.candidates = [opening for opening in house.candidates if opening['side'] == 'east']      # not the small one behind the altar
+house.interior['doorways'][0]['high'][2] = house.place(0, 0, OLD_DOOR_HIGH)[2]
 house.paper('plain', HALL_END, DOOR_WALL, -HALL_HALF, HALL_HALF)
 house.paper('living', ALTAR_WALL, NAVE_START, -NAVE_HALF, NAVE_HALF)
 house.way('west', middle=0, width=3.4, high=2.9)

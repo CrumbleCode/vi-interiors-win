@@ -64,15 +64,21 @@ def world_box(layout, box):
     return np.min(corners, axis=0), np.max(corners, axis=0)
 
 
-def collision_panels(browser, layout, archive):
-    """What is in the old doorways and in the rooms, in every collision file of the building's archive."""
-    table, found = pack.stock_table(browser, archive), []
+def collision_files(browser, layout, archive):
+    """(name, resource) of every collision file of the building's archive that reaches the old doorways or the rooms."""
+    table = pack.stock_table(browser, archive)
     boxes = [*layout['doorways'], *layout['rooms']]
     everything = {'low': np.min([box['low'] for box in boxes], axis=0), 'high': np.max([box['high'] for box in boxes], axis=0)}
     for row in rows_reaching(table, COLLISION_VERSION, room_collision.BOX_COLUMN, 0, *world_box(layout, everything)):
-        resource = rpf9_model.Resource(pack.row_content(browser, archive, table, row), table.location(row).system_size)
+        yield name_of(table, row).hex(), rpf9_model.Resource(pack.row_content(browser, archive, table, row), table.location(row).system_size)
+
+
+def collision_panels(browser, layout, archive):
+    """What is in the old doorways and in the rooms."""
+    found = []
+    for name, resource in collision_files(browser, layout, archive):
         for part, shift, corners in doorway_panels.panels(layout, resource):
-            found.append({'file': name_of(table, row).hex(), 'part': list(part), 'shift': shift,
+            found.append({'file': name, 'part': list(part), 'shift': shift,
                           'corners': [[corner, *place] for corner, place in corners.items()]})
     return found
 
