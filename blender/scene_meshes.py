@@ -81,7 +81,7 @@ def main(new, layout_path, members_path, pack_dir, out_dir):
                         'size': i['stretch'] if i['stretch'] != layout_pack.NO_STRETCH else [i['scale'][0], i['scale'][0], i['scale'][1]]}
                        for i in layout['items']],
              'rooms': [{end: place(room[end]) for end in ('low', 'high')} for room in layout['rooms']],
-             'openings': [{'side': o['side'], 'window': o.get('window', False), 'between': 'to' in o, **{end: place(o[end]) for end in ('low', 'high')}} for o in layout['openings']]}
+             'openings': [{'side': o['side'], 'window': o.get('window', False), 'between': 'to' in o, 'room': o['room'], 'to': o.get('to', 0), **{end: place(o[end]) for end in ('low', 'high')}} for o in layout['openings']]}
     with open(os.path.join(out_dir, 'scene.json'), 'w') as out:
         json.dump(scene, out, indent=1)
 

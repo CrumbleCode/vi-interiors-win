@@ -16,11 +16,15 @@ python3 check_interiors.py
 ./make_interior.sh "$id" "$interior" "$out"
 cp install.sh "$out/"
 fits=0
-if grep -q '"cutout"' "$interior"; then python3 test_doorway_panels.py "$interior" "$VI_MAPDUMP/members.tsv" || fits=1; fi
+if grep -q '"cutout"' "$interior"; then
+	gcc -O2 -o "$out/doorcheck" tools/doorcheck.c -lm
+	python3 test_doorway_panels.py "$interior" "$VI_MAPDUMP/members.tsv" "$out/doorcheck" || fits=1
+fi
 rm -rf "$out/pictures"
 mkdir -p "$out/pictures"
 python3 blender/scene_meshes.py "int_$id" "$interior" "$VI_MAPDUMP/members.tsv" "$out/game/pack/int_$id" "$out/meshes"
-python3 fit_check.py "$out/meshes" || fits=1
+gcc -O2 -o "$out/fitcheck" tools/fitcheck.c -lm
+python3 fit_check.py "$out/meshes" "$out/fitcheck" || fits=1
 if command -v blender > /dev/null; then
 	blender -b --factory-startup --python-exit-code 1 -P blender/pictures.py -- "$out/meshes" "$out/pictures" > "$out/blender.log" 2>&1 ||
 		{ tail -5 "$out/blender.log"; exit 1; }

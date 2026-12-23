@@ -19,6 +19,8 @@ A large building has a hall beyond the first room, high and with a pointed ceili
     house.way('west', middle=0, width=3, high=2.8)       # before shell: an open way through that wall
     house.shell(-6, 2.7, -6, 6, ceiling=3.2)
     house.hall('west', -3.7, 3.7, length=27, eaves=6, ridge=8)       # its floor from -3.7 to 3.7 across, 27 metres on
+A building can have rooms that are not joined, each with an outer door, as a motel has: after the shell of the first,
+    house.room(3, 8, -2.7, 4, ceiling=2.6)               # its walls must be 0.43 metres from the next room's
 Name the papers before the walls. Walls without one get PLAIN. A wall between two rooms has a paper on each side.
 facing: degrees counterclockwise from how the model is made, which for nearly all is with the front to the south.
 """
@@ -140,9 +142,16 @@ class Rooms:
             self.interior = json.load(f)
         self.items = [i for i in self.interior['items'] if i.get('outside')]
         self.ceiling, self.floors, self.boxes = None, 0, {}
-        self.candidates, self.ways = self.interior['openings'], {}
+        self.candidates, self.ways, self.sill = self.interior['openings'], {}, SILL
         self.papered = []                                # (storey's height, x0, x1, y0, y1, paper), the last one counts
         self.base, self.space, self.top_ceiling, self.storeys, self.holes = 0, None, None, 1, {}
+
+    def hang_doors(self, sill):
+        """Hang the outer doors, with their frames, this many metres above the step: lower than SILL where the old doorway is low. Before shell."""
+        self.sill = sill
+        for item in self.items:
+            if item.get('door'):
+                item['position'][2] = self.place(0, 0, sill)[2]
 
     def place(self, x, y, z):
         return [round(o + v, 4) for o, v in zip(self.interior['origin'], (x, y, z))]
@@ -275,6 +284,19 @@ class Rooms:
         """An open way through that wall of the next room that is made, to a hall behind it."""
         self.ways[side] = Hole(middle - width / 2, middle + width / 2, 0, high)
 
+    def room(self, x0, x1, y0, y1, ceiling, deepest=DEEPEST_WINDOW):
+        """A further room by itself, with the outer doors and windows that are in its walls."""
+        number, half = len(self.interior['rooms']), WALL_THICK / 2
+        self.storey(0)
+        self.space, self.ceiling = (x0, x1, y0, y1), ceiling
+        self.interior['rooms'].append({'low': self.place(x0, y0, 0), 'high': self.place(x1, y1, ceiling)})
+        openings = self.outer_walls({}, deepest)
+        if all(opening.get('window') for opening in openings):
+            raise ValueError('there is no outer door in the walls of the room from %.2f, %.2f to %.2f, %.2f' % (x0, y0, x1, y1))
+        self.interior['openings'] += [{**opening, 'room': number} for opening in openings]
+        self.sheets(x0 - half, x1 + half, y0 - half, y1 + half, ceiling + half)
+        self.ground(x0 - half, x1 + half, y0 - half, y1 + half)
+
     def hall(self, side, start, end, length, eaves, ridge=None, deepest=DEEPEST_WINDOW):
         """A further room, through the way in a side of the last one: from start to end along that wall, and length metres on. Its
         ceiling is flat at the eaves' height, or rises from there to a ridge."""
@@ -348,7 +370,8 @@ class Rooms:
         """A plastered wall from low to high, papered as the rooms on its two sides are."""
         cuts = {start, end}
         for base, x0, x1, y0, y1, _ in self.papered:
-            if base == self.base:
+            across = (y0, y1) if along == 'x' else (x0, x1)
+            if base == self.base and across[0] - WALL_THICK < at < across[1] + WALL_THICK:
                 cuts.update(cut for cut in ((x0, x1) if along == 'x' else (y0, y1)) if start + LEAST_PIECE < cut < end - LEAST_PIECE)
         cuts = sorted(cuts)
         for a, b in zip(cuts, cuts[1:]):
@@ -485,7 +508,9 @@ class Rooms:
             if opening.get('pair'):
                 return Hole(low[axis] - BESIDE_LEAF, high[axis] + BESIDE_LEAF, 0, high[2])
             middle = (low[axis] + high[axis]) / 2
-            self.put(FRAME, *((middle, glass) if along == 'x' else (glass, middle)), SILL, WALL_TURN[side])
+            if not start < middle < end:
+                return None
+            self.put(FRAME, *((middle, glass) if along == 'x' else (glass, middle)), self.sill, WALL_TURN[side])
             return doorway(middle)
         hole = Hole(low[axis], high[axis], low[2], high[2])
         outwards = (glass - inner) * (1 if side in ('north', 'east') else -1)

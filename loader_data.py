@@ -83,34 +83,12 @@ def collision_panels(browser, layout, archive):
     return found
 
 
-def clipped(points, axis, limit, side):
-    """What of a polygon is on one side of a limit along an axis. side: 1 for what is above it, -1 for below."""
-    kept = []
-    for a, b in zip(points, np.roll(points, -1, axis=0)):
-        before, after = side * (a[axis] - limit), side * (b[axis] - limit)
-        if before >= 0:
-            kept.append(a)
-        if before * after < 0:
-            kept.append(a + (b - a) * before / (before - after))
-    return np.array(kept)
-
-
-def cuts_box(triangle, low, high):
-    """Whether any of a triangle is in a box."""
-    for axis in range(3):
-        for limit, side in ((low[axis], 1), (high[axis], -1)):
-            triangle = clipped(triangle, axis, limit, side)
-            if not len(triangle):
-                return False
-    return True
-
-
 def reaches_rooms(layout, triangles):
     """Whether any of the triangles is in a room, seen square to the house. A shape can be of several houses, or of the ground."""
     corners = room_pack.in_layout(layout, triangles.reshape(-1, 3)).reshape(-1, 3, 3)
     for room in layout['rooms']:
         near = (corners.min(axis=1) <= room['high']).all(axis=1) & (corners.max(axis=1) >= room['low']).all(axis=1)
-        if any(cuts_box(triangle, room['low'], room['high']) for triangle in corners[near]):
+        if any(doorway_panels.cuts_box(triangle, room['low'], room['high']) for triangle in corners[near]):
             return True
     return False
 

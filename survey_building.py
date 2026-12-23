@@ -36,6 +36,8 @@ ABOVE_FRAME = 0.20                                       # metres the doorway's 
 HUNG_DOOR = 1.10                                         # metres: how wide the door is that start_interior.py hangs
 ASIDE = 1.6                                              # metres the old doorway's pieces move along the wall
 REACH = 30.0
+THRESHOLD_DEEP = 0.07                                    # metres further down that an old threshold can reach
+LOOKS = 24                                               # directions looked in to tell inside from outside
 EYE = 1.2
 UNTURNED = 1e-6
 WINDOW_SIZE = (0.35, 5.0)                                # metres, both ways
@@ -165,6 +167,20 @@ class Building:
         return {name: clear_way(self.triangles, at, np.array(room_pack.turned(still, way))) for name, way in ways.items()}
 
 
+def room_side(building, at, through):
+    """1 when a door's room is towards the high end of an axis, else -1. The room is on the side where more of what is around
+    is wall: a door can face a courtyard. When both are alike, it is on the side of the building's middle."""
+    def enclosed(sign):
+        spot = np.array(at) + np.eye(3)[through] * sign
+        start = np.array(room_pack.turned(building.layout, spot))
+        ways = [np.array([math.cos(turn), math.sin(turn), 0]) for turn in np.arange(LOOKS) * 2 * math.pi / LOOKS]
+        return sum(clear_way(building.triangles, start, way) < REACH for way in ways)
+    ahead, behind = enclosed(1), enclosed(-1)
+    if ahead != behind:
+        return 1 if ahead > behind else -1
+    return 1 if at[through] < building.layout['origin'][through] else -1
+
+
 SIDES = {(1, -1): 'south', (1, 1): 'north', (0, -1): 'west', (0, 1): 'east'}         # by axis and way out
 
 
@@ -201,7 +217,7 @@ class Door:
         self.building, axis = building, int(size[1] > size[0])     # along the wall: 0 when it runs east and west
         through, self.along = 1 - axis, np.eye(3)[axis]
         self.inward = np.zeros(3)
-        self.inward[through] = 1 if at[through] < building.layout['origin'][through] else -1
+        self.inward[through] = room_side(building, at, through)
         self.side = SIDES[through, -int(self.inward[through])]
         self.sill, half = at - [0, 0, size[2] / 2], size / 2
         self.layout = layout or {'origin': rounded(room_pack.turned(building.layout, self.sill + self.inward * BEHIND)), 'heading': building.heading}
@@ -217,6 +233,7 @@ class Door:
         self.opening = {'room': 0, 'side': self.side, **box(low, high)}
         self.cut = round_leaf(ROUND_LEAF, ROUND_LEAF)
         self.doorway = {**round_leaf(ROUND_FRAME, ABOVE_FRAME), 'aside': rounded(self.to_middle(at) * ASIDE * self.along)}
+        self.doorway['low'][2] = round(self.doorway['low'][2] - THRESHOLD_DEEP, 4)
 
     def to_middle(self, at):
         """Which way along its wall is towards the middle of the building: the old pieces must not come out at a corner."""

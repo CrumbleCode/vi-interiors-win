@@ -1,14 +1,15 @@
 """Checks of fit_check.py on a made-up room, and of how rooms.py lays pieces. Needs no game. usage: test_fit_check.py"""
-import contextlib
-import io
 import json
 import os
+import subprocess
+import sys
 import tempfile
 
 import numpy as np
 
-import fit_check
 import rooms
+
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 ROOM = {'low': [0, 0, 0], 'high': [6, 4, 2.5]}                               # metres
 DOOR = {'side': 'south', 'low': [2.5, 0, 0], 'high': [3.5, 0, 2.2]}
@@ -22,8 +23,8 @@ def box(model, low, high):
     return {'model': model, 'position': low, 'rotation': [0, 0, 0, 1], 'size': [b - a for a, b in zip(low, high)]}
 
 
-def verdict(items, building=None):
-    """What fit_check prints about a room with these boxes in it; building: a box of the stock building."""
+def verdict(items, building=None, scene=()):
+    """What fit_check prints about a room with these boxes in it; building: a box of the stock building; scene: other rooms and openings."""
     with tempfile.TemporaryDirectory() as folder:
         arrays = {name: value for model in (WALL, CHEST) for name, value in ((model + '_points', CUBE), (model + '_triangles', CUBE_FACES))}
         arrays.update({STAIRS + '_points': FLIGHT, STAIRS + '_triangles': np.array([(0, 1, 2), (1, 3, 2)])})
@@ -32,11 +33,10 @@ def verdict(items, building=None):
             arrays.update(building_points=low + CUBE * (high - low), building_triangles=CUBE_FACES)
         np.savez(os.path.join(folder, 'meshes.npz'), **arrays)
         with open(os.path.join(folder, 'scene.json'), 'w') as out:
-            json.dump({'building': 'house' if building else None, 'items': items, 'rooms': [ROOM], 'openings': [DOOR]}, out)
-        printed = io.StringIO()
-        with contextlib.redirect_stdout(printed):
-            fit_check.main(folder)
-        return printed.getvalue()
+            json.dump({'building': 'house' if building else None, 'items': items, 'rooms': [ROOM], 'openings': [DOOR], **dict(scene)}, out)
+        checker = os.path.join(folder, 'fitcheck')
+        subprocess.run(['gcc', '-O2', '-o', checker, os.path.join(HERE, 'tools', 'fitcheck.c'), '-lm'], check=True)
+        return subprocess.run([sys.executable, os.path.join(HERE, 'fit_check.py'), folder, checker], stdout=subprocess.PIPE, text=True).stdout
 
 
 def covers(pieces, low, length, piece):
@@ -49,12 +49,15 @@ def main():
     flight = {'model': STAIRS, 'position': [3.5, 1.5, 3], 'rotation': [0, 0, 0, 1], 'size': [1, 1, 3]}
     chest = box(CHEST, [5, 3, 0], [5.8, 3.8, 1])
     inner_wall = box(WALL, [0, 2.4, 0], [6, 2.6, 2.5])
-    sliver = np.array([[[0, 0, 0], [8, 0, 0], [4, 0.03, 0]]], float)                      # metres: as in a long wall
-    points, areas = fit_check.sampled(sliver)
+    next_room = {'low': [6.5, 0, 0], 'high': [12, 4, 2.5]}
+    next_door = {'side': 'south', 'low': [8, 0, 0], 'high': [9, 0, 2.2], 'room': 1}
+    way = {'side': 'east', 'low': [6.25, 1, 0], 'high': [6.25, 3, 2.2], 'room': 0, 'to': 1, 'between': True}
+    apart, joined = ({'rooms': [ROOM, next_room], 'openings': openings} for openings in ([DOOR, next_door], [DOOR, way]))
     results = {
-        'a long thin triangle takes few points': len(points) < 1000,
-        'that stand for its area': abs(areas.sum() - 0.12) < 1e-9,
-        'and are nowhere farther apart than they should be': np.diff(np.unique(points[points[:, 1] == 0][:, 0])).max() <= fit_check.SPACING,
+        'rooms that are not joined are each walked from their own door': 'PROBLEM' not in verdict([chest], scene=apart),
+        'a chest before the second door blocks it': 'outer door 2' in verdict([box(CHEST, [7.5, 0.2, 0], [9.5, 1.5, 1])], scene=apart),
+        'a room without a door is reached through the other': 'PROBLEM' not in verdict([chest], scene=joined),
+        'and not when the way to it is blocked': 'cannot be reached' in verdict([box(CHEST, [5.5, 0.5, 0], [7, 3.5, 1])], scene=joined),
         'a right room has no problems': 'PROBLEM' not in verdict([chest]),
         'a chest before the door blocks it': 'the way in is blocked' in verdict([box(CHEST, [2, 0.2, 0], [4, 1.5, 1])]),
         'a room without a doorway cannot be reached': 'cannot be reached' in verdict([inner_wall]),
