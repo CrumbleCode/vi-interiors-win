@@ -13,6 +13,7 @@ import numpy as np
 import build_interior_pack as pack
 import build_layout_pack as layout_pack
 import solid_copy
+import wall_paper
 import rpf9_fs
 from pres_decode import ParsedResource
 import rpf9_model
@@ -90,14 +91,19 @@ def check_copies(folder, copies, models, paths, types_file, types_member):
     archives = {file: read_archive(folder, file) for file in model_files}
     for file, (_, _, members) in archives.items():
         ok &= check_archive(folder, file, [n for n in copies.values() if name_hash(n) in members])
-    for (model, stretch), name in copies.items():
+    for (model, stretch, paper), name in copies.items():
         file = next(f for f in archives if name_hash(name) in archives[f][2])
         table_bytes, table, members = archives[file]
         content, system_size, row = members[name_hash(name)]
         path = paths[model, layout_pack.MODEL_VERSION]
         stock_table, stock_row = pack.stock_row(browser, path.rpartition('/')[0], name_hash(model), pack.MODEL_SHADERS)
         same_lists = all(own_list(table, row, c) == own_list(stock_table, stock_row, c) for c in (pack.MODEL_SHADERS, pack.MODEL_TEXTURES))
-        ok &= check('%s has the shader and texture lists of its model' % name, same_lists)
+        if paper:
+            donor = browser.resolve(paths[paper, layout_pack.MODEL_VERSION])
+            looks = [wall_paper.look_of(data, size_of) for data, size_of in ((content, system_size), (donor.archive.read(donor.entry), donor.entry.system_size))]
+            ok &= check('%s has the textures of %s' % (name, paper), looks[0] == looks[1], looks[0])
+        else:
+            ok &= check('%s has the shader and texture lists of its model' % name, same_lists)
         size = np.array([models[model].low, models[model].high]) * stretch
         definition = definitions[struct.unpack('<Q', name_hash(name))[0]]
         defined = np.array([definition['0xd9ef8236'], definition['0xe78aa618']])
@@ -118,7 +124,7 @@ def main(new, layout_path, models_path, members_path, folder):
     layout = layout_pack.read_layout(layout_path)
     models = layout_pack.read_models(models_path, {item['model'] for item in layout})
     copies = layout_pack.copies_of(new, layout)
-    paths = layout_pack.read_members(members_path, {(model, layout_pack.MODEL_VERSION) for model, _ in copies})
+    paths = layout_pack.read_members(members_path, {(name, layout_pack.MODEL_VERSION) for copy in copies for name in (copy.model, copy.paper) if name})
     types_file, types_member = layout_pack.types_name(new) + '.rpf', layout_pack.types_name(new)
     ok = check_copies(folder, copies, models, paths, types_file, types_member)
     if copies:
@@ -141,7 +147,7 @@ def main(new, layout_path, models_path, members_path, folder):
     ok &= check('every item of the layout is placed', len(placed) == len(layout), len(placed))
     for item, entity in zip(layout, placed):
         x, y, z, w = item['rotation']
-        model = copies.get((item['model'], tuple(item['stretch'])), item['model'])
+        model = copies.get(layout_pack.copy_for(item), item['model'])
         ok &= check('%s: right model, place, rotation and scale' % model,
                     int(entity[MODEL], 16) == struct.unpack('<Q', name_hash(model))[0]
                     and close(entity['position'], item['position']) and close(entity['Rotation'], [-x, -y, -z, w])
@@ -159,7 +165,7 @@ def main(new, layout_path, models_path, members_path, folder):
     types_slot = pack._value_slot(table, 0, pack.column_index(table, pack.MAP_TYPES))[1]
     _, types_at, count = struct.unpack_from('<III', table_bytes, types_slot)
     types = set(struct.unpack_from('<%dI' % count, table_bytes, types_slot + types_at))
-    stock_models = [models[item['model']] for item in layout if item['stretch'] == layout_pack.NO_STRETCH]
+    stock_models = [models[item['model']] for item in layout if not layout_pack.is_copied(item)]
     ok &= check('it names a regional file and a master list for each stock model that has them',
                 all(not files or types & set(files) for m in stock_models for files in (m.regional, m.masters)), len(types))
     ok &= check('and our own definitions if it has copies', (joaat(layout_pack.types_name(new)) in types) == bool(copies))

@@ -25,6 +25,7 @@ from pres_decode import BLOCK_DEF, BLOCKS_PTR, ParsedResource, VIRTUAL_BASE
 from rpf9_namehash import name_hash
 from rpf9_rename import joaat
 import solid_copy
+import wall_paper
 
 TEMPLATE = 'levels/levels/americas/map/environment/island_01/city/virginia_keys/vk_metadata/#4e67d114f7fe7ad6'
 ENTITY_BLOCK, POINTER_BLOCK = 2, 3                    # 1-based, as references number them; the map itself is 1
@@ -73,12 +74,13 @@ def checked_items(layout):
     return layout
 
 
-Model = namedtuple('Model', 'low high regional masters definition')
+Copy = namedtuple('Copy', 'model stretch paper')      # paper: the model whose look a wall gets, or None
+Model = namedtuple('Model', 'low high regional masters definition source')
 
 
 def read_models(path, wanted):
     """{model name: Model}: its box, the 32-bit names of the regional files and master lists that define it, and the
-    64-bit name of one regional file.
+    64-bit name of one regional file. source: a file to copy its definition from, a master list if there is no other.
 
     Stock maps load a regional file (its name is unknown, "?") for each model that has one, and a master list beside
     it; some master lists do not work alone."""
@@ -91,10 +93,11 @@ def read_models(path, wanted):
             fields = rest.rstrip('\n').split('\t')
             box = [float(v) for v in fields[4:10]]
             is_regional = fields[12] == UNKNOWN_NAME
-            model = models.setdefault(name, Model(box[:3], box[3:], [], [], fields[10] if is_regional else None))
+            source = '#' + fields[10] if is_regional else fields[12]
+            model = models.setdefault(name, Model(box[:3], box[3:], [], [], fields[10] if is_regional else None, source))
             (model.regional if is_regional else model.masters).append(int(fields[11], 16))
             if is_regional and model.definition is None:
-                models[name] = model._replace(definition=fields[10])
+                models[name] = model._replace(definition=fields[10], source=source)
     if wanted - set(models):
         raise ValueError('unknown models: %s' % ', '.join(sorted(wanted - set(models))))
     return models
@@ -128,9 +131,18 @@ def archetype_files(layout, models):
     return chosen
 
 
+def is_copied(item):
+    """Whether an item needs a model of our own."""
+    return item['stretch'] != NO_STRETCH or 'paper' in item
+
+
+def copy_for(item):
+    return Copy(item['model'], tuple(item['stretch']), item.get('paper'))
+
+
 def copies_of(new, layout):
-    """{(model, stretch): name of the solid copy} for every stretched item."""
-    wanted = dict.fromkeys((item['model'], tuple(item['stretch'])) for item in layout if item['stretch'] != NO_STRETCH)
+    """{Copy: name of the solid copy} for every stretched or papered item."""
+    wanted = dict.fromkeys(copy_for(item) for item in layout if is_copied(item))
     return {key: '%s_solid%d' % (new, i) for i, key in enumerate(wanted)}
 
 
@@ -154,18 +166,34 @@ def field_offsets(definition):
 def model_archives(browser, copies, paths):
     """One archive per stock archive the copied models come from, holding the copies."""
     sources = {}
-    for (model, stretch), name in copies.items():
-        folder, _, _ = paths[model, MODEL_VERSION].rpartition('/')
-        sources.setdefault(folder, []).append((model, stretch, name))
+    for copy, name in copies.items():
+        folder, _, _ = paths[copy.model, MODEL_VERSION].rpartition('/')
+        sources.setdefault(folder, []).append((copy, name))
     archives = []
     for folder, wanted in sources.items():
         members = []
-        for model, stretch, name in wanted:
-            table, member = copied_model(browser, folder, model, name, lambda data, system_size, stretch=stretch:
-                                         solid_copy.stretched(data, system_size, stretch))
-            members.append(member)
+        for copy, name in wanted:
+            table, member = copied_model(browser, folder, copy.model, name, lambda data, system_size, copy=copy:
+                                         solid_copy.stretched(data, system_size, copy.stretch))
+            members.append(papered_member(browser, member, table, paths[copy.paper, MODEL_VERSION]) if copy.paper else member)
         archives.append(pack.archive(table, members))
     return archives
+
+
+def papered_member(browser, member, table, donor_path):
+    """The copy with the look of the donor, whose texture files are added to its own."""
+    donor, donor_size = pack.read_content(browser, donor_path)
+    folder, _, donor_name = donor_path.rpartition('/')
+    donor_table, row = pack.stock_row(browser, folder, name_hash(donor_name), pack.MODEL_SHADERS)
+    form, own = pack.LISTS[pack.MODEL_TEXTURES], member.lists.get(pack.MODEL_TEXTURES, b'')
+    other = pack.list_bytes(donor_table, row, pack.column_index(donor_table, pack.MODEL_TEXTURES))
+    files = [struct.pack('<I', v) for v in dict.fromkeys(struct.unpack('<%dI' % ((len(own) + len(other)) // 4), own + other)) if v]
+    values, column = list(member.values), pack.column_index(table, pack.MODEL_TEXTURES)
+    value = bytearray(values[column])
+    struct.pack_into(form.count_format, value, form.count_at, len(files))
+    values[column] = bytes(value)
+    content = wall_paper.papered(member.content, member.system_size, donor, donor_size)
+    return pack.with_content(member, content)._replace(values=values, lists={**member.lists, pack.MODEL_TEXTURES: b''.join(files)})
 
 
 def copied_model(browser, folder, model, name, change):
@@ -209,8 +237,8 @@ def definition_record(browser, path, model, stretch, name, drop_extensions=False
 
 
 def copy_definitions(browser, copies, models, paths):
-    return [definition_record(browser, paths['#' + models[model].definition, TYPES_VERSION], model, stretch, name)
-            for (model, stretch), name in copies.items()]
+    return [definition_record(browser, paths[models[copy.model].source, TYPES_VERSION], copy.model, copy.stretch, name)
+            for copy, name in copies.items()]
 
 
 def types_archive(browser, new, copies, models, paths):
@@ -348,11 +376,11 @@ def with_entities(content, system_size, new, layout):
 
 def placed_items(layout, copies):
     """The items with the solid copies in place of the models they were made from."""
-    return [{**item, 'model': copies.get((item['model'], tuple(item['stretch'])), item['model'])} for item in layout]
+    return [{**item, 'model': copies.get(copy_for(item), item['model'])} for item in layout]
 
 
 def stock_types(layout, models):
-    return archetype_files([item for item in layout if item['stretch'] == NO_STRETCH], models)
+    return archetype_files([item for item in layout if not is_copied(item)], models)
 
 
 def map_file_archive(browser, new, layout, models, copies):
@@ -374,11 +402,8 @@ def map_file_archive(browser, new, layout, models, copies):
 
 def copy_paths(copies, models, members_path, defined=()):
     """The stock files the solid copies are made from, and those that define the models of defined."""
-    undefined = sorted(model for model, _ in copies if models[model].definition is None)
-    if undefined:
-        raise ValueError('cannot be stretched, for want of a definition file: %s' % ', '.join(undefined))
-    wanted = {(model, MODEL_VERSION) for model, _ in copies}
-    wanted |= {('#' + models[model].definition, TYPES_VERSION) for model in {*defined, *(model for model, _ in copies)}}
+    wanted = {(name, MODEL_VERSION) for copy in copies for name in (copy.model, copy.paper) if name}
+    wanted |= {(models[model].source, TYPES_VERSION) for model in {*defined, *(copy.model for copy in copies)}}
     return read_members(members_path, wanted)
 
 

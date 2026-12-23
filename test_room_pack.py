@@ -118,7 +118,7 @@ def main(new, layout_path, models_path, members_path, folder):
     cut = layout.get('cutout')
     models = layout_pack.read_models(models_path, {item['model'] for item in items} | ({cut['model']} if cut else set()))
     copies = layout_pack.copies_of(new, items)
-    paths = layout_pack.read_members(members_path, {(model, layout_pack.MODEL_VERSION) for model, _ in copies})
+    paths = layout_pack.read_members(members_path, {(needed, layout_pack.MODEL_VERSION) for copy in copies for needed in (copy.model, copy.paper) if needed})
     name = room_pack.interior_name(new)
     ok = check_copies(folder, copies, models, paths, name + '_metadata.rpf', room_pack.definition_name(new))
     ok &= check_archive(folder, name + '_metadata.rpf', [room_pack.definition_name(new)])
@@ -220,7 +220,7 @@ def main(new, layout_path, models_path, members_path, folder):
     slot = pack._value_slot(table, 0, pack.column_index(table, pack.MAP_TYPES))[1]
     _, at, count = struct.unpack_from('<III', table_bytes, slot)
     needs = set(struct.unpack_from('<%dI' % count, table_bytes, slot + at))
-    stock_models = [models[i['model']] for i in items if i['stretch'] == layout_pack.NO_STRETCH and number(i['model']) not in defined]
+    stock_models = [models[i['model']] for i in items if not layout_pack.is_copied(i) and number(i['model']) not in defined]
     ok &= check('every other definition is in a file the map file has the game load', joaat(room_pack.definition_name(new)) in needs
                 and all(not files or needs & set(files) for m in stock_models for files in (m.regional, m.masters))
                 and joaat(layout_pack.types_name(new)) not in needs, count)

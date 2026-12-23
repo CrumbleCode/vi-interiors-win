@@ -409,7 +409,7 @@ def own_definitions(browser, stock_parts, models, paths):
     lamps, are left to the stock files: their definitions lead on to other records."""
     own = {}
     for model in sorted(stock_parts):
-        path = paths['#' + models[model].definition, layout_pack.TYPES_VERSION]
+        path = paths[models[model].source, layout_pack.TYPES_VERSION]
         record, _, extended = layout_pack.stock_definition(browser, path, model)
         if not extended:
             own[model] = record
@@ -448,10 +448,10 @@ def cutout(browser, new, layout, models, members_path):
                 raise ValueError('nothing of %s to cut out from %s to %s' % (model, low, high))
         return data
 
-    paths = layout_pack.copy_paths({(model, None): name}, models, members_path)
+    paths = layout_pack.copy_paths({layout_pack.Copy(model, None, None): name}, models, members_path)
     folder, _, _ = paths[model, layout_pack.MODEL_VERSION].rpartition('/')
     table, member = layout_pack.copied_model(browser, folder, model, name, change)
-    path = paths['#' + models[model].definition, layout_pack.TYPES_VERSION]
+    path = paths[models[model].source, layout_pack.TYPES_VERSION]
     return pack.archive(table, [member]), layout_pack.definition_record(browser, path, model, layout_pack.NO_STRETCH, name, True)
 
 
@@ -469,7 +469,7 @@ def build(browser, new, layout, models, members_path):
     outer_doors = {opening_of(layout, item) for item in items if item.get('door')}
     if any(i not in outer_doors and not opening.get('window') for i, opening in enumerate(layout['openings'])):
         raise ValueError('an opening has neither a door nor "window"')
-    stock_parts = {item['model'] for item in items if not item.get('outside') and item['stretch'] == layout_pack.NO_STRETCH
+    stock_parts = {item['model'] for item in items if not item.get('outside') and not layout_pack.is_copied(item)
                    and models[item['model']].definition}          # one only in a master list is left to that file
     paths = layout_pack.copy_paths(copies, models, members_path, stock_parts)
     own = own_definitions(browser, stock_parts, models, paths)

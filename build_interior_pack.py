@@ -47,7 +47,7 @@ LISTS = {MAP_NAMES: ListFormat(0, 4, '<I', 4), MAP_RECORDS: ListFormat(0, 4, '<I
          MAP_TYPES: ListFormat(4, 8, '<I', 4), INTERIOR: ListFormat(84, 88, '<I', 8),
          MODEL_TEXTURES: ListFormat(0, 4, '<I', 4), MODEL_SHADERS: ListFormat(0, 4, '<H', 2),
          SHELL_COLLISION: ListFormat(0, 4, '<I', 8)}
-Member = namedtuple('Member', 'values lists record_shift payload descriptors size system_size')
+Member = namedtuple('Member', 'values lists record_shift payload descriptors size system_size content')
 RECORD_ENTRY = 12
 SYSTEM_FLAGS = 0xF                            # low bits of a location record's system size
 REACH = 30.0                                  # metres from the interior's origin its parts can lie
@@ -277,7 +277,13 @@ def member(table, row, new, content, system_size, pairs, types=None):
     if short_name(values, table) is not None:
         values[column_index(table, JOAAT_COLUMN)] = struct.pack('<I', joaat(new))
     payload, descriptors = chunked(content, system_size)
-    return Member(values, lists, record_shift, payload, descriptors, len(content), system_size)
+    return Member(values, lists, record_shift, payload, descriptors, len(content), system_size, content)
+
+
+def with_content(made, content):
+    """The member with other content of the same size."""
+    payload, descriptors = chunked(content, made.system_size)
+    return made._replace(payload=payload, descriptors=descriptors, content=content)
 
 
 def short_name(values, table):
