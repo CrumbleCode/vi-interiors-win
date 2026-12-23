@@ -54,6 +54,11 @@ Put the stairs along an inner wall, with 1.5 m before their foot and where they 
 in after the hall it stands in. `start_interior.py` knows single doors only: for a pair, write two openings side by side with
 `"pair": true`, one leaf in each, and one box in `doorways` round all of the old door, as in `interiors/church.json`.
 
+Rooms that are not joined, as in a motel: `shell` for the first, then `house.room(x0, x1, y0, y1, ceiling)` for each other one, every one
+round its own outer door. [`examples/motel.py`](examples/motel.py) furnishes thirteen from one design. When `door N swings freely` fails by a
+centimetre or two at the top, `house.hang_doors(0.005)` before `shell` hangs them lower. A window that can hardly be seen through though
+nothing of yours is before it is boarded up: leave it out of `house.candidates`.
+
 **Find furniture** by name, with its size in metres. Any object of the game will do, some 28,000 of them: do not keep to those in
 the examples, and make a house look like whose it is. Names start with `prop_am_` or `mint_`; leave out all with `batch` or `lod` in them:
 
@@ -76,7 +81,7 @@ A model's origin is mostly the middle of its foot, but not always: columns 6 to 
 | `the way in is blocked` | move what stands within a metre of the outer door |
 | `cannot be reached` | widen the way: a person needs 0.6 m, better 0.9 m |
 | `LOOK ... are in the same place` | look at the picture: a chair under a table is right, a bed in a wardrobe is not |
-| `nothing cuts the door at any angle` fails | it says what is in the way. A piece of the old doorway just outside its box in `doorways`: make the box larger. The wall itself: take another door |
+| `door N swings freely` fails | it says what is in the way. A piece of the old doorway just outside its box in `doorways`: make the box larger. The wall itself: take another door |
 | `shares a corner` | the same |
 | `nothing solid of the building is in the rooms` fails, or `cannot be moved out` | part of the building's hidden filling is stuck there: make the shell smaller, or take another building |
 | `cannot be stretched` | use the model at its own size |
