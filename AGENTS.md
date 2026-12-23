@@ -12,8 +12,7 @@ check it. Nothing in the game, the mod or the tools has to be changed or gone th
 python3 settings.py
 ```
 
-When it does not say `set up`, show the person what it says and wait: setting up is theirs to do, on their own copy of the game.
-What `setup.sh` and the mod do is in the [README](README.md#what-the-mod-and-the-set-up-do), for whoever wants to know.
+When it does not say `set up`, show the person what it says and wait: setting up is theirs to do, not yours.
 
 ## Each interior
 

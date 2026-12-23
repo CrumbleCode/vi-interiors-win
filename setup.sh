@@ -9,6 +9,17 @@ game=$(realpath "$1") here=$(cd "$(dirname "$0")" && pwd)
 exe=$game/game_scarlett_master.exe data=$game/data.rpf
 lists_url=https://github.com/PhialsBasement/vi-interiors/releases/latest/download/vi-interiors-lists-1.0.2.1.tar.xz
 [ -f "$exe" ] && [ -f "$data" ] || { echo "$game is not the game's folder: no game_scarlett_master.exe and data.rpf in it"; exit 1; }
+cat <<TEXT
+This prepares your own copy of the game for making interiors:
+  - it gets OpenVI, and has it find the keys to the game's encrypted archives in
+    $exe,
+    so that the tools can read the game's models. The keys stay in $here/local: do not share them;
+  - it downloads the lists of the map's buildings and objects, 59 MB.
+Nothing in the game's folder is changed.
+TEXT
+[ -t 0 ] || { echo "Run this yourself, in a terminal: it wants your answer."; exit 1; }
+read -r -p "Go on? [y/N] " answer
+[[ $answer =~ ^[Yy]$ ]] || { echo "nothing was done"; exit 1; }
 for program in git gcc python3 curl tar xz; do command -v "$program" > /dev/null || { echo "install $program first"; exit 1; }; done
 command -v blender > /dev/null || echo "Blender is not installed: there will be no pictures to check interiors by"
 
