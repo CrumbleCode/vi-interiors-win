@@ -109,7 +109,7 @@ def main(storeys, name, model, numbers='1', *near):
     lists = os.environ['VI_MAPDUMP']
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interiors', name + '.json')
     if os.path.exists(path):
-        raise SystemExit('%s is there already' % path)
+        raise SystemExit('%s is there already: delete it to start again' % path)
     browser = rpf9_fs.Browser()
     building = survey.find_building(browser, model, lists, [float(v) for v in near] or None)
     found = survey.doors_of(browser, building.archive, building.layout, building.low, building.high)

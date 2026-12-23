@@ -28,6 +28,7 @@ MOST_STICKING_IN = 0.02                                  # square metres
 DEEP = 0.05                                              # metres two things must share, each way, to be listed
 STAIRS = re.compile(r'prefab_am_int_stairs_')            # climb along their x; their origin is the middle of the top step
 LANDING, STEP_OFF = 0.45, 0.6                            # metres from either end where one stands; how far to look for a place
+COVERING, MOST_BARE = 0.08, 0.1                          # metres above the storey's floor; square metres
 CURB = 0.03                                              # metres a step may be too high unnoticed
 GROUND = (-0.12, 0.06)                                   # metres round a storey's floor in which there must be something to stand on
 SWINGS = re.compile(r'(prop|mint)_.*door_')              # an inner door is not in the way: it opens
@@ -96,6 +97,14 @@ class Floor:
         for x, y in itertools.product(range(3), repeat=2):           # a cell between two points is held too
             ground[held[:, 0] + x, held[:, 1] + y] = True
         self.solid |= ~ground[1:-1, 1:-1]
+
+    def cover(self, points):
+        """Note where a covering is on this storey's floor."""
+        held = self.cells(points[(points[:, 2] > -COVERING) & (points[:, 2] < COVERING)])
+        covered = np.zeros((self.shape[0] + 2, self.shape[1] + 2), bool)
+        for x, y in itertools.product(range(3), repeat=2):
+            covered[held[:, 0] + x, held[:, 1] + y] = True
+        self.covered = covered[1:-1, 1:-1]
 
     def nearest(self, free, place, reach):
         """The free cell nearest to a place, or None."""
@@ -219,11 +228,12 @@ def picture_spots(floor, seen):
     return [([*floor.middle_of(cell).round(2).tolist(), EYE], [round(v, 3) for v in max(ways, key=lambda w: clear(cell, w))]) for cell in chosen]
 
 
-def walk(scene, points, stairs):
-    """(problems, spots) of walking through all storeys from the first outer door. points: of everything but doors that open."""
+def walk(scene, points, coverings, stairs):
+    """(problems, spots) of walking through all storeys from the first outer door. points: of everything but doors that open; coverings:
+    of what is not bare building material."""
     room, problems, spots = scene['rooms'][0], [], []
     first, *others = [inside_door(opening) for opening in scene['openings'] if not opening.get('window')]
-    starts, total, reachable = {0.0: first}, 0, 0
+    starts, total, reachable, walked = {0.0: first}, 0, 0, []
     levels = [0.0, *sorted({flight.top for flight in stairs})]
     for number, level in enumerate(levels):
         name = 'on storey %d' % number if len(levels) > 1 else 'in it'
@@ -250,7 +260,14 @@ def walk(scene, points, stairs):
         for part in walking_problems(free, seen):
             problems.append('%.1f square metres round %s %s cannot be reached' % (
                 part.sum() * CELL ** 2, floor.middle_of(np.argwhere(part).mean(axis=0)).round(1).tolist(), name))
+        floor.cover(coverings - [0, 0, level])
+        walked.append((name, floor, seen))
         spots += [([*where[:2], where[2] + level], way) for where, way in picture_spots(floor, seen)]
+    for name, floor, seen in walked:
+        bare = seen & ~floor.covered
+        if bare.sum() * CELL ** 2 > MOST_BARE:
+            print('LOOK     %.1f square metres of floor %s have no covering, round %s' % (
+                bare.sum() * CELL ** 2, name, floor.middle_of(np.argwhere(bare).mean(axis=0)).round(1).tolist()))
     print('%.1f square metres to walk on, %.1f of them from the door' % (total * CELL ** 2, reachable * CELL ** 2))
     return problems, spots, levels
 
@@ -259,7 +276,7 @@ def main(folder):
     with open(os.path.join(folder, 'scene.json')) as f:
         scene = json.load(f)
     arrays, room, problems = np.load(os.path.join(folder, 'meshes.npz')), scene['rooms'][0], []
-    boxes, walls, solid, points, stairs = [], [], [np.empty((0, 3, 3))], [np.empty((0, 3))], []
+    boxes, walls, solid, points, coverings, stairs = [], [], [np.empty((0, 3, 3))], [np.empty((0, 3))], [np.empty((0, 3))], []
     for number, item in enumerate(scene['items'], 1):
         if SWINGS.match(item['model']) and 'frame' not in item['model']:
             continue
@@ -267,6 +284,8 @@ def main(folder):
         triangles = corners[arrays[item['model'] + '_triangles']]
         solid.append(triangles)
         points.append(sampled(triangles)[0])
+        if not WALL.search(item['model']):
+            coverings.append(points[-1])
         box = corners.min(axis=0), corners.max(axis=0)
         if STAIRS.match(item['model']):
             stairs.append(Stairs(item, corners))
@@ -298,7 +317,7 @@ def main(folder):
                 100 * share, window['side'], np.round(window['low'], 1).tolist()))
     if windows:
         print('%d windows' % len(windows))
-    found, spots, levels = walk(scene, np.concatenate(points), stairs)
+    found, spots, levels = walk(scene, np.concatenate(points), np.concatenate(coverings), stairs)
     problems += found
     with open(os.path.join(folder, 'spots.json'), 'w') as out:
         json.dump({'levels': levels, 'spots': spots}, out)

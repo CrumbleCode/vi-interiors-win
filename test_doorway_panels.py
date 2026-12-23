@@ -24,6 +24,7 @@ HINGE_ROOM = 0.10                                                               
 ANGLES = range(-80, 81, 10)                                                         # degrees
 INTO_ROOM = doorway_panels.REACH + 0.02                                              # metres its outer walls may reach in
 MOST_LEFT = 0.01                                                                    # square metres
+MOST_NAMED = 4
 SAMPLES = 23                                                                        # points along each side of the leaf
 
 
@@ -89,6 +90,16 @@ def cuts_of(door, triangles):
     return cuts
 
 
+def in_the_way(layout, door, triangles):
+    """Where the triangles are that a door's leaf cuts, from the interior's origin."""
+    found = set()
+    for triangle in triangles[(np.abs(triangles.mean(axis=1) - door['position']) < 5).all(axis=1)]:
+        if cuts_of(door, triangle[None]):
+            own = room_pack.in_layout(layout, triangle) - layout['origin']
+            found.add('%s to %s' % (own.min(axis=0).round(2).tolist(), own.max(axis=0).round(2).tolist()))
+    return sorted(found)[:MOST_NAMED]
+
+
 def main(layout_path, members_path):
     layout, browser, ok = room_pack.read_room_layout(layout_path), rpf9_fs.Browser(), True
     folder = loader_data.building_archive(layout, members_path)
@@ -104,6 +115,8 @@ def main(layout_path, members_path):
         for number, door in enumerate(doors, 1):
             before, after = cuts_of(door, stock), cuts_of(door, ours)
             ok &= check('%s: nothing cuts door %d at any angle' % (name, number), not after, 'stock: %s; ours: %s' % (before, after))
+            for place in in_the_way(layout, door, ours) if after else ():
+                print('        in its way: %s. If it is of the old doorway, make the box in "doorways" hold it whole' % place)
         before, after = (area_in(room_pack.in_layout(layout, corners.reshape(-1, 3)).reshape(-1, 3, 3), low, high) for corners in (stock, ours))
         ok &= check('%s: nothing solid of the building is in the rooms' % name, after < MOST_LEFT,
                     'square metres, stock: %.1f; ours: %.1f' % (before, after))

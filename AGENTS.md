@@ -16,6 +16,9 @@ When it does not say `set up`, show the person what it says and wait: setting up
 
 ## Each interior
 
+Look whether the building is claimed in the repository's issues, and ask the person to open one titled `Claim: MODEL` before you
+start. To start over, delete `interiors/ID.json`; for other doors too.
+
 ```sh
 python3 survey_building.py MODEL [X Y]            # its fake doors and windows
 python3 start_interior.py ID MODEL DOORS [X Y]    # writes interiors/ID.json: the place, doors hung at 1 or 1,3, all windows
@@ -36,7 +39,9 @@ awk -F'\t' '$1 ~ /house/ && $5 ~ /,/ && $6 > 4' "local/lists/buildings.tsv"     
 ```
 
 **Doors and windows.** Take every outer door that makes sense, and hang them all: `1,3`. `shell` keeps the windows that lie in its
-walls and drops the others, so put its walls close to the building's. Do not end an inner wall in a window, and do not put
+walls and drops the others, so put its walls close to the building's. What
+`start_interior.py` suggests is safe but small: each side can often go 0.1 to 0.4 m further, until `try_interior.sh` says the building is
+in the room. A wall with an outer door goes 0.32 m inside that door, or there is a gap at the threshold. Do not end an inner wall in a window, and do not put
 tall furniture before one.
 
 **Storeys.** Each is 3.31 m above the last, which is what the game's stairs climb and near what its houses have. The survey tells how
@@ -44,10 +49,10 @@ high each window is: those of an upper floor should end up 0.5 to 1.2 m above yo
 Put the stairs along an inner wall, with 1.5 m before their foot and where they end; what is under them is lost.
 
 **Find furniture** by name, with its size in metres. Any object of the game will do, some 28,000 of them: do not keep to those in
-the examples, and make a house look like whose it is. Names start with `prop_am_` or `mint_`; leave out `_batchlod`:
+the examples, and make a house look like whose it is. Names start with `prop_am_` or `mint_`; leave out all with `batch` or `lod` in them:
 
 ```sh
-awk -F'\t' '$1 ~ /^(prop_am|mint)_.*sofa/ && !seen[$1]++ {printf "%s %.2f x %.2f x %.2f\n", $1, $9-$6, $10-$7, $11-$8}' \
+awk -F'\t' '$1 ~ /^(prop_am|mint)_.*sofa/ && $1 !~ /batch|lod/ && !seen[$1]++ {printf "%s %.2f x %.2f x %.2f\n", $1, $9-$6, $10-$7, $11-$8}' \
     "local/lists/levels.models.tsv"
 ```
 
@@ -65,7 +70,7 @@ A model's origin is mostly the middle of its foot, but not always: columns 6 to 
 | `the way in is blocked` | move what stands within a metre of the outer door |
 | `cannot be reached` | widen the way: a person needs 0.6 m, better 0.9 m |
 | `LOOK ... are in the same place` | look at the picture: a chair under a table is right, a bed in a wardrobe is not |
-| `nothing cuts the door at any angle` fails | that door's old frame cannot be moved whole: take another door |
+| `nothing cuts the door at any angle` fails | it says what is in the way. A piece of the old doorway just outside its box in `doorways`: make the box larger. The wall itself: take another door |
 | `shares a corner` | the same |
 | `nothing solid of the building is in the rooms` fails, or `cannot be moved out` | part of the building's hidden filling is stuck there: make the shell smaller, or take another building |
 | `cannot be stretched` | use the model at its own size |

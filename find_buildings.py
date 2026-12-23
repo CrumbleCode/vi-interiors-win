@@ -20,7 +20,7 @@ import survey_building as survey
 BUILDING = re.compile(r'.*_(house|home|bld|bldg|building|shop|store|motel|hotel|cabin|bar|diner|garage|apt|office|church|trailer|warehouse)s?(_|\d|$)')
 PART_OF_ONE = re.compile(r'^(int|prop|prefab|mint|veg)_|_(s?lod\d*|dtl|det|detail\w*|decals?|signs?|roof\w*|fence\w*|glass\w*|props?|railings?|stairs|lights?|floor\w*|occl\w*)(_|\d|$)')
 SIZE = (5.0, 60.0)                                       # metres each way over the ground
-DOOR_WIDTH = 1.0
+DOOR_WIDTH = survey.HUNG_DOOR
 ROOM_BEHIND = {'in': 3.0, 'to one side': 1.0, 'to the other': 1.0, 'up': 1.2}    # metres; up from eye height
 LOW_WINDOW = 3.2                                         # metres above a door's foot that a window of its floor ends
 TASK, TASKS_EACH = 8, 12                                 # buildings at a time, and how many times

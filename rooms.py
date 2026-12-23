@@ -189,7 +189,8 @@ class Rooms:
     def fit(self, kind, x0, x1, y0, y1):
         """Cover a part that every piece is too large for with one made to its size."""
         if kind not in MADE_TO_SIZE:
-            raise ValueError('no piece of %s is as small as %.2f x %.2f, and it cannot be made to size' % (kind, x1 - x0, y1 - y0))
+            raise ValueError('no piece of %s fits %.2f x %.2f metres, the edges under the walls included: they are %s. It cannot be made to size' % (
+                kind, x1 - x0, y1 - y0, ' and '.join('%.2f x %.2f' % size for _, _, size in FLOORS[kind])))
         model, size = MADE_TO_SIZE[kind]
         self.floors += 1
         self.add(model, (x0 + x1) / 2, (y0 + y1) / 2, FLOOR_LIFT * self.floors, upright(0), ((x1 - x0) / size[0], (y1 - y0) / size[1], 1))

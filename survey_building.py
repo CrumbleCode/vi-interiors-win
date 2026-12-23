@@ -32,7 +32,8 @@ LEAF_WIDTH, LEAF_HEIGHT, LEAF_DEPTH = (0.8, 1.4), (1.9, 2.5), 0.2          # met
 STEEP = 0.05                                             # a wall's normal has no more than this upwards
 BEHIND = 3.0                                             # metres from the door to the origin
 ROUND_LEAF, ROUND_FRAME, DEEP = 0.03, 0.22, 0.25          # metres the boxes reach round a door leaf, across and through
-ABOVE_FRAME = 0.12                                       # metres the doorway's box reaches over the leaf
+ABOVE_FRAME = 0.20                                       # metres the doorway's box reaches over the leaf
+HUNG_DOOR = 1.10                                         # metres: how wide the door is that start_interior.py hangs
 ASIDE = 1.6                                              # metres the old doorway's pieces move along the wall
 REACH = 30.0
 EYE = 1.2
@@ -215,7 +216,11 @@ class Door:
         low[through] = high[through] = own[through]
         self.opening = {'room': 0, 'side': self.side, **box(low, high)}
         self.cut = round_leaf(ROUND_LEAF, ROUND_LEAF)
-        self.doorway = {**round_leaf(ROUND_FRAME, ABOVE_FRAME), 'aside': rounded(-ASIDE * self.along)}
+        self.doorway = {**round_leaf(ROUND_FRAME, ABOVE_FRAME), 'aside': rounded(self.to_middle(at) * ASIDE * self.along)}
+
+    def to_middle(self, at):
+        """Which way along its wall is towards the middle of the building: the old pieces must not come out at a corner."""
+        return 1 if (at - self.building.layout['origin']) @ self.along < 0 else -1
 
     def beside(self, places):
         """Which of these places in the world are in this doorway."""
@@ -255,6 +260,8 @@ def main(model, *near):
         print('\ndoor %d, on the %s side, %.2f x %.2f metres; clear inside, from 1 m in: %s' % (
             number, door.side, max(size[:2]), size[2],
             ', '.join('%s %s' % (way, 'open' if metres >= REACH else '%.1f m' % metres) for way, metres in clear.items())))
+        if max(size[:2]) < HUNG_DOOR:
+            print('  the door that is hung is %.2f metres wide, and would jam here' % HUNG_DOOR)
         for hung in np.nonzero(door.beside(places))[0]:
             print('  the game has a real door there, which would stay in the way: %s' % names[hung])
         print(json.dumps(start_of_interior([door]), indent=1))
