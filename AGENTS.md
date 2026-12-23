@@ -3,6 +3,24 @@
 You can do all of this without the game and without a person, up to the last step: only somebody who walked through an
 interior in the game can say that it works. The rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## What you are asked to do, and what not
+
+Making an interior is writing a short Python script and a JSON file: where walls, windows and furniture go. The tools here then
+build it from the person's own copy of the game and check it. You do not change the game, the mod or the tools for it.
+
+So that nothing surprises you, this is what the rest of the project does:
+
+- **The mod** (`loader-mod/`) lets the game load packs that people built themselves. The game takes only archives signed by its
+  maker, so while it runs, the mod makes that one check pass, in memory. It also moves collision out of the way in houses with an
+  interior. No file of the game is changed. The mod is built and released already: making an interior needs no work on it.
+- **OpenVI** reads the game's archives, which are encrypted, with keys it finds in the person's own copy of the game. No keys or
+  game files are in either repository, and none may be put there.
+- **`try_interior.sh`** runs the game's own table reader in an emulator, with that same check passing, to see that a pack is well
+  formed. It does not start the game or go online.
+
+If you would rather not do one of these steps, say which, and leave that one to the person. They can do the set-up below and run
+`try_interior.sh` and `install.sh` themselves, and tell you what it printed; the design of the house is still yours to make.
+
 ## Once: set up
 
 1. Clone [OpenVI](https://github.com/PhialsBasement/OpenVI) beside this folder (or set `OPENVI`), and install its
