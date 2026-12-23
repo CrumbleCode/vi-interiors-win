@@ -64,7 +64,7 @@ struct bytes {
 
 struct collision {
 	uint64_t name, at;
-	uint32_t stored, decoded;
+	uint32_t stored, system, decoded;
 	vec low, high;
 };
 
@@ -209,7 +209,7 @@ static void add_bound(struct triangles *out, struct bytes file, const uint8_t *b
 
 static void add_collision(struct triangles *out, struct bytes archive, const struct collision *c, const transform *to_world) {
 	uint8_t *decoded = malloc(c->decoded);
-	if (decoded && decode_member(archive.data + c->at, c->stored, c->decoded, decoded) == (long)c->decoded) {
+	if (decoded && decode_resource(archive.data + c->at, c->stored, c->system, c->decoded, decoded) == (long)c->decoded) {
 		add_bound(out, (struct bytes){decoded, c->decoded}, decoded, to_world, 0);
 	}
 	free(decoded);
@@ -298,7 +298,7 @@ static void index_row(struct bytes archive, const struct rpf9_table *t, uint32_t
 		room = room ? 2 * room : 1 << 16;
 		collisions = realloc(collisions, room * sizeof(*collisions));
 	}
-	collisions[collision_count++] = (struct collision){rd64(name), at, where.stored, where.decoded, vec_at(box), vec_at(box + 12)};
+	collisions[collision_count++] = (struct collision){rd64(name), at, where.stored, where.system, where.decoded, vec_at(box), vec_at(box + 12)};
 }
 
 static int by_name(const void *a, const void *b) {

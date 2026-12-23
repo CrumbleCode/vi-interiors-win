@@ -52,6 +52,17 @@ pub struct Occluder {
     pub triangles: Vec<u8>,
 }
 
+/// The other kind of such a shape: a box, by its low and high corner and its three axes, four floats each.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OccluderBox {
+    pub file: Name,
+    pub block: u16,
+    pub at: u32,
+    /// The bits of its floats.
+    pub stored: [u32; 20],
+}
+
 /// The stock building an interior is in.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -62,6 +73,9 @@ pub struct Building {
     pub cutout: Name,
     pub panels: Vec<Panel>,
     pub occluders: Vec<Occluder>,
+    /// Files made before 0.4.0 have none.
+    #[serde(default)]
+    pub occluder_boxes: Vec<OccluderBox>,
 }
 
 #[derive(Deserialize)]

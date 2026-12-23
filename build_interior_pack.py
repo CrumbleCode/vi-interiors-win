@@ -245,10 +245,16 @@ def without_key(section1):
 
 @functools.lru_cache(maxsize=None)
 def stock_table(browser, archive_path):
-    """A stock archive's table; kept, since decrypting one takes seconds."""
+    """A stock archive's table."""
     node = browser.resolve(archive_path)
-    with open(browser.paths[node.archive.name], 'rb') as stock:
-        return Table(true_plain(stock, node.entry.offset))
+    return table_at(browser, node.archive.name, node.entry.offset)
+
+
+@functools.lru_cache(maxsize=None)
+def table_at(browser, archive, at):
+    """The table at a place in an archive; kept, since decrypting one takes seconds."""
+    with open(browser.paths[archive], 'rb') as stock:
+        return Table(true_plain(stock, at))
 
 
 def stock_row(browser, archive_path, name, holds=MAP_BOX):
@@ -340,9 +346,15 @@ def archive(table, members):
 
 def row_content(browser, archive_path, table, row):
     """The decoded bytes of a stock file, for one that shares its name with others and so has no path of its own."""
-    node, location = browser.resolve(archive_path), table.location(row)
-    with open(browser.paths[node.archive.name], 'rb') as stock:
-        stock.seek(node.entry.offset + location.offset)
+    node = browser.resolve(archive_path)
+    return content_at(browser, node.archive.name, node.entry.offset, table, row)
+
+
+def content_at(browser, archive, table_at, table, row):
+    """The same for a table known by its place in the archive."""
+    location = table.location(row)
+    with open(browser.paths[archive], 'rb') as stock:
+        stock.seek(table_at + location.offset)
         parts = [location.system_size, location.decoded_size - location.system_size]
         return decode_payload(stock.read(location.stored_size), location.decoded_size, parts)
 

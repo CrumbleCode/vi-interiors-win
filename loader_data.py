@@ -3,8 +3,7 @@
 usage: loader_data.py ID INTERIOR.json MEMBERS.tsv OUT.json
 
 Nothing about the building has to be looked up by hand. Its collision files are those in its own archive that have pieces
-in the doorway; its occluders, the shapes that hide what is behind them, those in the map files beside that archive that
-reach into the rooms. The mod compares every byte named here with the game's before it changes anything.
+in the doorway; its occluders, the shapes that hide what is behind them, all those of the whole map that reach into the rooms. The mod compares every byte named here with the game's before it changes anything.
 """
 import itertools
 import json
@@ -28,11 +27,16 @@ from rpf9_namehash import name_hash
 
 MAP_VERSION, COLLISION_VERSION = 73, 6
 MAP_BOX_AT = 48                                          # in a map file's box value: the box of what is in it
-# The archives of an area's map files, beside that of its models. In the city the occluders have archives of their own.
-METADATA = ('_metadata', '_occl_metadata', '_occl_2_metadata', '_occl2_metadata')
-OCCLUDERS, OCCLUDER_LOW, OCCLUDER_HIGH = '0x7f1998dd', '0x78e9a1bf', '0xbff5efeb'
-OCCLUDER_SHAPE = '0x72ea9ef'                             # its bytes: points of three floats, then triangles of three numbers
-POINT_BYTES, TRIANGLE_BYTES = 12, 3
+# Every map file with occluders in it, from tools/occluders.c: archive, place of its table, name, blocks of boxes, blocks of
+# shapes, and the box of what is in it, to a decimetre.
+OCCLUDER_FILES, LIST_STEP = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'occluder_files.tsv'), 0.1
+# A shape: where its points are, the number of a block from 1 and the offset in it, then how many bytes of points there are,
+# and how many triangles come after them.
+SHAPE_TYPE, SHAPE_BYTES, SHAPE_DATA_AT, BLOCK_BITS = 0xA36C4EAD, 64, 40, 20
+POINT_BYTES, TRIANGLE_BYTES = 12, 3                      # three floats; the numbers of three points
+# The other kind, used in the city: boxes. Each is its low and high corner and three axes, four floats each; the corners are
+# measured along the box's own axes, not the map's.
+BOX_TYPE, BOX_BYTES = 0x3A282E1D, 80
 
 
 def rows_reaching(table, version, column, box_at, low, high):
@@ -71,37 +75,96 @@ def collision_panels(browser, layout, archive):
     return found
 
 
-def occluders(browser, layout, archive):
-    """The occluders in an archive of map files that reach into the rooms."""
-    boxes = [world_box(layout, room) for room in layout['rooms']]
-    low, high = np.min([b[0] for b in boxes], axis=0), np.max([b[1] for b in boxes], axis=0)
-    table, found = pack.stock_table(browser, archive), []
-    with open(rpf9_fs.PSO_NAMES) as names_file:
-        names = json.load(names_file)
-    for row in rows_reaching(table, MAP_VERSION, pack.MAP_BOX, MAP_BOX_AT, low, high):
-        content = pack.row_content(browser, archive, table, row)
-        blocks = ParsedResource(content, system_size=table.location(row).system_size).blocks
-        for shape in rpf9_fs.decode_json(content, names, table.location(row).system_size).get(OCCLUDERS) or []:
-            if (np.array(shape[OCCLUDER_LOW][:3]) > high).any() or (np.array(shape[OCCLUDER_HIGH][:3]) < low).any():
-                continue
-            data = bytes.fromhex(shape[OCCLUDER_SHAPE]['bytes'])
-            points = shape[OCCLUDER_SHAPE]['a'] // POINT_BYTES
-            triangles = data[points * POINT_BYTES:][:shape[OCCLUDER_SHAPE]['b'] * TRIANGLE_BYTES]
-            if content.count(data) != 1:
-                raise ValueError('an occluder of %s is not in one place in its file' % name_of(table, row).hex())
-            at = content.index(data)
-            number = next(i for i, block in enumerate(blocks) if block['pos'] <= at < block['pos'] + block['size'])
-            found.append({'file': name_of(table, row).hex(), 'block': number, 'at': at - blocks[number]['pos'], 'points': points,
+def clipped(points, axis, limit, side):
+    """What of a polygon is on one side of a limit along an axis. side: 1 for what is above it, -1 for below."""
+    kept = []
+    for a, b in zip(points, np.roll(points, -1, axis=0)):
+        before, after = side * (a[axis] - limit), side * (b[axis] - limit)
+        if before >= 0:
+            kept.append(a)
+        if before * after < 0:
+            kept.append(a + (b - a) * before / (before - after))
+    return np.array(kept)
+
+
+def cuts_box(triangle, low, high):
+    """Whether any of a triangle is in a box."""
+    for axis in range(3):
+        for limit, side in ((low[axis], 1), (high[axis], -1)):
+            triangle = clipped(triangle, axis, limit, side)
+            if not len(triangle):
+                return False
+    return True
+
+
+def reaches_rooms(layout, triangles):
+    """Whether any of the triangles is in a room, seen square to the house. A shape can be of several houses, or of the ground."""
+    corners = room_pack.in_layout(layout, triangles.reshape(-1, 3)).reshape(-1, 3, 3)
+    for room in layout['rooms']:
+        near = (corners.min(axis=1) <= room['high']).all(axis=1) & (corners.max(axis=1) >= room['low']).all(axis=1)
+        if any(cuts_box(triangle, room['low'], room['high']) for triangle in corners[near]):
+            return True
+    return False
+
+
+def files_with_occluders(browser, low, high):
+    """[(name, content, blocks)] of every map file of the game that holds occluders and reaches into a box."""
+    wanted, found = {}, []
+    with open(OCCLUDER_FILES) as lines:
+        for line in lines:
+            archive, table_at, name, _, _, *box = line.split('\t')
+            box = np.array(box, dtype=float).reshape(2, 3)
+            if (box[0] <= high + LIST_STEP).all() and (box[1] >= low - LIST_STEP).all():
+                wanted.setdefault((archive, int(table_at, 16)), set()).add(name)
+    for (archive, table_at), names in wanted.items():
+        table = pack.table_at(browser, archive, table_at)
+        for row in rows_reaching(table, MAP_VERSION, pack.MAP_BOX, MAP_BOX_AT, low, high):
+            name = name_of(table, row).hex()
+            if name in names:
+                content = pack.content_at(browser, archive, table_at, table, row)
+                found.append((name, content, ParsedResource(content, system_size=table.location(row).system_size).blocks))
+    return found
+
+
+def occluder_shapes(layout, name, content, blocks):
+    """The shapes of a map file that reach into the rooms."""
+    found = []
+    for shape in structs_of(content, blocks, SHAPE_TYPE, SHAPE_BYTES):
+        reference, point_bytes, triangle_count = struct.unpack_from('<QHH', shape, SHAPE_DATA_AT)
+        number, at, points = (reference & (1 << BLOCK_BITS) - 1) - 1, reference >> BLOCK_BITS, point_bytes // POINT_BYTES
+        data = content[blocks[number]['pos'] + at:][:point_bytes + triangle_count * TRIANGLE_BYTES]
+        triangles = data[point_bytes:]
+        places = np.frombuffer(data, '<f4', points * 3).reshape(-1, 3)
+        if reaches_rooms(layout, places[np.frombuffer(triangles, 'u1').reshape(-1, 3)]):
+            found.append({'file': name, 'block': number, 'at': at, 'points': points,
                           'first_point': list(struct.unpack_from('<3I', data)), 'triangles': list(triangles)})
     return found
 
 
-def exists(browser, path):
-    try:
-        browser.resolve(path)
-    except LookupError:
-        return False
-    return True
+def structs_of(content, blocks, kind, size):
+    """The bytes of every struct of a type in a parsed file."""
+    return [content[at:at + size] for block in blocks if block['type'] == kind
+            for at in range(block['pos'], block['pos'] + block['size'] - size + 1, size)]
+
+
+def box_corners(box):
+    """The corners of an occluder box on the map. box: its floats, five rows of four."""
+    return np.array([np.array(corner) @ box[2:, :3] for corner in itertools.product(*zip(box[0, :3], box[1, :3]))])
+
+
+def occluder_boxes(layout, name, content, blocks):
+    """The boxes of a map file that reach into the rooms."""
+    found = []
+    for number, block in enumerate(blocks):
+        if block['type'] != BOX_TYPE:
+            continue
+        for at in range(0, block['size'] - BOX_BYTES + 1, BOX_BYTES):
+            data = content[block['pos'] + at:][:BOX_BYTES]
+            corners = room_pack.in_layout(layout, box_corners(np.frombuffer(data, '<f4').reshape(5, 4)))
+            low, high = corners.min(axis=0), corners.max(axis=0)
+            if any((low <= room['high']).all() and (high >= room['low']).all() for room in layout['rooms']):
+                found.append({'file': name, 'block': number, 'at': at, 'stored': list(struct.unpack('<20I', data))})
+    return found
 
 
 def building_archive(layout, members_path):
@@ -111,13 +174,15 @@ def building_archive(layout, members_path):
 
 def building(browser, new, layout, members_path):
     cut, archive = layout['cutout'], building_archive(layout, members_path)
-    area = os.path.dirname(archive) + '/' + os.path.basename(archive).removesuffix('_merged')
-    maps = [area + kind for kind in METADATA if exists(browser, area + kind)]
     panels = collision_panels(browser, layout, archive)
     if not panels:
         raise ValueError('nothing solid of %s is in the doorway: is its box right?' % cut['model'])
+    ends = [world_box(layout, room) for room in layout['rooms']]
+    files = files_with_occluders(browser, np.min([low for low, _ in ends], axis=0), np.max([high for _, high in ends], axis=0))
     return {'position': cut['position'], 'model': name_hash(cut['model']).hex(),
-            'cutout': name_hash(room_pack.cutout_name(new)).hex(), 'panels': panels, 'occluders': [shape for folder in maps for shape in occluders(browser, layout, folder)]}
+            'cutout': name_hash(room_pack.cutout_name(new)).hex(), 'panels': panels,
+            'occluders': [shape for file in files for shape in occluder_shapes(layout, *file)],
+            'occluder_boxes': [box for file in files for box in occluder_boxes(layout, *file)]}
 
 
 def loader_data(browser, new, layout, members_path):
@@ -132,8 +197,8 @@ def main(new, layout_path, members_path, out_path):
     with open(out_path, 'w') as out:
         json.dump(data, out, separators=(',', ':'))
     made = data['building']
-    print('%s: %s' % (new, 'stands alone' if made is None else '%d collision files, %d corners of the old doorway and filling moved, %d occluders' % (
-        len({p['file'] for p in made['panels']}), sum(len(p['corners']) for p in made['panels']), len(made['occluders']))))
+    print('%s: %s' % (new, 'stands alone' if made is None else '%d collision files, %d corners of the old doorway and filling moved, %d occluders, %d occluder boxes' % (
+        len({p['file'] for p in made['panels']}), sum(len(p['corners']) for p in made['panels']), len(made['occluders']), len(made['occluder_boxes']))))
 
 
 if __name__ == '__main__':

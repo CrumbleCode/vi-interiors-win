@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use pengvin_mod::{Host, LogLevel};
 
-use crate::interior::{Building, Occluder, Panel};
+use crate::interior::{Building, Occluder, OccluderBox, Panel};
 
 const CREATE_MODEL_SWAP: u64 = 0xDF49_0A53_EF4D_DE7C;
 const REMOVE_MODEL_SWAP: u64 = 0x5EB3_47E8_7DB1_E3D9;
@@ -52,6 +52,9 @@ const BLOCK_ENTRY: usize = 16;
 const CORNER_SIZE: usize = 6;
 /// Metres an occluder goes down: far below any floor, out of every line of sight.
 const SINK: f32 = 60.0;
+/// Where an occluder box's high corner and its three axes start, in floats; the low corner comes first.
+const BOX_HIGH: usize = 4;
+const BOX_AXES: usize = 8;
 
 /// A building that an interior is in, and whether the game shows its copy with the doorway now.
 pub struct Doorway {
@@ -73,11 +76,12 @@ impl Doorway {
                 host.log(LogLevel::Info, &format!("{name}: opened the collision file {:016x}", panel.file.0.swap_bytes()));
             }
         }
-        for occluder in &self.building.occluders {
-            // SAFETY: as above.
-            if unsafe { sink_occluder(host.title_base(), occluder) } {
-                host.log(LogLevel::Info, &format!("{name}: the building no longer hides its inside"));
-            }
+        // SAFETY: as above.
+        let shapes = self.building.occluders.iter().filter(|shape| unsafe { sink_occluder(host.title_base(), shape) }).count();
+        // SAFETY: as above.
+        let boxes = self.building.occluder_boxes.iter().filter(|shape| unsafe { sink_box(host.title_base(), shape) }).count();
+        if shapes + boxes > 0 {
+            host.log(LogLevel::Info, &format!("{name}: the building no longer hides its inside ({shapes} shapes, {boxes} boxes)"));
         }
         self.update_swap(host, name);
     }
@@ -174,27 +178,33 @@ unsafe fn corners_of(file: usize, part: &[u16]) -> Option<(usize, u32)> {
     }
 }
 
-/// Sinks the occluder if its map file is loaded and still as stored. Whether it did.
-unsafe fn sink_occluder(base: usize, occluder: &Occluder) -> bool {
+/// A data block of a loaded map file: where it is and its size.
+unsafe fn map_file_block(base: usize, file: u64, block: u16) -> Option<(usize, usize)> {
     // SAFETY: as in `open_panel`: a slot of the map store starts with null or a pointer to its loaded file's header.
     unsafe {
         let store = base + crate::MAP_STORE;
-        let Some(slot) = crate::slot_of(store, occluder.file.0) else { return false };
+        let slot = crate::slot_of(store, file)?;
         let header = *((*((store + STORE_FILES) as *const usize) + MAP_FILE_SIZE * slot as usize) as *const usize);
         if header == 0 {
-            return false;
+            return None;
         }
         let file = *((header + HEADER_FILE) as *const usize);
-        if file == 0 {
-            return false;
+        if file == 0 || block >= *((file + BLOCK_COUNT) as *const u16) {
+            return None;
         }
-        if occluder.block >= *((file + BLOCK_COUNT) as *const u16) {
-            return false;
-        }
-        let block = *((file + BLOCKS) as *const usize) + BLOCK_ENTRY * usize::from(occluder.block);
+        let block = *((file + BLOCKS) as *const usize) + BLOCK_ENTRY * usize::from(block);
         let (size, start) = (*((block + 4) as *const u32) as usize, *((block + 8) as *const usize));
+        (start != 0).then_some((start, size))
+    }
+}
+
+/// Sinks the occluder if its map file is loaded and still as stored. Whether it did.
+unsafe fn sink_occluder(base: usize, occluder: &Occluder) -> bool {
+    // SAFETY: everything read and written is inside the block, and is compared with what is stored before any is written.
+    unsafe {
+        let Some((start, size)) = map_file_block(base, occluder.file.0, occluder.block) else { return false };
         let count = usize::from(occluder.points);
-        if start == 0 || occluder.at as usize + size_of::<[f32; 3]>() * count + occluder.triangles.len() > size {
+        if occluder.at as usize + size_of::<[f32; 3]>() * count + occluder.triangles.len() > size {
             return false;
         }
         let points = (start + occluder.at as usize) as *mut [f32; 3];
@@ -204,6 +214,27 @@ unsafe fn sink_occluder(base: usize, occluder: &Occluder) -> bool {
         }
         for index in 0..count {
             (*points.add(index))[2] -= SINK;
+        }
+        true
+    }
+}
+
+/// Sinks the box, likewise. Its corners are measured along its own axes, so down is a little of each.
+unsafe fn sink_box(base: usize, occluder: &OccluderBox) -> bool {
+    // SAFETY: as in `sink_occluder`.
+    unsafe {
+        let Some((start, size)) = map_file_block(base, occluder.file.0, occluder.block) else { return false };
+        if occluder.at as usize + size_of::<[f32; 20]>() > size {
+            return false;
+        }
+        let floats = (start + occluder.at as usize) as *mut [f32; 20];
+        if floats.read().map(f32::to_bits) != occluder.stored {
+            return false;
+        }
+        for axis in 0..3 {
+            let down = SINK * (*floats)[BOX_AXES + 4 * axis + 2];
+            (*floats)[axis] -= down;
+            (*floats)[BOX_HIGH + axis] -= down;
         }
         true
     }
