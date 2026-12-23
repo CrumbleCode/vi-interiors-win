@@ -16,7 +16,7 @@ WRONG = {                                                # what is done to a rig
     'an opening without a door': (lambda i: i['openings'].append({**i['openings'][0], 'low': i['rooms'][0]['high'], 'high': i['rooms'][0]['high']}), 'neither a door'),
     'a door that hangs nowhere': (lambda i: next(x for x in i['items'] if x.get('door'))['position'].__setitem__(1, 0), 'hangs in no opening'),
     'half a building': (lambda i: i.pop('doorways'), 'both a cutout and doorways'),
-    'too much furniture': (lambda i: i.update(items=i['items'] * 20), 'items'),
+    'too much furniture': (lambda i: i.update(items=i['items'][:1] * (checks.MOST_ITEMS + 1)), 'items'),
     'text that breaks the index': (lambda i: i.update(name='a | b'), 'name must be one line'),
     'a test by nobody': (lambda i: i.update(tested=''), 'tested must be one line'),
     'a room inside out': (lambda i: i['rooms'][0].update(low=i['rooms'][0]['high'], high=i['rooms'][0]['low']), 'rooms are not boxes'),

@@ -53,6 +53,7 @@ def main():
     next_door = {'side': 'south', 'low': [8, 0, 0], 'high': [9, 0, 2.2], 'room': 1}
     way = {'side': 'east', 'low': [6.25, 1, 0], 'high': [6.25, 3, 2.2], 'room': 0, 'to': 1, 'between': True}
     apart, joined = ({'rooms': [ROOM, next_room], 'openings': openings} for openings in ([DOOR, next_door], [DOOR, way]))
+    two_storeys = {'rooms': [{**ROOM, 'high': [6, 4, 5.5]}]}
     results = {
         'rooms that are not joined are each walked from their own door': 'PROBLEM' not in verdict([chest], scene=apart),
         'a chest before the second door blocks it': 'outer door 2' in verdict([box(CHEST, [7.5, 0.2, 0], [9.5, 1.5, 1])], scene=apart),
@@ -67,9 +68,9 @@ def main():
         'a covered one is not': 'have no covering' not in verdict([box(WALL, [0, 0, -0.1], [6, 4, 0]), box(CHEST, [0, 0, 0], [6, 4, 0.01])]),
         'a pillar of the building in the room is found': 'of the building are in the room' in verdict([chest], ([1, 1, 0], [1.5, 1.5, 2])),
         'a building round the room is no problem': 'PROBLEM' not in verdict([chest], ([-1, -1, -1], [7, 5, 4])),
-        'stairs lead to a floor above': 'PROBLEM' not in verdict([*upper, flight]),
-        'a floor above without stairs to it is not walked': 'storey' not in verdict(upper),
-        'stairs that end before a wall are found': 'on storey 1' in verdict([*upper, flight, box(WALL, [3.7, 0, 3], [3.9, 4, 5.5])]),
+        'stairs lead to a floor above': 'PROBLEM' not in verdict([*upper, flight], scene=two_storeys),
+        'a floor above without stairs to it is not walked': 'storey' not in verdict(upper, scene=two_storeys),
+        'stairs that end before a wall are found': 'on storey 1' in verdict([*upper, flight, box(WALL, [3.7, 0, 3], [3.9, 4, 5.5])], scene=two_storeys),
         'a hole beside a rectangle leaves it whole': rooms.around(0, 4, 0, 4, (5, 6, 0, 1)) == [(0, 4, 0, 4)],
         'a hole in a rectangle leaves the four sides': sum((b - a) * (d - c) for a, b, c, d in rooms.around(0, 4, 0, 4, (1, 2, 1, 3))) == 14,
         'pieces cover a length of 7.8 with 4.1 each': covers(rooms.starts(-2, 7.8, 4.1), -2, 7.8, 4.1),
