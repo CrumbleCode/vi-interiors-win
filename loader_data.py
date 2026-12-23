@@ -29,6 +29,8 @@ MAP_VERSION, COLLISION_VERSION = 73, 6
 MAP_BOX_AT = 48                                          # in a map file's box value: the box of what is in it
 # Every map file with occluders in it, from tools/occluders.c: archive, place of its table, name, blocks of boxes, blocks of
 # shapes, and the box of what is in it, to a decimetre.
+# The sheets under the ground are in a table of their own; the game knows them by other names, so the mod cannot find them.
+GROUND_TABLE = 0xCE1847000
 OCCLUDER_FILES, LIST_STEP = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'occluder_files.tsv'), 0.1
 # A shape: where its points are, the number of a block from 1 and the offset in it, then how many bytes of points there are,
 # and how many triangles come after them.
@@ -108,7 +110,7 @@ def reaches_rooms(layout, triangles):
 
 
 def files_with_occluders(browser, low, high):
-    """[(name, content, blocks)] of every map file of the game that holds occluders and reaches into a box."""
+    """[(name, content, blocks, whether it is of the ground)] of every map file of the game that holds occluders and reaches into a box."""
     wanted, found = {}, []
     with open(OCCLUDER_FILES) as lines:
         for line in lines:
@@ -122,7 +124,7 @@ def files_with_occluders(browser, low, high):
             name = name_of(table, row).hex()
             if name in names:
                 content = pack.content_at(browser, archive, table_at, table, row)
-                found.append((name, content, ParsedResource(content, system_size=table.location(row).system_size).blocks))
+                found.append((name, content, ParsedResource(content, system_size=table.location(row).system_size).blocks, table_at == GROUND_TABLE))
     return found
 
 
@@ -179,10 +181,15 @@ def building(browser, new, layout, members_path):
         raise ValueError('nothing solid of %s is in the doorway: is its box right?' % cut['model'])
     ends = [world_box(layout, room) for room in layout['rooms']]
     files = files_with_occluders(browser, np.min([low for low, _ in ends], axis=0), np.max([high for _, high in ends], axis=0))
+    shapes = []
+    for *file, is_ground in files:
+        reaching = occluder_shapes(layout, *file)
+        if reaching and is_ground:
+            raise ValueError('a room is below the ground, which would hide it from outside: raise its floor')
+        shapes += reaching
     return {'position': cut['position'], 'model': name_hash(cut['model']).hex(),
             'cutout': name_hash(room_pack.cutout_name(new)).hex(), 'panels': panels,
-            'occluders': [shape for file in files for shape in occluder_shapes(layout, *file)],
-            'occluder_boxes': [box for file in files for box in occluder_boxes(layout, *file)]}
+            'occluders': shapes, 'occluder_boxes': [box for file in files for box in occluder_boxes(layout, *file[:3])]}
 
 
 def loader_data(browser, new, layout, members_path):

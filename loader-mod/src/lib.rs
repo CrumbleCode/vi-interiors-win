@@ -2,6 +2,7 @@
 //!
 //! - The archive signature check always passes, so archives we built are accepted. Their tables are
 //!   plain, which the game supports itself, so its cipher stays as it is and stock archives load as before.
+//! - The game makes room for more models than its gameconfig says: its own nearly fill that, and houses bring some 150 each.
 //! - Just before the game reads its own pack list, the pack of each interior in the mod's folder ([`interior`]) goes through the game's own
 //!   add-pack function.
 //! - It opens the doorway of the building that an interior is in ([`doorway`]).
@@ -24,6 +25,12 @@ use interior::Interior;
 const SIGNATURE_CHECK: usize = 0x28C_E530;
 const SIGNATURE_CHECK_BYTES: [u8; 6] = [0x56, 0x48, 0x83, 0xEC, 0x20, 0x83];
 const RETURN_ONE: [u8; 6] = [0xB8, 1, 0, 0, 0, 0xC3];
+
+/// Where the game, as it starts, looks up in its gameconfig how many models to make room for.
+const MODEL_LIMIT_LOOKUP: usize = 0x227_B557;
+const MODEL_LIMIT_LOOKUP_BYTES: [u8; 5] = [0xE8, 0xE4, 0x39, 0xE5, 0x02];
+/// gameconfig says 172,000, and the stock game takes some 168,000.
+const MODEL_LIMIT: u32 = 200_000;
 
 /// Reads the pack list; its argument is the pack manager.
 const READ_PACK_LIST: usize = 0x1E1_9350;
@@ -65,6 +72,12 @@ struct AddonPacks {
     host: Host,
     interiors: Vec<(Interior, Option<Doorway>)>,
     frames: AtomicU32,
+}
+
+/// The code that gives a number as a function's result, as long as the call it takes the place of: `mov eax, number`.
+fn give_number(number: u32) -> [u8; 5] {
+    let [a, b, c, d] = number.to_le_bytes();
+    [0xB8, a, b, c, d]
 }
 
 /// Runs before the game reads its pack list, on the game's own thread.
@@ -128,6 +141,7 @@ impl NativeMod for AddonPacks {
         // SAFETY: whole instructions of build 1.0.2.1, compared with the bytes given before anything is written.
         let staged = unsafe {
             hooks.stage_patch(base + SIGNATURE_CHECK, &SIGNATURE_CHECK_BYTES, &RETURN_ONE)
+                && hooks.stage_patch(base + MODEL_LIMIT_LOOKUP, &MODEL_LIMIT_LOOKUP_BYTES, &give_number(MODEL_LIMIT))
                 && hooks.stage_entry(base + READ_PACK_LIST, &READ_PACK_LIST_BYTES, Some(add_packs), None, 0, None)
         };
         if !staged {
@@ -175,3 +189,17 @@ impl AddonPacks {
 }
 
 declare_mod!(AddonPacks);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_new_model_limit_is_code_that_returns_it() {
+        const MOV_EAX: u8 = 0xB8;
+        let code = give_number(MODEL_LIMIT);
+        assert_eq!(code[0], MOV_EAX);
+        assert_eq!(u32::from_le_bytes(code[1..].try_into().unwrap()), MODEL_LIMIT);
+        assert_eq!(code.len(), MODEL_LIMIT_LOOKUP_BYTES.len());
+    }
+}
