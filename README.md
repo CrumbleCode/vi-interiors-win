@@ -13,6 +13,7 @@ does not.
 ## The parts
 
 - `interiors/`: the database; `check_interiors.py` checks it and writes its index, `test_check_interiors.py`, `test_fit_check.py` and `test_geometry.py` check the checks
+- `setup.sh`: sets a computer up, once
 - `find_buildings.py`: lists every building of the map that an interior can go in
 - `survey_building.py`: a stock building's place, turn, fake doors, windows and free space, as the start of an interior file
 - `start_interior.py`, `rooms.py`: start one in a building, and make its rooms from a script (`examples/`)

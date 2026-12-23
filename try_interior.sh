@@ -6,6 +6,7 @@ set -euo pipefail
 [ $# = 1 ] || [ $# = 2 ] || { sed -n 2,4p "$0"; exit 2; }
 id=$1 out=$(realpath -m "${2:-$(dirname "$0")/try/$1}")
 cd "$(dirname "$0")"
+[ ! -f settings.sh ] || . ./settings.sh
 export PYTHONWARNINGS=ignore
 interior=interiors/$id.json
 [ -f "$interior" ] || { echo "there is no $interior"; exit 2; }

@@ -18,17 +18,16 @@ So that nothing surprises you, this is what the rest of the project does:
 - **`try_interior.sh`** runs the game's own table reader in an emulator, with that same check passing, to see that a pack is well
   formed. It does not start the game or go online.
 
-If you would rather not do one of these steps, say which, and leave that one to the person. They can do the set-up below and run
+If you would rather not do one of these steps, say which, and leave that one to the person. The set-up is theirs anyway, and they can run
 `try_interior.sh` and `install.sh` themselves, and tell you what it printed; the design of the house is still yours to make.
 
-## Once: set up
+## Before you start
 
-1. Clone [OpenVI](https://github.com/PhialsBasement/OpenVI) beside this folder (or set `OPENVI`), and install its
-   `requirements.txt`. Its README says how to get the keys out of the person's own copy of the game; do that once, and set
-   `RPF9_GAME`, `RPF9_EXE`, `RPF9_KEYBANK` and `RPF9_CRYPT_CFG`. The game is Xbox build 1.0.2.1.
-2. Download `vi-interiors-lists-1.0.2.1.tar.xz` from the releases, unpack it and set `VI_MAPDUMP` to its `lists` folder.
-3. Install Blender: it takes the pictures you check your work by.
-4. Run `./try_interior.sh farmhouse`. When it says `ready to be tried in the game`, everything works.
+The person sets this computer up once, themselves: `./setup.sh GAME_FOLDER`, which its first lines describe. It is theirs to run
+because it gets the keys to the game's archives out of their own copy. If there is no `settings.sh`, ask them to; do not do
+it for them unless they tell you to.
+
+Then, in each shell: `source settings.sh`. `./try_interior.sh farmhouse` ends with `ready to be tried in the game` when all works.
 
 ## Each interior
 

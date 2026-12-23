@@ -4,3 +4,6 @@ target/
 pack/
 *.rpf
 try/
+local/
+local.*/
+settings.sh

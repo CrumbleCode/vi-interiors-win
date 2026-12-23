@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Build and check one interior. usage: make_interior.sh ID INTERIOR.json OUT
 # Makes OUT/game/pack/int_ID (for the game's folder) and OUT/mods/addon-packs/interiors/int_ID.json (for the mod).
-# Needs RPF9_GAME, RPF9_CRYPT_CFG, RPF9_KEYBANK, RPF9_EXE, and VI_MAPDUMP: a folder with levels.models.tsv and members.tsv
+# Needs what setup.sh sets up
 set -euo pipefail
 [ $# = 3 ] || { sed -n 2,4p "$0"; exit 2; }
 name=int_$1 interior=$(realpath "$2") out=$(realpath -m "$3")
 cd "$(dirname "$0")"
+[ ! -f settings.sh ] || . ./settings.sh
 export PYTHONWARNINGS=ignore
 arguments=("$name" "$interior" "$VI_MAPDUMP/levels.models.tsv" "$VI_MAPDUMP/members.tsv")
 checks=$(mktemp)

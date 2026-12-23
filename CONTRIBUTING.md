@@ -29,15 +29,15 @@ in the game needed. The rest of this page is for people.
 | Furnish an interior that exists | the game under PengVIn, a release of this mod, Kerosene with [*Save as Interior*](kerosene/README.md) |
 | Make a new interior, or build one | also [OpenVI](https://github.com/PhialsBasement/OpenVI) with its requirements, Blender for pictures, and the lists below |
 
-The game is build 1.0.2.1 (Xbox). Clone OpenVI beside this folder, or set `OPENVI` to where it is. Its README explains
-`RPF9_GAME`, `RPF9_EXE`, `RPF9_KEYBANK` and `RPF9_CRYPT_CFG`, and how to get the keys out of your own copy of the game.
-The lists have every model, place and file of the map by name. They are a download of their
-own beside each release:
+The game is build 1.0.2.1 (Xbox). Set your computer up once, before your agent starts:
 
 ```sh
-tar xf vi-interiors-lists-1.0.2.1.tar.xz
-export VI_MAPDUMP=$PWD/lists
+./setup.sh GAME_FOLDER          # the folder with game_scarlett_master.exe
+source settings.sh              # in each new shell
 ```
+
+It gets OpenVI, finds the keys to the game's archives in your own copy of the game, and downloads the lists of every model, place
+and file of the map. It takes a minute, most of it the download. The keys stay on your computer: do not share them.
 
 ## Furnish an interior that exists
 
