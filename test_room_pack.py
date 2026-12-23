@@ -88,7 +88,7 @@ def check_cutout(folder, new, layout, models, members_path):
                 '%d of %d' % (len(gone), len(before)))
     before, after = (building_cut.placed(cut, corners.reshape(-1, 3)).reshape(-1, 3, 3) for corners in (before, after))
     for opening in layout['openings']:
-        if opening.get('window'):
+        if opening.get('window') or 'to' in opening:
             continue
         middle, out = (np.array(opening['low']) + opening['high']) / 2, np.zeros(3)
         out[room_pack.WAY_OUT[opening['side']][0]] = 1
@@ -171,8 +171,8 @@ def main(new, layout_path, models_path, members_path, folder):
     in_room = all((np.array(corner[:3]) >= boxes[p[FROM], 0] - MILLIMETRE).all() and (np.array(corner[:3]) <= boxes[p[FROM], 1] + MILLIMETRE).all()
                   for p in portals for corner in p[CORNERS])
     ok &= check('and each room holds its openings', in_room)
-    ok &= check('each opening leads from its room to the outside',
-                [(p[FROM], p[TO]) for p in portals] == [(o['room'] + 1, 0) for o in layout['openings']])
+    ok &= check('each opening leads from its room to the outside, or to the other room',
+                [(p[FROM], p[TO]) for p in portals] == [(o['room'] + 1, o['to'] + 1 if 'to' in o else 0) for o in layout['openings']])
     corners = np.array([[c[:3] for c in p[CORNERS]] for p in portals]) + instance['position']
     boxes = np.array([[o['low'], o['high']] for o in layout['openings']])
     ok &= check('and lies where the layout puts it', np.allclose(corners.min(axis=1), boxes[:, 0], atol=2 * MILLIMETRE)

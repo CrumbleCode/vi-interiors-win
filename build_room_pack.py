@@ -5,7 +5,7 @@ LAYOUT.json, all in world coordinates (metres):
    "heading":  degrees the finished interior is turned by, counterclockwise about its origin; 0 when left out,
    "rooms":    [{"low": [x, y, z], "high": [x, y, z]}],
    "openings": [{"room": index, "side": "north" | "south" | "east" | "west", "low": [x, y, z], "high": [x, y, z],
-                 "window": true when it is no doorway}],
+                 "window": true when it is no doorway, "to": index of the room it leads to, for one between two rooms}],
    "items":    [as in build_layout_pack.py, and "outside": true for what belongs to the open map, "door": true with it
                 for each outer door],
    "cutout":   {"model": name, "position": [x, y, z], "boxes": [{"low": [x, y, z], "high": [x, y, z]}], and when the
@@ -13,7 +13,7 @@ LAYOUT.json, all in world coordinates (metres):
    "doorways": [{"low": [x, y, z], "high": [x, y, z], "aside": [x, y, z]}], for one in a stock building}
 All but the origin and the cutout's place are written as if the heading were 0.
 A room is a box, from wall to wall and from floor to ceiling. An opening is where a room can be entered or seen into from outside; its box is flat, and side is the
-way out through it. An outer door belongs to the doorway it hangs in; a window is only seen through, and stays solid.
+way out through it; one between two rooms lies in the middle of the wall between them. An outer door belongs to the doorway it hangs in; a window is only seen through, and stays solid.
 A cutout is a copy of the building's model, NEW_cutout, without the triangles in the boxes: the fake doors and thresholds.
 The painted glass in its windows is left out too. A doorway is where the building's collision is cleared, and how far aside its pieces go (doorway_panels.py). The pack only
 defines it. The loader mod has the game show it in place of the building, and opens the building's collision.
@@ -72,6 +72,7 @@ MAP_LAYER, MAP_GROUP = 0xFFEC781A, 0x7850BF1A                      # tags of a p
 INDOORS, NO_GROUP = 0, -1                                          # a part tagged as outdoors vanishes from inside
 OUTSIDE = 0                                                        # every interior's room 0
 MOST_DEFINITION_FILES = 31                                         # the game keeps their count in five bits
+FLAGS, BETWEEN_ROOMS = joaat('flags'), 64                          # of an opening; those of a stock one between two rooms
 DOOR_OPENING = 2                                                   # which of the simple interior's three is its door's
 
 TABLE_OPENINGS_AT, RECORD_OPENINGS_AT = 16, 52                     # byte offsets of the opening count
@@ -98,6 +99,8 @@ def read_room_layout(path):
     for opening in layout['openings']:
         if opening['side'] not in RIGHT_END or not 0 <= opening['room'] < len(layout['rooms']):
             raise ValueError('bad opening %r' % opening)
+        if 'to' in opening and (opening['to'] == opening['room'] or not 0 <= opening['to'] < len(layout['rooms'])):
+            raise ValueError('an opening leads to no other room: %r' % opening)
     return layout
 
 
@@ -182,7 +185,7 @@ def opening_of(layout, door):
     """Number of the doorway that an outer door hangs in."""
     def distance(opening):
         return math.dist(door['position'], [min(max(v, a), b) for v, a, b in zip(door['position'], opening['low'], opening['high'])])
-    doorways = [i for i, opening in enumerate(layout['openings']) if not opening.get('window')]
+    doorways = [i for i, opening in enumerate(layout['openings']) if not opening.get('window') and 'to' not in opening]
     nearest = min(doorways, key=lambda i: distance(layout['openings'][i]), default=None)
     if nearest is None or distance(layout['openings'][nearest]) > DOOR_REACH:
         raise ValueError('the outer door at %s hangs in no opening' % door['position'])
@@ -192,8 +195,15 @@ def opening_of(layout, door):
 def openings_of(layout, room_index, doorways_only=False):
     """[(axis, whether towards its high end, low, high)] of a room's openings, in the interior's own coordinates."""
     origin = layout['origin']
-    return [(*WAY_OUT[o['side']], np.array(local(o['low'], origin)), np.array(local(o['high'], origin)))
-            for o in layout['openings'] if o['room'] == room_index and not (doorways_only and o.get('window'))]
+    found = []
+    for opening in layout['openings']:
+        if room_index not in (opening['room'], opening.get('to')) or doorways_only and opening.get('window'):
+            continue
+        axis, towards_high = WAY_OUT[opening['side']]
+        if opening['room'] != room_index:                # from the other side it leads the other way
+            towards_high = not towards_high
+        found.append((axis, towards_high, np.array(local(opening['low'], origin)), np.array(local(opening['high'], origin))))
+    return found
 
 
 def room_boxes(layout, room_index):
@@ -247,7 +257,7 @@ def definition_file(browser, new, layout, parts, definitions):
         room.put(HIGH, '<4f', *high, high[0])
         room.put(ROOM_LIGHT, '<I', INDOOR_LIGHT)
         room.put(ROOM_LIGHT_2, '<I', INDOOR_LIGHT_2)
-        room.put(ROOM_OPENINGS, '<I', sum(o['room'] == number - 1 for o in layout['openings']))
+        room.put(ROOM_OPENINGS, '<I', len(openings_of(layout, number - 1)))
         room.put_list(ROOM_PARTS, writer.add(number_block, struct.pack('<%dI' % len(held), *held)), len(held))
         rooms.append(room)
     # The box of the room called outside is where the interior is: all its rooms together, in every furnished stock one.
@@ -256,7 +266,7 @@ def definition_file(browser, new, layout, parts, definitions):
     low, high = np.min([b[0] for b in bounds], axis=0), np.max([b[1] for b in bounds], axis=0)
     rooms[OUTSIDE].put(LOW, '<4f', *low, low[0])
     rooms[OUTSIDE].put(HIGH, '<4f', *high, high[0])
-    rooms[OUTSIDE].put(ROOM_OPENINGS, '<I', len(layout['openings']))
+    rooms[OUTSIDE].put(ROOM_OPENINGS, '<I', sum('to' not in o for o in layout['openings']))
 
     portals = []
     for i, opening in enumerate(layout['openings']):
@@ -265,6 +275,9 @@ def definition_file(browser, new, layout, parts, definitions):
         portal.put(OPENING_ID, '8s', opening_id(new, i))
         portal.put(OPENING_FROM, '<I', opening['room'] + 1)
         portal.put(OPENING_TO, '<I', OUTSIDE)
+        if 'to' in opening:
+            portal.put(OPENING_TO, '<I', opening['to'] + 1)
+            portal.put(FLAGS, '<I', BETWEEN_ROOMS)
         portal.put_list(CORNERS, writer.add(writer.block_of(VECTORS), b''.join(struct.pack('<4f', *c) for c in corners)), 4)
         portals.append(portal)
 
@@ -467,7 +480,7 @@ def build(browser, new, layout, models, members_path):
     if not any(p.get('door') for p in outside):
         raise ValueError('an interior needs an outer door')
     outer_doors = {opening_of(layout, item) for item in items if item.get('door')}
-    if any(i not in outer_doors and not opening.get('window') for i, opening in enumerate(layout['openings'])):
+    if any(i not in outer_doors and not opening.get('window') and 'to' not in opening for i, opening in enumerate(layout['openings'])):
         raise ValueError('an opening has neither a door nor "window"')
     stock_parts = {item['model'] for item in items if not item.get('outside') and not layout_pack.is_copied(item)
                    and models[item['model']].definition}          # one only in a master list is left to that file

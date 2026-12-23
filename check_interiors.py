@@ -19,7 +19,7 @@ TESTED = 'tested'                                        # who walked through it
 ITEM_KEYS = {'model', 'position', 'rotation', 'scale', 'stretch', 'paper', 'outside', 'door', 'spooner'}
 MOST_TEXT, MOST_ITEMS, MOST_OPENINGS = 300, 1000, 60     # stock interiors have thousands of parts; nobody needs so many
 MAP_LIMIT = 20000                                        # metres from the middle of the map
-WALL_MARGIN = 1.0                                        # metres an item's origin may be outside the rooms
+WALL_MARGIN = 2.0                                        # metres an item's origin may be outside the rooms: deep windows, lamps under a ridge
 DOOR_REACH = 0.5                                         # metres an outer door's hinge can be from its opening
 DOORS_APART = 1.5                                        # metres: nearer than this, two interiors claim one door
 UNIT_TOLERANCE = 1e-3
@@ -90,7 +90,7 @@ def problems_of(name, interior):
     for number, item in enumerate(items, 1):
         found += ['item %d (%s) %s' % (number, item.get('model') if isinstance(item, dict) else '?', p) for p in problems_of_item(item, rooms)]
     doors = [i for i in items if isinstance(i, dict) and i.get('door') and i.get('outside') and is_numbers(i.get('position'), 3)]
-    doorways = [o for o in openings if not o.get('window')]
+    doorways = [o for o in openings if not o.get('window') and 'to' not in o]
     if not doors:
         found.append('it needs an outer door: an item with "outside" and "door"')
     if any(all(gap(d['position'], o) > DOOR_REACH for o in doorways) for d in doors):

@@ -15,6 +15,10 @@ shell keeps every window of the building that is in one of its walls. An inner w
 With shell(..., storeys=2) there is a floor above, STOREY metres up. Everything goes into the storey that was named last:
     house.stairs(x, y, 'north')                          # the floor above, a hole in it, and stairs up to x, y, going north
     house.storey(1)                                      # from here on upstairs, again with its floor at 0
+A large building has a hall beyond the first room, high and with a pointed ceiling when it has a ridge:
+    house.way('west', middle=0, width=3, high=2.8)       # before shell: an open way through that wall
+    house.shell(-6, 2.7, -6, 6, ceiling=3.2)
+    house.hall('west', -3.7, 3.7, length=27, eaves=6, ridge=8)       # its floor from -3.7 to 3.7 across, 27 metres on
 Name the papers before the walls. Walls without one get PLAIN. A wall between two rooms has a paper on each side.
 facing: degrees counterclockwise from how the model is made, which for nearly all is with the front to the south.
 """
@@ -69,6 +73,11 @@ BETWEEN = STOREY - WALL_THICK - 0.03     # the ceiling of a storey with another 
 PARAPET_HIGH, PARAPET_THICK = 1.0, 0.08
 LEAST_PIECE, BESIDE = 0.05, 0.05         # metres: the shortest piece of wall; how far off a wall its room is looked up
 BOARD_THICK, OFF_GLASS, TINY = 0.02, 0.03, 1e-6
+LONGEST_SHEET = 18.0                     # metres of one sheet of a ceiling: its paper cannot be laid on more
+OVER_EAVES = 0.5                         # metres of a pointed ceiling that still count as in the room
+THROUGH = 2 * WALL_THICK                 # metres between two rooms: each has a wall of its own, or it would vanish with the other
+BESIDE_LEAF = 0.03                       # metres left free beside a pair of doors
+OPPOSITE = {'west': 'east', 'east': 'west', 'north': 'south', 'south': 'north'}
 DEEPEST_WINDOW = 0.9                     # metres from the wall's inner face to the glass: further, it is in another wall
 UNIT = {'x': (1, 0, 0), 'y': (0, 1, 0)}
 HALF = math.sqrt(0.5)
@@ -131,6 +140,7 @@ class Rooms:
             self.interior = json.load(f)
         self.items = [i for i in self.interior['items'] if i.get('outside')]
         self.ceiling, self.floors, self.boxes = None, 0, {}
+        self.candidates, self.ways = self.interior['openings'], {}
         self.papered = []                                # (storey's height, x0, x1, y0, y1, paper), the last one counts
         self.base, self.space, self.top_ceiling, self.storeys, self.holes = 0, None, None, 1, {}
 
@@ -227,12 +237,78 @@ class Rooms:
     def sheets(self, x0, x1, start, end, z):
         """Plaster lying flat from start to end along y, its top and bottom half a wall from z. Its bare end is over a last short
         sheet, whose own goes on a little beyond the end: into a wall."""
+        if x1 - x0 > LONGEST_SHEET:
+            middle = (x0 + x1) / 2
+            self.sheets(x0, middle, start, end, z)
+            self.sheets(middle, x1, start, end, z)
+            return
         way = math.copysign(1, end - start)
         first = (end - start) * (1 - LAST_SHEET)
         for at, length, lift in ((start, abs(first), SHEET_LIFT), (start + first, abs(end - start - first), 0)):
             across, along = (way, 0, 0), (0, way, 0)
             self.add(WALL, (x0 + x1) / 2, at, z + lift, turn_of(across, cross(along, across), along),
                      ((x1 - x0) / WALL_LONG, 1, length / PLASTERED / WALL_HIGH), CEILING_PAPER)
+
+    def slope(self, along, start, end, foot, ridge, low, high):
+        """One side of a pointed ceiling from start to end, up from a height at one coordinate to another at the ridge's. Its bare
+        end goes on above the other side."""
+        count = math.ceil((end - start) / LONGEST_PAPERED)
+        length, way = math.hypot(ridge - foot, high - low), math.copysign(1, ridge - foot)
+        rise, across = (high - low) / length, abs(ridge - foot) / length
+        up_along = (0, way * across, rise) if along == 'x' else (way * across, 0, rise)
+        right = tuple(way * v for v in UNIT[along]) if along == 'x' else tuple(-way * v for v in UNIT[along])
+        outwards = cross(up_along, right)
+        half = WALL_THICK / 2 * math.copysign(1, outwards[2])
+        for i in range(count):
+            middle = start + (end - start) * (i + 0.5) / count
+            x, y = (middle, foot) if along == 'x' else (foot, middle)
+            self.add(WALL, x + outwards[0] * half, y + outwards[1] * half, low + outwards[2] * half, turn_of(right, outwards, up_along),
+                     ((end - start) / count / WALL_LONG, 1, length / PLASTERED / WALL_HIGH), CEILING_PAPER)
+
+    def ground(self, x0, x1, y0, y1):
+        """What one stands on."""
+        depth = -SLAB_THICK / 2 - UNDER_FLOOR
+        for number, (x, y) in enumerate(itertools.product(starts(x0, x1 - x0, SLAB_LONG), starts(y0, y1 - y0, SLAB_WIDE))):
+            self.add(SLAB, x, y + SLAB_WIDE / 2, depth - UNDER_FLOOR * (number % 16), FLAT_SLAB)      # each a little lower: they overlap
+
+    def way(self, side, middle, width, high):
+        """An open way through that wall of the next room that is made, to a hall behind it."""
+        self.ways[side] = Hole(middle - width / 2, middle + width / 2, 0, high)
+
+    def hall(self, side, start, end, length, eaves, ridge=None, deepest=DEEPEST_WINDOW):
+        """A further room, through the way in a side of the last one: from start to end along that wall, and length metres on. Its
+        ceiling is flat at the eaves' height, or rises from there to a ridge."""
+        x0, x1, y0, y1 = self.space
+        face, onwards = {'west': (x0, -1), 'east': (x1, 1), 'south': (y0, -1), 'north': (y1, 1)}[side]
+        near, plane = face + onwards * THROUGH, face + onwards * WALL_THICK
+        low, high = sorted((near, near + onwards * length))
+        hole, number = self.ways[side], len(self.interior['rooms'])
+        lengthwise = 'x' if side in ('west', 'east') else 'y'
+        self.space = (low, high, start, end) if lengthwise == 'x' else (start, end, low, high)
+        x0, x1, y0, y1 = self.space
+        self.interior['rooms'].append({'low': self.place(x0, y0, 0), 'high': self.place(x1, y1, eaves + (OVER_EAVES if ridge else 0))})
+        ends = [(plane, hole.start), (plane, hole.end)] if lengthwise == 'x' else [(hole.start, plane), (hole.end, plane)]
+        self.interior['openings'].append({'room': number - 1, 'to': number, 'side': side,
+                                          'low': self.place(*ends[0], 0), 'high': self.place(*ends[1], hole.high)})
+        self.ways = {OPPOSITE[side]: hole, **{other: way for other, way in self.ways.items() if other != side}}
+        top = ridge or eaves
+        heights = {wall: eaves if (wall in ('north', 'south')) == (lengthwise == 'x') else top for wall in OPPOSITE}
+        self.interior['openings'] += [{**opening, 'room': number} for opening in self.outer_walls(heights, deepest)]
+        self.ways, self.ceiling, self.floors = {}, top, 0
+        half = WALL_THICK / 2
+        self.frame_of_way(lengthwise, hole, face, near)
+        self.ground(x0 - THROUGH, x1 + THROUGH, y0 - half, y1 + half)
+        if ridge is None:
+            self.sheets(x0 - half, x1 + half, y0 - half, y1 + half, eaves + half)
+            return
+        middle = (start + end) / 2
+        for foot in (start, end):
+            self.slope(lengthwise, low - half, high + half, foot, middle, eaves, ridge)
+
+    def frame_of_way(self, lengthwise, hole, face, near):
+        """Boards at the sides and the top of a way, over the edges of the walls that it goes through."""
+        beyond = near + math.copysign(OFF_GLASS, near - face)
+        self.lining('y' if lengthwise == 'x' else 'x', hole, face, beyond, sill=False)
 
     def stairs(self, x, y, up):
         """The floor of the storey above, and stairs to it: they end at x, y, going up to the 'north', 'east', 'south' or 'west'."""
@@ -335,7 +411,7 @@ class Rooms:
         for middle in doors if frames else ():
             self.put(FRAME, *((middle, at) if along == 'x' else (at, middle)), facing=0 if along == 'x' else 90)
 
-    def lining(self, along, hole, inner, glass):
+    def lining(self, along, hole, inner, glass, sill=True):
         """Boards round a window, from the inner face of the wall to just before the glass."""
         depth = (abs(glass - inner) - OFF_GLASS) / WALL_LONG
         middle = (inner + glass - math.copysign(OFF_GLASS, glass - inner)) / 2
@@ -350,12 +426,12 @@ class Rooms:
 
         for side in (hole.start + half, hole.end - half):
             board(side, hole.low, up, across, hole.high - hole.low)
-        for z in (hole.low + half, hole.high - half):
+        for z in (hole.low + half, hole.high - half)[not sill:]:
             board(hole.start, z, across, up, hole.end - hole.start)
 
-    def shell(self, x0, x1, y0, y1, ceiling, storeys=1):
+    def shell(self, x0, x1, y0, y1, ceiling, storeys=1, deepest=DEEPEST_WINDOW):
         """Outer walls round the space, open at the outer doors and windows, with a floor to stand on and a ceiling: that of the
-        top storey. The floors between the storeys come with stairs."""
+        top storey. The floors between the storeys come with stairs. deepest: metres from the wall to the glass of a window in it."""
         if storeys not in (1, 2):
             raise ValueError('for now a house has one storey or two')
         self.space, self.top_ceiling, self.storeys = (x0, x1, y0, y1), ceiling, storeys
@@ -363,46 +439,57 @@ class Rooms:
         kept = []
         for number in range(storeys):
             self.storey(number)
-            kept += self.outer_walls()
-        self.interior['openings'] = [opening for opening in self.interior['openings'] if opening in kept]
+            kept += self.outer_walls({}, deepest)
+        self.interior['openings'] = [opening for opening in self.candidates if opening in kept]
         half = WALL_THICK / 2
         low_x, low_y, wide, long = x0 - half, y0 - half, x1 - x0 + 2 * half, y1 - y0 + 2 * half
         self.sheets(low_x, low_x + wide, low_y, low_y + long, ceiling + half)
         self.storey(0)
-        depth = -SLAB_THICK / 2 - UNDER_FLOOR
-        for number, (x, y) in enumerate(itertools.product(starts(low_x, wide, SLAB_LONG), starts(low_y, long, SLAB_WIDE))):
-            self.add(SLAB, x, y + SLAB_WIDE / 2, depth - UNDER_FLOOR * number, FLAT_SLAB)      # each a little lower: they overlap
+        self.ground(low_x, low_x + wide, low_y, low_y + long)
 
-    def outer_walls(self):
-        """The outer walls of the storey. Gives the openings that are in them."""
+    def outer_walls(self, heights, deepest):
+        """The outer walls of the storey, each to its height or the ceiling's. Gives the openings that are in them."""
         x0, x1, y0, y1 = self.space
         half, kept = WALL_THICK / 2, []
         faces = {'north': ('x', x0, x1, y1), 'south': ('x', x0, x1, y0), 'west': ('y', y0, y1, x0), 'east': ('y', y0, y1, x1)}
         for side, (along, start, end, inner) in faces.items():
-            holes = []
-            for opening in sorted((o for o in self.interior['openings'] if o['side'] == side), key=lambda o: bool(o.get('window'))):
-                hole = self.opened(opening, along, start, end, inner, holes)
+            self.ceiling = heights.get(side, self.ceiling)
+            holes = [self.ways[side]] if side in self.ways else []
+            for opening in sorted((o for o in self.candidates if o['side'] == side), key=lambda o: bool(o.get('window'))):
+                hole = self.opened(opening, along, start, end, inner, holes, deepest)
                 if hole:
                     holes.append(hole)
                     kept.append(opening)
             corner = 2 * half if along == 'x' else 0
+            holes = self.pairs_as_one(holes)
             self.pierced(along, start - corner, end + corner, inner + (half if side in ('north', 'east') else -half), holes)
         return kept
 
-    def opened(self, opening, along, start, end, inner, holes):
+    def pairs_as_one(self, holes):
+        """The holes, with the two of a pair of doors as one."""
+        joined = []
+        for hole in sorted(holes, key=lambda hole: hole.start):
+            if joined and not hole.low and hole.start < joined[-1].end + TINY:
+                hole = Hole(joined.pop().start, hole.end, 0, hole.high)
+            joined.append(hole)
+        return joined
+
+    def opened(self, opening, along, start, end, inner, holes, deepest):
         """The hole for an opening, with its frame or lining; None when it is not in this wall of this storey."""
         side, axis = opening['side'], 'xy'.index(along)
         low, high = ([v - o for v, o in zip(opening[end_of], self.interior['origin'])] for end_of in ('low', 'high'))
         glass, low[2], high[2] = low[1 - axis], low[2] - self.base, high[2] - self.base
         if not opening.get('window'):
-            if self.base:
+            if self.base or abs(glass - inner) > DEEPEST_WINDOW:
                 return None
+            if opening.get('pair'):
+                return Hole(low[axis] - BESIDE_LEAF, high[axis] + BESIDE_LEAF, 0, high[2])
             middle = (low[axis] + high[axis]) / 2
             self.put(FRAME, *((middle, glass) if along == 'x' else (glass, middle)), SILL, WALL_TURN[side])
             return doorway(middle)
         hole = Hole(low[axis], high[axis], low[2], high[2])
         outwards = (glass - inner) * (1 if side in ('north', 'east') else -1)
-        if not OFF_GLASS < outwards < DEEPEST_WINDOW or hole.start < start or hole.end > end or hole.low < 0 or hole.high > self.ceiling - OVER:
+        if not OFF_GLASS < outwards < deepest or hole.start < start or hole.end > end or hole.low < 0 or hole.high > self.ceiling - OVER:
             return None
         if any(hole.start < other.end and other.start < hole.end for other in holes):
             return None

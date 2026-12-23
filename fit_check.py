@@ -20,6 +20,8 @@ CELL = 0.05                                              # metres
 TINY = 1e-9
 SPACING = 0.04                                           # metres between the points a triangle is taken as
 BODY_LOW, BODY_HIGH, BODY_RADIUS = 0.25, 1.8, 0.3        # metres: what of a person can bump into things
+LEANING = 0.1                                            # of a wall's thickness that is upwards
+WAY_DEEP = 0.3                                           # metres that the walls between two rooms reach from the middle of their way
 FROM_DOOR = 0.6                                          # metres inside the opening, where the walk starts
 NEAR_START = 0.4                                         # metres from there to the first free place
 MOST_CUT_OFF = 0.5                                       # square metres of floor that may be out of reach, as behind a bed
@@ -90,6 +92,12 @@ class Floor:
         found = self.cells(points[(points[:, 2] > BODY_LOW) & (points[:, 2] < BODY_HIGH)])
         self.solid[found[:, 0], found[:, 1]] = True
 
+    def block_outside(self, boxes):
+        """Block what is in none of the boxes [(low, high)]."""
+        middles = self.middle_of(np.moveaxis(np.indices(self.shape), 0, -1))
+        within = [((middles >= np.array(low[:2])) & (middles <= np.array(high[:2]))).all(axis=-1) for low, high in boxes]
+        self.solid |= ~np.any(within, axis=0)
+
     def block_holes(self, points):
         """Block where there is nothing to stand on. points: from this storey's floor."""
         held = self.cells(points[(points[:, 2] > GROUND[0]) & (points[:, 2] < GROUND[1])])
@@ -141,6 +149,16 @@ def reached(free, start):
 def inside_door(opening):
     """The place just inside an outer door."""
     return (np.array(opening['low']) + opening['high'])[:2] / 2 + np.array(WAY_IN[opening['side']]) * FROM_DOOR
+
+
+def is_upright(item):
+    """Whether a wall stands or hangs, and is no side of a pointed ceiling: the box round one of those holds half the room."""
+    return abs(rotated(item['rotation'], np.array([[0, 1.0, 0]]))[0][2]) < LEANING
+
+
+def hull(rooms):
+    """The box round all rooms."""
+    return {end: [pick(room[end][k] for room in rooms) for k in range(3)] for end, pick in (('low', min), ('high', max))}
 
 
 class Stairs:
@@ -231,14 +249,17 @@ def picture_spots(floor, seen):
 def walk(scene, points, coverings, stairs):
     """(problems, spots) of walking through all storeys from the first outer door. points: of everything but doors that open; coverings:
     of what is not bare building material."""
-    room, problems, spots = scene['rooms'][0], [], []
-    first, *others = [inside_door(opening) for opening in scene['openings'] if not opening.get('window')]
+    room, problems, spots = hull(scene['rooms']), [], []
+    first, *others = [inside_door(opening) for opening in scene['openings'] if not opening.get('window') and not opening.get('between')]
+    places = [(room['low'], room['high']) for room in scene['rooms']]
+    places += [(np.array(o['low']) - WAY_DEEP, np.array(o['high']) + WAY_DEEP) for o in scene['openings'] if o.get('between')]
     starts, total, reachable, walked = {0.0: first}, 0, 0, []
     levels = [0.0, *sorted({flight.top for flight in stairs})]
     for number, level in enumerate(levels):
         name = 'on storey %d' % number if len(levels) > 1 else 'in it'
         floor, own = Floor(room['low'], room['high']), points - [0, 0, level]
         floor.block(own)
+        floor.block_outside(places)
         if level:
             floor.block_holes(own)
         free = floor.free()
@@ -275,7 +296,7 @@ def walk(scene, points, coverings, stairs):
 def main(folder):
     with open(os.path.join(folder, 'scene.json')) as f:
         scene = json.load(f)
-    arrays, room, problems = np.load(os.path.join(folder, 'meshes.npz')), scene['rooms'][0], []
+    arrays, problems = np.load(os.path.join(folder, 'meshes.npz')), []
     boxes, walls, solid, points, coverings, stairs = [], [], [np.empty((0, 3, 3))], [np.empty((0, 3))], [np.empty((0, 3))], []
     for number, item in enumerate(scene['items'], 1):
         if SWINGS.match(item['model']) and 'frame' not in item['model']:
@@ -291,7 +312,7 @@ def main(folder):
             stairs.append(Stairs(item, corners))
         elif not SHELL.search(item['model']):
             boxes.append(('%d %s' % (number, item['model']), box))
-        elif WALL.search(item['model']) and box[1][2] - box[0][2] > WALL_THICK:
+        elif WALL.search(item['model']) and box[1][2] - box[0][2] > WALL_THICK and is_upright(item):
             walls.append(box)
     for name, box in boxes:
         deepest = max((depth(box, wall) for wall in walls), default=0)
@@ -299,8 +320,11 @@ def main(folder):
             problems.append('%s is %.2f metres in a wall' % (name, deepest))
     if scene['building']:
         solid.append(arrays['building_points'][arrays['building_triangles']])
-        inside, area = sticking_in(*sampled(solid[-1]), room)
-        if area > MOST_STICKING_IN:
+        found = sampled(solid[-1])
+        for room in scene['rooms']:
+            inside, area = sticking_in(*found, room)
+            if area <= MOST_STICKING_IN:
+                continue
             problems.append('%.2f square metres of the building are in the room, from %s to %s' % (
                 area, inside.min(axis=0).round(2).tolist(), inside.max(axis=0).round(2).tolist()))
     for level in {flight.top for flight in stairs}:

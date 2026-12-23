@@ -33,8 +33,10 @@ def take(scene, path, size):
 
 def room_of(mesh_dir):
     with open(os.path.join(mesh_dir, 'scene.json')) as f:
-        room = json.load(f)['rooms'][0]
-    return Vector(room['low']), Vector(room['high'])
+        rooms = json.load(f)['rooms']
+    low, high = ([pick(room[end][k] for room in rooms) for k in range(3)] for end, pick in (('low', min), ('high', max)))
+    high[2] = min(room['high'][2] for room in rooms)     # the plan is taken from under the lowest ceiling
+    return Vector(low), Vector(high)
 
 
 def main(mesh_dir, out_dir):

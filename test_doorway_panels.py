@@ -4,6 +4,7 @@ usage: test_doorway_panels.py INTERIOR.json MEMBERS.tsv
 Each collision file is taken with the pieces moved as the loader mod moves them. Then the door leaf is put at angles from
 wide open inwards to wide open outwards, and no triangle of the building may cut it. Nor may any be in a room.
 """
+import re
 import sys
 
 import numpy as np
@@ -76,6 +77,9 @@ def leaf_lines():
     return np.array(lines)
 
 
+RIGHT_HAND = re.compile('_r$')                                                       # its leaf runs the other way from the hinge
+
+
 def cuts_of(door, triangles):
     """{angle: how many lines over the door's leaf a triangle cuts there}, where any does."""
     middle, cuts = np.array(door['position']), {}
@@ -83,7 +87,7 @@ def cuts_of(door, triangles):
     for degrees in ANGLES:
         swing = upright(degrees)
         lines = [[np.add(middle, layout_pack.rotated(door['rotation'], layout_pack.rotated(swing, point))) for point in line]
-                 for line in leaf_lines()]
+                 for line in leaf_lines() * ((-1, 1, 1) if RIGHT_HAND.search(door['model']) else (1, 1, 1))]
         hits = crossed(near, *np.moveaxis(np.array(lines), 1, 0))
         if hits:
             cuts[degrees] = hits
