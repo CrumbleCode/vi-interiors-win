@@ -151,6 +151,7 @@ mod tests {
     #[test]
     fn this_program_can_be_looked_at() {
         assert!(build().contains(".exe with "));
-        assert!(memory() > 0);
+        let held = std::hint::black_box(vec![1u8; 8 << 20]);
+        assert!(memory() >= 8, "a small program is below one MB without {}", held.len());
     }
 }
