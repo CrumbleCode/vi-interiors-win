@@ -54,6 +54,7 @@ REACH = 30.0                                  # metres from the interior's origi
 
 ENCRYPTED_BYTE, KEY_ENTRY, UNUSED_ENTRY = 46, 1, 0x7FFF
 HEADER, ROWS_AT, TOC_END_AT, BLOCK = 0x40, 36, 4, 16
+PAGE = 0x10000                                # bytes of a file that the game loads in one piece
 
 # fields of the map file's decoded tree
 ENTITIES, INSTANCE_TYPE = '0xccab9307', '0x9cc28be'
@@ -216,15 +217,34 @@ def list_bytes(table, row, column):
     return bytes(table.buf[start:end])
 
 
+def in_trailing_part(table, column):
+    return column >= len(table.columns) - table.header.trailing_columns
+
+
 def attach_lists(table_bytes, row, lists, record_shift):
-    """Append the lists of a row to the table and point its values at them."""
+    """Add the lists of a row to the table and point its values at them. The game can read the table in two pieces, the second from
+    the trailing columns on, into memory that is not side by side: a list must be in the same piece as its value."""
     out = bytearray(table_bytes)
     table = Table(bytes(out))
+    columns = {name: column_index(table, name) for name in lists}
+    cut, added = table.header.trailing_start, b''
+    for name, column in columns.items():
+        if in_trailing_part(table, column):
+            continue
+        slot = _value_slot(table, row, column)[1]
+        struct.pack_into('<I', out, slot + LISTS[name].offset_at, cut + len(added) - slot)
+        added += lists[name] + bytes(align(len(lists[name])) - len(lists[name]))
+    out[cut:cut] = added
+    struct.pack_into('<II', out, TOC_END_AT, table.header.toc_end + len(added), cut + len(added))
+
+    table = Table(bytes(out))
     for name, data in lists.items():
+        column = columns[name]
+        if not in_trailing_part(table, column):
+            continue
         out += bytes(align(len(out)) - len(out))
         list_at = len(out)
         out += data
-        column = column_index(table, name)
         slot = _value_slot(table, row, column)[1]
         struct.pack_into('<I', out, slot + LISTS[name].offset_at, list_at - slot)
         if name != MAP_RECORDS:

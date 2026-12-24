@@ -55,12 +55,27 @@ def read_archive(folder, name, kind=None):
     return table_bytes, table, members
 
 
+def lists_astray(table):
+    """[(row, list)] of those that are not in the part of the table that their value is in: the game can load the two parts apart."""
+    found = []
+    for column, name in ((i, c.name_hash) for i, c in enumerate(table.columns) if c.name_hash in pack.LISTS):
+        form = pack.LISTS[name]
+        for row in range(table.header.rows):
+            value = table.value(row, column)
+            if value is None or not struct.unpack_from(form.count_format, bytes(value), form.count_at)[0]:
+                continue
+            if (pack.target(table, row, column) >= table.header.trailing_start) != pack.in_trailing_part(table, column):
+                found.append((row, hex(name)))
+    return found
+
+
 def check_archive(folder, name, expected_names):
     table_bytes, table, members = read_archive(folder, name)
     accepted, after = loaded_by_game(table_bytes)
     ok = check("%s: the game's loader accepts the table" % name, accepted)
     ok &= check('and leaves every byte as written', after == table_bytes)
     ok &= check('it holds what it should', set(members) == {name_hash(n) for n in expected_names}, expected_names)
+    ok &= check('every list is in the same part of the table as its value', not lists_astray(table), lists_astray(table)[:4])
     crossing = [block for content, size, row in members.values() if table.location(row).resource_version in PARSED_VERSIONS
                 for block in layout_pack.crossing_blocks(ParsedResource(content, system_size=size), size)]
     ok &= check('and nothing in it lies across the last page', not crossing, crossing)

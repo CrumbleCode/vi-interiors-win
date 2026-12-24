@@ -219,6 +219,7 @@ def main(new, layout_path, models_path, members_path, folder):
 
     _, files_table, collisions = read_archive(folder, name + '.rpf', COLLISION_VERSION)
     collision, _, collision_row = collisions[name_hash(name)]
+    ok &= check('nothing of the collision lies across its last whole page', len(collision) <= pack.PAGE or not len(collision) % pack.PAGE, '%d bytes' % len(collision))
     shell_row = read_archive(folder, name + '.rpf', SHELL_VERSION)[2][name_hash(name)][2]
     ok &= check('the table links the shell to the collision', files_table.header.rows == 2 and name_hash(name) == pack.list_bytes(
         files_table, shell_row, pack.column_index(files_table, pack.SHELL_COLLISION)))

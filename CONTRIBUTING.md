@@ -160,8 +160,11 @@ Found the hard way. The tools take care of these, but know them when you see som
   vanish at some camera angles. `solid_copy.py` does so for `stretch`, and `test_solid_copy.py` checks it.
 - **Where something lies in a file matters.** The game loads the whole 64 KB pages of a file in one piece and the rest somewhere
   else. Whatever lies across that last boundary loses its end, and the game crashes on it, or not, by how large the file
-  happens to be. No stock file has such a block. `BlockWriter` pads ours, and `test_layout_pack.py` checks it.
+  happens to be. No stock file has such a block. `BlockWriter` and `room_collision.py` pad ours, and the tests of a pack check it.
   For the same reason the mod never looks for something at its place in the file: it follows the pointers the game has set.
+- **So does where something lies in an archive's table.** The game can read the table in two pieces, the second from the trailing columns on, into
+  memory that is not side by side. A list must be in the same piece as the value that says where it is: `attach_lists` puts it there, and
+  `test_layout_pack.py` checks it. A list in the wrong piece works until the memory happens to lie otherwise.
 
 If you see any of it in the game with an interior the checks passed, open an issue with a screenshot, where you stood and which
 way you looked. That is a fault in the tools, and it is in other interiors too.

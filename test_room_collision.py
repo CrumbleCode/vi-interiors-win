@@ -7,6 +7,7 @@ import struct
 
 import numpy as np
 
+import build_interior_pack as pack
 import room_collision
 import rpf9_bounds
 import rpf9_fs
@@ -18,6 +19,7 @@ from test_interior_pack import check, MILLIMETRE
 ROOM_LOW, ROOM_HIGH = (-3, -4, 0), (3, 4, 3)
 DOORWAY = (1, True, np.array([0, 4.1, 0]), np.array([1.2, 4.1, 2.2]))      # in the north wall
 NEXT_ROOM = ((3.4, -4, 0), (6, 4, 3), [])
+MANY_FLOORS = 1500                             # enough for a file of more than one page
 
 
 def part_of(data):
@@ -83,6 +85,10 @@ def main():
     resource, part = part_of(made)
     sizes = [struct.unpack_from('<3f', made, at + field) for at in (0, part) for field in (rpf9_bounds.BOX_MIN_AT, rpf9_bounds.BOX_MAX_AT)]
     ok &= check('its boxes are those of what it holds', np.allclose(sizes, [low, high] * 2, atol=MILLIMETRE))
+    floors = [(np.array([-3, -4, 0.1 * i]), np.array([3, 4, 0.1 * i + 0.05])) for i in range(MANY_FLOORS)]
+    large = room_collision.collision_file(donor, [([(ROOM_LOW, ROOM_HIGH, [])], floors)])[0]
+    ok &= check('a large one is whole pages, for nothing to lie across the last', len(large) > pack.PAGE and not len(large) % pack.PAGE, '%d bytes' % len(large))
+    ok &= check('and has all its boxes', len(boxes_of(large)) == 6 + MANY_FLOORS)
     changed = [at for at in range(0, len(donor), 8) if donor[at:at + 8] != made[at:at + 8]]
     pointers = [struct.unpack_from('<Q', made, at)[0] for at in range(0, len(donor), 8)]
     ok &= check('no pointer leads out of the file', all(p < VIRTUAL_BASE + len(made) for p in pointers if VIRTUAL_BASE <= p < VIRTUAL_BASE + (1 << 24)),

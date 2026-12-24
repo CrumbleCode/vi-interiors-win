@@ -142,4 +142,6 @@ def collision_file(donor, rooms):
         put(bound + RADIUS_AT, '<f', float(np.linalg.norm(half)))
         for at, values in ((BOX_MAX_AT, high), (BOX_MIN_AT, low), (CENTRE_AT, centre), (MASS_CENTRE_AT, centre)):
             put(bound + at, '<3f', *values)
+    if len(out) > pack.PAGE:
+        out += bytes(-len(out) % pack.PAGE)               # nothing may lie across the last whole page: see BlockWriter.finish
     return bytes(out), low, high
