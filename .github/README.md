@@ -3,6 +3,10 @@
 Enterable buildings for GTA VI on the Windows builds: **LarpMoreBetter, VODKA and VIctory Bogdy**. Real doors, no loading screen, a hotel
 with a working lift to thirteen floors, and no file of the game changed.
 
+| ![The hotel's lobby](../windows/pictures/hotel.jpg) | ![The church](../windows/pictures/church.jpg) | ![The farmhouse](../windows/pictures/farmhouse.jpg) |
+|---|---|---|
+| The hotel | The church | The farmhouse |
+
 This is a fork of [PhialsBasement/vi-interiors](https://github.com/PhialsBasement/vi-interiors), which makes the interiors and the mod for Linux
 (PengVIn). It follows upstream: what is new there is taken in by itself, and released once it has been tried in the game.
 
