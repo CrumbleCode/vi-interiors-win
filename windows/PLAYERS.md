@@ -40,4 +40,4 @@ Look in `mods\addon-packs\addon-packs.log`: it says what the mod did at the last
 `addon-packs.previous.log`; after a crash and a new start, that is the one to look at.
 
 Can you make it go wrong again? Put `log = full` in `settings.ini` first: the log then has more detail. It holds the folder of your build
-and the names of your other mods. A report with that file belongs [here](../../issues), not with the author of the interiors.
+and the names of your other mods. A report with that file belongs [here](https://github.com/CrumbleCode/vi-interiors/issues), not with the author of the interiors.
