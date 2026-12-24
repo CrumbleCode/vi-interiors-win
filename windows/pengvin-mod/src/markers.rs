@@ -1,0 +1,100 @@
+//! A door on the map at every interior, so that one can find them. `map_markers = 0` in `settings.ini` takes them away.
+
+use std::path::Path;
+use std::sync::Mutex;
+
+use crate::hooks::Natives;
+use crate::log;
+
+const BLIP_ADD_FOR_COORDS: u64 = 0x0969_2FFD_AAB2_62AC;
+const SET_BLIP_SPRITE: u64 = 0xF812_ADA3_8B08_B2CD;
+const DOES_BLIP_EXIST: u64 = 0xBF7F_4C4E_327D_05E8;
+const STYLE: u32 = hash(b"blip_style_safehouse");
+const DOOR: u32 = hash(b"blip_door");
+
+/// The game's 32-bit hash of a name in small letters.
+const fn hash(name: &[u8]) -> u32 {
+    let (mut hash, mut at) = (0u32, 0);
+    while at < name.len() {
+        hash = hash.wrapping_add(name[at] as u32);
+        hash = hash.wrapping_add(hash << 10);
+        hash ^= hash >> 6;
+        at += 1;
+    }
+    hash = hash.wrapping_add(hash << 3);
+    hash ^= hash >> 11;
+    hash.wrapping_add(hash << 15)
+}
+
+struct Marker {
+    place: [f32; 3],
+    /// The game's number for it, once it is on the map.
+    blip: Option<u64>,
+}
+
+static MARKERS: Mutex<Vec<Marker>> = Mutex::new(Vec::new());
+
+/// A place inside each interior in the mod's folder. Upstream's part of the mod tells what is wrong with a file.
+fn places(mod_dir: &Path) -> Vec<[f32; 3]> {
+    let files = std::fs::read_dir(mod_dir.join("interiors")).into_iter().flatten().flatten().map(|entry| entry.path());
+    let place = |path: std::path::PathBuf| {
+        let file: serde_json::Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+        let inside = file.get("inside")?.as_array()?;
+        let number = |at: usize| inside.get(at)?.as_f64().map(|value| value as f32);
+        Some([number(0)?, number(1)?, number(2)?])
+    };
+    files.filter(|path| path.extension().is_some_and(|kind| kind == "json")).filter_map(place).collect()
+}
+
+/// Reads where the interiors are.
+pub fn prepare(mod_dir: &Path) {
+    let found = places(mod_dir).into_iter().map(|place| Marker { place, blip: None });
+    *MARKERS.lock().unwrap_or_else(|broken| broken.into_inner()) = found.collect();
+}
+
+/// Puts the markers on the map that are not there: the first time, and after a save was loaded.
+///
+/// # Safety
+/// On the script thread, with the player in the world.
+pub unsafe fn keep() {
+    let mut markers = MARKERS.lock().unwrap_or_else(|broken| broken.into_inner());
+    let mut made = 0;
+    for marker in markers.iter_mut() {
+        // SAFETY: the caller's; the values are what these natives take: a style and a 16-byte place, and a marker's number.
+        unsafe {
+            if marker.blip.is_some_and(|blip| Natives.call::<1>(DOES_BLIP_EXIST, &[blip]).is_some_and(|[there]| there as u8 != 0)) {
+                continue;
+            }
+            let [x, y, z] = marker.place.map(|value| u64::from(value.to_bits()));
+            let blip = Natives.call::<1>(BLIP_ADD_FOR_COORDS, &[u64::from(STYLE), x | y << 32, z]).map(|[blip]| blip & 0xFFFF_FFFF);
+            marker.blip = blip;
+            if let Some(blip) = blip {
+                Natives.call_void(SET_BLIP_SPRITE, &[blip, u64::from(DOOR), 0]);
+                made += 1;
+            }
+        }
+    }
+    if made > 0 {
+        log::info(&format!("{made} interiors marked on the map"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_hash_is_the_games() {
+        assert_eq!(STYLE, 0xFA79_D23F, "as VISE has it");
+    }
+
+    #[test]
+    fn the_place_is_inside() {
+        let folder = std::env::temp_dir().join(format!("vi-interiors-{}-markers", std::process::id()));
+        std::fs::create_dir_all(folder.join("interiors")).unwrap();
+        std::fs::write(folder.join("interiors/int_a.json"), r#"{"pack": "int_a", "inside": [1.5, -2, 3]}"#).unwrap();
+        std::fs::write(folder.join("interiors/broken.json"), "{").unwrap();
+        assert_eq!(places(&folder), [[1.5, -2.0, 3.0]]);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+}

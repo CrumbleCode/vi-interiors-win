@@ -1,0 +1,476 @@
+//! Changes to the game's code, and calls of its natives, as PengVIn's `hooks` module has them.
+//!
+//! What a mod stages in `init` is checked at once against the game's bytes, and placed together after `init` succeeds.
+
+use std::ffi::c_void;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+
+use iced_x86::{BlockEncoder, BlockEncoderOptions, Decoder, DecoderOptions, Instruction, InstructionBlock};
+use windows_sys::Win32::System::Diagnostics::Debug::FlushInstructionCache;
+use windows_sys::Win32::System::Memory::{
+    MEM_COMMIT, MEM_FREE, MEM_RESERVE, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE, PAGE_READWRITE, VirtualAlloc, VirtualProtect, VirtualQuery,
+};
+use windows_sys::Win32::System::Threading::GetCurrentProcess;
+
+use crate::{after_load, image, log, vicehook};
+
+/// The registers at the start of a hooked function. What a callback changes here, the function gets.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Regs {
+    pub xmm: [[u64; 2]; 16],
+    pub rsp: u64,
+    pub r15: u64,
+    pub r14: u64,
+    pub r13: u64,
+    pub r12: u64,
+    pub rbp: u64,
+    pub rdi: u64,
+    pub rsi: u64,
+    pub rbx: u64,
+    pub r11: u64,
+    pub r10: u64,
+    pub r9: u64,
+    pub r8: u64,
+    pub rdx: u64,
+    pub rcx: u64,
+    pub rax: u64,
+    pub flags: u64,
+    pub ret: u64,
+}
+
+pub type HookCallback = unsafe extern "C" fn(user: usize, regs: *mut Regs);
+
+/// Bytes of a jump to anywhere within 2 GB.
+const JUMP: usize = 5;
+
+struct Entry {
+    address: usize,
+    before: HookCallback,
+    user: usize,
+    calls: AtomicU32,
+    /// Whether the game must have come here before the player is in the world.
+    is_early: bool,
+}
+
+enum Change {
+    Patch { address: usize, old: Vec<u8>, new: Vec<u8> },
+    Entry { hook: &'static Entry, old: Vec<u8> },
+}
+
+static STAGED: Mutex<Vec<Change>> = Mutex::new(Vec::new());
+
+#[derive(Clone, Copy)]
+pub struct Hooks;
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// Whether the game has these bytes there; if not, the log says what it has.
+fn has(address: usize, expected: &[u8]) -> bool {
+    let mut there = vec![0; expected.len()];
+    if !image::read(address, &mut there) {
+        log::error(&format!("{address:#x} cannot be read"));
+        return false;
+    }
+    if there != expected {
+        log::error(&format!("the code at {address:#x} is {}, not {}", hex(&there), hex(expected)));
+        return false;
+    }
+    true
+}
+
+fn stage(change: Change) {
+    STAGED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push(change);
+}
+
+impl Hooks {
+    /// Stages other bytes for some of the game's code. If they are there already, another mod did the same: that is fine.
+    ///
+    /// # Safety
+    /// The new bytes must be sound code at that address.
+    pub unsafe fn stage_patch(&self, address: usize, expected: &[u8], new_bytes: &[u8]) -> bool {
+        if expected.is_empty() || expected.len() != new_bytes.len() {
+            return false;
+        }
+        let mut there = vec![0; new_bytes.len()];
+        if image::read(address, &mut there) && there == new_bytes {
+            log::info(&format!("the code at {address:#x} was changed the same way already"));
+            return true;
+        }
+        if !has(address, expected) {
+            return false;
+        }
+        stage(Change::Patch { address, old: expected.to_vec(), new: new_bytes.to_vec() });
+        true
+    }
+
+    /// Stages a callback before a function of the game. A callback after it, or a gate, is not made here yet.
+    ///
+    /// # Safety
+    /// `address` must be the start of a function whose first bytes, all of `expected`, are whole instructions nothing jumps into.
+    pub unsafe fn stage_entry(
+        &self,
+        address: usize,
+        expected: &[u8],
+        before: Option<HookCallback>,
+        after: Option<HookCallback>,
+        user: usize,
+        gate: Option<&AtomicU64>,
+    ) -> bool {
+        let Some(before) = before else { return false };
+        if after.is_some() || gate.is_some() {
+            log::error("this version of the mod needs a hook that the Windows layer does not have yet");
+            return false;
+        }
+        // SAFETY: the caller's.
+        unsafe { self.stage_before(address, expected, before, user, true) }
+    }
+
+    /// The same for a callback before a function that the game can also come to later (`is_early` is false).
+    ///
+    /// # Safety
+    /// As [`Self::stage_entry`].
+    pub(crate) unsafe fn stage_before(&self, address: usize, expected: &[u8], before: HookCallback, user: usize, is_early: bool) -> bool {
+        if expected.len() < JUMP || !has(address, expected) {
+            return false;
+        }
+        let hook = Box::leak(Box::new(Entry { address, before, user, calls: AtomicU32::new(0), is_early }));
+        stage(Change::Entry { hook, old: expected.to_vec() });
+        true
+    }
+}
+
+/// Forgets what was staged.
+pub fn discard() {
+    STAGED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clear();
+}
+
+/// The hooked functions that the game should have called by the time the player is in the world, but has not, by address.
+pub fn never_called() -> Vec<usize> {
+    let placed = PLACED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    placed.iter().filter(|hook| hook.is_early && hook.calls.load(Ordering::Relaxed) == 0).map(|hook| hook.address).collect()
+}
+
+static PLACED: Mutex<Vec<&'static Entry>> = Mutex::new(Vec::new());
+
+/// Places all that was staged, or nothing: on an error, what was placed is taken back.
+///
+/// # Safety
+/// The game must not be running this code yet.
+pub unsafe fn place_staged() -> Result<usize, String> {
+    let changes = std::mem::take(&mut *STAGED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
+    for (index, change) in changes.iter().enumerate() {
+        // SAFETY: the caller's; the bytes are compared again just before.
+        let placed = unsafe {
+            match change {
+                Change::Patch { address, old, new } => replace(*address, old, new),
+                Change::Entry { hook, old } => place_entry(hook, old),
+            }
+        };
+        if let Err(problem) = placed {
+            for change in &changes[..index] {
+                // SAFETY: puts back what was there a moment ago.
+                unsafe {
+                    match change {
+                        Change::Patch { address, old, .. } => write(*address, old),
+                        Change::Entry { hook, old } => write(hook.address, &old[..JUMP]),
+                    }?;
+                }
+            }
+            return Err(problem);
+        }
+    }
+    let hooks = changes.iter().filter_map(|change| if let Change::Entry { hook, .. } = change { Some(*hook) } else { None });
+    PLACED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).extend(hooks);
+    Ok(changes.len())
+}
+
+unsafe fn replace(address: usize, old: &[u8], new: &[u8]) -> Result<(), String> {
+    if !has(address, old) {
+        return Err(format!("the code at {address:#x} changed meanwhile"));
+    }
+    unsafe { write(address, new) }
+}
+
+/// Writes code. Up to eight bytes within one aligned word change at once, so no thread sees half of them.
+unsafe fn write(address: usize, bytes: &[u8]) -> Result<(), String> {
+    let mut before = 0;
+    // SAFETY: the pages hold the game's code; their protection is put back after.
+    unsafe {
+        if VirtualProtect(address as *const c_void, bytes.len(), PAGE_EXECUTE_READWRITE, &mut before) == 0 {
+            return Err(format!("Windows does not let the code at {address:#x} be changed: {}", std::io::Error::last_os_error()));
+        }
+        let word = address & !7;
+        if address + bytes.len() <= word + 8 {
+            let mut whole = (word as *const [u8; 8]).read();
+            whole[address - word..][..bytes.len()].copy_from_slice(bytes);
+            (*(word as *const AtomicU64)).store(u64::from_ne_bytes(whole), Ordering::SeqCst);
+        } else {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), address as *mut u8, bytes.len());
+        }
+        VirtualProtect(address as *const c_void, bytes.len(), before, &mut before);
+        FlushInstructionCache(GetCurrentProcess(), address as *const c_void, bytes.len());
+    }
+    Ok(())
+}
+
+/// The instructions that a jump at `address` overwrites, made anew for `target`, and how many bytes they were.
+fn moved(old: &[u8], address: usize, target: usize) -> Result<(Vec<u8>, usize), String> {
+    let mut decoder = Decoder::with_ip(64, old, address as u64, DecoderOptions::NONE);
+    let mut instructions: Vec<Instruction> = Vec::new();
+    while decoder.position() < JUMP {
+        if !decoder.can_decode() {
+            return Err(format!("the code at {address:#x} is too short to hook"));
+        }
+        let instruction = decoder.decode();
+        if instruction.is_invalid() {
+            return Err(format!("the code at {address:#x} is not understood"));
+        }
+        instructions.push(instruction);
+    }
+    let block = InstructionBlock::new(&instructions, target as u64);
+    let code = BlockEncoder::encode(64, block, BlockEncoderOptions::NONE).map_err(|error| error.to_string())?.code_buffer;
+    Ok((code, decoder.position()))
+}
+
+fn far_jump(target: usize) -> Vec<u8> {
+    let mut code = vec![0xFF, 0x25, 0, 0, 0, 0];
+    code.extend((target as u64).to_le_bytes());
+    code
+}
+
+/// Code that saves every register as [`Regs`], calls `call(user, regs)`, puts them back, and goes on at `next`.
+fn stub(call: usize, user: usize, next: usize) -> Vec<u8> {
+    let vector = |code: &mut Vec<u8>, opcode: u8| {
+        for index in 0..16u8 {
+            if index >= 8 {
+                code.push(0x44);
+            }
+            code.extend([0x0F, opcode, 0x84 | (index & 7) << 3, 0x24]);
+            code.extend((u32::from(index) * 16).to_le_bytes());
+        }
+    };
+    let mut code = vec![0x9C, 0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53, 0x53, 0x56, 0x57, 0x55]; // pushfq; rax rcx rdx r8-r11 rbx rsi rdi rbp
+    code.extend([0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57]); // r12-r15
+    code.extend([0x48, 0x8D, 0x84, 0x24, 0x80, 0, 0, 0, 0x50]); // lea rax, [rsp+80h]; push rax: rsp as it was
+    code.extend([0x48, 0x81, 0xEC, 0, 1, 0, 0]); // sub rsp, 100h
+    vector(&mut code, 0x11); // movups [rsp+n], xmm
+    code.extend([0x48, 0x89, 0xE5, 0x48, 0x89, 0xE2, 0x48, 0xB9]); // mov rbp, rsp; mov rdx, rsp; mov rcx, user
+    code.extend((user as u64).to_le_bytes());
+    code.extend([0x48, 0x83, 0xE4, 0xF0, 0x48, 0x83, 0xEC, 0x20, 0x48, 0xB8]); // and rsp, -16; sub rsp, 20h; mov rax, call
+    code.extend((call as u64).to_le_bytes());
+    code.extend([0xFF, 0xD0, 0x48, 0x89, 0xEC]); // call rax; mov rsp, rbp
+    vector(&mut code, 0x10); // movups xmm, [rsp+n]
+    code.extend([0x48, 0x81, 0xC4, 8, 1, 0, 0]); // add rsp, 108h
+    code.extend([0x41, 0x5F, 0x41, 0x5E, 0x41, 0x5D, 0x41, 0x5C, 0x5D, 0x5F, 0x5E, 0x5B]);
+    code.extend([0x41, 0x5B, 0x41, 0x5A, 0x41, 0x59, 0x41, 0x58, 0x5A, 0x59, 0x58, 0x9D]); // all back; popfq
+    code.extend(far_jump(next));
+    code
+}
+
+unsafe extern "C" fn called(hook: usize, regs: *mut Regs) {
+    // SAFETY: `place_entry` put a leaked entry's address in the stub; the stub made the registers.
+    unsafe {
+        let hook = &*(hook as *const Entry);
+        hook.calls.fetch_add(1, Ordering::Relaxed);
+        (hook.before)(hook.user, regs);
+    }
+}
+
+unsafe fn place_entry(hook: &'static Entry, old: &[u8]) -> Result<(), String> {
+    if !has(hook.address, old) {
+        return Err(format!("the code at {:#x} changed meanwhile", hook.address));
+    }
+    let room = near(hook.address, 0x1000).ok_or("no free memory near the game")?;
+    let (mut code, length) = moved(old, hook.address, room)?;
+    code.extend(far_jump(hook.address + length));
+    let start = room + code.len().next_multiple_of(16);
+    code.resize(start - room, 0xCC);
+    code.extend(stub(called as *const () as usize, std::ptr::from_ref(hook) as usize, room));
+    // SAFETY: the room is ours, and larger than this; the jump reaches it, as `near` made sure.
+    unsafe {
+        std::ptr::copy_nonoverlapping(code.as_ptr(), room as *mut u8, code.len());
+        let mut before = 0;
+        if VirtualProtect(room as *const c_void, code.len(), PAGE_EXECUTE_READ, &mut before) == 0 {
+            return Err(format!("the hook cannot be made to run: {}", std::io::Error::last_os_error()));
+        }
+        FlushInstructionCache(GetCurrentProcess(), room as *const c_void, code.len());
+        let mut jump = [0xE9, 0, 0, 0, 0];
+        let distance = i32::try_from(start as i64 - (hook.address + JUMP) as i64).map_err(|_| "the hook is too far away")?;
+        jump[1..].copy_from_slice(&distance.to_le_bytes());
+        write(hook.address, &jump)
+    }
+}
+
+/// New memory that a jump from `address` can reach.
+fn near(address: usize, size: usize) -> Option<usize> {
+    const STEP: usize = 0x1_0000;
+    const REACH: usize = 0x7000_0000;
+    let allocate = |at: usize| {
+        // SAFETY: Windows gives this memory only if nothing is there.
+        let room = unsafe { VirtualAlloc(at as *const c_void, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) } as usize;
+        (room != 0).then_some(room)
+    };
+    let free = |at: usize| {
+        // SAFETY: plain data, filled in by Windows.
+        let mut info: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
+        let known = unsafe { VirtualQuery(at as *const c_void, &mut info, size_of::<MEMORY_BASIC_INFORMATION>()) } != 0;
+        known.then_some((info.State == MEM_FREE, info.AllocationBase as usize, info.BaseAddress as usize + info.RegionSize))
+    };
+    let mut at = address & !(STEP - 1);
+    while let Some(lower) = at.checked_sub(STEP).filter(|lower| *lower > address.saturating_sub(REACH).max(STEP)) {
+        let (is_free, start, _) = free(lower)?;
+        if is_free && let Some(room) = allocate(lower) {
+            return Some(room);
+        }
+        at = if is_free { lower } else { start.min(lower) & !(STEP - 1) };
+    }
+    let mut at = address.next_multiple_of(STEP);
+    while at < address + REACH {
+        let (is_free, _, end) = free(at)?;
+        if is_free && let Some(room) = allocate(at) {
+            return Some(room);
+        }
+        at = if is_free { at + STEP } else { end.next_multiple_of(STEP) };
+    }
+    None
+}
+
+/// The game's natives, by the 64-bit number each has. Only on the script thread.
+#[derive(Clone, Copy)]
+pub struct Natives;
+
+impl Natives {
+    /// Calls a native that gives `N` values of eight bytes, at most 16; `None` if the game has none by that number.
+    ///
+    /// # Safety
+    /// On the script thread; the arguments must be what the native takes.
+    pub unsafe fn call<const N: usize>(&self, native: u64, arguments: &[u64]) -> Option<[u64; N]> {
+        const { assert!(N <= 16) };
+        // SAFETY: the caller's.
+        let results = unsafe { vicehook::call(native, arguments) }?;
+        // SAFETY: ViceHook's results are 16 values, there until its next call.
+        Some(unsafe { results.cast::<[u64; N]>().read() })
+    }
+
+    /// Calls a native that gives nothing. Whether the game has it.
+    ///
+    /// # Safety
+    /// As [`Self::call`].
+    pub unsafe fn call_void(&self, native: u64, arguments: &[u64]) -> bool {
+        after_load::note(native, arguments);
+        // SAFETY: the caller's.
+        unsafe { vicehook::call(native, arguments) }.is_some()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+    /// A function `(a, b) -> a + b` in memory of its own, with a start like the game's functions have.
+    fn adder() -> (usize, Vec<u8>) {
+        let start = [0x41, 0x57, 0x56, 0x48, 0x83, 0xEC, 0x20]; // push r15; push rsi; sub rsp, 20h
+        let rest = [0x48, 0x8D, 0x04, 0x11, 0x48, 0x83, 0xC4, 0x20, 0x5E, 0x41, 0x5F, 0xC3]; // lea rax, [rcx+rdx]; back; ret
+        let room = near(called as *const () as usize, 0x1000).unwrap();
+        let code = [&start[..], &rest[..]].concat();
+        unsafe {
+            std::ptr::copy_nonoverlapping(code.as_ptr(), room as *mut u8, code.len());
+            let mut before = 0;
+            assert_ne!(VirtualProtect(room as *const c_void, 0x1000, PAGE_EXECUTE_READ, &mut before), 0);
+        }
+        (room, start.to_vec())
+    }
+
+    fn run(function: usize, a: u64, b: u64) -> u64 {
+        let function: extern "win64" fn(u64, u64) -> u64 = unsafe { std::mem::transmute(function) };
+        function(a, b)
+    }
+
+    unsafe extern "C" fn double_the_first(user: usize, regs: *mut Regs) {
+        unsafe {
+            assert_eq!((*regs).rsp, std::ptr::from_ref(&(*regs).ret) as u64);
+            (*regs).rcx = (*regs).rcx * 2 + user as u64;
+        }
+    }
+
+    #[test]
+    fn a_callback_sees_and_changes_the_arguments() {
+        let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (function, start) = adder();
+        assert_eq!(run(function, 3, 4), 7);
+        unsafe {
+            assert!(Hooks.stage_entry(function, &start, Some(double_the_first), None, 100, None));
+            assert_eq!(run(function, 3, 4), 7, "staged is not placed");
+            assert_eq!(place_staged(), Ok(1));
+        }
+        assert!(never_called().contains(&function));
+        assert_eq!(run(function, 3, 4), 110);
+        assert!(!never_called().contains(&function));
+    }
+
+    #[test]
+    fn one_wrong_byte_and_nothing_is_changed() {
+        let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (function, mut start) = adder();
+        start[6] ^= 1;
+        unsafe {
+            assert!(!Hooks.stage_entry(function, &start, Some(double_the_first), None, 0, None));
+            assert!(!Hooks.stage_patch(function, &[0x90], &[0xC3]));
+            assert_eq!(place_staged(), Ok(0));
+        }
+        assert_eq!(run(function, 3, 4), 7);
+    }
+
+    #[test]
+    fn a_patch_is_placed_and_is_fine_when_it_is_there_already() {
+        let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (function, start) = adder();
+        let return_one = [0xB8, 1, 0, 0, 0, 0xC3];
+        unsafe {
+            assert!(Hooks.stage_patch(function, &start[..6], &return_one));
+            assert_eq!(place_staged(), Ok(1));
+            assert_eq!(run(function, 3, 4), 1);
+            assert!(Hooks.stage_patch(function, &start[..6], &return_one));
+            assert_eq!(place_staged(), Ok(0));
+        }
+    }
+
+    #[test]
+    fn if_one_fails_the_others_are_taken_back() {
+        let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let ((first, start), (second, _)) = (adder(), adder());
+        unsafe {
+            assert!(Hooks.stage_entry(first, &start, Some(double_the_first), None, 0, None));
+            assert!(Hooks.stage_patch(second, &start[..1], &[0x90]));
+            write(second, &[0x40]).unwrap(); // someone else's change in between
+            assert!(place_staged().is_err());
+        }
+        assert_eq!(run(first, 3, 4), 7);
+    }
+
+    #[test]
+    fn code_that_points_beside_itself_still_does_when_moved() {
+        let call = [0xE8, 0xE4, 0x39, 0xE5, 0x02]; // the game's, at 0x227b557
+        let (code, length) = moved(&call, 0x1_4227_B557, 0x1_3000_0000).unwrap();
+        assert_eq!(length, 5);
+        let distance = i32::from_le_bytes(code[1..5].try_into().unwrap());
+        assert_eq!(0x1_3000_0005 + i64::from(distance), 0x1_4227_B557 + 5 + 0x02E5_39E4);
+    }
+
+    #[test]
+    fn hooks_that_are_not_made_here_are_refused() {
+        let (function, start) = adder();
+        let gate = AtomicU64::new(1);
+        unsafe {
+            assert!(!Hooks.stage_entry(function, &start, Some(double_the_first), Some(double_the_first), 0, None));
+            assert!(!Hooks.stage_entry(function, &start, Some(double_the_first), None, 0, Some(&gate)));
+            assert!(!Hooks.stage_entry(function, &start, None, None, 0, None));
+        }
+    }
+}

@@ -1,0 +1,16 @@
+# VI Interiors for Windows
+
+Enterable buildings for GTA VI on the Windows builds: **LarpMoreBetter, VODKA and VIctory Bogdy**. Real doors, no loading screen, a hotel
+with a working lift to thirteen floors, and no file of the game changed.
+
+This is a fork of [PhialsBasement/vi-interiors](https://github.com/PhialsBasement/vi-interiors), which makes the interiors and the mod for Linux
+(PengVIn). It follows upstream: what is new there is taken in by itself, and released once it has been tried in the game.
+
+- **Play:** get the zip from the [releases](../../releases) and follow [its instructions](../windows/PLAYERS.md). [The interiors](../interiors/README.md).
+- **Make an interior:** that is upstream's work, and goes there: [CONTRIBUTING.md](../CONTRIBUTING.md). It then comes here too.
+- **How the Windows version works, and how to build it:** [windows/README.md](../windows/README.md).
+- **Something wrong on Windows?** [Tell it here](../../issues), with `mods\addon-packs\addon-packs.log`.
+
+[Upstream's own README](../README.md) tells about the rest.
+
+GPL, version 3 or later: [LICENSE](../LICENSE).

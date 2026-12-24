@@ -1,0 +1,59 @@
+# Takes in what is new upstream, builds and tests the Windows version, and leaves a draft release for a new version.
+name: windows
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '23 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Make a draft release, also when this version has one
+        type: boolean
+concurrency: windows-${{ github.ref }}
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge upstream
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python windows/upstream.py merge
+      - name: Build and test
+        run: python windows/build.py --test
+      - name: Check against upstream's release
+        id: package
+        run: python windows/upstream.py package
+      - uses: actions/upload-artifact@v4
+        if: steps.package.outputs.zip
+        with:
+          name: vi-interiors-windows-${{ steps.package.outputs.version }}
+          path: ${{ steps.package.outputs.zip }}
+      - name: Keep the merge
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: git push origin HEAD:main
+      - name: Draft release
+        if: steps.package.outputs.zip && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+          ZIP: ${{ steps.package.outputs.zip }}
+          AGAIN: ${{ inputs.release }}
+        run: |
+          made=$(gh release list --limit 200 --json tagName --jq "[.[].tagName | select(startswith(\"v$VERSION-win.\"))] | length")
+          if [ "$made" != 0 ] && [ "$AGAIN" != true ]; then echo "$VERSION has a release"; exit 0; fi
+          gh release create "v$VERSION-win.$((made + 1))" "$ZIP" --draft --target main --title "VI Interiors $VERSION for Windows" \
+            --notes "Upstream's version $VERSION: https://github.com/PhialsBasement/vi-interiors/releases/tag/v$VERSION. Try it in the game before publishing this."

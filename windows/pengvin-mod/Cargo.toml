@@ -1,0 +1,26 @@
+# The part of PengVIn's `pengvin-mod` that VI Interiors uses, with the same names and types, for Windows.
+# windows/build.py puts it where loader-mod/Cargo.toml looks for the real one.
+[package]
+name = "pengvin-mod"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+iced-x86 = { version = "=1.21.0", default-features = false, features = ["std", "decoder", "encoder", "block_encoder"] }
+serde_json = "1"
+
+[dependencies.windows-sys]
+version = "=0.59.0"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_ProcessStatus",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+]
