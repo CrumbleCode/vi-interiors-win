@@ -1,0 +1,75 @@
+"""What closes the space round an outer door: between the wall of the building and our own, and beside the door's frame.
+
+A door hangs in the building's wall, and our wall is 30 to 80 cm further in. Upstream leaves what is between them open: who walks in looks between the
+two walls, at nothing. The frame has one size too, 1.22 by 2.26 metres, but the doorways of the game are up to 1.4 metres wide and 2.5 high.
+While a door is shut, the game shows nothing of the interior to who is outside, and nothing of what stands in its doorway to who is inside. So the frame, the
+threshold and the strips beside them are there twice: in the interior, and on the open map, as the door is.
+"""
+import math
+
+import rooms as walls
+
+HALF, HIGH = walls.DOOR_WIDE / 2, walls.DOOR_HIGH
+BOARD = 0.02                                             # metres that a board is thick
+SHOWS = 0.005                                            # it comes so far out of the end of our own wall, not to flicker with it
+FRAME_TOP, FRAME_DEEP = walls.SILL + 2.261, 0.033        # of the frame: its top, and half its depth
+BEYOND, BEHIND, UNDER = 0.06, 0.03, 0.01                 # a strip beside the frame: how far it goes on behind the building's wall, how far behind the glass it is, and under the frame
+STEP_LOW, STEP_HIGH, STEP_DEEP = -0.05, 0.046, 0.13      # the threshold below the door
+FLOOR_HIGH = 0.016                                       # the boards on the floor behind it
+WOOD, PLASTER = 'panels', 'plain'
+OVER = 0.0015                                            # metres that what is in the interior covers its double by, not to flicker with it while the door is open
+LEAST = 0.04                                             # metres; a narrower board is not worth it
+
+
+def board(home, along, place, across, z, long_way, flat_way, length, wide, thick, paper, at_door=False):
+    """A board from a place (along the wall, through it, up) in the direction long_way. Its bare end runs on for a seventh, so that has to be out of sight."""
+    x, y = (place, across) if along == 'x' else (across, place)
+    if at_door:
+        board(home, along, place, across, z, long_way, flat_way, length, wide - 2 * OVER, thick - 2 * OVER, paper)
+        home.items[-1]['at_door'] = True
+    home.add(walls.WALL, x, y, z, walls.turn_of(walls.cross(flat_way, long_way), flat_way, long_way),
+             (wide / walls.WALL_LONG, thick / walls.WALL_THICK, length / walls.PLASTERED / walls.WALL_HIGH), paper)
+
+
+def close(home):
+    """Adds the boards of all outer doors. After home.shell, which knows which doors there are."""
+    x0, x1, y0, y1 = home.space
+    up, made = (0, 0, 1), 0
+    openings = [(opening, [[v - o for v, o in zip(opening[end], home.interior['origin'])] for end in ('low', 'high')]) for opening in home.interior['openings']]
+    for opening, (low, high) in openings:
+        if opening.get('window'):
+            continue
+        side = opening['side']
+        along = 'x' if side in ('north', 'south') else 'y'
+        axis = 'xy'.index(along)
+        inner = {'west': x0, 'east': x1, 'south': y0, 'north': y1}[side]
+        out = 1 if side in ('north', 'east') else -1
+        glass, middle, sideways = low[1 - axis], (low[axis] + high[axis]) / 2, walls.UNIT[along]
+        depth = (glass - inner) * out - FRAME_DEEP + 0.004
+        beside = inner - out * walls.BESIDE
+        paper = walls.WALLPAPERS[home.paper_at(*((middle, beside) if along == 'x' else (beside, middle)))]
+        if depth > LEAST:
+            across = inner + out * depth / 2
+            for way in (-1, 1):
+                board(home, along, middle + way * (HALF - SHOWS + BOARD / 2), across, 0, up, sideways, HIGH + BOARD, depth, BOARD, paper)
+            edge = HALF + BOARD
+            board(home, along, middle - edge, across, HIGH - 0.003 + BOARD / 2, sideways, up, 2 * edge, depth, BOARD, paper)
+            board(home, along, middle - edge, across, FLOOR_HIGH - BOARD / 2, sideways, up, 2 * edge, depth, BOARD, walls.WALLPAPERS[WOOD])
+        board(home, along, middle - HALF, glass, (STEP_LOW + STEP_HIGH) / 2, sideways, up, 2 * HALF, STEP_DEEP, STEP_HIGH - STEP_LOW, walls.WALLPAPERS[WOOD], True)
+        # Beside and above the frame, no further than the next window.
+        half, top, strip = (high[axis] - low[axis]) / 2, high[2], glass - out * BEHIND
+        for way in (-1, 1):
+            near = [min(way * (first[axis] - middle), way * (last[axis] - middle)) for other, (first, last) in openings if other is not opening and other['side'] == side]
+            end = min([half + BEYOND, *(one for one in near if one > 0)])
+            start = HALF - UNDER
+            if half > start and end - start > LEAST:
+                board(home, along, middle + way * (start + end) / 2, strip, 0, up, walls.UNIT['y' if along == 'x' else 'x'], max(top, FRAME_TOP) + BEYOND, end - start, BOARD, walls.WALLPAPERS[PLASTER], True)
+        if top > FRAME_TOP - UNDER:
+            wide = max(half, HALF) + BEYOND
+            board(home, along, middle - wide, strip, (FRAME_TOP - UNDER + top + BEYOND) / 2, sideways, walls.UNIT['y' if along == 'x' else 'x'], 2 * wide, top + BEYOND - FRAME_TOP + UNDER, BOARD, walls.WALLPAPERS[PLASTER], True)
+        x, y = (middle, glass) if along == 'x' else (glass, middle)
+        frame = min((item for item in home.items if item['model'] == walls.FRAME), key=lambda item: math.dist(item['position'][:2], home.place(x, y, 0)[:2]))
+        home.items.append({**frame, 'outside': True})
+        frame['stretch'] = [round(1 - OVER / HALF, 5), round(1 + OVER / FRAME_DEEP, 5), round(1 - OVER / walls.DOOR_HIGH, 5)]
+        made += 1
+    return made

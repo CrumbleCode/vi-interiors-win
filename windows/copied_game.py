@@ -190,7 +190,18 @@ def definition_record(browser, path, model, stretch, name, drop_extensions=False
     return bytes(out)
 
 
-layout_pack.read_models, layout_pack.copied_model, layout_pack.definition_record = read_models, copied_model, definition_record
+def placed_items(items, copies, real=layout_pack.placed_items):
+    """As upstream's; what has "at_door" goes with the outer doors, on the open map: while a door is shut the game shows nothing of what is in an
+    interior from outside, so one looked past the door through the building. Its models are in the interior's own file, which the map file loads too."""
+    return [{**item, 'outside': True, 'made_of': old['model']} if item.get('at_door') else item for old, item in zip(items, real(items, copies))]
+
+
+def corners(item, models, real=layout_pack.corners):
+    return real({**item, 'model': item.get('made_of', item['model'])}, models)
+
+
+layout_pack.read_models, layout_pack.copied_model, layout_pack.definition_record, layout_pack.placed_items = read_models, copied_model, definition_record, placed_items
+layout_pack.corners = corners
 
 
 class Writer(layout_pack.BlockWriter):

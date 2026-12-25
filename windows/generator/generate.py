@@ -32,7 +32,7 @@ import rpf9_model  # noqa: E402
 import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
-from windows.generator import doors as doorways, furnish, plans, styles  # noqa: E402
+from windows.generator import colours, doors as doorways, furnish, plans, reveals, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -273,6 +273,7 @@ def make(name, model, start, box, ceiling, look, seed, folder):
     for room in plan.rooms.values():
         home.paper(look['papers'][room.name], *grown(room, box))
     home.shell(x0, x1, y0, y1, ceiling)
+    reveals.close(home)
     for along, first, last, at, middles in plan.walls:
         home.wall(along, first, last, at, middles)
     for room in plan.rooms.values():
@@ -393,6 +394,7 @@ def interior_in(building, name, rooms=None):
 def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=None):
     styles.extend(start_interior.rooms)
     called, look = styles.look_for(style or styles.style_for(model), name, wanted)
+    look, scheme = colours.paint(look, called, name, start_interior.rooms)
     collisions = Collisions(game)
     survey.solid_pieces = collisions.pieces
     building = survey.find_building(None, model, str(Path(game.members_path).parent))
@@ -424,6 +426,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     cover_floors(home, plan, look=look, shapes=check.Shapes(game), box=box)
     doorways.sills(home.interior)
     home.interior['items'] = home.items
+    colours.colour(home.items, scheme, name)
     set_on_floor(home.interior, check.Shapes(game))
     home.save()
     (folder / (name + '.plan.json')).write_text(json.dumps({n: [round(v, 3) for v in (r.x0, r.x1, r.y0, r.y1)] for n, r in plan.rooms.items()}))
