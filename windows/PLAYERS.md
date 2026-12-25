@@ -1,10 +1,10 @@
 # VI Interiors for Windows
 
-Makes buildings of Leonida enterable in the Windows builds of GTA VI (Xbox build 1.0.2.1): houses, a motel, a church, and a hotel
-with a working lift. You walk in through a real door; there is no loading screen. No file of the game is changed.
+Makes buildings of Leonida enterable in the Windows builds of GTA VI (Xbox build 1.0.2.1): a hotel with a working
+lift, a motel, a church, an asylum and 33 houses, with people in them. You walk in through a real door; there is no loading screen. No file of the game is changed.
 
-The interiors and the mod are by [PhialsBasement](https://github.com/PhialsBasement/vi-interiors), who makes them for Linux. This is
-the same mod, made to run on Windows.
+The mod and eight of the interiors are by [PhialsBasement](https://github.com/PhialsBasement/vi-interiors), who makes them for Linux. This is
+the same mod, made to run on Windows. The other 29 homes and the people are only in the Windows version.
 
 ## What you need
 
@@ -26,18 +26,23 @@ By hand: put the folder `addon-packs` in `mods` of your build. Put `addon-packs.
 ## The first start
 
 There is nothing of the game in this download. At the first start the mod makes the interiors itself, out of the files of your own game:
-load your save, and within a minute it says that they are ready. **Start the game again**, and you can walk in. This happens once, and
+load your save, and within a few minutes it says that they are ready. **Start the game again**, and you can walk in. This happens once, and
 again after an update of the mod. It takes 30 MB.
 
 ## In the game
 
 Every interior has a door on the map. Walk up to the building's own door and push it open.
 
-`mods\addon-packs\settings.ini` turns the doors on the map off: `map_markers = 0`. The file is made at the first start.
+People live in the homes. They cook, eat, watch television, sweep the floor and sleep at night, and a shot or a weapon
+aimed at them frightens them.
+
+`mods\addon-packs\settings.ini` turns the doors on the map off with `map_markers = 0`, and the people with `people = 0`. The file is made
+at the first start.
 
 ## Remove one interior
 
-Delete `recipes\int_NAME.recipe` in `mods\addon-packs`. From the next start on the building is as it was.
+Delete `recipes\int_NAME.recipe` in `mods\addon-packs`. From the next start on the building is as it was. Without `int_NAME.people.json`
+beside it, nobody lives there.
 
 ## If something is wrong
 

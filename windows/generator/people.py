@@ -71,9 +71,11 @@ def model_key(name):
 class Floor:
     """Where one can walk: a raster of what stands between the shins and the head."""
 
-    def __init__(self, shapes, items, origin):
+    def __init__(self, shapes, items, origin, level=0.0):
+        self.level = level
         shapes.ready({i['model'] for i in items})
-        placed = [(i, t) for i in items if (t := shapes.placed(i, origin)) is not None]
+        placed = [(i, t - np.array([0, 0, level])) for i in items if (t := shapes.placed(i, origin)) is not None]
+        placed = [(i, t) for i, t in placed if not check.is_floor(i['model']) or abs(t[..., 2].max()) < 0.4]
         self.low = np.array([min(t[..., a].min() for i, t in placed if check.is_floor(i['model'])) for a in (0, 1)]) - 0.2
         high = np.array([max(t[..., a].max() for i, t in placed if check.is_floor(i['model'])) for a in (0, 1)]) + 0.2
         self.size = tuple(np.ceil((high - self.low) / CELL).astype(int))
@@ -197,6 +199,9 @@ def things(floor, items, origin):
     for item in items:
         name = re.sub(r'^(prop_am|mint)_', '', item['model'])
         x, y, z = (a - b for a, b in zip(item['position'], origin))
+        z -= floor.level
+        if not -0.15 < z < 0.6:
+            continue
         front = facing(item)
         ahead, left = (-math.sin(front), math.cos(front)), (-math.cos(front), -math.sin(front))
 
@@ -266,14 +271,24 @@ def on_the_floor(floor, region, rng):
     return out
 
 
-def life(shapes, layout, look, rng, most=3):
-    """The mod's file for one home."""
-    items, origin = layout['items'], np.array(layout['origin'], dtype=float)
-    floor = Floor(shapes, items, origin)
+def levels(items, origin):
+    """The heights of the storeys, the lowest first."""
+    heights = sorted(round(i['position'][2] - origin[2], 1) for i in items if check.is_floor(i['model']))
+    out = []
+    for height in heights:
+        if not out or height - out[-1] > 2.0:
+            out.append(height)
+    return [float(np.median([h for h in heights if abs(h - level) < 0.5])) for level in out]
+
+
+def spots_of(shapes, items, origin, level, rng):
+    """What can be done on one storey: (kind, scenarios, place, direction, where one stands), how many sleep there, and its floor."""
+    floor = Floor(shapes, items, origin, level)
     found = things(floor, items, origin)
     starts = [c for _, _, place, _ in found if (c := floor.nearest(*place[:2]))]
+    sleepers = sum(kind == 'bed' for kind, *_ in found)
     if not starts:
-        return None
+        return [], sleepers, floor
     region = max((floor.region(c) for c in dict.fromkeys(starts)), key=len)
     spots = []
     for kind, does, place, front in found:
@@ -283,42 +298,62 @@ def life(shapes, layout, look, rng, most=3):
     for cell in on_the_floor(floor, region, rng):
         x, y = floor.middle(cell)
         spots.append(('floor', [('stand_sweep_withpushbroom', (8, 20)), ('stand_read_magazine', DAY), ('stand_drink_cellphone', DAY)], (x, y, 0.0), rng.uniform(-3.1, 3.1), cell))
-    beds = [s for s in spots if s[0] == 'bed']
-    count = min(max(len(beds), 1), most)
+    return spots, sleepers, floor
+
+
+def life(shapes, layout, look, rng, most=3):
+    """The mod's file for one home."""
+    items, origin = layout['items'], np.array(layout['origin'], dtype=float)
     turn = math.radians(layout.get('heading', 0))
 
     def world(x, y, z):
         return [round(float(v), 3) for v in (origin[0] + x * math.cos(turn) - y * math.sin(turn), origin[1] + x * math.sin(turn) + y * math.cos(turn), origin[2] + z)]
 
-    places, links = {}, set()
+    places, links, spots, sleepers, middles = {}, set(), [], 0, []
 
-    def number(cell):
-        return places.setdefault(cell, len(places))
+    def number(level, cell, floor):
+        return places.setdefault((level, cell), (len(places), world(*floor.middle(cell), level + 1.0)))[0]
 
-    stands = list(dict.fromkeys(s[4] for s in spots))
-    for a, one in enumerate(stands):
-        for other in stands[a + 1:]:
-            way = floor.way(one, other)
-            links |= {tuple(sorted((number(p), number(q)))) for p, q in zip(way, way[1:])}
-    for cell in stands:
-        number(cell)
+    for level in levels(items, origin):
+        here, count, floor = spots_of(shapes, items, origin, level, rng)
+        sleepers += count
+        stands = list(dict.fromkeys(s[4] for s in here))
+        for a, one in enumerate(stands):
+            for other in stands[a + 1:]:
+                way = floor.way(one, other)
+                links |= {tuple(sorted((number(level, p, floor), number(level, q, floor)))) for p, q in zip(way, way[1:])}
+        for kind, does, (x, y, z), front, stand in here:
+            spots.append((kind, does, (x, y, z + level), front, number(level, stand, floor)))
+        middles += [world(*floor.middle(c), level + 1.0) for c in stands]
+    if not spots:
+        return None
+    beds = [s for s in spots if s[0] == 'bed']
     people, models = [], list(WHO[look])
     seconds = {'sit': (70, 200), 'table': (60, 150), 'rest': (90, 240), 'bed': (600, 1200), 'stand': (15, 35), 'floor': (30, 80)}
-    for who in range(count):
+    for who in range(min(max(sleepers, 1), most)):
         does = []
         order = [s for s in spots if s[0] != 'bed']
         rng.shuffle(order)
+        # Upstairs there are seldom stairs that one could be led over, so what is done there comes in one go.
+        order.sort(key=lambda s: s[2][2] > 1.5)
         mine = [beds[who]] if who < len(beds) else []
         for kind, scenarios, place, front, stand in mine + order:
             scenario, hours = scenarios[(who + len(does)) % len(scenarios)]
             if hours == ANY and beds and kind != 'bed':
                 hours = DAY
             does.append({'name': scenario, 'scenario': f'0x{joaat(scenario):08x}', 'at': world(*place), 'heading': round(turned(front + turn), 4),
-                         'seconds': list(seconds[kind]), 'hours': [h % 24 for h in hours], 'stand': number(stand)})
+                         'seconds': list(seconds[kind]), 'hours': [h % 24 for h in hours], 'stand': stand})
         model = models[who % len(models)]
         people.append({'name': model, 'model': f'0x{model_key(model):016x}', 'does': does})
-    middle = np.mean([floor.middle(c) for c in region], axis=0)
-    return {'middle': world(*middle, 1.0), 'places': [world(*floor.middle(c), 1.0) for c in places], 'links': sorted(map(list, links)), 'people': people}
+    middle = [round(float(v), 3) for v in np.mean(middles, axis=0)]
+    return {'middle': middle, 'places': [place for _, place in places.values()], 'links': sorted(map(list, links)), 'people': people}
+
+
+def text_of(made):
+    """The file, with a line for each thing that somebody does."""
+    people = ',\n'.join('  {"name": %s, "model": %s, "does": [\n%s]}' % (
+        json.dumps(person['name']), json.dumps(person['model']), ',\n'.join('   ' + json.dumps(act) for act in person['does'])) for person in made['people'])
+    return '{"middle": %s,\n "places": %s,\n "links": %s,\n "people": [\n%s]}\n' % (*(json.dumps(made[key]) for key in ('middle', 'places', 'links')), people)
 
 
 def main(copies, tables, release, lists, *names):
@@ -326,12 +361,12 @@ def main(copies, tables, release, lists, *names):
     (HERE / 'people').mkdir(exist_ok=True)
     for name in names:
         layout = json.loads((HERE / 'interiors' / (name + '.json')).read_text(encoding='utf-8'))
-        look = layout.get('style') or ('farm' if name in ('farmhouse', 'orchard_house') else 'poor' if name == 'bayou_house' else 'suburb')
+        look = {'farmhouse': 'farm', 'orchard_house': 'farm', 'bayou_house': 'poor'}.get(name) or styles.style_for(layout['cutout']['model'])
         made = life(shapes, layout, look, random.Random(name))
         if not made:
             print(f'{name}: nothing to do there')
             continue
-        (HERE / 'people' / f'int_{name}.json').write_text(json.dumps(made, indent=1) + '\n', encoding='utf-8')
+        (HERE / 'people' / f'int_{name}.json').write_text(text_of(made), encoding='utf-8', newline='\n')
         print(f"{name}: {len(made['people'])} people, {len(made['people'][0]['does'])} things to do, {len(made['places'])} places, {len(made['links'])} links")
 
 

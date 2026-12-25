@@ -43,10 +43,48 @@ PengVIn's crate, the build stops at the name that is missing here.
 - **After loading a save** the game has forgotten its model swaps and hides. They are asked for again (`after_load.rs`); without that,
   the hotel's stand-in lobby is back in the middle of the real one.
 - **A door on the map** at every interior (`markers.rs`).
+- **People who live there** (`people.rs`, `generator/people.py`). See below.
+- **More buildings, and furniture in bare ones** (`generator/`, `homes/`). See below.
 - **A log to find faults with** (`log.rs`, `diary.rs`): the build and its other mods, which interior the player goes into and leaves, and
   what the parts above did. With `log = full` in `settings.ini` also a line every minute with the place, the frame rate and the memory. The
   log of the start before is kept.
 - **ViceHook's reload key** loads the mod again without harm: the first copy stays, as the game's code leads to it.
+
+## Homes of our own
+
+Three of upstream's houses were bare; `homes/*.py` furnish them by hand. The generator makes whole homes in buildings of the game that upstream
+has not opened:
+
+    python -m windows.generator.generate COPIES TABLES RELEASE LISTS ID MODEL    rooms, walls, windows and furniture: interiors/ID.json
+    python -m windows.generator.people COPIES TABLES RELEASE LISTS ID...         who lives there: people/int_ID.json
+    python -m windows.generator.open_building ... ID LAYOUT OUT                  what the mod changes in the building, to open it
+    python windows/copied_game.py COPIES TABLES RELEASE LISTS ID LAYOUT OUT      the pack, made by upstream's builder
+    python windows/recipe.py ... OUT                                             the recipes of upstream's packs and those in OUT
+
+It works from the building itself:
+
+1. **The shell.** The building's fake doors, its windows and the largest empty box inside its walls come from its own model and collision.
+2. **The plan** (`plans.py`). The box is cut into rooms 40,000 times by chance, and the best plan stays. What counts: which rooms a home of that size
+   has and how large they are (of what American builders report, by the NAHB), the least sizes of the building code (IRC: 7 ft wide, 70 sq ft, halls of
+   3 ft), which rooms lead to which (Mirahmadi and Shami: nobody walks through a bathroom or a bedroom), windows in the rooms that need them, and a front
+   door that does not open into a bedroom.
+3. **The furniture** (`furnish.py`), by the distances designers keep: 42 in before a worktop, 36 in to walk, 24 in beside a bed, 18 in
+   from sofa to table, 21 in before a toilet. What it is depends on the building: a trailer has other things than a house in a suburb
+   (`styles.py`). At the end somebody has to be able to walk from the front door into every room.
+4. **The people** (`people.py`). One for every place to sleep, at most three, of a kind that the game has on the streets there. What
+   they can do comes from the furniture: watch television on the sofa, eat, read, cook, wash their hands, sweep, sleep at night. The ways
+   between are looked up in advance, past the furniture, as the game has no walking map indoors.
+
+`open_building.py` also opens doorways that upstream's tools leave blocked (`doors.py`): when a whole side of the house is one box right through the
+door, its end is pulled back to the door post. A home whose door stays blocked is refused.
+
+`check.py` finds what floats or where a floor is bare, `plan.py` draws a home from above. All of them read copies of the game's files, which only somebody
+with the game can make (`build.py --copies`) and which are never shared.
+
+The mod makes the people when the player is within 60 m and takes them away at 90 m. A shot nearby, or a weapon aimed at them, makes them cower or
+put their hands up, for 25 seconds. When somebody flees, fights, falls or dies the mod leaves them to the game. Without a file in `recipes/int_NAME.people.json` (or `people/int_NAME.json`) a building stays empty.
+
+**A home can be added without a new version of the mod**: its two files in `recipes/` are enough, from the next start but one.
 
 ## Build
 

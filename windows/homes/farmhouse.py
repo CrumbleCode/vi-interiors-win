@@ -64,7 +64,9 @@ table = house.dining(1.2, 0.75, 'prop_am_table_dining_02b', 'prop_am_chair_wood_
 table.on('prop_am_vase_08a')
 table.on('prop_am_cup_mug_01a', 0.35, 0.2)
 table.on('prop_am_plate_02a', 0.05, 0.42)
-house.stand('west', MIDDLE + HALF_WALL, 0.5, 'mint_shelf_metal_wire_02a')
+shelf = house.stand('west', MIDDLE + HALF_WALL, 0.5, 'prop_am_shelf_book_res_01a')
+house.books(shelf, (0.42, 0.72))
+shelf.on('mint_frame_photo_04h', 0.1, 0, 10)
 house.hang('east', RIGHT, 1.0, 'prop_am_clock_wall_01b', 1.9)
 house.hang('north', TOP, 1.45, 'mint_2d_calendar_animal_02a', 1.6)
 # bedroom

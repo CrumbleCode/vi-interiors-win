@@ -10,15 +10,19 @@ on the player's computer (recipe.py). For a new version of upstream's, somebody 
 import argparse
 import hashlib
 import io
+import json
 import os
+import struct
 import subprocess
 import sys
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from pathlib import Path
 
 import build
+import recipe
 
 UPSTREAM = 'https://github.com/PhialsBasement/vi-interiors'
 ROOT = build.HERE.parent
@@ -80,12 +84,14 @@ def package():
     named = {path.stem for path in interiors.iterdir()}
     if not named or named != packs:
         sys.exit(f'the interiors and the packs of {address} differ: {sorted(named ^ packs)}')
+    made = {path.stem: path for path in RECIPES.glob('*.recipe')}
+    for name, path in made.items():
+        (interiors / (name + '.json')).write_bytes(interior_in(path))
     # Upstream's own reader, as it is in this version of the mod, has to understand every file.
     loader, _ = build.lay_out()
     build.cargo(loader, 'test', environment={'VI_RELEASED_MOD': str(interiors.parent)})
 
-    made = {path.stem for path in RECIPES.glob('*.recipe')}
-    if (RECIPES / 'release.txt').read_text().strip() != hashlib.sha256(data).hexdigest() or made != packs:
+    if (RECIPES / 'release.txt').read_text().strip() != hashlib.sha256(data).hexdigest() or packs - set(made):
         tell(version=version, recipes='old')
         return print(f'{address} is newer than the recipes: make them with recipe.py')
     out = build.OUT / f'vi-interiors-windows-{version}.zip'
@@ -93,9 +99,19 @@ def package():
         for path, name in IN_ZIP.items():
             ours.write(path, name)
         for name in sorted(made):
-            ours.write(RECIPES / f'{name}.recipe', f'addon-packs/recipes/{name}.recipe')
-    print(f'{out}: {len(packs)} interiors: {", ".join(sorted(packs))}')
+            ours.write(made[name], f'addon-packs/recipes/{name}.recipe')
+            if (people := build.HERE / 'people' / f'{name}.json').is_file():
+                ours.writestr(f'addon-packs/recipes/{name}.people.json', json.dumps(json.loads(people.read_text(encoding='utf-8')), separators=(',', ':')))
+    print(f'{out}: {len(made)} interiors, of which {len(packs)} of upstream\'s: {", ".join(sorted(made))}')
     tell(version=version, zip=out)
+
+
+def interior_in(path):
+    """The interior's own file, which is the first in a recipe."""
+    body = zlib.decompress(path.read_bytes()[len(recipe.MAGIC) + 4:])
+    name = recipe.text('interior.json')
+    at = body.index(name) + len(name) + 1
+    return body[at + 4:at + 4 + struct.unpack_from('<I', body, at)[0]]
 
 
 def tell(**values):

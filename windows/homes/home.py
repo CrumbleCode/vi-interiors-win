@@ -124,6 +124,8 @@ class Home(Rooms):
         return spot
 
     def save(self):
+        # A wall that ends where a window begins leaves a piece without width.
+        self.items = [item for item in self.items if min(item.get('stretch', (1, 1, 1))) > 0.002]
         self.interior['items'] = self.items
         self.interior.pop('tested', None)
         Path(self.path).parent.mkdir(exist_ok=True)

@@ -20,7 +20,6 @@ const DOES_ENTITY_EXIST: u64 = 0xD1F0_E988_2BD4_2914;
 const IS_ENTITY_DEAD: u64 = 0x18AF_B445_82A4_E077;
 const GET_ENTITY_COORDS: u64 = 0x6C66_0BB2_5792_A0F9;
 const DELETE_PED: u64 = 0x066C_9A3A_33F1_0EBF;
-const IS_PED_ACTIVE_IN_SCENARIO: u64 = 0x7D37_D33C_55EC_A06B;
 const IS_PED_FLEEING: u64 = 0xC7E0_7B7D_4433_1FF4;
 const IS_PED_IN_COMBAT: u64 = 0x9959_D871_B7A6_0E03;
 const IS_PED_RAGDOLL: u64 = 0xA7E3_A4AA_B81B_1688;
@@ -28,15 +27,32 @@ const GET_CLOCK_HOURS: u64 = 0x3D4E_6E66_37D3_0DF7;
 const TASK_START_SCENARIO_AT_POSITION: u64 = 0xCB50_C32E_B2E0_9E03;
 const TASK_GO_STRAIGHT_TO_COORD: u64 = 0xB0E1_9074_2894_A84B;
 const SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT: u64 = 0xB0D5_2467_5C56_D663;
-const CLEAR_PED_TASKS: u64 = 0xE950_0D32_1E10_C3ED;
+const TASK_COWER: u64 = 0x716F_71EA_C14E_0161;
+const TASK_HANDS_UP: u64 = 0x8658_06EF_0D15_4CE6;
+const IS_PED_SHOOTING: u64 = 0x32F8_0E5E_CB9E_97D7;
+const IS_PLAYER_FREE_AIMING_AT_ENTITY: u64 = 0x978E_C2DA_7398_3EE3;
+/// The game's own way to be afraid on a chair: the hash of `cower_chair`.
+const COWER_CHAIR: u32 = 0x2E97_9F65;
+const CLEAR_PED_TASKS_IMMEDIATELY: u64 = 0x834C_DF67_555C_B075;
+const SET_ENTITY_COORDS_NO_OFFSET: u64 = 0x53E2_5C7A_DC65_CCAE;
 
 /// How near the player must be for the people to be there, and how far for them to go. Out of sight from the street, mostly.
 const NEAR: f32 = 60.0;
 const FAR: f32 = 90.0;
-/// How long a model may take, a scenario to end, and one straight piece of a walk.
+/// How long a model may take, to get up from a seat, and one straight piece of a walk.
 const PATIENCE: f64 = 20.0;
-const GETTING_UP: f64 = 8.0;
+const GETTING_UP: f64 = 3.5;
 const LEG: f64 = 12.0;
+const TRIES: u32 = 4;
+/// How far the player must be from somebody who goes to another storey.
+const IN_SIGHT: f32 = 8.0;
+/// How near a shot of the player's makes people afraid, and how long they stay so after the last one.
+const EARSHOT: f32 = 30.0;
+const AFRAID: f64 = 25.0;
+/// Higher than this above the floor one lies on a bed, and lower one sits.
+const A_BED: f32 = 0.55;
+/// More than this above or below where somebody who stands there would be, one sits or lies.
+const OFF_THE_FLOOR: f32 = 0.2;
 const ARRIVED: f32 = 0.45;
 const SECONDS_BETWEEN_LOOKS: f64 = 0.25;
 const WALK: f32 = 1.0;
@@ -64,6 +80,8 @@ struct Person {
     act: usize,
     /// For how long the phase has lasted.
     seconds: f64,
+    /// How often the game would not make this person.
+    refused: u32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -72,9 +90,10 @@ enum Phase {
     Loading,
     /// For so many seconds.
     Doing(f64),
-    GettingUp,
     /// The places still to go to, the next one last.
     Walking(Vec<usize>),
+    /// Of the player, who shot or aims a weapon at them.
+    Afraid,
     /// Something happened: the game has them now. Also for those who could not be made.
     LeftAlone,
 }
@@ -92,9 +111,11 @@ struct Town {
     households: Vec<Household>,
     seconds: f64,
     random: u64,
+    /// Whether the player has shot since the last look.
+    shot: bool,
 }
 
-static TOWN: Mutex<Town> = Mutex::new(Town { households: Vec::new(), seconds: 0.0, random: 0x9E37_79B9_7F4A_7C15 });
+static TOWN: Mutex<Town> = Mutex::new(Town { households: Vec::new(), seconds: 0.0, random: 0x9E37_79B9_7F4A_7C15, shot: false });
 
 fn number(value: &Value) -> Option<f32> {
     value.as_f64().map(|value| value as f32).filter(|value| value.is_finite())
@@ -131,7 +152,7 @@ fn household(name: &str, file: &Value) -> Option<Household> {
     let person = |value: &Value| {
         let acts = value.get("does")?.as_array()?.iter().map(act).collect::<Option<Vec<_>>>()?;
         let model = code(value.get("model")?)?;
-        (!acts.is_empty()).then_some(Person { model, acts, phase: Phase::Away, ped: [0; 2], act: 0, seconds: 0.0 })
+        (!acts.is_empty()).then_some(Person { model, acts, phase: Phase::Away, ped: [0; 2], act: 0, seconds: 0.0, refused: 0 })
     };
     let people = file.get("people")?.as_array()?.iter().map(person).collect::<Option<Vec<_>>>()?;
     Some(Household { name: name.into(), middle: place(file.get("middle")?)?, places, links, people, here: false })
@@ -260,6 +281,34 @@ impl Ped {
         unsafe { self.call::<1>(TASK_GO_STRAIGHT_TO_COORD, &[two(x, y), u64::from(z), two(WALK.to_bits(), limit), two(0, 40000f32.to_bits()), float(0.25), 0, 0, 0, 0, 0]) };
     }
 
+    /// beside: where one stands next to the thing one does, unless one walks.
+    ///
+    /// # Safety
+    /// On the script thread.
+    unsafe fn be_afraid(&self, player: [u64; 2], act: &Act, beside: Option<Place>, aimed_at: bool) {
+        let long = ((AFRAID + 5.0) * 1000.0) as u64;
+        let above = beside.map_or(0.0, |beside| act.at[2] - (beside[2] - 1.0));
+        // SAFETY: the caller's; what the natives take is with their names above: for how long, of whom, and flags.
+        unsafe {
+            self.call::<1>(CLEAR_PED_TASKS_IMMEDIATELY, &[1, 1]);
+            match beside {
+                Some(_) if (OFF_THE_FLOOR..A_BED).contains(&above) => {
+                    return self.start(&Act { scenario: COWER_CHAIR, at: act.at, heading: act.heading, seconds: act.seconds, hours: act.hours, stand: act.stand });
+                }
+                Some(beside) if above >= A_BED => {
+                    let [x, y, z] = beside.map(f32::to_bits);
+                    self.call::<1>(SET_ENTITY_COORDS_NO_OFFSET, &[two(x, y), u64::from(z), 0, 0, 0, 0]);
+                }
+                _ => {}
+            }
+            if aimed_at {
+                self.call::<1>(TASK_HANDS_UP, &[long, player[0], player[1], u64::from(u32::MAX), 0]);
+            } else {
+                self.call::<1>(TASK_COWER, &[long, player[0], player[1], 0]);
+            }
+        }
+    }
+
     /// # Safety
     /// On the script thread.
     unsafe fn delete(&self) {
@@ -289,10 +338,14 @@ fn between(random: &mut u64, [least, most]: [f64; 2]) -> f64 {
 pub unsafe fn keep(player: [u64; 2], seconds: f64) {
     let mut town = TOWN.lock().unwrap_or_else(|broken| broken.into_inner());
     town.seconds += seconds;
+    if town.households.iter().any(|household| household.here) {
+        // SAFETY: the caller's; the native takes a person.
+        town.shot |= unsafe { Ped(player).says(IS_PED_SHOOTING, &[]) };
+    }
     if town.households.is_empty() || town.seconds < SECONDS_BETWEEN_LOOKS {
         return;
     }
-    let passed = std::mem::take(&mut town.seconds);
+    let (passed, shot) = (std::mem::take(&mut town.seconds), std::mem::take(&mut town.shot));
     // SAFETY: the caller's, here and below; what the natives take is with their names above.
     let (you, hour) = unsafe { (Ped(player).at(), Natives.call::<1>(GET_CLOCK_HOURS, &[]).map_or(12, |[hour]| hour as u32)) };
     let Town { households, random, .. } = &mut *town;
@@ -307,7 +360,7 @@ pub unsafe fn keep(player: [u64; 2], seconds: f64) {
         }
         if household.here {
             // SAFETY: as above.
-            unsafe { household.live(player, hour, passed, random) };
+            unsafe { household.live((player, you, shot), hour, passed, random) };
         }
     }
 }
@@ -337,7 +390,7 @@ impl Household {
                     ped.delete();
                 }
             }
-            person.ped = [0; 2];
+            (person.ped, person.refused) = ([0; 2], 0);
             person.to(Phase::Away);
         }
         log::debug(&format!("{}: the player is far, so the people are gone", self.name));
@@ -345,7 +398,7 @@ impl Household {
 
     /// # Safety
     /// On the script thread.
-    unsafe fn live(&mut self, player: [u64; 2], hour: u32, passed: f64, random: &mut u64) {
+    unsafe fn live(&mut self, (player, you, shot): ([u64; 2], Place, bool), hour: u32, passed: f64, random: &mut u64) {
         for at in 0..self.people.len() {
             let taken: Vec<Place> = self.people.iter().enumerate().filter(|(other, person)| *other != at && person.ped != [0; 2]).map(|(_, person)| person.acts[person.act].at).collect();
             let (places, links, name) = (&self.places, &self.links, &self.name);
@@ -361,6 +414,19 @@ impl Household {
                         person.to(Phase::LeftAlone);
                     }
                 }
+                if !matches!(person.phase, Phase::Away | Phase::Loading | Phase::LeftAlone) {
+                    let aimed_at = Natives.call::<1>(IS_PLAYER_FREE_AIMING_AT_ENTITY, &[0, person.ped[0], person.ped[1]]).is_some_and(|[so]| so as u8 != 0);
+                    let now = ped.at();
+                    if aimed_at || shot && apart(you, now) < EARSHOT {
+                        if person.phase != Phase::Afraid {
+                            log::debug(&format!("{name}: person {at} is afraid"));
+                            let act = &person.acts[person.act];
+                            let walks = matches!(person.phase, Phase::Walking(_));
+                            ped.be_afraid(player, act, (!walks).then_some(places[act.stand]), aimed_at);
+                        }
+                        person.to(Phase::Afraid);
+                    }
+                }
                 match &mut person.phase {
                     Phase::Away | Phase::LeftAlone => {}
                     Phase::Loading => {
@@ -371,13 +437,21 @@ impl Household {
                         if !loaded && person.seconds < PATIENCE {
                             continue;
                         }
-                        person.act = next_act(&person.acts, person.act, hour, &taken);
+                        let any = between(random, [0.0, person.acts.len() as f64]) as usize;
+                        person.act = next_act(&person.acts, any.min(person.acts.len() - 1), hour, &taken);
                         let act = &person.acts[person.act];
                         let made = if loaded { vicehook::spawn_ped(person.model, places[act.stand], act.heading) } else { None };
                         Natives.call::<1>(SET_MODEL_AS_NO_LONGER_NEEDED, &[person.model]);
                         let Some(made) = made else {
-                            log::warn(&format!("{name}: person {at} could not be made{}", if loaded { "" } else { ", for the model did not load" }));
-                            person.to(Phase::LeftAlone);
+                            person.refused += 1;
+                            let why = if loaded { "" } else { ", for the model did not load" };
+                            if person.refused < TRIES {
+                                log::debug(&format!("{name}: person {at} could not be made{why}; again"));
+                                person.to(Phase::Loading);
+                            } else {
+                                log::warn(&format!("{name}: person {at} could not be made in {TRIES} times{why}"));
+                                person.to(Phase::LeftAlone);
+                            }
                             continue;
                         };
                         person.ped = made;
@@ -388,32 +462,58 @@ impl Household {
                         log::debug(&format!("{name}: person {at} is there, with thing {}", person.act));
                         person.to(Phase::Doing(between(random, person.acts[person.act].seconds)));
                     }
+                    Phase::Afraid if person.seconds >= AFRAID => {
+                        // On with the next thing, from the nearest place.
+                        let now = ped.at();
+                        let near = (0..places.len()).min_by(|&a, &b| apart(places[a], now).total_cmp(&apart(places[b], now))).unwrap_or(0);
+                        ped.call::<1>(CLEAR_PED_TASKS_IMMEDIATELY, &[1, 1]);
+                        person.act = next_act(&person.acts, person.act, hour, &taken);
+                        let steps = way(places, links, near, person.acts[person.act].stand).unwrap_or_else(|| vec![near]);
+                        ped.walk_to(places[near]);
+                        log::debug(&format!("{name}: person {at} is calm again"));
+                        person.to(Phase::Walking(steps));
+                    }
+                    Phase::Afraid => {}
                     Phase::Doing(long) if person.seconds >= *long => {
                         let next = next_act(&person.acts, person.act, hour, &taken);
                         if next == person.act {
                             person.seconds = 0.0;
                             continue;
                         }
+                        let (from, to) = (person.acts[person.act].stand, person.acts[next].stand);
+                        let Some(steps) = way(places, links, from, to) else {
+                            // On another storey: over there at once, but not before the player's eyes.
+                            if apart(you, ped.at()) < IN_SIGHT || apart(you, places[to]) < IN_SIGHT {
+                                person.seconds = 0.0;
+                                continue;
+                            }
+                            ped.call::<1>(CLEAR_PED_TASKS_IMMEDIATELY, &[1, 1]);
+                            person.act = next;
+                            ped.start(&person.acts[next]);
+                            log::debug(&format!("{name}: person {at} is at thing {next}, on another storey"));
+                            person.to(Phase::Doing(between(random, person.acts[next].seconds)));
+                            continue;
+                        };
                         ped.call::<1>(SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT, &[]);
-                        ped.call::<1>(CLEAR_PED_TASKS, &[1, 0]);
-                        person.to(Phase::GettingUp);
-                    }
-                    Phase::Doing(_) => {}
-                    Phase::GettingUp if person.seconds > GETTING_UP || !ped.says(IS_PED_ACTIVE_IN_SCENARIO, &[1]) => {
-                        let from = person.acts[person.act].stand;
-                        person.act = next_act(&person.acts, person.act, hour, &taken);
-                        let to = person.acts[person.act].stand;
-                        let steps = way(places, links, from, to).unwrap_or_else(|| vec![to]);
                         if let Some(&first) = steps.last() {
                             ped.walk_to(places[first]);
                         }
-                        log::debug(&format!("{name}: person {at} goes to thing {}, in {} steps", person.act, steps.len()));
+                        log::debug(&format!("{name}: person {at} goes to thing {next}, in {} steps", steps.len()));
+                        person.act = next;
                         person.to(Phase::Walking(steps));
                     }
-                    Phase::GettingUp => {}
+                    Phase::Doing(_) => {}
                     Phase::Walking(steps) => {
                         let Some(&next) = steps.last() else { continue };
                         let now = ped.at();
+                        if person.seconds > GETTING_UP && (now[2] - places[next][2]).abs() > OFF_THE_FLOOR {
+                            // Still on the seat, for the game has no way to get up from there.
+                            ped.call::<1>(CLEAR_PED_TASKS_IMMEDIATELY, &[1, 1]);
+                            let [x, y, z] = places[next].map(f32::to_bits);
+                            ped.call::<1>(SET_ENTITY_COORDS_NO_OFFSET, &[two(x, y), u64::from(z), 0, 0, 0, 0]);
+                            log::debug(&format!("{name}: person {at} was still at {now:.1?}, and is put beside it"));
+                            continue;
+                        }
                         let near = apart([now[0], now[1], 0.0], [places[next][0], places[next][1], 0.0]) < ARRIVED;
                         if !near && person.seconds < LEG {
                             continue;
