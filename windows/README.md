@@ -89,6 +89,13 @@ A door whose threshold is more than 55 cm above what is just outside is refused 
 the game's collision. On 103 doors that agreed with the game to within 17 cm. The bare ground is in none of those files: then `open_building.py`
 says `MEASURE THE GROUND at door N`, and somebody has to be put outside that door in the game to see how high they stand.
 
+Before it plans anything, the generator tries all that on every fake door of the building (`refused`), and also whether one can walk away from the door
+to the outside (`way_up`: a fence or a wall may shut it off) and whether the map has a bin or a box standing right before it (`in_front`). A door that
+fails stays as the game has it, and the home is made with the others; of two doors side by side it takes one, as the old leaf of the one is moved into
+the other. Its last line says which doors stay shut and why. On the 74 homes that were walked into it refuses no door. It does not know everything:
+of a porch that is closed off with lattice, and of a letter box in a doorway, the copies of the files say nothing. So every door still has to be
+walked through in the game.
+
 `check.py` finds what floats or where a floor is bare, `plan.py` draws a home from above. All of them read copies of the game's files, which only somebody
 with the game can make (`build.py --copies`) and which are never shared.
 
@@ -99,7 +106,7 @@ Only the people of the player's own floor exist, as the hotel has 41 of them.
 
 **One building, one interior.** When a home of the generator is in a building that has another interior too, the mod switches the home off (`made.rs`):
 its recipe gets the ending `.off`. So what upstream opens goes before what the generator made of it. The generator refuses such a
-building before it plans anything (`interior_in`).
+building (`interior_in`): by its model and place, and by whether the rooms would be in each other.
 
 **A home can be added without a new version of the mod**: its two files in `recipes/` are enough, from the next start but one. `more/NAME` holds homes that
 are given out like that; `python windows/upstream.py homes NAME` tests them and makes their zip.

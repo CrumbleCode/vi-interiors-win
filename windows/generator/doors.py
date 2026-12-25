@@ -4,6 +4,8 @@ Upstream's tools take the pieces of a building's collision away that lie whole i
 door that is a bit larger than the opening, or a whole side of the house that is one box, right through the door. The door is moved aside
 as upstream does, and of the wall the end is pulled back as far as the door post: a box is stored as four of its corners, so two of them move.
 """
+import math
+
 import numpy as np
 
 import build_layout_pack as layout_pack
@@ -20,6 +22,9 @@ ROUND, OVER, UNDER = 0.9, 1.5, 0.6                       # how far outside the r
 SLIVER, SHRUNK, INSIDE = 0.02, 0.01, 0.06               # metres that are left of a triangle; part that is left of a block; how far into a room something may still come
 FLOOR_BEYOND, OUTSIDE, THICK = 0.35, 0.05, 0.2         # how far a room's own floor and somebody's feet reach over a gap; how far a sill goes outside; its thickness
 STEP, DROP, FAR = 0.4, 0.55, (0.2, 0.4, 0.6, 0.8)        # how high somebody steps up; how far a threshold may be above what is outside; where to look, from the door
+CELL, WIDE, AWAY = 0.2, 3.0, 2.6                         # looking for a way up to a door: size of a step, how far to look, how far off is outside
+BODY, KNEE, HEAD, GAP = 0.27, 0.45, 1.7, 0.1             # half the width of somebody who walks; between which heights they run into something; metres between the points on a triangle
+BESIDE, FRONT = 0.55, (-0.3, 1.3)                       # what stands this near the line one walks along, and so far before the door, is in the way
 REACH = 0.7                                             # how far a side of the house may go on beyond the rooms when it is taken away
 
 
@@ -307,3 +312,93 @@ def outside(layout, files):
             at = max(tops)
         found.append(None if at is None else round(at - level, 2))
     return found
+
+
+def points_on(triangles):
+    """Points all over triangles, at most GAP apart."""
+    out = [np.zeros((0, 3))]
+    longest = np.linalg.norm(np.roll(triangles, -1, axis=1) - triangles, axis=2).max(axis=1)
+    counts = np.minimum(np.ceil(longest / GAP).astype(int) + 1, 400)
+    for count in np.unique(counts):
+        u, v = (w.ravel() for w in np.meshgrid(np.linspace(0, 1, count + 1), np.linspace(0, 1, count + 1)))
+        kept = u + v <= 1 + 1e-9
+        out.append(np.einsum('pk,tkd->tpd', np.c_[1 - u - v, u, v][kept], triangles[counts == count]).reshape(-1, 3))
+    return np.concatenate(out)
+
+
+def way_up(layout, files, level_outside):
+    """For every outer door how far one can walk away from it, in metres, at most AWAY: a fence or a wall may shut off what is in front of it.
+    level_outside: what outside() says. What stands there as a thing of its own, a plant or a car, is in none of these files."""
+    found = []
+    for doorway, first in zip((d for d in layout['doorways'] if 'aside' in d), level_outside):
+        way, level = Way(layout, doorway), layout['origin'][2]
+        low, high = way.middle.copy(), way.middle.copy()
+        low[way.along] -= WIDE + 0.5
+        high[way.along] += WIDE + 0.5
+        low[way.across], high[way.across] = sorted((way.middle[way.across] - way.inward * 0.3, way.middle[way.across] - way.inward * (WIDE + 0.5)))
+        low[2], high[2] = level - 2.5, level + 2.2
+        triangles = triangles_in(layout, files, low, high)
+        solid = points_on(triangles)
+
+        def stands(cell, at):
+            """How high one stands in a cell, coming from a height; None if one cannot."""
+            place = way.middle[:2].copy()
+            place[way.across] -= way.inward * cell[0] * CELL
+            place[way.along] += cell[1] * CELL
+            tops = heights(triangles, *place)
+            tops = tops[tops <= at + STEP]
+            if len(tops) and tops.max() < at - DROP:
+                return None
+            new = tops.max() if len(tops) else at        # bare ground: about as high as before
+            near = solid[((solid[:, :2] - place) ** 2).sum(axis=1) < BODY ** 2][:, 2]
+            return None if ((near > new + KNEE) & (near < new + HEAD)).any() else new
+
+        begin = (round(FAR[-1] / CELL), 0)
+        at, best = stands(begin, level + (first or 0)), 0.0
+        seen, todo = {begin}, [] if at is None else [(begin, at)]
+        while todo and best < AWAY:
+            (out, aside), at = todo.pop(0)
+            best = max(best, math.hypot(out, aside) * CELL)
+            for cell in ((out + 1, aside), (out, aside + 1), (out, aside - 1), (out - 1, aside)):
+                if cell in seen or cell[0] < 2 or max(cell[0], abs(cell[1])) * CELL > WIDE + 1e-6:
+                    continue
+                new = stands(cell, at)
+                if new is not None:
+                    seen.add(cell)
+                    todo.append((cell, new))
+        found.append(round(min(best, AWAY), 1))
+    return found
+
+
+def in_front(layout, things):
+    """{number of the outer door: what the map has standing right before it}. things: (names, which name, places) of everything on the map."""
+    names, which, places = things
+    near = np.nonzero((np.abs(places - layout['origin']) < 40).all(axis=1))[0]
+    place, out = room_pack.in_layout(layout, places[near].astype(float)), {}
+    for number, doorway in enumerate(d for d in layout['doorways'] if 'aside' in d):
+        way = Way(layout, doorway)
+        before = (way.middle[way.across] - place[:, way.across]) * way.inward
+        found = (before > FRONT[0]) & (before < FRONT[1]) & (np.abs(place[:, way.along] - way.middle[way.along]) < BESIDE) & (np.abs(place[:, 2] - layout['origin'][2]) < 1)
+        stand = [name for name in names[which[near[found]]] if not name.startswith('#') and '_mat_' not in name]
+        if stand:
+            out[number] = str(stand[0])
+    return out
+
+
+def refused(layout, files, things=None):
+    """{number of the outer door: why nobody can come in there}, before the building is opened. The layout needs its rooms, not their contents.
+    files: what gives the collision files of the game in a box, by name. things: as for in_front."""
+    boxes = [*layout['doorways'], *room_pack.spaces(layout)]
+    whole = {'low': np.min([box['low'] for box in boxes], axis=0), 'high': np.max([box['high'] for box in boxes], axis=0)}
+    moved = [{'file': name, 'part': list(part), 'shift': shift, 'corners': [[corner, *place] for corner, place in corners.items()]}
+             for name, resource in files(layout, whole) for part, shift, corners in doorway_panels.panels(layout, resource)]
+    out = {number: '%d pieces stay in the way' % left for number, left in clear(layout, {'building': {'panels': moved}}, files)}
+    level = outside(layout, files)
+    for number, (z, far) in enumerate(zip(level, way_up(layout, files, level))):
+        if z is not None and z < -DROP:
+            out[number] = '%.2f m above what is outside' % -z
+        elif far < AWAY:
+            out.setdefault(number, 'shut off from outside after %.1f m' % far)
+    for number, name in (in_front(layout, things) if things else {}).items():
+        out.setdefault(number, name + ' stands before it')
+    return out
