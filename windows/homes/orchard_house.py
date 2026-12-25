@@ -3,6 +3,7 @@
 usage, from the repo's folder: python -m windows.homes.orchard_house
 """
 from windows.homes.home import EAST, HALF_WALL, NORTH, RUG, SOUTH, WEST, Home
+from windows.generator import reveals  # noqa: E402, after home, which says where things are
 
 LEFT, RIGHT, BOTTOM, TOP, CEILING = -2.68, 5.16, -6.71, 6.71, 2.7
 KITCHEN, BEDS, HALF_WAY = -1.7, 1.6, 1.3                 # y of the wall to the south rooms, of that to the north ones; x between two rooms
@@ -18,6 +19,7 @@ house.paper_of(1, 'plain', HALF_WAY, RIGHT, BEDS, TOP)
 house.paper_of(1, 'living', LEFT, HALF_WAY, BOTTOM, KITCHEN)
 house.paper_of(1, 'tiles', HALF_WAY, RIGHT, BOTTOM, KITCHEN)
 house.shell(LEFT, RIGHT, BOTTOM, TOP, CEILING, storeys=2)
+reveals.close(house)
 house.stairs(3.6, KITCHEN + HALF_WALL + 0.65, 'east')
 
 # Ground floor: the living room to the north, the kitchen to the south.

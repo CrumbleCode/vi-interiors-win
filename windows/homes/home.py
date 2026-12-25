@@ -10,11 +10,14 @@ Metres and sides are as in rooms.py. A thing's front is to the south at facing 0
 """
 import math
 import os
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 for name in ('OPENVI', 'RPF9_GAME', 'RPF9_EXE', 'RPF9_KEYBANK', 'RPF9_CRYPT_CFG', 'VI_MAPDUMP'):
     os.environ.setdefault(name, str(HERE))               # rooms.py wants them set; only the lists are used, VI_MAPDUMP
+sys.path.insert(0, str(HERE))
+import copied_game  # noqa: E402, F401: does without what only upstream's tools need
 import interior_files  # noqa: E402
 from rooms import BACK_TO, OFF_WALL, STOREY, Rooms, around  # noqa: E402
 

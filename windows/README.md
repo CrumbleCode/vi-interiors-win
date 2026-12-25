@@ -101,6 +101,22 @@ with each thing that is placed. An item of a layout can have it as `"tint"` (`co
 wall that has a `tint` and one of the papers in `panel.py` is made as two things: the solid wall, a little thinner, and round it a panel with the material
 of a wall of the game. There are 64 colours for smooth plaster. A layout without `tint` gives the same pack as before, byte for byte.
 
+The generator picks one of a few schemes for each look (`colours.py`): two or three wall colours that go together and the colours of the furniture beside
+them. The numbers in `colours.json` are those the game itself uses for each model.
+
+**The doorways are closed** (`reveals.py`). A door hangs in the building's wall and our own wall is 30 to 80 cm further in; between them one looked at
+nothing. There are boards on all sides now, a threshold, and strips where the building's opening is larger than the frame. While a door is shut the game
+draws nothing of the interior to somebody outside, and nothing of what stands in the doorway to somebody inside, so most of it is there twice.
+
+**Two storeys** (`storeys.py`, `make_two`). Where a building is empty high enough and has windows on both floors, the rooms to live in are
+downstairs and the bedrooms upstairs round a landing. How high the lower floor is comes from the windows and from doors on balconies. The stairs are a
+model of the game, stretched to that height; its collision is stored in another way than that of a wall, and `copied_game.py` stretches that too.
+
+**Doors that nobody can get to.** `way_down` looks 14 m round a door for a way to the ground, over stairs as well. A door on a balcony is refused.
+
+**Doors of two leaves** (`pairs.py`). The survey finds a door by the size of its collision. A large front door is often one shape with its frame, so those are
+measured by hand and listed there. A wall that is one box all over a niche is lifted to above the door (`doors.cleared`).
+
 `check.py` finds what floats or where a floor is bare, `plan.py` draws a home from above. All of them read copies of the game's files, which only somebody
 with the game can make (`build.py --copies`) and which are never shared.
 

@@ -3,6 +3,7 @@
 usage, from the repo's folder: python -m windows.homes.bayou_house
 """
 from windows.homes.home import EAST, HALF_WALL, NORTH, RUG, SOUTH, WEST, Home
+from windows.generator import reveals  # noqa: E402, after home, which says where things are
 
 LEFT, RIGHT, BOTTOM, TOP, CEILING = -10.25, 2.76, -5.47, 2.33, 2.7
 MIDDLE, HALL, BATH = -3.3, -1.9, 0.95                    # x of the wall between the halves; y of the hall's; x of the bathroom's
@@ -15,6 +16,7 @@ house.paper('hall', MIDDLE, RIGHT, HALL, TOP)
 house.paper('living', MIDDLE, BATH, BOTTOM, HALL)
 house.paper('tiles', BATH, RIGHT, BOTTOM, HALL)
 house.shell(LEFT, RIGHT, BOTTOM, TOP, CEILING)
+reveals.close(house)
 house.wall('y', BOTTOM, TOP, MIDDLE, doors=[-1.0])
 house.wall('x', MIDDLE + HALF_WALL, RIGHT, HALL, doors=[-2.3, 1.85])
 house.wall('y', BOTTOM, HALL - HALF_WALL, BATH)

@@ -3,6 +3,7 @@
 usage, from the repo's folder: python -m windows.homes.farmhouse
 """
 from windows.homes.home import EAST, HALF_WALL, NORTH, RUG, SOUTH, WEST, Home
+from windows.generator import reveals  # noqa: E402, after home, which says where things are
 
 WINDOWS = [                                              # as survey_building.py finds them in the building's model
     {'room': 0, 'side': 'north', 'low': [-2918.0202, -1719.7673, 3.7324], 'high': [-2916.1443, -1719.7673, 4.9902], 'window': True},
@@ -22,6 +23,7 @@ house.paper('bedroom', LEFT, MIDDLE, BOTTOM, BACK)
 house.paper('tiles', CLOSET, MIDDLE, BACK, TOP)
 house.paper('hall', LEFT, CLOSET, BACK, TOP)
 house.shell(LEFT, RIGHT, BOTTOM, TOP, CEILING)
+reveals.close(house)
 house.wall('y', BOTTOM, TOP, MIDDLE, doors=[-1.2, 2.1])
 house.wall('x', LEFT, MIDDLE - HALF_WALL, BACK, doors=[-6.65])
 house.wall('y', BACK + HALF_WALL, TOP, CLOSET)

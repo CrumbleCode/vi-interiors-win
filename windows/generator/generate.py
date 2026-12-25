@@ -38,6 +38,7 @@ from windows.homes.home import Home  # noqa: E402
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
 
 THICK = plans.THICK
+SEEN_SHUT = {'ss_20_house_08': {0: 'somebody who walks in stops at the threshold'}}     # {model: {number of a door: what was seen in the game}}
 LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a home on one floor
 DEEPEST_WINDOW = 0.9
 TWO_DOORS = 2.6                                          # metres between the middles of two outer doors in one wall, at least
@@ -207,7 +208,7 @@ def starts_of(building, doors, own_places, shut=(), storey=0):
 
 def start_with_doors(building, doors, own_places, collisions, things=None, storey=0):
     """(the largest start of which every outer door can be used, {number of a door that stays shut: why}), or why there is none."""
-    why, problems = {}, []
+    why, problems = dict(SEEN_SHUT.get(building.cutout['model'], {})), []
     while True:
         starts = [one for one in starts_of(building, doors, own_places, set(why), storey) if one[0] >= (storeys.LEAST_FLOOR if storey else LEAST_AREA)]
         for found in starts:
@@ -292,7 +293,7 @@ def interior_of(name, start, description):
     facing_in = math.radians(start['heading'] + start_interior.rooms.WALL_TURN[opening['side']])
     return {'name': name, 'author': 'the generator of the Windows version', 'description': description,
             'outside': [round(v, 2) for v in (*spot, (facing_in + math.pi) % (2 * math.pi) - math.pi)], **start, 'openings': [one for o in start['openings'] for one in pairs.split(o)],
-            'rooms': [], 'items': [item for o in start['openings'] if not o.get('window') for item in pairs.items(o)]}
+            'rooms': [], 'items': [item for o in start['openings'] if not o.get('window') for item in pairs.items(o, floor)]}
 
 
 def home_of(interior, name, folder):
@@ -529,6 +530,7 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
             home.floors = sum(check.is_floor(item['model']) and abs(item['position'][2] - home.place(0, 0, home.base)[2]) < 0.4 for item in home.items)
         cover_floors(home, one, look, shapes, box, hole)
     doorways.sills(home.interior)
+    pairs.cover(home.interior)
     home.interior['items'] = home.items
     colours.colour(home.items, scheme, name)
     shapes.ready({item['model'] for item in home.items})
