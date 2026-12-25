@@ -13,6 +13,9 @@ import build_room_pack as room_pack
 import doorway_panels
 import loader_data
 import rpf9_bounds as bounds
+import survey_building as survey
+
+from windows.generator import pairs
 
 BOX = 3
 HALF_WIDE, LOW, HIGH, BEFORE, BEHIND = 0.33, 0.3, 1.75, 1.0, 0.05     # of the space that somebody who walks in needs, round the middle
@@ -26,6 +29,7 @@ CELL, WIDE, AWAY = 0.2, 3.0, 2.6                         # looking for a way up 
 BODY, KNEE, HEAD, GAP = 0.27, 0.45, 1.7, 0.1             # half the width of somebody who walks; between which heights they run into something; metres between the points on a triangle
 BESIDE, FRONT = 0.55, (-0.3, 1.3)                       # what stands this near the line one walks along, and so far before the door, is in the way
 ROUND_HOUSE, COARSE, ON_LEGS = 14.0, 0.25, 1.8           # looking for a way to the ground: how far to look, in steps of so much; what is this much above the rest is a balcony
+NICHE, LINTEL = 0.7, 0.04                                # a wall that goes on no further than this beside the doorway can go up, to so far above the door
 REACH = 0.7                                             # how far a side of the house may go on beyond the rooms when it is taken away
 
 
@@ -40,9 +44,13 @@ class Way:
         self.along = 1 - self.across
         self.inward = 1 if self.middle[self.across] < (room['low'][self.across] + room['high'][self.across]) / 2 else -1
         wall = room['low' if self.inward > 0 else 'high'][self.across]
+        # From the middle to the posts: a doorway of two leaves is open as wide as they are.
+        half = (high - low)[self.along] / 2 - survey.ROUND_FRAME
+        self.post, free = (half, half - POST + HALF_WIDE) if 2 * half > pairs.WIDE else (POST, HALF_WIDE)
+        self.top = high[2] - survey.ABOVE_FRAME
         self.low, self.high = self.middle.copy(), self.middle.copy()
-        self.low[self.along] -= HALF_WIDE
-        self.high[self.along] += HALF_WIDE
+        self.low[self.along] -= free
+        self.high[self.along] += free
         self.low[self.across], self.high[self.across] = sorted((wall - self.inward * BEFORE, wall + self.inward * BEHIND))
         self.low[2], self.high[2] = layout['origin'][2] + LOW, layout['origin'][2] + HIGH
         self.room = room['low'][self.along], room['high'][self.along]
@@ -66,7 +74,7 @@ def sills(layout):
             continue
         low, high = [0.0, 0.0, level - THICK], [0.0, 0.0, level]
         low[way.across], high[way.across] = ends
-        low[way.along], high[way.along] = float(way.middle[way.along]) - POST - 0.1, float(way.middle[way.along]) + POST + 0.1
+        low[way.along], high[way.along] = float(way.middle[way.along]) - way.post - 0.1, float(way.middle[way.along]) + way.post + 0.1
         made.append({'low': [round(v, 4) for v in low], 'high': [round(v, 4) for v in high]})
     if made:
         room['floors'] = made
@@ -112,16 +120,22 @@ def cleared(pieces, way, piece):
     low, high = ends.min(), ends.max()
     if high - low <= DOOR:
         return [(owned, steps(pieces, way.doorway['aside']))]
+    beside = way.middle[way.along] - way.post - low, high - way.middle[way.along] - way.post
+    ups = corners[:, 2]
+    if max(beside) <= NICHE and ups.max() > way.top + 1 and way.room[0] < low and high < way.room[1]:
+        near = ups < ups.mean()                          # the wall of a niche: what is above the door stays
+        if near.sum() == 2 and np.ptp(ups[near]) < 0.05:
+            return [(owned[near], steps(pieces, np.array([0, 0, way.top + LINTEL - ups[near].mean()])))]
     _, sides = axes_of(corners)
     long = sides[np.argmax(np.linalg.norm(sides, axis=1))]
     if abs(long[way.along]) < 0.995 * np.linalg.norm(long):
         return None
-    left, right = way.middle[way.along] - POST - low, high - way.middle[way.along] - POST
+    left, right = way.middle[way.along] - way.post - low, high - way.middle[way.along] - way.post
     # The shorter part goes. Behind it there have to be our own walls, or one could walk into the building there.
     if left < right:
-        near, target, beyond = ends < (low + high) / 2, way.middle[way.along] + POST, way.room[0] - low
+        near, target, beyond = ends < (low + high) / 2, way.middle[way.along] + way.post, way.room[0] - low
     else:
-        near, target, beyond = ends > (low + high) / 2, way.middle[way.along] - POST, high - way.room[1]
+        near, target, beyond = ends > (low + high) / 2, way.middle[way.along] - way.post, high - way.room[1]
     if beyond > REACH or near.sum() != 2:
         return None
     move = np.zeros(3)
@@ -382,6 +396,8 @@ def way_down(layout, files, number):
         return None
     across = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
     flat = np.abs(across[:, 2]) > 0.55 * np.maximum(np.linalg.norm(across, axis=1), 1e-9)
+    if not flat.any() or level + STEP + 0.1 - triangles[flat][:, :, 2].min() <= ON_LEGS:
+        return None                                      # nothing here is that much lower
 
     def by_cell(some, step):
         found = {}

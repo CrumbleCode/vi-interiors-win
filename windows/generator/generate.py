@@ -32,7 +32,7 @@ import rpf9_model  # noqa: E402
 import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
-from windows.generator import colours, doors as doorways, furnish, plans, reveals, storeys, styles  # noqa: E402
+from windows.generator import colours, doors as doorways, furnish, pairs, plans, reveals, storeys, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -252,7 +252,7 @@ def openings_of(start, box):
         if opening.get('window'):
             windows.append(plans.Opening(side, first, last, opening['low'][2] - origin[2], opening['high'][2] - origin[2]))
         else:
-            middle, half = (first + last) / 2, plans.DOOR / 2
+            middle, half = (first + last) / 2, (last - first) / 2 + pairs.BESIDE if opening.get('pair') else plans.DOOR / 2
             door = plans.Opening(side, middle - half, middle + half)
             door.outer = True
             doors.append(door)
@@ -291,8 +291,8 @@ def interior_of(name, start, description):
     spot = room_pack.turned(start, [*((np.array(opening['low']) + opening['high']) / 2 + out * start_interior.IN_FRONT)[:2], floor + 1])
     facing_in = math.radians(start['heading'] + start_interior.rooms.WALL_TURN[opening['side']])
     return {'name': name, 'author': 'the generator of the Windows version', 'description': description,
-            'outside': [round(v, 2) for v in (*spot, (facing_in + math.pi) % (2 * math.pi) - math.pi)], **start,
-            'rooms': [], 'items': [item for o in start['openings'] if not o.get('window') for item in start_interior.door_items(o)]}
+            'outside': [round(v, 2) for v in (*spot, (facing_in + math.pi) % (2 * math.pi) - math.pi)], **start, 'openings': [one for o in start['openings'] for one in pairs.split(o)],
+            'rooms': [], 'items': [item for o in start['openings'] if not o.get('window') for item in pairs.items(o)]}
 
 
 def home_of(interior, name, folder):
@@ -484,7 +484,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     taken = interior_in(building, name)
     if taken:
         return 'has an interior already: ' + taken
-    doors = survey.doors_of(None, building.archive, building.layout, building.low, building.high)
+    doors = pairs.doors_of(building, model) + survey.doors_of(None, building.archive, building.layout, building.low, building.high)
     if not doors:
         return 'no fake door'
     height = 0
@@ -521,16 +521,19 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
         return None
     cost, home, plan, shut, space, lacks = best
     floors = ((plan[0], space[0], None), (plan[1], space[1], plan[2].hole)) if height else ((plan, space, None),)
+    shapes = check.Shapes(game)
+    shapes.ready({item['model'] for item in home.items})
     for number, (one, _, hole) in enumerate(floors):
         if height:
             home.storey(number)
             home.floors = sum(check.is_floor(item['model']) and abs(item['position'][2] - home.place(0, 0, home.base)[2]) < 0.4 for item in home.items)
-        cover_floors(home, one, look, check.Shapes(game), box, hole)
+        cover_floors(home, one, look, shapes, box, hole)
     doorways.sills(home.interior)
     home.interior['items'] = home.items
     colours.colour(home.items, scheme, name)
+    shapes.ready({item['model'] for item in home.items})
     for number in range(len(floors)):
-        set_on_floor(home.interior, check.Shapes(game), number * height)
+        set_on_floor(home.interior, shapes, number * height)
     home.save()
     rooms = {('up_' if number else '') + n: [round(v, 3) for v in (r.x0, r.x1, r.y0, r.y1)] + [number * height] * bool(number) for number, (one, _, _) in enumerate(floors) for n, r in one.rooms.items()}
     (folder / (name + '.plan.json')).write_text(json.dumps(rooms))

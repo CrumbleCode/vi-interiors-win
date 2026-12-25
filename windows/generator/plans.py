@@ -68,6 +68,7 @@ LINKS = {
     ('bed', 'bath2'): 0, ('studio', 'bath'): 0,
 }
 ENTRY = {'living': 0, 'great': 0, 'studio': 0, 'hall': 0.5, 'kitchen': 3}         # what an outer door costs in a room; else BAD_ENTRY
+GRAND = {'kitchen': 25, 'laundry': 25, 'great': 5}         # as ENTRY, but with doors of two leaves
 BACK_DOOR = {'kitchen': 0, 'laundry': 0, 'great': 0, 'living': 1, 'hall': 0, 'studio': 0}
 BAD_ENTRY = 60
 
@@ -236,6 +237,7 @@ def evaluate(box, rooms, entry=None):
             return NEVER * 9, []
         entries.append(name)
         cost += (ENTRY if number == 0 else BACK_DOOR).get(name, BAD_ENTRY)
+        cost += GRAND.get(name, 0) if door.end - door.start > 1.5 else 0
     links, price = link(rooms, entry or entries[0])
     return cost + price, links
 

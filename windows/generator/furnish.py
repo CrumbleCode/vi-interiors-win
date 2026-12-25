@@ -16,7 +16,7 @@ INCH = 0.0254
 AISLE, WAY, TABLE_TO_WALL, BY_BED, BY_DOOR, BY_FIXTURE, SOFA_TO_TABLE = (round(n * INCH, 2) for n in (42, 36, 32, 24, 36, 21, 17))
 STEP = 0.05
 OFF = 0.02                                               # metres between furniture and the wall
-CEILING_LIGHT = 14.0                                     # square metres for each light
+CEILING_LIGHT, WITHOUT_WINDOW = 14.0, 7.0                # square metres for each light, and in a room that gets no daylight
 SOFA_TO_SCREEN = 2.2, 3.4
 WALKER = 0.28                                            # half the width of somebody who walks
 
@@ -139,7 +139,8 @@ class Space:
     def lights(self):
         room, home = self.room, self.home
         across, along = (max(1, round(room.wide / 3.6)), max(1, round(room.deep / 3.6)))
-        while across * along * CEILING_LIGHT > room.area * 2 and across * along > 1:
+        across, along = (across, along) if room.windows else (max(1, round(room.wide / 2.6)), max(1, round(room.deep / 2.6)))
+        while across * along * (CEILING_LIGHT if room.windows else WITHOUT_WINDOW) > room.area * 2 and across * along > 1:
             across, along = (across - 1, along) if across >= along else (across, along - 1)
         for i in range(across):
             for k in range(along):
