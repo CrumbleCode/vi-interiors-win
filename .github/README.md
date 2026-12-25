@@ -1,8 +1,20 @@
 # VI Interiors for Windows
 
-Enterable buildings for GTA VI on the Windows builds: **LarpMoreBetter, VODKA and VIctory Bogdy**. 37 interiors: a hotel
-with a working lift to thirteen floors, a church, a motel, an asylum and 33 houses, with people who live there. Real doors, no loading
-screen, and no file of the game changed.
+Enterable buildings for GTA VI on the Windows builds: **LarpMoreBetter, VODKA and VIctory Bogdy**. A hotel with a working lift to
+thirteen floors, a church, a motel, an asylum and dozens of houses, with people who live there. Real doors, no loading screen, and no file
+of the game changed.
+
+## Download
+
+| Download | What you can enter | |
+|---|---|---|
+| **1. [The mod](https://github.com/CrumbleCode/vi-interiors-win/releases/latest/download/vi-interiors-windows-0.7.1.zip)** | 37 buildings: hotel, church, motel, asylum, 33 houses | always needed |
+| **2. [Extension: 47 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes-2/vi-interiors-homes-2.zip)** | 47 homes more, **84 buildings in all** | optional, on top of the mod |
+
+Extensions add more interiors to the mod. Take as many as you like: they go in the same folder, and the mod itself stays as it is.
+[How to install both](../windows/PLAYERS.md).
+
+## What it looks like
 
 | ![The hotel's lobby](../windows/pictures/hotel.jpg) | ![The church](../windows/pictures/church.jpg) | ![The farmhouse](../windows/pictures/farmhouse.jpg) |
 |---|---|---|
@@ -15,7 +27,7 @@ screen, and no file of the game changed.
 This is a fork of [PhialsBasement/vi-interiors](https://github.com/PhialsBasement/vi-interiors), which makes the interiors and the mod for Linux
 (PengVIn). It follows upstream: what is new there is taken in by itself, and released once it has been tried in the game.
 
-- **Play:** get the zip from the [releases](../../releases) and follow [its instructions](../windows/PLAYERS.md). [Upstream's interiors](../interiors/README.md).
+- **Play:** the downloads are at the top; [these are the instructions](../windows/PLAYERS.md). [Upstream's interiors](../interiors/README.md).
 - **Make an interior:** that is upstream's work, and goes there: [CONTRIBUTING.md](../CONTRIBUTING.md). It then comes here too.
 - **How the Windows version works, and how to build it:** [windows/README.md](../windows/README.md).
 - **Something wrong on Windows?** [Tell it here](../../issues), with `mods\addon-packs\addon-packs.log`.

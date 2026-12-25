@@ -6,6 +6,9 @@ lift, a motel, a church, an asylum and 33 houses, with people in them. You walk 
 The mod and eight of the interiors are by [PhialsBasement](https://github.com/PhialsBasement/vi-interiors), who makes them for Linux. This is
 the same mod, made to run on Windows. The other 29 homes and the people are only in the Windows version.
 
+**Want more buildings?** Extensions add them to this mod. There is one with **47 more homes**, which makes 84 buildings in all:
+[download it here](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes-2/vi-interiors-homes-2.zip). Step 3 below puts it in.
+
 ## What you need
 
 - One of the Windows builds: LarpMoreBetter, VODKA or VIctory Bogdy.
@@ -18,7 +21,12 @@ the same mod, made to run on Windows. The other 29 homes and the people are only
 
        powershell -ExecutionPolicy Bypass -File install.ps1 "D:\Games\LarpMoreBetter\bin"
 
-Run it again for a newer version; with `-Remove` after the folder it takes everything away.
+3. **Extensions, if you want more interiors:** unpack the zip of the extension, and put its folder `addon-packs` in `mods` of your build, over the
+   one that is there. They are all on the [releases page](https://github.com/CrumbleCode/vi-interiors-win/releases). You can add one now or
+   later; the mod need not be installed again.
+4. Start the game **twice**: see below.
+
+Run `install.ps1` again for a newer version, your extensions stay; with `-Remove` after the folder it takes everything away.
 
 By hand: put the folder `addon-packs` in `mods` of your build. Put `addon-packs.asi` in `plugins` if you have VISE, else in `mods` beside
 `ViceHook.dll`.
@@ -27,7 +35,7 @@ By hand: put the folder `addon-packs` in `mods` of your build. Put `addon-packs.
 
 There is nothing of the game in this download. At the first start the mod makes the interiors itself, out of the files of your own game:
 load your save, and within a few minutes it says that they are ready. **Start the game again**, and you can walk in. This happens once, and
-again after an update of the mod. It takes 30 MB.
+again after an update of the mod or a new extension. The interiors take about 90 MB, and 180 MB with the 47 more homes.
 
 ## In the game
 
@@ -39,12 +47,6 @@ is empty.
 
 `mods\addon-packs\settings.ini` turns the doors on the map off with `map_markers = 0`, and the people with `people = 0`. The file is made
 at the first start.
-
-## More homes
-
-There are homes in zips of their own, on the [releases page](https://github.com/CrumbleCode/vi-interiors-win/releases). Put the folder `addon-packs` of
-such a zip in `mods` of your build, over the one that is there, and start the game twice, as at the first time. The mod itself need not be new for it, and
-`install.ps1` leaves these homes alone when you put in a newer version.
 
 ## Remove one interior
 
