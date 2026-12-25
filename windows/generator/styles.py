@@ -1,4 +1,6 @@
 """What homes are furnished with, by who lives there. Models of the game's own, by name; the order does not matter unless said."""
+import random
+
 P, M = 'prop_am_', 'mint_'
 
 
@@ -92,6 +94,77 @@ SUBURB = {**USUAL,
                'laundry': 'plain', 'study': 'living', 'hall': 'living'},
 }
 STYLES = {'farm': FARM, 'poor': POOR, 'suburb': SUBURB}
+
+# Looks of walls and floors besides those that rooms.py knows: names of models, and for floors also the middle of the piece from its origin and its size.
+TRAILER = 'int_trl_3_gfa_'
+MORE_PAPERS = {
+    'flowers': TRAILER + 'trailer_bed_wall', 'leaves': TRAILER + 'trailer_bed_wall_3', 'stripes': TRAILER + 'trailer_wall_2', 'boards': TRAILER + 'bath_walls_3',
+    'panels': TRAILER + 'bed_wall_3', 'terracotta': TRAILER + 'bath_walltiles', 'white_tiles': 'int_hse_4_gfa_bth_1_wall_tile',
+}
+MORE_FLOORS = {
+    'walnut': [('int_man_7_roomtv_floor_wood_02', (0, 0), (8.28, 3.954))],
+    'cherry': [(TRAILER + 'bed_floor_2', (0, 0), (3.62, 5.98))],
+    'clay': [('int_brm_2_floor_tile', (0, 0.06), (5.1, 4.46))],
+    'cuban': [('int_con_1_gfa_bathroom_floor_6', (0, 0), (1.95, 2.474))],
+    'diamond': [('int_con_3b_bathroom_floor_3', (0, 0), (2.25, 1.95))],
+    'grey': [('int_con_3b_bed1_floor_3', (0, 0), (3.68, 3.0))],
+    'ceramic': [('int_con_3b_bed1_floor_2', (0, 0), (3.68, 3.0))],
+    'beige': [(TRAILER + 'bed_floor_3', (0, 0), (3.62, 5.98))],
+}
+# Those that can be made to any size, and what takes the place of the others where no whole piece fits: they have a collision of their own.
+TO_SIZE = ('cuban', 'diamond', 'ceramic', 'grey')
+INSTEAD = {'clay': 'ceramic', 'walnut': 'grey', 'cherry': 'grey', 'beige': 'grey', 'wood': 'grey'}
+# Kitchens in one piece, with their sink and what hangs over it.
+KITCHENS = {'long': [M + 'kitchen_01a'], 'white': [M + 'office_kitchen_02a', M + 'office_kitchen_05a'], 'shelves': [M + 'office_kitchen_04a'], 'small': [M + 'office_kitchen_03a']}
+
+
+def look(living, beds, kitchen, bath, floors, block):
+    """What goes together in one home. floors: of the living rooms, the bedrooms, the kitchen and the bathroom."""
+    first, second = beds
+    ground, soft, hard, wet = floors
+    return {
+        'papers': {'great': living, 'living': living, 'studio': living, 'study': living, 'hall': living, 'kitchen': kitchen, 'laundry': kitchen, 'bed': first, 'bed2': second, 'bed3': first,
+                   'bath': bath, 'bath2': bath},
+        'floors': {'great': ground, 'living': ground, 'studio': ground, 'study': ground, 'hall': ground, 'kitchen': hard, 'laundry': hard, 'bed': soft, 'bed2': soft, 'bed3': soft,
+                   'bath': wet, 'bath2': wet},
+        'kitchen': [model for kind in block.split() for model in KITCHENS[kind]],
+    }
+
+
+LOOKS = {
+    'suburb': {
+        'havana': look('living', ('leaves', 'plain'), 'living', 'white_tiles', ('cuban', 'ceramic', 'cuban', 'diamond'), 'white small'),
+        'modern': look('bedroom', ('bedroom', 'stripes'), 'bedroom', 'white_tiles', ('wood', 'grey', 'diamond', 'diamond'), 'long white small'),
+        'patio': look('living', ('stripes', 'leaves'), 'living', 'terracotta', ('clay', 'beige', 'clay', 'ceramic'), 'white shelves small'),
+        'family': look('stripes', ('plain', 'leaves'), 'living', 'tiles', ('cherry', 'grey', 'ceramic', 'tiles'), 'white small'),
+    },
+    'farm': {
+        'lodge': look('panels', ('flowers', 'plain'), 'boards', 'boards', ('cherry', 'cherry', 'ceramic', 'ceramic'), 'shelves small'),
+        'cottage': look('boards', ('flowers', 'stripes'), 'boards', 'white_tiles', ('walnut', 'carpet', 'diamond', 'diamond'), 'white shelves small'),
+        'grandma': look('flowers', ('leaves', 'kitchen'), 'stripes', 'tiles', ('wood', 'beige', 'clay', 'tiles'), 'shelves small'),
+    },
+    'poor': {
+        'panelled': look('panels', ('flowers', 'panels'), 'plain', 'boards', ('beige', 'carpet', 'ceramic', 'ceramic'), 'small'),
+        'faded': look('leaves', ('stripes', 'flowers'), 'leaves', 'boards', ('carpet', 'beige', 'tiles', 'tiles'), 'small'),
+        'worn': look('flowers', ('leaves', 'plain'), 'boards', 'terracotta', ('ceramic', 'carpet', 'ceramic', 'ceramic'), 'small shelves'),
+    },
+}
+
+
+def extend(rooms):
+    """Makes the looks above known to the builder of rooms."""
+    rooms.WALLPAPERS.update(MORE_PAPERS)
+    rooms.FLOORS.update(MORE_FLOORS)
+    for kind in TO_SIZE:
+        model, _, size = MORE_FLOORS[kind][0]
+        rooms.MADE_TO_SIZE[kind] = model, size
+
+
+def look_for(style, name, wanted=None):
+    """(name of the look, everything of the style with that look) for a home: always the same for the same home."""
+    looks = LOOKS[style]
+    chosen = wanted or random.Random('look ' + name).choice(sorted(looks))
+    return chosen, {**STYLES[style], **looks[chosen]}
 
 
 def style_for(model):

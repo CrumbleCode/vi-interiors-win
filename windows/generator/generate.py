@@ -12,6 +12,7 @@ import json
 import math
 import pickle
 import random
+import re
 import struct
 import sys
 from pathlib import Path
@@ -35,6 +36,8 @@ from windows.homes.home import Home  # noqa: E402
 THICK = plans.THICK
 LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a home on one floor
 DEEPEST_WINDOW = 0.9
+
+LIES = 0.012                        # metres that a rug lies above the floor, not to flicker
 
 
 def wall_points(building, spacing=0.06):
@@ -199,7 +202,7 @@ def openings_of(start, box):
     return doors, windows
 
 
-def make(name, model, start, box, ceiling, style, seed, folder):
+def make(name, model, start, box, ceiling, look, seed, folder):
     """(cost, home, plan) of one try; None when it did not work out."""
     rng = random.Random('%s %d' % (name, seed))
     doors, windows = openings_of(start, box)
@@ -209,7 +212,6 @@ def make(name, model, start, box, ceiling, style, seed, folder):
     plan = plans.best_plan(space, rng)
     if plan is None:
         return None
-    look = styles.STYLES[style]
     opening = start['openings'][0]
     out = np.array([*start_interior.WAY_OUT[opening['side']], 0])
     floor = start['origin'][2]
@@ -230,7 +232,7 @@ def make(name, model, start, box, ceiling, style, seed, folder):
         home.wall(along, first, last, at, middles)
     for room in plan.rooms.values():
         kind = look['floors'][room.name]
-        for choice in (kind, 'tiles' if kind == 'tiles' else 'carpet'):
+        for choice in dict.fromkeys((kind, styles.INSTEAD.get(kind, kind))):
             before = len(home.items)
             try:
                 home.floor(choice, *grown(room, box))
@@ -242,21 +244,56 @@ def make(name, model, start, box, ceiling, style, seed, folder):
     inside = furnish.at_side(plan.rooms[next(n for n, r in plan.rooms.items() if first in r.doors)], first.side, 0.6, first.middle)
     shut = furnish.cannot_reach(plan, spaces, inside)
     missing = [n for n, s in spaces.items() if n != 'hall' and not s.taken]
-    return plan.cost + 30 * len(shut) + 10 * len(missing) - 0.05 * sum(len(s.taken) for s in spaces.values()), home, plan, shut, space
+    return plan.cost + 30 * len(shut) + 10 * len(missing) + sum(bad for s in spaces.values() for bad in s.lacks.values()) - 0.05 * sum(len(s.taken) for s in spaces.values()), home, plan, shut, space, sorted({what for s in spaces.values() for what in s.lacks})
 
 
 def cover_floors(home, plan, look, shapes, box):
     """Pieces of floor over what the notches in the edges of the others leave bare."""
     origin = np.array(home.interior['origin'])
-    for _ in range(2):
+    for number in range(4):
         items = [(item, shapes.placed(item, origin)) for item in home.items if check.is_floor(item['model'])]
         places = check.bare({'rooms': home.interior['rooms']}, items, origin)
         for x0, x1, y0, y1, _ in places:
             room = min(plan.rooms.values(), key=lambda r: math.hypot(max(r.x0 - (x0 + x1) / 2, 0, (x0 + x1) / 2 - r.x1), max(r.y0 - (y0 + y1) / 2, 0, (y0 + y1) / 2 - r.y1)))
             kind, whole = look['floors'][room.name], grown(room, box)
-            home.patch('tiles' if kind == 'tiles' else 'carpet', max(x0 - 0.35, whole[0] - 0.05), min(x1 + 0.35, whole[1] + 0.05), max(y0 - 0.35, whole[2] - 0.05), min(y1 + 0.35, whole[3] + 0.05))
+            # Pieces have notches of their own, so what is still bare after two rounds gets one of another kind.
+            home.patch(styles.INSTEAD.get(kind, kind) if number < 2 else ('cuban', 'ceramic')[number - 2], max(x0 - 0.35, whole[0] - 0.05), min(x1 + 0.35, whole[1] + 0.05), max(y0 - 0.35, whole[2] - 0.05), min(y1 + 0.35, whole[3] + 0.05))
         if not places:
             break
+
+
+def set_on_floor(interior, shapes):
+    """Puts what stands or lies on the floor on top of it, and what stands on that along with it. Pieces of floor that go over each other each lie a
+    little higher, up to 6 cm above the room's own height: a sofa that is that deep in the floor can be gone in the game, and a rug is under it."""
+    origin, step = np.array(interior['origin']), 0.05
+    floors = np.concatenate([shapes.placed(item, origin) for item in interior['items'] if check.is_floor(item['model'])])
+    corner = floors[:, :, :2].reshape(-1, 2).min(axis=0)
+    size = np.ceil((floors[:, :, :2].reshape(-1, 2).max(axis=0) - corner) / step).astype(int)
+    tops = check.heights(floors[np.abs(floors[:, :, 2]).max(axis=1) < 0.3], corner, tuple(size), step)
+    stands, others = [], []
+    for item in interior['items']:
+        z = item['position'][2] - origin[2]
+        if check.is_floor(item['model']) or check.is_building(item['model']) or 'doorframe' in item['model'] or not -0.01 <= z < 2.2:
+            continue
+        shape = shapes.placed(item, origin)
+        if shape is None:
+            continue
+        (x0, y0, _), (x1, y1, top) = shape.reshape(-1, 3).min(axis=0), shape.reshape(-1, 3).max(axis=0)
+        (stands if z < 0.05 else others).append([item, z, (x0, x1, y0, y1), top, 0.0])
+    for one in stands:
+        item, z, (x0, x1, y0, y1), _, _ = one
+        (a, c), (b, d) = ((np.array(at) - corner) / step for at in ((x0, y0), (x1, y1)))
+        under = tops[max(int(c), 0):max(int(np.ceil(d)), 0), max(int(a), 0):max(int(np.ceil(b)), 0)]
+        under = under[np.isfinite(under)]
+        one[4] = float(np.percentile(under, 97)) if len(under) else 0.0
+        lies = LIES if re.search('rug|mat_', item['model']) else 0.0 if 'toilet_brush' in item['model'] else z
+        item['position'][2] = round(float(origin[2] + one[4] + lies), 4)
+    for item, z, _, _, _ in others:
+        x, y = item['position'][0] - origin[0], item['position'][1] - origin[1]
+        below = [one for one in stands if one[2][0] - 0.03 <= x <= one[2][1] + 0.03 and one[2][2] - 0.03 <= y <= one[2][3] + 0.03 and one[3] > z - 0.35]
+        if below:                                        # not what hangs on a wall
+            lift = max(below, key=lambda one: one[3])[4]
+            item['position'][2] = round(float(item['position'][2] + lift), 4)
 
 
 def grown(room, box):
@@ -277,7 +314,9 @@ def describe(plan, model):
     return 'A home, made by the generator: %s.' % ', '.join(parts)
 
 
-def main(game, name, model, style=None, seed=1, tries=6, quiet=False):
+def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=None):
+    styles.extend(start_interior.rooms)
+    called, look = styles.look_for(style or styles.style_for(model), name, wanted)
     collisions = Collisions(game)
     survey.solid_pieces = collisions.pieces
     building = survey.find_building(None, model, str(Path(game.members_path).parent))
@@ -293,20 +332,22 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False):
     folder, best = HERE / 'work' / 'starts', None
     folder.mkdir(parents=True, exist_ok=True)
     for number in range(tries):
-        made = make(name, model, start, box, ceiling, style or styles.style_for(model), seed + number, folder)
+        made = make(name, model, start, box, ceiling, look, seed + number, folder)
         if made and (best is None or made[0] < best[0]):
             best = made
     if best is None:
         return 'no plan for %.0f m2' % area
-    cost, home, plan, shut, space = best
-    cover_floors(home, plan, look=styles.STYLES[style or styles.style_for(model)], shapes=check.Shapes(game), box=box)
+    cost, home, plan, shut, space, lacks = best
+    cover_floors(home, plan, look=look, shapes=check.Shapes(game), box=box)
     doorways.sills(home.interior)
+    home.interior['items'] = home.items
+    set_on_floor(home.interior, check.Shapes(game))
     home.save()
     (folder / (name + '.plan.json')).write_text(json.dumps({n: [round(v, 3) for v in (r.x0, r.x1, r.y0, r.y1)] for n, r in plan.rooms.items()}))
     if not quiet:
         print(plans.drawing(space, plan))
-    return 'cost %.1f, %.0f m2, ceiling %.2f, %d doors, %d windows, %s%s' % (
-        cost, area, ceiling, len(space.doors), len(space.windows), ' '.join(plan.rooms), ', NOT REACHED: ' + ' '.join(shut) if shut else '')
+    return called + ': cost %.1f, %.0f m2, ceiling %.2f, %d doors, %d windows, %s%s' % (
+        cost, area, ceiling, len(space.doors), len(space.windows), ' '.join(plan.rooms), ', NOT REACHED: ' + ' '.join(shut) if shut else '') + (', LACKS: ' + ' '.join(lacks) if lacks else '')
 
 
 def game_of(copies, tables, release, lists):
@@ -326,5 +367,6 @@ if __name__ == '__main__':
     parser.add_argument('--style', choices=sorted(styles.STYLES))
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--try', type=int, default=6, dest='tries')
+    parser.add_argument('--look', help='one of the looks of the style, in styles.py')
     given = parser.parse_args()
-    print(main(game_of(given.copies, given.tables, given.release, given.lists), given.id, given.model, given.style, given.seed, given.tries))
+    print(main(game_of(given.copies, given.tables, given.release, given.lists), given.id, given.model, given.style, given.seed, given.tries, wanted=given.look))

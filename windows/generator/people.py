@@ -261,7 +261,7 @@ def things(floor, items, origin):
             out.append(('desk', [('stand_clipboard_inventory', ANY)], at(-1.0, 0.8), front))
         elif re.match(r'chair_office_', name) and not any('reception_desk_' in i['model'] and math.dist(i['position'], item['position']) < 1.8 for i in items):
             out.append(('table', [('sit_chair_atdesk_computer', (7, 23))], at(0.0, 0.0, 0.46), front))
-        elif re.match(r'(sink_unit|kitchen_units)_', name):
+        elif re.match(r'(sink_unit|kitchen_units|office_kitchen|kitchen_01)', name):
             reach = max(-front_edge(floor, item, origin, ahead), 0.5)
             out.append(('stand', [('prop_sink_wash_hands', ANY)], at(reach + 0.2), front + math.pi))
         elif re.match(r'cooker_\d', name):

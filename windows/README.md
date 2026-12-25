@@ -70,7 +70,11 @@ It works from the building itself:
    door that does not open into a bedroom.
 3. **The furniture** (`furnish.py`), by the distances designers keep: 42 in before a worktop, 36 in to walk, 24 in beside a bed, 18 in
    from sofa to table, 21 in before a toilet. What it is depends on the building: a trailer has other things than a house in a suburb
-   (`styles.py`). At the end somebody has to be able to walk from the front door into every room.
+   (`styles.py`), and each style has three or four looks (`LOOKS`): which wallpaper, floors and kitchen go together. A home always gets the same
+   look, by its name; `--look` asks for another. A bathroom is tried in several ways until a toilet, a basin and a bath fit; what a room lacks
+   counts against the plan. At the end somebody has to be able to walk from the front door into every room.
+   Everything is then put on the real top of the floor (`set_on_floor`): pieces of floor lie over each other, up to 6 cm above the room's own
+   height, and the game leaves out a sofa that is that deep in the floor.
 4. **The people** (`people.py`). One for every place to sleep, at most three, of a kind that the game has on the streets there. What
    they can do comes from the furniture: watch television on the sofa, eat, read, cook, wash their hands, sweep, sleep at night. The ways
    between are looked up in advance, past the furniture, as the game has no walking map indoors. Upstream's hotel, motel and church get their
