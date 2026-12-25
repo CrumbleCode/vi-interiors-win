@@ -22,7 +22,6 @@ import zlib
 from pathlib import Path
 
 import build
-import recipe
 
 UPSTREAM = 'https://github.com/PhialsBasement/vi-interiors'
 ROOT = build.HERE.parent
@@ -108,8 +107,9 @@ def package():
 
 def interior_in(path):
     """The interior's own file, which is the first in a recipe."""
-    body = zlib.decompress(path.read_bytes()[len(recipe.MAGIC) + 4:])
-    name = recipe.text('interior.json')
+    # As recipe.py writes it, which itself needs more than Python alone.
+    body = zlib.decompress(path.read_bytes()[len(b'VIR1') + 4:])
+    name = bytes([len('interior.json')]) + b'interior.json'
     at = body.index(name) + len(name) + 1
     return body[at + 4:at + 4 + struct.unpack_from('<I', body, at)[0]]
 
