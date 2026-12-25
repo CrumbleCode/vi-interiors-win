@@ -21,6 +21,11 @@ PengVIn's crate, the build stops at the name that is missing here.
 
 ## What it does more
 
+- **Nothing of the game is in the download** (`recipe.py`, `recipe.rs`, `borrow.rs`, `made.rs`). Upstream's packs hold models of the game: the
+  building without its fake doors, and one wall in hundreds of sizes. A recipe has only what is new in a pack, and says which bytes of
+  which files of the game go in between: 2.7 MB for 26 MB of packs. At the first start the mod has the game load those 25 files, copies them as
+  the game takes them in, and makes the packs; the next start uses them. No keys are needed, as it is the game that reads its files. Every
+  file that comes out is checked against upstream's.
 - **The packs stay out of the game's folder** (`packs.rs`). The game opens `G:/pack/int_NAME/...`, and the last step before Windows
   gets the path puts the mod's folder there. It has to be that step: only for paths on `G:` does the game use DirectStorage, and with
   a pack from any other path it crashes as soon as it streams from it.
@@ -51,5 +56,16 @@ Needs Rust and Python 3, on Windows.
     python windows/upstream.py merge    take in what is new upstream
     python windows/upstream.py package  check against upstream's release of this version, and make the zip
 
-The workflow does the same every few hours. When upstream has a new version it leaves a draft release, to be tried in the game and
-then published.
+The workflow does the same every few hours. When upstream has a new version it opens an issue, as somebody with the game has to make the
+recipes. With those it leaves a draft release, to be tried in the game and then published.
+
+## New recipes
+
+    python windows/build.py --copies
+
+makes a mod for yourself only, that also copies the files of the game that `copies.txt` in its folder asks for. Put it in a build, with
+[`copies.txt`](copies.txt) in `mods/addon-packs`, start the game, and after a minute they are in `mods/addon-packs/copies`. Do not share them. When new
+interiors use other models, for their walls, their paper or as the building, add those to the list. Then, with
+[OpenVI](https://github.com/PhialsBasement/OpenVI) in the folder that `OPENVI` names:
+
+    python windows/recipe.py vi-interiors-VERSION.zip mods/addon-packs/copies

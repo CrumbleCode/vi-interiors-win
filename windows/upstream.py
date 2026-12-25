@@ -4,8 +4,8 @@
     python windows/upstream.py merge        merge upstream's main branch
     python windows/upstream.py package      after build.py: check the mod against upstream's release of this version, and make the zip
 
-The interiors themselves are not in our zip: they are models of the game's, changed, and stay where their author put them. The zip has
-the address and the checksum of upstream's, and install.ps1 fetches it.
+The interiors themselves are not in our zip, as they hold models of the game's, changed. It has recipes: the mod makes the interiors out of them
+on the player's computer (recipe.py). For a new version of upstream's, somebody with the game has to make new ones.
 """
 import argparse
 import hashlib
@@ -24,6 +24,7 @@ UPSTREAM = 'https://github.com/PhialsBasement/vi-interiors'
 ROOT = build.HERE.parent
 IN_ZIP = {build.OUT / 'addon-packs.asi': 'addon-packs.asi', build.HERE / 'install.ps1': 'install.ps1', build.HERE / 'PLAYERS.md': 'README.md',
           ROOT / 'LICENSE': 'LICENSE'}
+RECIPES = build.HERE / 'recipes'
 
 
 def git(*words):
@@ -83,15 +84,25 @@ def package():
     loader, _ = build.lay_out()
     build.cargo(loader, 'test', environment={'VI_RELEASED_MOD': str(interiors.parent)})
 
+    made = {path.stem for path in RECIPES.glob('*.recipe')}
+    if (RECIPES / 'release.txt').read_text().strip() != hashlib.sha256(data).hexdigest() or made != packs:
+        tell(version=version, recipes='old')
+        return print(f'{address} is newer than the recipes: make them with recipe.py')
     out = build.OUT / f'vi-interiors-windows-{version}.zip'
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as ours:
         for path, name in IN_ZIP.items():
             ours.write(path, name)
-        ours.writestr('interiors.txt', f'{address}\n{hashlib.sha256(data).hexdigest()}\n')
+        for name in sorted(made):
+            ours.write(RECIPES / f'{name}.recipe', f'addon-packs/recipes/{name}.recipe')
     print(f'{out}: {len(packs)} interiors: {", ".join(sorted(packs))}')
+    tell(version=version, zip=out)
+
+
+def tell(**values):
+    """For the workflow."""
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as told:
-            told.write(f'version={version}\nzip={out}\n')
+            told.writelines(f'{name}={value}\n' for name, value in values.items())
 
 
 if __name__ == '__main__':

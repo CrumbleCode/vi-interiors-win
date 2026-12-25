@@ -18,11 +18,16 @@ the same mod, made to run on Windows.
 
        powershell -ExecutionPolicy Bypass -File install.ps1 "D:\Games\LarpMoreBetter\bin"
 
-It fetches the interiors from their author's release and checks them. Run it again for a newer version; with `-Remove` after the
-folder it takes everything away.
+Run it again for a newer version; with `-Remove` after the folder it takes everything away.
 
-By hand: from the author's release (its address is in `interiors.txt`), put `game\pack` and `mods\addon-packs\interiors` into
-`mods\addon-packs` of your build. Put `addon-packs.asi` in `plugins` if you have VISE, else in `mods` beside `ViceHook.dll`.
+By hand: put the folder `addon-packs` in `mods` of your build. Put `addon-packs.asi` in `plugins` if you have VISE, else in `mods` beside
+`ViceHook.dll`.
+
+## The first start
+
+There is nothing of the game in this download. At the first start the mod makes the interiors itself, out of the files of your own game:
+load your save, and within a minute it says that they are ready. **Start the game again**, and you can walk in. This happens once, and
+again after an update of the mod. It takes 30 MB.
 
 ## In the game
 
@@ -32,7 +37,7 @@ Every interior has a door on the map. Walk up to the building's own door and pus
 
 ## Remove one interior
 
-Delete `interiors\int_NAME.json` and `pack\int_NAME` in `mods\addon-packs`. The building is as it was.
+Delete `recipes\int_NAME.recipe` in `mods\addon-packs`. From the next start on the building is as it was.
 
 ## If something is wrong
 
@@ -40,4 +45,4 @@ Look in `mods\addon-packs\addon-packs.log`: it says what the mod did at the last
 `addon-packs.previous.log`; after a crash and a new start, that is the one to look at.
 
 Can you make it go wrong again? Put `log = full` in `settings.ini` first: the log then has more detail. It holds the folder of your build
-and the names of your other mods. A report with that file belongs [here](https://github.com/CrumbleCode/vi-interiors/issues), not with the author of the interiors.
+and the names of your other mods. A report with that file belongs [here](https://github.com/CrumbleCode/vi-interiors-win/issues), not with the author of the interiors.

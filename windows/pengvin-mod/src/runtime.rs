@@ -25,7 +25,7 @@ use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 use windows_sys::Win32::System::Threading::{CreateThread, GetCurrentProcessId};
 
 use crate::settings::Settings;
-use crate::{Host, LogLevel, NativeMod, after_load, diary, fake_doors, held_lights, hooks, image, kept_whole, log, markers, packs, vicehook};
+use crate::{Host, LogLevel, NativeMod, after_load, diary, fake_doors, held_lights, hooks, image, kept_whole, log, made, markers, packs, vicehook};
 
 /// The mod's folder beside the `.asi`, named as in upstream's releases, so that what is in one can be put here as it is.
 const FOLDER: &str = "addon-packs";
@@ -110,7 +110,7 @@ fn places(library: &Path, program: &Path) -> Vec<PathBuf> {
 
 fn mod_dir(module: *mut c_void) -> PathBuf {
     let places = places(&file_of(module), &file_of(std::ptr::null_mut()));
-    places.iter().find(|place| place.join("interiors").is_dir()).unwrap_or(&places[0]).clone()
+    places.iter().find(|place| ["recipes", "interiors"].iter().any(|folder| place.join(folder).is_dir())).unwrap_or(&places[0]).clone()
 }
 
 fn wait_for<R>(patience: Duration, mut look: impl FnMut(Duration) -> Option<R>) -> Option<R> {
@@ -147,7 +147,8 @@ fn run<T: NativeMod>() {
     };
     log::info(&format!("the game is at {title_base:#x}"));
     let host = Host { title_base, mod_dir: Box::leak(folder.to_owned().into_boxed_str()) };
-    let made = packs::stage(title_base, folder).and_then(|()| kept_whole::stage(title_base)).and_then(|()| held_lights::stage(title_base)).and_then(|()| fake_doors::stage(title_base, folder)).and_then(|()| T::init(host)).and_then(|made| {
+    // First, as it puts new packs in their place.
+    let made = made::stage(title_base, folder).and_then(|()| packs::stage(title_base, folder)).and_then(|()| kept_whole::stage(title_base)).and_then(|()| held_lights::stage(title_base)).and_then(|()| fake_doors::stage(title_base, folder)).and_then(|()| T::init(host)).and_then(|made| {
         // SAFETY: the runner has only just mapped the game; it does not run this code before its files are open.
         unsafe { hooks::place_staged() }.map(|count| (made, count))
     });
@@ -228,6 +229,8 @@ unsafe extern "C" fn script() {
                 }
             }
             let frame = FRAME.fetch_add(1, Ordering::Relaxed);
+            // SAFETY: as above.
+            unsafe { made::frame(frame, seconds, ready) }
             if ready && frame % FRAMES_BETWEEN_MARKER_CHECKS == 0 {
                 // SAFETY: as above.
                 unsafe { markers::keep() }
@@ -248,6 +251,7 @@ unsafe extern "C" fn script() {
 fn in_world() {
     log::write(LogLevel::Info, "the player is in the world");
     log::info(&diary::build());
+    made::in_world();
     let missed = hooks::never_called();
     if !missed.is_empty() {
         log::error("the game read its packs before the mod was in place, so no interior is loaded. Start the game again");

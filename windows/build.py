@@ -3,6 +3,7 @@
 
     python windows/build.py             build it, into windows/out/addon-packs.asi
     python windows/build.py --test      run the tests of the mod and of the Windows layer first
+    python windows/build.py --copies    one that also copies files of the game that copies.txt asks for: for making recipes, not for players
 
 loader-mod/ looks for PengVIn's `pengvin-mod` crate two folders up. This lays out a copy of loader-mod/ in windows/work with our
 crate of that name in that place, so nothing of upstream's has to be edited and a merge cannot clash.
@@ -46,10 +47,10 @@ def target():
     return Path(os.environ.get('CARGO_TARGET_DIR') or WORK / 'target').resolve()
 
 
-def cargo(where, *words, environment=None):
+def cargo(where, *words, environment=None, copies=False):
     # The compiler would write the folders of whoever builds it into the mod.
     home = Path(os.environ.get('CARGO_HOME') or Path.home() / '.cargo').resolve()
-    flags = [f'--remap-path-prefix={home}=/cargo', f'--remap-path-prefix={WORK}=/source', '-Ctarget-feature=+crt-static']
+    flags = [f'--remap-path-prefix={home}=/cargo', f'--remap-path-prefix={WORK}=/source', '-Ctarget-feature=+crt-static', *(['--cfg=copy_files'] if copies else [])]
     settings = {'CARGO_TARGET_DIR': str(target()), 'VI_INTERIORS_VERSION': version(), 'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(flags)}
     subprocess.run(['cargo', *words, '--target', TARGET], cwd=where, env={**os.environ, **settings, **(environment or {})}, check=True)
 
@@ -57,14 +58,15 @@ def cargo(where, *words, environment=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--test', action='store_true')
+    parser.add_argument('--copies', action='store_true')
     arguments = parser.parse_args()
     loader, crate = lay_out()
     if arguments.test:
-        cargo(crate, 'test')
-        cargo(loader, 'test')
-    cargo(loader, 'build', '--release')
+        cargo(crate, 'test', copies=arguments.copies)
+        cargo(loader, 'test', copies=arguments.copies)
+    cargo(loader, 'build', '--release', copies=arguments.copies)
     OUT.mkdir(exist_ok=True)
-    built = OUT / 'addon-packs.asi'
+    built = OUT / ('addon-packs-copies.asi' if arguments.copies else 'addon-packs.asi')
     shutil.copyfile(target() / TARGET / 'release' / 'addon_packs.dll', built)
     if str(Path.home()).encode() in built.read_bytes():
         sys.exit(f'{built} has the path of your home folder in it')

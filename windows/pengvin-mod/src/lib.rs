@@ -9,6 +9,7 @@
 //! Only what VI Interiors uses is here. If a new version uses more, it does not compile, and says which name is missing.
 
 mod after_load;
+mod borrow;
 mod diary;
 mod fake_doors;
 mod held_lights;
@@ -16,9 +17,11 @@ pub mod hooks;
 mod image;
 mod kept_whole;
 mod log;
+mod made;
 mod markers;
 mod packs;
 #[doc(hidden)]
+mod recipe;
 pub mod runtime;
 mod settings;
 mod vicehook;

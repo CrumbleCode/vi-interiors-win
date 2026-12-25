@@ -91,6 +91,8 @@ impl Loaded {
 /// Runs before the game takes in a file.
 unsafe extern "C" fn take_in(_user: usize, regs: *mut Regs) {
     static KEPT: AtomicU32 = AtomicU32::new(0);
+    // SAFETY: a store takes in a file.
+    unsafe { crate::borrow::look(&*regs) }
     // SAFETY: r8 is the function's third argument, which starts with a pointer to the record of the loaded file.
     unsafe {
         let record = ((*regs).r8 as *const *const u8).read();

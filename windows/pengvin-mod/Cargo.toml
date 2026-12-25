@@ -7,8 +7,12 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(copy_files)'] }
+
 [dependencies]
 iced-x86 = { version = "=1.21.0", default-features = false, features = ["std", "decoder", "encoder", "block_encoder"] }
+miniz_oxide = { version = "=0.8.9", features = ["with-alloc"] }
 serde_json = "1"
 
 [dependencies.windows-sys]

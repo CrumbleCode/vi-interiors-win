@@ -1,0 +1,369 @@
+//! The packs that the mod makes itself, from the recipes in its folder.
+//!
+//! A pack is made while the game runs, as only the game can read its files, but the game takes in its packs as it starts. So the first start
+//! makes them beside the others, and the next one puts them in their place before the game looks. The file that says what the interior is goes
+//! there last: without it the mod does nothing with a pack.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Instant;
+
+use crate::borrow::{self, Copies};
+use crate::recipe::{Recipe, Source, crc};
+use crate::{log, vicehook};
+
+const RECIPES: &str = "recipes";
+const PACKS: &str = "pack";
+const INTERIORS: &str = "interiors";
+/// Where new packs wait for the next start.
+const WAITING: &str = "new";
+/// In a recipe: what the interior is.
+const INTERIOR: &str = "interior.json";
+/// In a pack that is made here: the checksum of its recipe. It is the last file to be written.
+const MADE_FROM: &str = "made-from.txt";
+
+struct Order {
+    name: String,
+    recipe: Recipe,
+    sum: u32,
+}
+
+static ORDERS: Mutex<Vec<Order>> = Mutex::new(Vec::new());
+static FOLDER: Mutex<Option<PathBuf>> = Mutex::new(None);
+static MESSAGE: Mutex<Option<String>> = Mutex::new(None);
+
+fn names(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(folder).into_iter().flatten().flatten().map(|entry| entry.file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    names
+}
+
+/// The recipe that a pack was made from.
+fn made_from(pack: &Path) -> Option<u32> {
+    u32::from_str_radix(fs::read_to_string(pack.join(MADE_FROM)).ok()?.trim(), 16).ok()
+}
+
+fn remove(folder: &Path, name: &str) -> std::io::Result<()> {
+    let interior = folder.join(INTERIORS).join(format!("{name}.json"));
+    if interior.exists() {
+        fs::remove_file(interior)?;
+    }
+    let pack = folder.join(PACKS).join(name);
+    if pack.exists() { fs::remove_dir_all(pack) } else { Ok(()) }
+}
+
+fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let to = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() { copy(&entry.path(), &to)? } else { fs::copy(entry.path(), &to).map(|_| ())? }
+    }
+    Ok(())
+}
+
+/// Puts a pack that the last start made in its place.
+fn put_in_place(folder: &Path, name: &str) -> std::io::Result<()> {
+    let new = folder.join(WAITING).join(name);
+    remove(folder, name)?;
+    fs::create_dir_all(folder.join(PACKS))?;
+    fs::create_dir_all(folder.join(INTERIORS))?;
+    let pack = folder.join(PACKS).join(name);
+    // A virus scanner that looks at the new files keeps their folder from being moved, but they can be read.
+    if fs::rename(&new, &pack).is_err() {
+        copy(&new, &pack)?;
+    }
+    fs::copy(pack.join(INTERIOR), folder.join(INTERIORS).join(format!("{name}.json"))).map(|_| ())
+}
+
+/// Before the game looks for its packs: puts new packs in their place, takes away those whose recipe is gone, and finds out what is to be made.
+fn tidy(folder: &Path) -> Vec<Order> {
+    let mut recipes = Vec::new();
+    for file in names(&folder.join(RECIPES)) {
+        let Some(name) = file.strip_suffix(".recipe") else { continue };
+        match fs::read(folder.join(RECIPES).join(&file)) {
+            Ok(bytes) => recipes.push((name.to_owned(), crc(&bytes), bytes)),
+            Err(problem) => log::error(&format!("{file}: {problem}")),
+        }
+    }
+    let waiting = folder.join(WAITING);
+    for name in names(&waiting) {
+        // One that was not finished, or of an older recipe, is made again.
+        let sum = made_from(&waiting.join(&name));
+        if sum.is_some() && recipes.iter().any(|(wanted, other, _)| *wanted == name && Some(*other) == sum) {
+            match put_in_place(folder, &name) {
+                Ok(()) => log::info(&format!("{name}: the new pack is in its place")),
+                Err(problem) => {
+                    log::error(&format!("{name}: the new pack cannot be put in its place: {problem}"));
+                    let _ = remove(folder, &name);
+                }
+            }
+        }
+    }
+    let _ = fs::remove_dir_all(&waiting);
+    for name in names(&folder.join(PACKS)) {
+        if made_from(&folder.join(PACKS).join(&name)).is_some() && !recipes.iter().any(|(wanted, ..)| *wanted == name) {
+            match remove(folder, &name) {
+                Ok(()) => log::info(&format!("{name}: its recipe is gone, and so is the pack")),
+                Err(problem) => log::error(&format!("{name}: the pack cannot be removed: {problem}")),
+            }
+        }
+    }
+    let mut orders = Vec::new();
+    for (name, sum, bytes) in recipes {
+        let is_there = folder.join(INTERIORS).join(format!("{name}.json")).is_file();
+        if is_there && made_from(&folder.join(PACKS).join(&name)) == Some(sum) {
+            continue;
+        }
+        match Recipe::read(&bytes) {
+            Ok(recipe) => orders.push(Order { name, recipe, sum }),
+            Err(problem) => log::error(&format!("{name}.recipe: {problem}")),
+        }
+    }
+    orders
+}
+
+/// All files of the game that the orders need, each once.
+fn needed(orders: &[Order], extra: Vec<Source>) -> Result<Vec<Source>, String> {
+    let mut all = extra;
+    for source in orders.iter().flat_map(|order| &order.recipe.sources).filter(|source| source.size > 0) {
+        match all.iter().find(|other| other.name == source.name) {
+            Some(other) if other != source && other.size != borrow::ANY_SIZE => return Err(format!("the recipes do not agree on {}", source.name)),
+            Some(_) => {}
+            None => all.push(source.clone()),
+        }
+    }
+    Ok(all)
+}
+
+/// Before the game looks for its packs.
+pub fn stage(title_base: usize, mod_dir: &str) -> Result<(), String> {
+    let folder = Path::new(mod_dir);
+    let _ = fs::create_dir_all(folder.join(INTERIORS));
+    let orders = tidy(folder);
+    #[cfg(copy_files)]
+    let extra = copies::wanted(folder);
+    #[cfg(not(copy_files))]
+    let extra = Vec::new();
+    if orders.is_empty() && extra.is_empty() {
+        return Ok(());
+    }
+    let sources = match needed(&orders, extra) {
+        Ok(sources) => sources,
+        Err(problem) => {
+            log::error(&problem);
+            return Ok(());
+        }
+    };
+    log::info(&format!("{} packs are to be made from {} files of the game: {}", orders.len(), sources.len(), orders.iter().map(|order| &order.name[..]).collect::<Vec<_>>().join(", ")));
+    borrow::stage(title_base, sources)?;
+    *FOLDER.lock().unwrap_or_else(|broken| broken.into_inner()) = Some(folder.to_owned());
+    *ORDERS.lock().unwrap_or_else(|broken| broken.into_inner()) = orders;
+    Ok(())
+}
+
+fn make(folder: &Path, order: &Order, copies: &Copies) -> Result<usize, String> {
+    let pack = folder.join(WAITING).join(&order.name);
+    let mut size = 0;
+    order.recipe.make(
+        |source| copies.get(&source.name).filter(|copy| copy.len() == source.size).map(|copy| &copy[..]),
+        |path, data| {
+            let file = pack.join(path);
+            size += data.len();
+            let parent = file.parent().unwrap_or(&pack);
+            fs::create_dir_all(parent).and_then(|()| fs::write(&file, data)).map_err(|problem| format!("{}: {problem}", file.display()))
+        },
+    )?;
+    if !pack.join(INTERIOR).is_file() {
+        return Err("the recipe does not say what the interior is".into());
+    }
+    fs::write(pack.join(MADE_FROM), format!("{:08x}\r\n", order.sum)).map_err(|problem| problem.to_string())?;
+    Ok(size)
+}
+
+fn make_all(folder: &Path, orders: &[Order], copies: &Copies) -> String {
+    let mut made = 0;
+    for order in orders {
+        let started = Instant::now();
+        match make(folder, order, copies) {
+            Ok(size) => {
+                made += 1;
+                log::info(&format!("{}: the pack is made, {} KB in {:.1} s", order.name, size >> 10, started.elapsed().as_secs_f64()));
+            }
+            Err(problem) => {
+                log::error(&format!("{}: the pack cannot be made: {problem}", order.name));
+                let _ = fs::remove_dir_all(folder.join(WAITING).join(&order.name));
+            }
+        }
+    }
+    let failed = orders.len() - made;
+    log::info(&format!("{made} packs are ready for the next start, {failed} are not"));
+    match (made, failed) {
+        (0, _) => "VI Interiors could not prepare its buildings: see addon-packs.log in its folder".into(),
+        (_, 0) => "VI Interiors is ready. Start the game again to walk into the buildings".into(),
+        _ => format!("VI Interiors has {made} buildings ready for the next start, {failed} failed: see addon-packs.log"),
+    }
+}
+
+/// Every frame.
+///
+/// # Safety
+/// Only on the script thread.
+pub unsafe fn frame(frame: u32, seconds: f64, ready: bool) {
+    let message = MESSAGE.lock().unwrap_or_else(|broken| broken.into_inner()).take();
+    if let Some(message) = message {
+        vicehook::notify(&message);
+    }
+    // SAFETY: the caller's.
+    let Some(copies) = (unsafe { borrow::frame(frame, seconds, ready) }) else { return };
+    let orders = std::mem::take(&mut *ORDERS.lock().unwrap_or_else(|broken| broken.into_inner()));
+    let Some(folder) = FOLDER.lock().unwrap_or_else(|broken| broken.into_inner()).take() else { return };
+    std::thread::spawn(move || {
+        let message = match copies {
+            Ok(copies) => {
+                #[cfg(copy_files)]
+                copies::write(&folder, &copies);
+                make_all(&folder, &orders, &copies)
+            }
+            Err(problem) => {
+                log::error(&format!("no packs are made: {problem}. The next start tries again"));
+                "VI Interiors could not prepare its buildings yet. The next start tries again".into()
+            }
+        };
+        *MESSAGE.lock().unwrap_or_else(|broken| broken.into_inner()) = Some(message);
+    });
+}
+
+/// Tells the player, once in the world, that the packs are being made.
+pub fn in_world() {
+    let count = ORDERS.lock().unwrap_or_else(|broken| broken.into_inner()).len();
+    if count > 0 {
+        vicehook::notify(&format!("VI Interiors is preparing {count} buildings. This happens once"));
+    }
+}
+
+/// For making recipes (`build.py --copies`): copies the game's files that `copies.txt` asks for to the folder `copies`. Each line is the store's
+/// number, the short and the long hash, all in hexadecimal, and a name for the copy.
+#[cfg(copy_files)]
+mod copies {
+    use super::*;
+
+    pub fn wanted(folder: &Path) -> Vec<Source> {
+        let text = fs::read_to_string(folder.join("copies.txt")).unwrap_or_default();
+        let sources = text.lines().filter_map(|line| {
+            let [store, short, long, name] = line.split_whitespace().collect::<Vec<_>>().try_into().ok()?;
+            let (store, short_hash, hash) = (u8::from_str_radix(store, 16).ok()?, u32::from_str_radix(short, 16).ok()?, u64::from_str_radix(long, 16).ok()?);
+            Some(Source { name: name.into(), store, short_hash, hash, size: borrow::ANY_SIZE, crc: 0 })
+        });
+        sources.collect()
+    }
+
+    /// Each with a head: the store (4 bytes), the hashes (4 and 8).
+    pub fn write(folder: &Path, copies: &Copies) {
+        let _ = fs::create_dir_all(folder.join("copies"));
+        for source in wanted(folder) {
+            let Some(copy) = copies.get(&source.name) else { continue };
+            let head = [&u32::from(source.store).to_le_bytes()[..], &source.short_hash.to_le_bytes(), &source.hash.to_le_bytes()].concat();
+            if let Err(problem) = fs::write(folder.join("copies").join(format!("{}.bin", source.name)), [head, copy.clone()].concat()) {
+                log::error(&format!("{}: {problem}", source.name));
+            }
+        }
+        log::info(&format!("{} files of the game are copied", copies.len()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use miniz_oxide::deflate::compress_to_vec_zlib;
+
+    /// A recipe for a pack with nothing of the game's.
+    fn recipe(files: &[(&str, &str)]) -> Vec<u8> {
+        let mut body = vec![0, 0];
+        body.extend_from_slice(&(files.len() as u16).to_le_bytes());
+        for (path, text) in files {
+            body.push(path.len() as u8);
+            body.extend_from_slice(path.as_bytes());
+            body.push(0);
+            body.extend_from_slice(&(text.len() as u32).to_le_bytes());
+            body.extend_from_slice(text.as_bytes());
+        }
+        [&b"VIR1"[..], &(body.len() as u32).to_le_bytes(), &compress_to_vec_zlib(&body, 6)].concat()
+    }
+
+    fn folder(name: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("vi-interiors-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(folder.join(RECIPES)).unwrap();
+        folder
+    }
+
+    fn text(path: PathBuf) -> String {
+        fs::read_to_string(path).unwrap()
+    }
+
+    #[test]
+    fn a_pack_is_made_once_and_goes_with_its_recipe() {
+        let folder = folder("made");
+        let file = folder.join("recipes/int_a.recipe");
+        fs::write(&file, recipe(&[("setup2.xml", "one"), (INTERIOR, "{1}")])).unwrap();
+        let orders = tidy(&folder);
+        assert_eq!(orders.len(), 1);
+        assert!(make_all(&folder, &orders, &Copies::new()).contains("ready"));
+        assert!(!folder.join("pack/int_a").exists(), "the game may still use the old one");
+        // The next start.
+        assert!(tidy(&folder).is_empty());
+        assert_eq!(text(folder.join("pack/int_a/setup2.xml")), "one");
+        assert_eq!(text(folder.join("interiors/int_a.json")), "{1}");
+        assert!(!folder.join(WAITING).exists());
+        assert!(tidy(&folder).is_empty(), "it is there");
+        // A newer recipe: the old pack stays until the new one is made.
+        fs::write(&file, recipe(&[("setup2.xml", "two"), (INTERIOR, "{2}")])).unwrap();
+        let orders = tidy(&folder);
+        assert_eq!((orders.len(), text(folder.join("pack/int_a/setup2.xml"))), (1, "one".into()));
+        make_all(&folder, &orders, &Copies::new());
+        assert!(tidy(&folder).is_empty());
+        assert_eq!((text(folder.join("pack/int_a/setup2.xml")), text(folder.join("interiors/int_a.json"))), ("two".into(), "{2}".into()));
+        // Without its recipe.
+        fs::remove_file(file).unwrap();
+        assert!(tidy(&folder).is_empty());
+        assert!(!folder.join("pack/int_a").exists() && !folder.join("interiors/int_a.json").exists());
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_pack_that_is_in_use_is_copied() {
+        let folder = folder("in-use");
+        fs::write(folder.join("recipes/int_a.recipe"), recipe(&[("levels/a", "one"), (INTERIOR, "{1}")])).unwrap();
+        make_all(&folder, &tidy(&folder), &Copies::new());
+        let open = fs::File::open(folder.join("new/int_a/levels/a")).unwrap();
+        assert!(tidy(&folder).is_empty());
+        assert_eq!(text(folder.join("pack/int_a/levels/a")), "one");
+        drop(open);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_pack_that_was_not_finished_is_made_again() {
+        let folder = folder("broken");
+        fs::write(folder.join("recipes/int_a.recipe"), recipe(&[("setup2.xml", "one"), (INTERIOR, "{1}")])).unwrap();
+        fs::write(folder.join("recipes/int_b.recipe"), "nothing").unwrap();
+        fs::create_dir_all(folder.join("new/int_a")).unwrap();
+        fs::write(folder.join("new/int_a/setup2.xml"), "half").unwrap();
+        let orders = tidy(&folder);
+        assert_eq!(orders.iter().map(|order| &order.name[..]).collect::<Vec<_>>(), ["int_a"]);
+        assert!(!folder.join("new").exists() && !folder.join("pack/int_a").exists());
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_pack_from_elsewhere_is_left_alone() {
+        let folder = folder("others");
+        fs::create_dir_all(folder.join("pack/int_c")).unwrap();
+        fs::write(folder.join("pack/int_c/setup2.xml"), "").unwrap();
+        assert!(tidy(&folder).is_empty());
+        assert!(folder.join("pack/int_c/setup2.xml").exists());
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
