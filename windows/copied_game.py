@@ -7,6 +7,7 @@ usage: copied_game.py COPIES TABLES RELEASE LISTS ID LAYOUT.json OUT [--as-upstr
        COPIES: the folder of copies; TABLES: a folder of tables of the game's archives, *.toc; RELEASE: a release of upstream's, unpacked; LISTS: the folder of its lists
 """
 import functools
+import math
 import os
 import struct
 import sys
@@ -27,6 +28,8 @@ import build_room_pack as room_pack  # noqa: E402
 import pso_decode  # noqa: E402
 from pres_decode import ParsedResource  # noqa: E402
 import room_collision  # noqa: E402
+import rooms  # noqa: E402
+import panel  # noqa: E402
 from rpf9_namehash import name_hash  # noqa: E402
 from rpf9_rename import joaat  # noqa: E402
 from rpf9_toc import Table  # noqa: E402
@@ -131,6 +134,63 @@ def carry(source, writer, kind, at):
             if any(out[place:place + 8]):
                 raise CannotCarry('%#x of kind %#x' % (name, code))
     return bytes(out)
+
+
+COLOUR = 0x3C852527                                      # of a placed model: which row of its colour table it is shown in
+
+
+def entity_record(template, offsets, new, index, item, real=layout_pack.entity_record):
+    """As upstream's, but an item can have a "tint", the number of its colour. Most furniture, doors and papers have several; 0 is the plain one."""
+    out = bytearray(real(template, offsets, new, index, item))
+    if item.get('tint'):
+        struct.pack_into('<I', out, offsets[COLOUR], item['tint'])
+    return bytes(out)
+
+
+layout_pack.entity_record = entity_record
+CORE, SKIN = 0.9, 0.003                                  # how thick the solid wall in a coloured one is; metres that the colour is before the plaster
+PLASTER_THICK = 0.21                                     # of rooms.WALL
+
+
+def with_colours(items):
+    """Walls that have a "tint" as well as a paper, as two things: a solid wall, a little thinner, and round it a panel that can have a colour."""
+    out = []
+    for item in items:
+        if item['model'] != rooms.WALL or 'tint' not in item or item.get('paper') not in panel.HOSTS:
+            out.append(item)
+            continue
+        along, thick, high = item['stretch']
+        out.append({k: v for k, v in item.items() if k not in ('paper', 'paper_at', 'tint')} | {'stretch': [along, round(thick * CORE, 5), high]})
+        out.append({'model': item['paper'], 'position': item['position'], 'rotation': item['rotation'], 'scale': [1, 1], 'tint': item['tint'],
+                    'stretch': [round(rooms.WALL_LONG * along, 4), round(PLASTER_THICK * thick + 2 * SKIN, 4), round(rooms.WALL_HIGH * rooms.PLASTERED * high, 4)]})
+    return out
+
+
+def read_models(path, wanted, real=layout_pack.read_models):
+    """As upstream's; a host of panels has the box of one of a metre, as the "stretch" is its size."""
+    return {name: model._replace(low=panel.UNIT[0], high=panel.UNIT[1]) if name in panel.HOSTS else model for name, model in real(path, wanted).items()}
+
+
+def copied_model(browser, folder, model, name, change, real=layout_pack.copied_model):
+    if model not in panel.HOSTS:
+        return real(browser, folder, model, name, change)
+    size = change.__defaults__[0].stretch                # the copy that it is made for
+    return real(browser, folder, model, name, lambda data, system_size: panel.panel(data, system_size, size, panel.HOSTS[model]))
+
+
+def definition_record(browser, path, model, stretch, name, drop_extensions=False, real=layout_pack.definition_record):
+    out = real(browser, path, model, stretch, name, drop_extensions)
+    if model not in panel.HOSTS:
+        return out
+    out, offsets = bytearray(out), layout_pack.stock_definition(browser, path, model)[1]
+    low, high = ([v * f for v, f in zip(corner, stretch)] for corner in panel.UNIT)
+    for field, values in ((layout_pack.BOX_MIN, low), (layout_pack.BOX_MAX, high), (layout_pack.CENTRE, [(a + b) / 2 for a, b in zip(low, high)])):
+        struct.pack_into('<3f', out, offsets[field], *values)
+    struct.pack_into('<f', out, offsets[layout_pack.RADIUS], math.dist(low, high) / 2)
+    return bytes(out)
+
+
+layout_pack.read_models, layout_pack.copied_model, layout_pack.definition_record = read_models, copied_model, definition_record
 
 
 class Writer(layout_pack.BlockWriter):
@@ -300,6 +360,7 @@ class Game:
 
     def build(self, new, layout_path, out):
         layout = room_pack.read_room_layout(layout_path)
+        layout['items'] = with_colours(layout['items'])
         wanted = {item['model'] for item in layout['items']} | {layout[k]['model'] for k in ('cutout',) if k in layout}
         models = layout_pack.read_models(self.models_path, wanted)
         pack.write_pack(new, room_pack.build(self, new, layout, models, self.members_path), out)

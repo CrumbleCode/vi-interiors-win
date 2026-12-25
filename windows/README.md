@@ -96,6 +96,11 @@ the other. Its last line says which doors stay shut and why. On the 74 homes tha
 of a porch that is closed off with lattice, and of a letter box in a doorway, the copies of the files say nothing. So every door still has to be
 walked through in the game.
 
+**Colours.** Most furniture, doors and door frames of the game come in several colours, and so do the walls of its own homes: the number of the colour is
+with each thing that is placed. An item of a layout can have it as `"tint"` (`copied_game.py`); 0 is the plain one. Upstream's walls ignore it, so a
+wall that has a `tint` and one of the papers in `panel.py` is made as two things: the solid wall, a little thinner, and round it a panel with the material
+of a wall of the game. There are 64 colours for smooth plaster. A layout without `tint` gives the same pack as before, byte for byte.
+
 `check.py` finds what floats or where a floor is bare, `plan.py` draws a home from above. All of them read copies of the game's files, which only somebody
 with the game can make (`build.py --copies`) and which are never shared.
 
