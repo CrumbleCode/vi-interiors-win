@@ -10,6 +10,7 @@ import build_layout_pack as layout_pack
 import build_room_pack as room_pack
 import doorway_panels
 import loader_data
+import rpf9_bounds as bounds
 
 BOX = 3
 HALF_WIDE, LOW, HIGH, BEFORE, BEHIND = 0.33, 0.3, 1.75, 1.0, 0.05     # of the space that somebody who walks in needs, round the middle
@@ -18,6 +19,7 @@ DOOR = 2.0                                              # what is not wider than
 ROUND, OVER, UNDER = 0.9, 1.5, 0.6                       # how far outside the rooms a piece of wall may lie that goes with one inside: beside, above, below
 SLIVER, SHRUNK, INSIDE = 0.02, 0.01, 0.06               # metres that are left of a triangle; part that is left of a block; how far into a room something may still come
 FLOOR_BEYOND, OUTSIDE, THICK = 0.35, 0.05, 0.2         # how far a room's own floor and somebody's feet reach over a gap; how far a sill goes outside; its thickness
+STEP, DROP, FAR = 0.4, 0.55, (0.2, 0.4, 0.6, 0.8)        # how high somebody steps up; how far a threshold may be above what is outside; where to look, from the door
 REACH = 0.7                                             # how far a side of the house may go on beyond the rooms when it is taken away
 
 
@@ -251,4 +253,57 @@ def out_of_rooms(layout, geometries, real=doorway_panels.out_of_rooms):
                 orders[:] = before
                 found += shrunk(layout, pieces, orders)
                 found += real(layout, [(pieces, orders)])
+    return found
+
+
+def heights(triangles, x, y):
+    """Where the vertical line at a place goes through triangles."""
+    a, b, c = triangles[:, 0], triangles[:, 1], triangles[:, 2]
+    twice = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])
+    flat = np.abs(twice) > 1e-9
+    a, b, c, twice = a[flat], b[flat], c[flat], twice[flat]
+    u = ((x - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (y - a[:, 1])) / twice
+    v = ((b[:, 0] - a[:, 0]) * (y - a[:, 1]) - (x - a[:, 0]) * (b[:, 1] - a[:, 1])) / twice
+    hit = (u >= 0) & (v >= 0) & (u + v <= 1)
+    return a[hit, 2] + u[hit] * (b[hit, 2] - a[hit, 2]) + v[hit] * (c[hit, 2] - a[hit, 2])
+
+
+def triangles_in(layout, files, low, high):
+    """The triangles and boxes of the collision that reach into a box, as triangles in the layout's coordinates."""
+    out = [np.zeros((0, 3, 3))]
+    for _, resource in files(layout, {'low': low, 'high': high}):
+        for _, at, transform in doorway_panels.geometries(resource, 0, np.eye(4)):
+            corners, of = bounds.geometry_mesh(bounds.read_bound(resource, at))
+            if not len(corners) or not len(of):
+                continue
+            placed = room_pack.in_layout(layout, (np.c_[corners, np.ones(len(corners))] @ transform)[:, :3])[np.asarray(of).astype(int)]
+            out.append(placed[(placed.min(axis=1) <= high).all(axis=1) & (placed.max(axis=1) >= low).all(axis=1)])
+    return np.concatenate(out)
+
+
+def outside(layout, files):
+    """For every outer door how high one stands just outside, in metres from the threshold: what is highest there, going out step by step. None
+    where nothing is found: that is the bare ground, which is in none of these files, so there the game has to say it (windows/README.md)."""
+    found = []
+    for doorway in (d for d in layout['doorways'] if 'aside' in d):
+        way, level = Way(layout, doorway), layout['origin'][2]
+        low, high = way.middle.copy(), way.middle.copy()
+        low[way.along] -= POST
+        high[way.along] += POST
+        low[way.across], high[way.across] = sorted((way.middle[way.across], way.middle[way.across] - way.inward * (FAR[-1] + 0.2)))
+        low[2], high[2] = level - 4, level + 2
+        triangles, at = triangles_in(layout, files, low, high), level
+        for far in FAR:
+            tops = []
+            for aside in (-0.25, 0.0, 0.25):
+                place = way.middle.copy()
+                place[way.across] -= way.inward * far
+                place[way.along] += aside
+                every = heights(triangles, place[0], place[1])
+                tops += every[every <= at + STEP].tolist()
+            if not tops:
+                at = None
+                break
+            at = max(tops)
+        found.append(None if at is None else round(at - level, 2))
     return found

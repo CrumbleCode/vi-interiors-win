@@ -314,12 +314,37 @@ def describe(plan, model):
     return 'A home, made by the generator: %s.' % ', '.join(parts)
 
 
+def interior_in(building, name):
+    """Another interior that is in the building already: one of upstream's, or a home that we have a recipe of."""
+    ours = [file.name[len('int_'):-len('.recipe')] for file in (*HERE.glob('recipes/*.recipe'), *HERE.glob('more/*/*.recipe'))]
+    files = {file.stem: file for file in (HERE.parent / 'interiors').glob('*.json')}
+    files.update({one: HERE / 'interiors' / (one + '.json') for one in ours if one not in files})
+    for other, file in files.items():
+        if other == name or not file.exists():
+            continue
+        layout = json.loads(file.read_text(encoding='utf-8'))
+        for room in layout['rooms']:
+            if 'low' not in room:
+                continue
+            middle = (np.array(room['low'], float) + np.array(room['high'], float)) / 2
+            turn, origin = math.radians(layout.get('heading', 0)), np.array(layout['origin'], float)
+            x, y, z = middle - origin
+            world = origin + (x * math.cos(turn) - y * math.sin(turn), x * math.sin(turn) + y * math.cos(turn), z)
+            place = room_pack.in_layout(building.layout, world[None])[0]
+            if (place > building.low).all() and (place < building.high).all():
+                return other
+    return None
+
+
 def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=None):
     styles.extend(start_interior.rooms)
     called, look = styles.look_for(style or styles.style_for(model), name, wanted)
     collisions = Collisions(game)
     survey.solid_pieces = collisions.pieces
     building = survey.find_building(None, model, str(Path(game.members_path).parent))
+    taken = interior_in(building, name)
+    if taken:
+        return 'has an interior already: ' + taken
     doors = survey.doors_of(None, building.archive, building.layout, building.low, building.high)
     if not doors:
         return 'no fake door'

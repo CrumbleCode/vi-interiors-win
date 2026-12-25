@@ -85,6 +85,9 @@ door, its end is pulled back to the door post. And what fills many buildings sha
 triangles are drawn in to those corners, and the wall stays as it is. A home whose door stays blocked is refused.
 Where the rooms begin further behind a door, there is a piece of floor of our own between them: in a building that was one block, one fell through the
 ground on the doorstep (`sills`).
+A door whose threshold is more than 55 cm above what is just outside is refused too (`outside`): it goes out step by step over the stairs and porches in
+the game's collision. On 103 doors that agreed with the game to within 17 cm. The bare ground is in none of those files: then `open_building.py`
+says `MEASURE THE GROUND at door N`, and somebody has to be put outside that door in the game to see how high they stand.
 
 `check.py` finds what floats or where a floor is bare, `plan.py` draws a home from above. All of them read copies of the game's files, which only somebody
 with the game can make (`build.py --copies`) and which are never shared.
@@ -95,7 +98,8 @@ put their hands up, for 25 seconds. When somebody flees, fights, falls or dies t
 Only the people of the player's own floor exist, as the hotel has 41 of them.
 
 **One building, one interior.** When a home of the generator is in a building that has another interior too, the mod switches the home off (`made.rs`):
-its recipe gets the ending `.off`. So what upstream opens goes before what the generator made of it. The generator does not look at that itself yet.
+its recipe gets the ending `.off`. So what upstream opens goes before what the generator made of it. The generator refuses such a
+building before it plans anything (`interior_in`).
 
 **A home can be added without a new version of the mod**: its two files in `recipes/` are enough, from the next start but one. `more/NAME` holds homes that
 are given out like that; `python windows/upstream.py homes NAME` tests them and makes their zip.

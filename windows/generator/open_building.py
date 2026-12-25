@@ -62,14 +62,21 @@ def main(copies, tables, release, lists, name, layout_path, out):
         Path(out).with_suffix('.missing').write_text(''.join('%02x 00000000 %016x m%s\n' % (store, struct.unpack('<Q', bytes.fromhex(key))[0], key) for store, key in dict.fromkeys(missing)),
                                                      newline='\n')
         return '%d map files with occluders to copy first' % len(set(missing))
-    shut = doors.clear(layout, data, lambda _, box: [
-        (key.hex(), resource) for key, resource in collisions.reaching(*loader_data.world_box(layout, box))])
+    def reaching(_, box):
+        return [(key.hex(), resource) for key, resource in collisions.reaching(*loader_data.world_box(layout, box))]
+
+    shut, outside = doors.clear(layout, data, reaching), doors.outside(layout, reaching)
+    high = [(number, z) for number, z in enumerate(outside) if z is not None and z < -doors.DROP]
+    if high:
+        raise ValueError('too high above what is outside: %s' % ', '.join('door %d (%.2f m)' % (number, -z) for number, z in high))
     if shut:
         raise ValueError('something stays in the way in door %s' % ', '.join('%d (%d pieces)' % one for one in shut))
     Path(out).write_text(json.dumps(data, separators=(',', ':')))
     made = data['building']
-    return '%d collision files, %d corners moved, %d occluders, %d occluder boxes' % (
-        len({p['file'] for p in made['panels']}), sum(len(p['corners']) for p in made['panels']), len(made['occluders']), len(made['occluder_boxes']))
+    bare = [str(number) for number, z in enumerate(outside) if z is None]
+    return '%d collision files, %d corners moved, %d occluders, %d occluder boxes%s' % (
+        len({p['file'] for p in made['panels']}), sum(len(p['corners']) for p in made['panels']), len(made['occluders']), len(made['occluder_boxes']),
+        ', MEASURE THE GROUND at door ' + ' '.join(bare) if bare else '')
 
 
 if __name__ == '__main__':
