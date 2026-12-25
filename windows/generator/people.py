@@ -1,0 +1,339 @@
+"""python -m windows.generator.people COPIES TABLES RELEASE LISTS ID...: who lives in the homes of `windows/interiors`.
+
+It reads a home's layout, whoever made it, and writes `windows/people/int_ID.json` for the mod (`people.rs`): everybody has a model of
+the game, a list of things to do at the furniture there is, by the hour, and ways to walk between them that are clear of the furniture.
+"""
+import heapq
+import json
+import math
+import random
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from . import generate, styles
+
+check = generate.check
+
+HERE = Path(__file__).resolve().parents[1]
+CELL, WALKER = 0.1, 0.23
+LOW, HIGH = 0.12, 1.8                       # what somebody who walks would bump into
+ANY, NIGHT, DAY, EVENING = (0, 0), (23, 8), (8, 23), (17, 24)
+MASK = 0xFFFFFFFFFFFFFFFF
+# Who lives in which kind of home: people of the game's own streets there.
+WHO = {
+    'farm': ['a_f_x_aa_genpopcountryrural_casual_mixed_mid_00', 'a_m_x_aa_genpopcountryrural_casual_mixed_mid_00',
+             'a_f_x_aa_genpoprural_mixed_mixed_mid_00', 'a_m_x_aa_genpoprural_mixed_mixed_mid_00'],
+    'poor': ['a_f_x_aa_trailerpark_mixed_mixed_low_00', 'a_m_x_aa_trailerpark_mixed_mixed_low_00',
+             'a_f_x_aa_genpoppoorrural_mixed_mixed_low_00', 'a_m_x_aa_genpoprural_casual_xxl_low_00'],
+    'suburb': ['a_f_x_aa_localdaywear_casual_mixed_mid_00', 'a_m_x_aa_localdaywear_casual_mixed_mid_00',
+               'a_f_x_aa_genpop_casual_mixed_mid_00', 'a_m_x_aa_genpop_casual_mixed_mid_00'],
+}
+
+
+def joaat(name):
+    value = 0
+    for letter in name.lower().encode():
+        value = (value + letter) * 1025 & 0xFFFFFFFF
+        value ^= value >> 6
+    value = value * 9 & 0xFFFFFFFF
+    return (value ^ value >> 11) * 32769 & 0xFFFFFFFF
+
+
+def model_key(name):
+    """The game's 64-bit number of a model: the first half of MurmurHash3 of its name."""
+    data, first, second = name.lower().encode(), 0, 0
+    one, two = 0x87C37B91114253D5, 0x4CF5AD432745937F
+
+    def turn(x, r):
+        return (x << r | x >> 64 - r) & MASK
+
+    def end(x):
+        for factor in (0xFF51AFD7ED558CCD, 0xC4CEB9FE1A85EC53):
+            x = (x ^ x >> 33) * factor & MASK
+        return x ^ x >> 33
+
+    whole = len(data) // 16 * 16
+    for at in range(0, whole, 16):
+        a, b = int.from_bytes(data[at:at + 8], 'little'), int.from_bytes(data[at + 8:at + 16], 'little')
+        first = ((turn(first ^ turn(a * one & MASK, 31) * two & MASK, 27) + second) * 5 + 0x52DCE729) & MASK
+        second = ((turn(second ^ turn(b * two & MASK, 33) * one & MASK, 31) + first) * 5 + 0x38495AB5) & MASK
+    a, b = int.from_bytes(data[whole:whole + 8], 'little'), int.from_bytes(data[whole + 8:], 'little')
+    second = (second ^ turn(b * two & MASK, 33) * one & MASK) ^ len(data)
+    first = (first ^ turn(a * one & MASK, 31) * two & MASK) ^ len(data)
+    first = (first + second) & MASK
+    second = (second + first) & MASK
+    return (end(first) + end(second)) & MASK
+
+
+class Floor:
+    """Where one can walk: a raster of what stands between the shins and the head."""
+
+    def __init__(self, shapes, items, origin):
+        shapes.ready({i['model'] for i in items})
+        placed = [(i, t) for i in items if (t := shapes.placed(i, origin)) is not None]
+        self.low = np.array([min(t[..., a].min() for i, t in placed if check.is_floor(i['model'])) for a in (0, 1)]) - 0.2
+        high = np.array([max(t[..., a].max() for i, t in placed if check.is_floor(i['model'])) for a in (0, 1)]) + 0.2
+        self.size = tuple(np.ceil((high - self.low) / CELL).astype(int))
+        self.triangles = {id(i): t for i, t in placed}
+        wide, long = self.size
+        stands, ground = np.zeros((long, wide), bool), np.zeros((long, wide), bool)
+        for item, triangles in placed:
+            if check.is_floor(item['model']):
+                ground |= check.heights(triangles, self.low, self.size, CELL) > -0.2
+                continue
+            points = points_over(triangles)
+            x, y = ((points[(points[:, 2] > LOW) & (points[:, 2] < HIGH), :2] - self.low) / CELL).astype(int).T
+            good = (x >= 0) & (x < wide) & (y >= 0) & (y < long)
+            stands[y[good], x[good]] = True
+        self.stands = stands
+        reach = int(math.ceil(WALKER / CELL))
+        near = np.zeros_like(stands)
+        for dy in range(-reach, reach + 1):
+            for dx in range(-reach, reach + 1):
+                if math.hypot(dx, dy) * CELL <= WALKER + 0.03:
+                    near |= shifted(stands, dx, dy)
+        self.free = ground & ~near
+
+    def cell(self, x, y):
+        return int((x - self.low[0]) / CELL), int((y - self.low[1]) / CELL)
+
+    def middle(self, cell):
+        return self.low[0] + (cell[0] + 0.5) * CELL, self.low[1] + (cell[1] + 0.5) * CELL
+
+    def is_free(self, cell):
+        return 0 <= cell[0] < self.size[0] and 0 <= cell[1] < self.size[1] and bool(self.free[cell[1], cell[0]])
+
+    def nearest(self, x, y, most=1.3, within=None):
+        """The free place nearest to a point, as a cell."""
+        i, k = self.cell(x, y)
+        reach = int(most / CELL)
+        cells = [(a, b) for a in range(i - reach, i + reach + 1) for b in range(k - reach, k + reach + 1)
+                 if self.is_free((a, b)) and (within is None or (a, b) in within)]
+        return min(cells, key=lambda c: (c[0] - i) ** 2 + (c[1] - k) ** 2, default=None)
+
+    def region(self, start):
+        seen, todo = {start}, [start]
+        while todo:
+            i, k = todo.pop()
+            for c in ((i + 1, k), (i - 1, k), (i, k + 1), (i, k - 1)):
+                if c not in seen and self.is_free(c):
+                    seen.add(c)
+                    todo.append(c)
+        return seen
+
+    def in_sight(self, a, b):
+        count = int(math.dist(a, b) * 3) + 1
+        return all(self.is_free((round(a[0] + (b[0] - a[0]) * t / count), round(a[1] + (b[1] - a[1]) * t / count))) for t in range(count + 1))
+
+    def way(self, a, b):
+        """The cells where one turns, from `a` to `b`."""
+        best, before, todo = {a: 0.0}, {}, [(math.dist(a, b), a)]
+        while todo:
+            _, at = heapq.heappop(todo)
+            if at == b:
+                break
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    c = at[0] + dx, at[1] + dy
+                    if c == at or not self.is_free(c) or not (self.is_free((c[0], at[1])) and self.is_free((at[0], c[1]))):
+                        continue
+                    length = best[at] + math.hypot(dx, dy)
+                    if length < best.get(c, math.inf) - 1e-9:
+                        best[c], before[c] = length, at
+                        heapq.heappush(todo, (length + math.dist(c, b), c))
+        else:
+            return None
+        steps = [b]
+        while steps[-1] != a:
+            steps.append(before[steps[-1]])
+        out, at = [a], len(steps) - 1
+        while at > 0:
+            to = next(k for k in range(at) if k == at - 1 or self.in_sight(steps[at], steps[k]))
+            out.append(steps[to])
+            at = to
+        return out
+
+
+def points_over(triangles):
+    """Points over the triangles that somebody could bump into, close enough that no cell between two of them is missed."""
+    triangles = triangles[(triangles[..., 2].max(axis=1) > LOW) & (triangles[..., 2].min(axis=1) < HIGH)]
+    a, b, c = triangles[:, 0], triangles[:, 1], triangles[:, 2]
+    counts = (np.max([np.abs(b - a).max(axis=1), np.abs(c - a).max(axis=1), np.abs(c - b).max(axis=1)], axis=0) / (CELL * 0.6)).astype(int) + 2
+    out = [np.zeros((0, 3))]
+    for count in np.unique(counts):
+        u, v = np.meshgrid(np.linspace(0, 1, count), np.linspace(0, 1, count))
+        keep = u + v <= 1 + 1e-9
+        u, v = u[keep][None, :, None], v[keep][None, :, None]
+        of = counts == count
+        out.append((a[of][:, None] + u * (b - a)[of][:, None] + v * (c - a)[of][:, None]).reshape(-1, 3))
+    return np.concatenate(out)
+
+
+def shifted(a, dx, dy):
+    out = np.zeros_like(a)
+    long, wide = a.shape
+    out[max(dy, 0):long + min(dy, 0), max(dx, 0):wide + min(dx, 0)] = a[max(-dy, 0):long + min(-dy, 0), max(-dx, 0):wide + min(-dx, 0)]
+    return out
+
+
+def facing(item):
+    """The direction of a piece's front, for a person: 0 is north, and it goes on over the west. Pieces are made with the front south."""
+    x, y, z, w = item['rotation']
+    back = item['model'] in styles.FARM['backwards']
+    return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) + (0 if back else math.pi)
+
+
+def turned(angle):
+    return (angle + math.pi) % (2 * math.pi) - math.pi
+
+
+def things(floor, items, origin):
+    """What can be done at every piece: (kind, scenarios with their hours, place, direction)."""
+    out = []
+    tv = any(re.search(r'_am_tv_\d', i['model']) for i in items)
+    for item in items:
+        name = re.sub(r'^(prop_am|mint)_', '', item['model'])
+        x, y, z = (a - b for a, b in zip(item['position'], origin))
+        front = facing(item)
+        ahead, left = (-math.sin(front), math.cos(front)), (-math.cos(front), -math.sin(front))
+
+        def at(forward, aside=0.0, up=0.0):
+            return x + ahead[0] * forward + left[0] * aside, y + ahead[1] * forward + left[1] * aside, z + up
+
+        def seat(usual, forward, aside=0.0):
+            triangles = floor.triangles.get(id(item))
+            spot = at(forward, aside)
+            if triangles is None or len(triangles) <= 4:            # only its box is known
+                return usual
+            top = check.heights(triangles, np.array(spot[:2]) - 0.1, (4, 4), 0.05)
+            top = float(np.median(top[np.isfinite(top)])) - z if np.isfinite(top).any() else usual
+            return top if abs(top - usual) < 0.2 else usual
+
+        if re.match(r'sofa_\d', name):
+            small = name.endswith('_2s')
+            aside = 0.32 if small else 0.62
+            up = seat(0.46, 0.15, aside)
+            for part, where in (('left', aside), ('right', -aside)):
+                does = [(f'sit_sofa_{part}side_drink', EVENING), (f'sit_sofa_{part}side_bored', DAY), (f'sit_sofa_{part}side', DAY)]
+                if part == 'right' and tv:
+                    does.insert(0, ('sit_sofa_rightside_watchtv', ANY))
+                out.append(('sit', does, at(0.19, where, up), front))
+            if not small:
+                out.append(('sit', [('sit_sofa_middle_watchtv', ANY)] if tv else [('sit_sofa_middle', DAY)], at(0.19, 0, up), front))
+        elif re.match(r'chair_arm_\d', name):
+            out.append(('sit', [('sit_armchair_bored', DAY), ('sit_armchair_drink', EVENING), ('sit_armchair_filenails', DAY)], at(0.16, 0, seat(0.44, 0.16)), front))
+        elif re.match(r'chair_wood_\d', name):
+            out.append(('table', [('sit_chair_attable_eat_handheldfood', (7, 21)), ('sit_chair_attable_read_book', DAY),
+                                  ('sit_chair_attable_drink', DAY), ('sit_chair_attable_cellphone', DAY)], at(-0.24, 0, 0.44), front))
+        elif re.match(r'bed_(twin|double|queen|single)', name):
+            wide = 0.0 if 'twin' in name or 'single' in name else 0.42
+            for aside in {wide, -wide}:
+                out.append(('bed', [('lying_ground_sleep_pillow', NIGHT)], at(0.96, aside, 0.61), front))
+            out.append(('rest', [('sit_bed_watchtv', DAY)], at(0.41, wide, 0.61), front))
+        elif re.match(r'(sink_unit|kitchen_units)_', name):
+            reach = max(-front_edge(floor, item, origin, ahead), 0.5)
+            out.append(('stand', [('prop_sink_wash_hands', ANY)], at(reach + 0.2), front + math.pi))
+        elif re.match(r'cooker_\d', name):
+            reach = max(-front_edge(floor, item, origin, ahead), 0.5)
+            out.append(('stand', [('stand_clean_counter', DAY)], at(reach + 0.25), front + math.pi))
+    return out
+
+
+def front_edge(floor, item, origin, ahead):
+    """How far a piece comes forward of its own place, below zero."""
+    triangles = floor.triangles.get(id(item))
+    if triangles is None:
+        return -0.6
+    place = np.array(item['position'][:2]) - origin[:2]
+    return -float(((triangles[..., :2] - place) @ np.array(ahead)).max())
+
+
+def on_the_floor(floor, region, rng):
+    """Open floor to sweep, or to stand and read: far from what stands about, and from one another."""
+    open_floor = floor.free.copy()
+    for step in (3, 4):
+        for dx, dy in ((step, 0), (-step, 0), (0, step), (0, -step)):
+            open_floor &= shifted(floor.free, dx, dy)
+    cells = [c for c in region if open_floor[c[1], c[0]]]
+    out = []
+    while cells and len(out) < 4:
+        cell = rng.choice(cells)
+        out.append(cell)
+        cells = [c for c in cells if math.dist(c, cell) * CELL > 2.5]
+    return out
+
+
+def life(shapes, layout, look, rng, most=3):
+    """The mod's file for one home."""
+    items, origin = layout['items'], np.array(layout['origin'], dtype=float)
+    floor = Floor(shapes, items, origin)
+    found = things(floor, items, origin)
+    starts = [c for _, _, place, _ in found if (c := floor.nearest(*place[:2]))]
+    if not starts:
+        return None
+    region = max((floor.region(c) for c in dict.fromkeys(starts)), key=len)
+    spots = []
+    for kind, does, place, front in found:
+        stand = floor.nearest(*place[:2], within=region)
+        if stand and (kind != 'stand' or math.dist(floor.middle(stand), place[:2]) < 0.35):
+            spots.append((kind, does, place, front, stand))
+    for cell in on_the_floor(floor, region, rng):
+        x, y = floor.middle(cell)
+        spots.append(('floor', [('stand_sweep_withpushbroom', (8, 20)), ('stand_read_magazine', DAY), ('stand_drink_cellphone', DAY)], (x, y, 0.0), rng.uniform(-3.1, 3.1), cell))
+    beds = [s for s in spots if s[0] == 'bed']
+    count = min(max(len(beds), 1), most)
+    turn = math.radians(layout.get('heading', 0))
+
+    def world(x, y, z):
+        return [round(float(v), 3) for v in (origin[0] + x * math.cos(turn) - y * math.sin(turn), origin[1] + x * math.sin(turn) + y * math.cos(turn), origin[2] + z)]
+
+    places, links = {}, set()
+
+    def number(cell):
+        return places.setdefault(cell, len(places))
+
+    stands = list(dict.fromkeys(s[4] for s in spots))
+    for a, one in enumerate(stands):
+        for other in stands[a + 1:]:
+            way = floor.way(one, other)
+            links |= {tuple(sorted((number(p), number(q)))) for p, q in zip(way, way[1:])}
+    for cell in stands:
+        number(cell)
+    people, models = [], list(WHO[look])
+    seconds = {'sit': (70, 200), 'table': (60, 150), 'rest': (90, 240), 'bed': (600, 1200), 'stand': (15, 35), 'floor': (30, 80)}
+    for who in range(count):
+        does = []
+        order = [s for s in spots if s[0] != 'bed']
+        rng.shuffle(order)
+        mine = [beds[who]] if who < len(beds) else []
+        for kind, scenarios, place, front, stand in mine + order:
+            scenario, hours = scenarios[(who + len(does)) % len(scenarios)]
+            if hours == ANY and beds and kind != 'bed':
+                hours = DAY
+            does.append({'name': scenario, 'scenario': f'0x{joaat(scenario):08x}', 'at': world(*place), 'heading': round(turned(front + turn), 4),
+                         'seconds': list(seconds[kind]), 'hours': [h % 24 for h in hours], 'stand': number(stand)})
+        model = models[who % len(models)]
+        people.append({'name': model, 'model': f'0x{model_key(model):016x}', 'does': does})
+    middle = np.mean([floor.middle(c) for c in region], axis=0)
+    return {'middle': world(*middle, 1.0), 'places': [world(*floor.middle(c), 1.0) for c in places], 'links': sorted(map(list, links)), 'people': people}
+
+
+def main(copies, tables, release, lists, *names):
+    shapes = check.Shapes(generate.game_of(copies, tables, release, lists))
+    (HERE / 'people').mkdir(exist_ok=True)
+    for name in names:
+        layout = json.loads((HERE / 'interiors' / (name + '.json')).read_text(encoding='utf-8'))
+        look = layout.get('style') or ('farm' if name in ('farmhouse', 'orchard_house') else 'poor' if name == 'bayou_house' else 'suburb')
+        made = life(shapes, layout, look, random.Random(name))
+        if not made:
+            print(f'{name}: nothing to do there')
+            continue
+        (HERE / 'people' / f'int_{name}.json').write_text(json.dumps(made, indent=1) + '\n', encoding='utf-8')
+        print(f"{name}: {len(made['people'])} people, {len(made['people'][0]['does'])} things to do, {len(made['places'])} places, {len(made['links'])} links")
+
+
+if __name__ == '__main__':
+    main(*sys.argv[1:])

@@ -20,6 +20,7 @@ mod log;
 mod made;
 mod markers;
 mod packs;
+mod people;
 #[doc(hidden)]
 mod recipe;
 pub mod runtime;

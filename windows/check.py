@@ -22,7 +22,19 @@ class Shapes:
     """The triangles of the game's models, each read once."""
 
     def __init__(self, game):
-        self.game, self.known, self.boxes, self.boxed = game, {}, {}, set()
+        self.game, self.known, self.boxes, self.boxed, self.members = game, {}, {}, set(), {}
+
+    def ready(self, models):
+        """Finds the files of all these models in one go, for the list of them is long."""
+        wanted = {model for model in models if model not in self.members and model not in self.known}
+        if not wanted:
+            return
+        self.members |= dict.fromkeys(wanted)
+        with open(self.game.members_path, encoding='utf-8') as lines:
+            for line in lines:
+                name, version, member = line.rstrip('\n').split('\t')
+                if name in wanted and version == copied_game.layout_pack.MODEL_VERSION and self.members[name] is None:
+                    self.members[name] = member
 
     def box(self, model):
         """The triangles of a model's box, for one there is no copy of: what can be broken or moved is in files that are not copied."""
@@ -41,8 +53,10 @@ class Shapes:
     def of(self, model):
         if model not in self.known:
             try:
-                content, system_size = self.game.read_content(None, copied_game.layout_pack.read_members(
-                    self.game.members_path, {(model, copied_game.layout_pack.MODEL_VERSION)}).popitem()[1])
+                self.ready([model])
+                if self.members[model] is None:
+                    raise KeyError(model)
+                content, system_size = self.game.read_content(None, self.members[model])
                 meshes = [m for lod, _, _, m in rpf9_model.drawable_meshes(rpf9_model.Resource(content, system_size)) if lod == 0]
                 self.known[model] = np.concatenate([np.asarray(m.positions)[:, :3][np.asarray(m.triangles)] for m in meshes])
             except (FileNotFoundError, KeyError, ValueError):
@@ -113,6 +127,7 @@ def check(shapes, path):
     """[(what is wrong)] of an interior."""
     interior = json.load(open(path, encoding='utf-8'))
     origin, wrong = np.array(interior['origin']), []
+    shapes.ready({item['model'] for item in interior['items']})
     items = [(item, shapes.placed(item, origin)) for item in interior['items']]
     unknown = {item['model'] for item, shape in items if shape is None}
     if unknown:

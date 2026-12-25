@@ -6,6 +6,12 @@ use std::sync::OnceLock;
 use windows_sys::Win32::Foundation::HMODULE;
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 
+/// A model, the address of a 16-byte place, the direction, and where the 16-byte handle goes.
+type SpawnPed = unsafe extern "C" fn(u64, *const Place, f32, *mut [u64; 2]) -> i32;
+
+#[repr(C, align(16))]
+struct Place([f32; 4]);
+
 struct ViceHook {
     register: unsafe extern "C" fn(HMODULE, unsafe extern "C" fn()),
     wait: unsafe extern "C" fn(u32),
@@ -14,6 +20,8 @@ struct ViceHook {
     call: unsafe extern "C" fn() -> *const u64,
     exists: unsafe extern "C" fn(u64) -> i32,
     notify: unsafe extern "C" fn(*const std::ffi::c_char),
+    /// Not in the oldest versions.
+    spawn_ped: Option<SpawnPed>,
     version: u32,
 }
 
@@ -50,6 +58,7 @@ fn load(module: HMODULE) -> Result<ViceHook, String> {
             call: std::mem::transmute::<*const c_void, _>(export(c"nativeCall")?),
             exists: std::mem::transmute::<*const c_void, _>(export(c"nativeExists")?),
             notify: std::mem::transmute::<*const c_void, _>(export(c"showNotification")?),
+            spawn_ped: export(c"spawnPed").ok().map(|found| std::mem::transmute::<*const c_void, SpawnPed>(found)),
             version: version(),
         })
     }
@@ -77,6 +86,18 @@ pub fn notify(message: &str) {
         // SAFETY: ViceHook copies the text.
         unsafe { (hook.notify)(message.as_ptr()) }
     }
+}
+
+/// Makes a person, which takes a few frames.
+///
+/// # Safety
+/// On the script thread, for a model of a person that is loaded.
+pub unsafe fn spawn_ped(model: u64, [x, y, z]: [f32; 3], heading: f32) -> Option<[u64; 2]> {
+    let spawn = VICEHOOK.get()?.spawn_ped?;
+    let mut made = [0; 2];
+    // SAFETY: the caller's; a C++ function takes a 16-byte value by its address.
+    let there = unsafe { spawn(model, &Place([x, y, z, 0.0]), heading, &mut made) };
+    (there != 0 && made != [0; 2]).then_some(made)
 }
 
 /// # Safety

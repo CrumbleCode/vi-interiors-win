@@ -54,6 +54,10 @@ pub fn info(message: &str) {
     write(LogLevel::Info, message);
 }
 
+pub fn warn(message: &str) {
+    write(LogLevel::Warn, message);
+}
+
 /// For the full log only.
 pub fn debug(message: &str) {
     write(LogLevel::Debug, message);

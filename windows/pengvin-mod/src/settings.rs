@@ -5,6 +5,7 @@ use std::path::Path;
 const FILE: &str = "settings.ini";
 const FIRST: &str = "; Settings of VI Interiors for Windows. The game reads them as it starts.\r\n\r\n\
     ; A door on the map at every interior: 1 or 0.\r\nmap_markers = 1\r\n\r\n\
+    ; People in the interiors: 1 or 0.\r\npeople = 1\r\n\r\n\
     ; What goes in addon-packs.log: normal, or full for more detail when you look for a fault.\r\nlog = normal\r\n";
 
 pub struct Settings(String);
@@ -26,7 +27,16 @@ impl Settings {
 
     /// Whether to mark the interiors on the map; so unless it says no.
     pub fn map_markers(&self) -> bool {
-        self.value("map_markers").is_none_or(|value| !["0", "false", "no", "off"].contains(&value.as_str()))
+        self.is_on("map_markers")
+    }
+
+    /// Whether there are people in the interiors; so unless it says no.
+    pub fn people(&self) -> bool {
+        self.is_on("people")
+    }
+
+    fn is_on(&self, name: &str) -> bool {
+        self.value(name).is_none_or(|value| !["0", "false", "no", "off"].contains(&value.as_str()))
     }
 
     pub fn full_log(&self) -> bool {

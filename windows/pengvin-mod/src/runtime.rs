@@ -25,7 +25,7 @@ use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 use windows_sys::Win32::System::Threading::{CreateThread, GetCurrentProcessId};
 
 use crate::settings::Settings;
-use crate::{Host, LogLevel, NativeMod, after_load, diary, fake_doors, held_lights, hooks, image, kept_whole, log, made, markers, packs, vicehook};
+use crate::{Host, LogLevel, NativeMod, after_load, diary, fake_doors, held_lights, hooks, image, kept_whole, log, made, markers, packs, people, vicehook};
 
 /// The mod's folder beside the `.asi`, named as in upstream's releases, so that what is in one can be put here as it is.
 const FOLDER: &str = "addon-packs";
@@ -167,6 +167,9 @@ fn run<T: NativeMod>() {
         return log::error(&format!("the mod is off: {problem}"));
     }
     diary::prepare(Path::new(folder));
+    if settings.people() {
+        people::prepare(Path::new(folder));
+    }
     if settings.map_markers() {
         markers::prepare(Path::new(folder));
     }
@@ -220,6 +223,8 @@ unsafe extern "C" fn script() {
             if ready && player != Some(known) {
                 // Another player character: a save was loaded, or Jason and Lucia changed places.
                 known = player.unwrap_or(known);
+                // SAFETY: as above.
+                unsafe { people::start_over() }
                 let count = after_load::again(|native, values| {
                     // SAFETY: as above; these are the calls that the mod made before.
                     unsafe { vicehook::call(native, values) };
@@ -237,7 +242,10 @@ unsafe extern "C" fn script() {
             }
             if let (true, Some(player)) = (ready, player) {
                 // SAFETY: as above.
-                unsafe { diary::keep(player, frame, seconds) }
+                unsafe {
+                    diary::keep(player, frame, seconds);
+                    people::keep(player, seconds);
+                }
             }
             if let Err(panic) = catch_unwind(AssertUnwindSafe(|| tick(frame, seconds, ready))) {
                 STOPPED.store(true, Ordering::Relaxed);
