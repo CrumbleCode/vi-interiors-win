@@ -581,9 +581,13 @@ def lounge(space, style):
         space.lacks['television'] = 5
 
 
-def furnish(home, plan, style, rng):
-    """Furnishes all rooms. Gives {name: Space}."""
+def furnish(home, plan, style, rng, stairs=None):
+    """Furnishes all rooms. Gives {name: Space}. stairs: {name of the room they are in: (their floor, that where one steps on or off, the walls behind them)}."""
     spaces = {name: Space(home, room, rng) for name, room in plan.rooms.items()}
+    for name, (floor, step, behind) in (stairs or {}).items():
+        spaces[name].taken.append(floor)
+        spaces[name].clear.append(step)
+        spaces[name].on_wall += behind
     for name, space in spaces.items():
         space.lights()
         for door in space.room.doors:
@@ -628,8 +632,8 @@ def furnish(home, plan, style, rng):
     return spaces
 
 
-def cannot_reach(plan, spaces, start):
-    """The rooms that somebody who comes in cannot walk to: past the furniture, from the outer door."""
+def cannot_reach(plan, spaces, start, goal=None):
+    """The rooms that somebody who comes in cannot walk to: past the furniture, from the outer door. goal: the foot of the stairs, if there are any."""
     cell = 0.1
     x0, y0 = min(r.x0 for r in plan.rooms.values()), min(r.y0 for r in plan.rooms.values())
     x1, y1 = max(r.x1 for r in plan.rooms.values()), max(r.y1 for r in plan.rooms.values())
@@ -656,7 +660,7 @@ def cannot_reach(plan, spaces, start):
             continue
         seen.add((i, k))
         todo += [(i + 1, k), (i - 1, k), (i, k + 1), (i, k - 1)]
-    out = []
+    out = [] if goal is None or (int((goal[0] - x0) / cell), int((goal[1] - y0) / cell)) in seen else ['the stairs']
     for name, space in spaces.items():
         room = space.room
         here = sum(room.x0 <= x0 + (i + 0.5) * cell <= room.x1 and room.y0 <= y0 + (k + 0.5) * cell <= room.y1 for i, k in seen)

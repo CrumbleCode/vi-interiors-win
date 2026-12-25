@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 for name in ('RPF9_GAME', 'RPF9_EXE', 'RPF9_KEYBANK', 'RPF9_CRYPT_CFG', 'VI_MAPDUMP'):
@@ -29,6 +31,8 @@ import pso_decode  # noqa: E402
 from pres_decode import ParsedResource  # noqa: E402
 import room_collision  # noqa: E402
 import rooms  # noqa: E402
+import rpf9_bounds  # noqa: E402
+import solid_copy  # noqa: E402
 import panel  # noqa: E402
 from rpf9_namehash import name_hash  # noqa: E402
 from rpf9_rename import joaat  # noqa: E402
@@ -202,6 +206,32 @@ def corners(item, models, real=layout_pack.corners):
 
 layout_pack.read_models, layout_pack.copied_model, layout_pack.definition_record, layout_pack.placed_items = read_models, copied_model, definition_record, placed_items
 layout_pack.corners = corners
+
+
+def stretch_collision(edit, real=solid_copy.stretch_collision):
+    """As upstream's, but also of a model whose collision is of points, as that of the stairs: those are whole steps of a size, from a place. Round parts, as
+    its banisters, keep how thick they are."""
+    resource, data = edit.resource, edit.resource.data
+    root = resource.deref(solid_copy.COLLISION_AT)
+    children = resource.deref(root + solid_copy.CHILDREN_AT) if root is not None and data[root + solid_copy.TYPE_AT] == solid_copy.COMPOSITE else None
+    count = struct.unpack_from('<H', data, root + solid_copy.CHILD_COUNT_AT)[0] if children is not None else 0
+    parts = [resource.deref(children + 8 * i) for i in range(count)]
+    if not any(data[part + solid_copy.TYPE_AT] == rpf9_bounds.GEOMETRY for part in parts):
+        return real(edit)
+    if any(data[part + solid_copy.TYPE_AT] != rpf9_bounds.GEOMETRY for part in parts) or resource.deref(root + solid_copy.TREE_AT) is not None:
+        raise ValueError('a collision of points and of other things together is not supported')
+    for i, part in enumerate(parts):
+        edit.scale(part + rpf9_bounds.SCALE_AT)
+        edit.scale(part + rpf9_bounds.OFFSET_AT)
+        edit.scale(resource.deref(root + solid_copy.TRANSFORMS_AT) + solid_copy.TRANSFORM * i + 48)
+    for at in (root, *parts):
+        low, high = edit.vector(at + solid_copy.BOX_MIN_AT), edit.vector(at + solid_copy.BOX_MAX_AT)
+        for field in (solid_copy.BOX_MIN_AT, solid_copy.BOX_MAX_AT, solid_copy.CENTRE_AT, solid_copy.MASS_CENTRE_AT):
+            edit.scale(at + field)
+        edit.put(at + solid_copy.RADIUS_AT, [float(np.linalg.norm((high - low) * edit.factors)) / 2])
+
+
+solid_copy.stretch_collision = stretch_collision
 
 
 class Writer(layout_pack.BlockWriter):

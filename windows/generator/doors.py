@@ -25,6 +25,7 @@ STEP, DROP, FAR = 0.4, 0.55, (0.2, 0.4, 0.6, 0.8)        # how high somebody ste
 CELL, WIDE, AWAY = 0.2, 3.0, 2.6                         # looking for a way up to a door: size of a step, how far to look, how far off is outside
 BODY, KNEE, HEAD, GAP = 0.27, 0.45, 1.7, 0.1             # half the width of somebody who walks; between which heights they run into something; metres between the points on a triangle
 BESIDE, FRONT = 0.55, (-0.3, 1.3)                       # what stands this near the line one walks along, and so far before the door, is in the way
+ROUND_HOUSE, COARSE, ON_LEGS = 14.0, 0.25, 1.8           # looking for a way to the ground: how far to look, in steps of so much; what is this much above the rest is a balcony
 REACH = 0.7                                             # how far a side of the house may go on beyond the rooms when it is taken away
 
 
@@ -370,6 +371,69 @@ def way_up(layout, files, level_outside):
     return found
 
 
+def way_down(layout, files, number):
+    """What is wrong with a doorway that is on a balcony or a roof: nobody on the street can get there. None when one can walk far enough from it, over
+    stairs too, or when what shuts it off is on the ground: over a fence one can climb."""
+    way, level = Way(layout, [d for d in layout['doorways'] if 'aside' in d][number]), layout['origin'][2]
+    low, high = way.middle - ROUND_HOUSE, way.middle + ROUND_HOUSE
+    low[2], high[2] = level - 9, level + 2.4
+    triangles, count = triangles_in(layout, files, low, high), int(2 * ROUND_HOUSE / COARSE)
+    if not len(triangles):
+        return None
+    across = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    flat = np.abs(across[:, 2]) > 0.55 * np.maximum(np.linalg.norm(across, axis=1), 1e-9)
+
+    def by_cell(some, step):
+        found = {}
+        for start in range(0, len(some), 4000):
+            points = points_on(some[start:start + 4000])
+            cells = np.floor((points[:, :2] - way.middle[:2] + ROUND_HOUSE) / COARSE).astype(int)
+            kept = ((cells >= 0) & (cells < count)).all(axis=1)
+            for x, y, z in np.unique(np.c_[cells[kept], np.round(points[kept, 2] / step).astype(int)], axis=0).tolist():
+                found.setdefault((x, y), set()).add(z * step)
+        return {cell: np.array(sorted(heights)) for cell, heights in found.items()}
+    tops, solid = by_cell(triangles[flat], 0.05), by_cell(triangles, 0.1)
+
+    def stands(cell, at):
+        """How high one stands there, coming from a height; None if one cannot."""
+        new = at                                         # bare ground is in none of the files: about as high as before
+        if cell in tops:
+            below = tops[cell][tops[cell] <= at + STEP + 0.05]
+            new = below.max() if len(below) else at
+        if new < at - DROP - 0.05:
+            return None
+        for x, y in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+            near = solid.get((cell[0] + x, cell[1] + y))
+            if near is not None and ((near > new + KNEE + 0.05) & (near < new + HEAD)).any():
+                return None
+        return new
+    begin = way.middle[:2].copy()
+    begin[way.across] -= way.inward * FAR[-1]
+    begin = tuple(int(v) for v in np.floor((begin - way.middle[:2] + ROUND_HOUSE) / COARSE))
+    at = stands(begin, level + 0.1)
+    if at is None:
+        return None                                      # way_up and outside look at what is right before it
+    seen, todo, far = {begin: at}, [begin], 0.0
+    while todo:
+        cell = todo.pop()
+        far = max(far, math.hypot(*((np.array(cell) + 0.5) * COARSE - ROUND_HOUSE)))
+        if far > ROUND_HOUSE - 1:
+            return None
+        for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            other = cell[0] + x, cell[1] + y
+            place = (np.array(other) + 0.5) * COARSE - ROUND_HOUSE
+            behind = place[way.across] * way.inward > -0.1 and abs(place[way.along]) < 9 and place[way.across] * way.inward < 3
+            if other in seen or not (0 <= other[0] < count and 0 <= other[1] < count) or behind:
+                continue
+            new = stands(other, seen[cell])
+            if new is not None:
+                seen[other] = new
+                todo.append(other)
+    around = [heights.min() for cell, heights in tops.items() if cell not in seen]
+    lower = min(seen.values()) - (np.median(around) if around else level)
+    return 'on a balcony, %.1f m above the rest, with no way down' % lower if lower > ON_LEGS else None
+
+
 def in_front(layout, things):
     """{number of the outer door: what the map has standing right before it}. things: (names, which name, places) of everything on the map."""
     names, which, places = things
@@ -401,4 +465,7 @@ def refused(layout, files, things=None):
             out.setdefault(number, 'shut off from outside after %.1f m' % far)
     for number, name in (in_front(layout, things) if things else {}).items():
         out.setdefault(number, name + ' stands before it')
+    for number in range(len(level)):
+        if number not in out and (why := way_down(layout, files, number)):
+            out[number] = why
     return out

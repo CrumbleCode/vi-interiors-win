@@ -56,6 +56,7 @@ PROGRAMS = [
     (140, ('living', 'kitchen', 'bed', 'bed2', 'bed3', 'bath', 'bath2', 'laundry', 'study', 'hall')),
 ]
 NEVER = 1000
+KEEP = 'keep'                                            # for best_plan: give the rooms before they have doors
 # What a door from a room to one further in costs.
 LINKS = {
     ('great', 'hall'): 0, ('great', 'bed'): 1, ('great', 'bed2'): 1.2, ('great', 'bath'): 1.5, ('great', 'laundry'): 1, ('great', 'study'): 0.5,
@@ -93,6 +94,7 @@ class Box:
     y1: float
     doors: list
     windows: list
+    hall_width: tuple = HALL_WIDTH
 
     @property
     def area(self):
@@ -155,7 +157,7 @@ def cut_apart(box, names, rect, rng, walls, out):
     low, high = (x0, x1) if along == 'y' else (y0, y1)
     shares = [sum(KINDS[name].share for name in group) for group in groups]
     if groups[0] == ['hall'] or groups[1] == ['hall']:
-        width = rng.uniform(*HALL_WIDTH)
+        width = rng.uniform(*box.hall_width)
         at = low + width + THICK / 2 if groups[0] == ['hall'] else high - width - THICK / 2
     else:
         at = low + (high - low) * shares[0] / sum(shares) * rng.uniform(0.8, 1.25)
@@ -214,14 +216,14 @@ def link(rooms, entry):
     return links, cost
 
 
-def evaluate(box, rooms):
-    """(cost, links) of rooms where they are."""
+def evaluate(box, rooms, entry=None):
+    """(cost, links) of rooms where they are. entry: the room that one comes in, for a storey without outer doors."""
     total, cost = box.area, 0
     share = sum(KINDS[name].share for name in rooms)
     for name, room in rooms.items():
         kind, short, long = KINDS[name], min(room.wide, room.deep), max(room.wide, room.deep)
         if name == 'hall':
-            cost += 40 * max(0, kind.across - short) + 5 * room.area / total + 2 * max(0, short - HALL_WIDTH[1])
+            cost += 40 * max(0, kind.across - short) + 5 * room.area / total + 2 * max(0, short - box.hall_width[1])
             continue
         cost += 25 * max(0, kind.across - short) + 6 * max(0, 1 - room.area / kind.least) + 5 * max(0, long / short - kind.longest)
         cost += 3 * math.log(room.area / (kind.share / share * total)) ** 2
@@ -234,7 +236,7 @@ def evaluate(box, rooms):
             return NEVER * 9, []
         entries.append(name)
         cost += (ENTRY if number == 0 else BACK_DOOR).get(name, BAD_ENTRY)
-    links, price = link(rooms, entries[0])
+    links, price = link(rooms, entry or entries[0])
     return cost + price, links
 
 
@@ -243,7 +245,8 @@ def openings_in(room, openings, box):
             and room.along(o.side)[0] - 0.01 <= o.start and o.end <= room.along(o.side)[1] + 0.01]
 
 
-def best_plan(box, rng, names=None, tries=TRIES):
+def best_plan(box, rng, names=None, tries=TRIES, entry=None, fits=None, shut=None):
+    """entry: as for evaluate. fits: gives what rooms cost besides, None when they will not do. shut: gives {room: [(side, start, end)]}, where no door can be."""
     names, best = names or program(box.area), None
     for _ in range(tries if len(names) > 1 else 1):
         walls, rooms = [], {}
@@ -251,16 +254,27 @@ def best_plan(box, rng, names=None, tries=TRIES):
             continue
         for room in rooms.values():
             room.doors, room.windows = openings_in(room, box.doors, box), openings_in(room, box.windows, box)
-        cost, links = evaluate(box, rooms)
+        more = fits(rooms) if fits else 0
+        if more is None:
+            continue
+        cost, links = evaluate(box, rooms, entry)
+        cost += more
         if best is None or cost < best[0]:
             best = cost, rooms, walls, links
     if best is None or best[0] >= NEVER:
         return None
-    cost, rooms, walls, links = best
+    return best if shut is KEEP else doors_in(box, best, rng, shut(best[1]) if shut else {})
+
+
+def doors_in(box, cut, rng, shut):
+    """The plan of rooms that are cut apart, with doors in their walls. None when there is only room for one where none can be."""
+    cost, rooms, walls, links = cut
     doorways = {}
     for name, other in links:
         side, start, end = shared(rooms[name], rooms[other])
-        middle = place_door(rooms, name, other, side, start, end, rng)
+        middle = place_door(rooms, name, other, side, start, end, shut)
+        if middle is None:
+            return None
         opening = Opening(side, middle - DOOR / 2, middle + DOOR / 2)
         rooms[name].doors.append(opening)
         rooms[other].doors.append(Opening(OPPOSITE[side], opening.start, opening.end))
@@ -272,7 +286,7 @@ def best_plan(box, rng, names=None, tries=TRIES):
     return Plan(rooms, out, cost, links)
 
 
-def place_door(rooms, name, other, side, start, end, rng):
+def place_door(rooms, name, other, side, start, end, shut):
     """Near a corner, so that the walls stay whole, and away from other doors."""
     low, high = start + BESIDE_DOOR + DOOR / 2, end - BESIDE_DOOR - DOOR / 2
     places = [low, high, (low + high) / 2, *(low + (high - low) * i / 8 for i in range(1, 8))]
@@ -285,7 +299,11 @@ def place_door(rooms, name, other, side, start, end, rng):
                 a, b = spot(room, face, middle)
                 out += 6 * max(0, 1.5 - math.hypot(x - a, y - b))
         return out
-    return min(places, key=price)
+    taken = [part[1:] for room, face in ((name, side), (other, OPPOSITE[side])) for part in shut.get(room, ()) if part[0] == face]
+    if taken:
+        places += [low + (high - low) * i / 24 for i in range(1, 24)]
+        places = [middle for middle in places if not any(a - 0.05 < middle + DOOR / 2 and middle - DOOR / 2 < b + 0.05 for a, b in taken)]
+    return min(places, key=price, default=None)
 
 
 def spot(room, side, along):

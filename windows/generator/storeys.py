@@ -1,0 +1,198 @@
+"""Homes of two storeys: the rooms where one lives below, those where one sleeps above round a landing, and stairs that fit in both.
+
+Upstream's rooms.py has stairs that climb 3.31 metres. Buildings of the game have storeys of 3 to 4.3 metres, so the stairs are made higher or lower.
+"""
+import numpy as np
+
+import check
+import rooms as walls
+import start_interior
+from windows.generator import plans
+from windows.homes import home as homes
+
+CLIMB, STAIRS_THICK = walls.STOREY, walls.WALL_THICK + 0.03       # as upstream has it; between the ceiling below and the floor above
+HEIGHTS = 2.95, 4.35                                      # metres that a storey can be
+LEAST_FLOOR, LEAST_CEILING, LEAST_WINDOWS = 36, 2.3, 2    # square metres of each storey; metres; windows upstairs
+LANDING = 2.32, 2.75                                      # metres across: the hole of the stairs, its low wall and the way past it
+STEP_OFF, STEP_ON = 1.05, 0.95                            # metres to walk on before the top step and before the first one
+LONG, WIDE = walls.STAIRS_LONG + walls.STAIRS_END, 2 * walls.STAIRS_HALF
+UPSTAIRS = [(0, ('bed', 'bath', 'hall')), (52, ('bed', 'bed2', 'bath', 'hall')), (78, ('bed', 'bed2', 'bed3', 'bath', 'hall')),
+            (118, ('bed', 'bed2', 'bed3', 'bath', 'bath2', 'study', 'hall'))]
+DOWNSTAIRS = [(0, ('great',)), (46, ('great', 'bath', 'laundry')), (64, ('living', 'kitchen', 'bath', 'laundry')), (92, ('living', 'kitchen', 'bath', 'laundry', 'hall')),
+              (112, ('living', 'kitchen', 'study', 'bath', 'laundry', 'hall'))]
+HOLDS_STAIRS = {'living': 0, 'great': 0, 'hall': 1, 'study': 8}    # what stairs cost in a room downstairs
+PLANS, ABOVE, BELOW = 10, 5000, 6000                     # plans of the upper storey that are tried, and how often one is looked for there and below
+WAYS = {'east': (1, 0), 'west': (-1, 0), 'north': (0, 1), 'south': (0, -1)}
+
+
+def set_height(height):
+    """How high upstream's builder makes a storey, from now on."""
+    walls.STOREY = homes.STOREY = check.STOREY = height
+    walls.BETWEEN = height - STAIRS_THICK
+
+
+def fitting(windows, floor, height, ceiling):
+    """(those that are whole on the lower storey, those on the upper one)."""
+    below = [w for w in windows if floor < w['low'][2] and w['high'][2] < floor + height - STAIRS_THICK - 0.03]
+    above = [w for w in windows if floor + height < w['low'][2] and w['high'][2] < floor + height + ceiling]
+    return below, above
+
+
+def heights_of(windows, levels, floor, up):
+    """How high the storey can be, the best first. levels: of the building's fake doors; up: metres that are free above the floor."""
+    out = []
+    for height in np.arange(HEIGHTS[0], HEIGHTS[1] + 0.01, 0.05):
+        if up - height < LEAST_CEILING + 0.05:
+            continue
+        below, above = fitting(windows, floor, height, 3.4)
+        if len(above) < LEAST_WINDOWS:
+            continue
+        near = min((abs(level - floor - height) for level in levels), default=1)
+        sills = [w['low'][2] - floor - height for w in above]
+        out.append((-1.0 * len(below) - 1.0 * len(above) - 4 * (near < 0.1) + 1.5 * max(0, 0.45 - min(sills)) + abs(height - CLIMB) * 0.8, float(round(height, 2))))
+    return [height for _, height in sorted(out)]
+
+
+def names_for(area, programs):
+    return next(names for least, names in reversed(programs) if area >= least)
+
+
+class Stairs:
+    """Stairs that end at x, y, going up to a side."""
+
+    def __init__(self, x, y, up):
+        self.x, self.y, self.up = x, y, up
+        ahead = WAYS[up]
+        self.ahead, aside = ahead, (abs(ahead[1]), abs(ahead[0]))
+
+        def part(start, end, half):
+            xs = sorted((x + ahead[0] * start, x + ahead[0] * end))
+            ys = sorted((y + ahead[1] * start, y + ahead[1] * end))
+            return xs[0] - aside[0] * half, xs[1] + aside[0] * half, ys[0] - aside[1] * half, ys[1] + aside[1] * half
+        self.hole = part(-walls.STAIRS_LONG, walls.STAIRS_END, walls.STAIRS_HALF)
+        self.step_on = part(-walls.STAIRS_LONG - STEP_ON, -walls.STAIRS_LONG, walls.STAIRS_HALF)
+        self.step_off = part(walls.STAIRS_END, walls.STAIRS_END + STEP_OFF, walls.STAIRS_HALF)
+
+    def foot(self):
+        """Where one stands before the first step."""
+        a, b, c, d = self.step_on
+        return (a + b) / 2, (c + d) / 2
+
+    def top(self):
+        a, b, c, d = self.step_off
+        return (a + b) / 2, (c + d) / 2
+
+
+def stairs_in(hall, box):
+    """The stairs that a landing has room for, along one of its long walls."""
+    out = []
+    long_x = hall.wide >= hall.deep
+    if min(hall.wide, hall.deep) < LANDING[0] or max(hall.wide, hall.deep) < LONG + STEP_OFF:
+        return out
+    for up in ('east', 'west') if long_x else ('north', 'south'):
+        way = WAYS[up][0 if long_x else 1]
+        low, high, edge = (hall.x0, hall.x1, (box.x0, box.x1)) if long_x else (hall.y0, hall.y1, (box.y0, box.y1))
+        back = low if way > 0 else high
+        # The first step is at the end of the landing, or so far from an outer wall that one can get to it.
+        for start in {round(back, 4), round(max(back, edge[0] + STEP_ON) if way > 0 else min(back, edge[1] - STEP_ON), 4)}:
+            if not edge[0] + STEP_ON - 0.01 <= start <= edge[1] - STEP_ON + 0.01:
+                continue
+            top = start + way * walls.STAIRS_LONG
+            if (high - top if way > 0 else top - low) < walls.STAIRS_END + STEP_OFF:
+                continue
+            for beside in ((hall.y0 + walls.STAIRS_HALF, hall.y1 - walls.STAIRS_HALF) if long_x else (hall.x0 + walls.STAIRS_HALF, hall.x1 - walls.STAIRS_HALF)):
+                out.append(Stairs(top, beside, up) if long_x else Stairs(beside, top, up))
+    return out
+
+
+def within(rect, room, over=0.01):
+    return rect[0] >= room.x0 - over and rect[1] <= room.x1 + over and rect[2] >= room.y0 - over and rect[3] <= room.y1 + over
+
+
+def meets(a, b):
+    return a[0] < b[1] - 1e-6 and a[1] > b[0] + 1e-6 and a[2] < b[3] - 1e-6 and a[3] > b[2] + 1e-6
+
+
+def before(box, opening, deep, more=0.05):
+    """The floor inside an opening in the outer wall."""
+    a, b = opening.start - more, opening.end + more
+    return {'west': (box.x0, box.x0 + deep, a, b), 'east': (box.x1 - deep, box.x1, a, b), 'south': (a, b, box.y0, box.y0 + deep), 'north': (a, b, box.y1 - deep, box.y1)}[opening.side]
+
+
+def shut_off(room, rect):
+    """The parts of a room's walls that a rectangle on its floor stands before: [(side, start, end)]: no door can be there."""
+    out = []
+    for side in WAYS:
+        away = {'west': rect[0] - room.x0, 'east': room.x1 - rect[1], 'south': rect[2] - room.y0, 'north': room.y1 - rect[3]}[side]
+        if away < 0.85:
+            out.append((side, *(rect[2:] if side in ('west', 'east') else rect[:2])))
+    return out
+
+
+def all_open(rooms, stairs):
+    """Whether every room upstairs has wall enough on the landing for a door that the stairs are not before."""
+    shut = shut_off(rooms['hall'], stairs.hole)
+    for name, room in rooms.items():
+        if name in ('hall', 'bath2'):
+            continue
+        wall = plans.shared(rooms['hall'], room)
+        if wall is None:
+            return False
+        side, low, high = wall
+        parts = [(low, high)]
+        for face, a, b in shut:
+            if face == side:
+                parts = [part for x, y in parts for part in ((x, min(y, a)), (max(x, b), y)) if part[1] > part[0]]
+        if max((b - a for a, b in parts), default=0) < plans.DOOR + 0.3:
+            return False
+    return True
+
+
+def two_plans(below, above, rng):
+    """(cost, plan of the lower storey, that of the upper one, the stairs) for two boxes that lie over each other, or None."""
+    found = []
+    above.hall_width = LANDING
+    names = names_for(above.area, UPSTAIRS)
+
+    def landing(rooms):
+        return 0 if any(all_open(rooms, stairs) for stairs in stairs_in(rooms['hall'], above)) else None
+    for _ in range(PLANS):
+        cut = plans.best_plan(above, rng, names, ABOVE, entry='hall', fits=landing, shut=plans.KEEP)
+        for stairs in stairs_in(cut[1]['hall'], above) if cut else ():
+            if all_open(cut[1], stairs):
+                found.append((cut[0], len(found), stairs, cut))
+    best = None
+    for cost, _, stairs, cut in sorted(found, key=lambda one: one[:2])[:3 * PLANS]:
+        if any(meets(before(below, door, 1.25), part) for door in below.doors for part in (stairs.hole, stairs.step_on)):
+            continue
+        cost += sum(2.5 for w in below.windows if meets(before(below, w, 0.5, 0), stairs.hole))
+        rooms = {name: plans.Room(name, r.x0, r.x1, r.y0, r.y1, list(r.doors), list(r.windows)) for name, r in cut[1].items()}      # doors_in adds doors to them
+        upper = plans.doors_in(above, (cut[0], rooms, *cut[2:]), rng, {'hall': shut_off(cut[1]['hall'], stairs.hole)})
+        if upper is None:
+            continue
+
+        def room_for(rooms, stairs=stairs):
+            name = next((n for n, room in rooms.items() if n in HOLDS_STAIRS and within(stairs.hole, room) and within(stairs.step_on, room)), None)
+            return None if name is None else HOLDS_STAIRS[name]
+        lower = plans.best_plan(below, rng, names_for(below.area, DOWNSTAIRS), BELOW, fits=room_for,
+                                shut=lambda rooms, stairs=stairs: {n: shut_off(room, stairs.hole) for n, room in rooms.items() if within(stairs.hole, room)})
+        if lower and (best is None or cost + lower.cost < best[0]):
+            best = cost + lower.cost, lower, upper, stairs
+    return best
+
+
+def stretched(home, height):
+    """Makes the stairs as high as the storey is."""
+    for item in home.items:
+        if item['model'] == walls.STAIRS and abs(height - CLIMB) > 0.005:
+            item['stretch'] = [1, 1, round(height / CLIMB, 5)]
+
+
+def without_lights(home, stairs):
+    """Moves the lights of the ceiling below from the hole of the stairs."""
+    a, b, c, d = stairs.hole
+    for item in home.items:
+        x, y, z = np.subtract(item['position'], home.interior['origin'])
+        if item['model'] == walls.LIGHT and z < walls.STOREY and a - 0.25 < x < b + 0.25 and c - 0.25 < y < d + 0.25:
+            item['gone'] = True
+    home.items[:] = [item for item in home.items if not item.pop('gone', False)]
