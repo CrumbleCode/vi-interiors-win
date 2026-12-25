@@ -79,6 +79,8 @@ It works from the building itself:
 `open_building.py` also opens doorways that upstream's tools leave blocked (`doors.py`): when a whole side of the house is one box right through the
 door, its end is pulled back to the door post. And what fills many buildings shares corners with their walls, so it cannot be moved away: its
 triangles are drawn in to those corners, and the wall stays as it is. A home whose door stays blocked is refused.
+Where the rooms begin further behind a door, there is a piece of floor of our own between them: in a building that was one block, one fell through the
+ground on the doorstep (`sills`).
 
 `check.py` finds what floats or where a floor is bare, `plan.py` draws a home from above. All of them read copies of the game's files, which only somebody
 with the game can make (`build.py --copies`) and which are never shared.

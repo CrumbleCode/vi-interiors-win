@@ -279,13 +279,21 @@ def front_edge(floor, item, origin, ahead):
     return -float(((triangles[..., :2] - place) @ np.array(ahead)).max())
 
 
-def on_the_floor(floor, region, rng):
-    """Open floor to sweep, or to stand and read: far from what stands about, and from one another."""
+def doors_of(layout, level):
+    """Where the doors of a storey are, and how far from them nobody should stay standing: an outer door has to swing in."""
+    ox, oy, oz = layout['origin']
+    outer = [([(a + b) / 2 for a, b in zip(o['low'], o['high'])], o['low'][2], 1.9) for o in layout.get('openings', []) if not o.get('window')]
+    inner = [(i['position'], i['position'][2], 1.1) for i in layout['items'] if 'doorframe' in i['model']]
+    return [(place[0] - ox, place[1] - oy, clear) for place, foot, clear in outer + inner if abs(foot - oz - level) < 1.0]
+
+
+def on_the_floor(floor, region, rng, doors=()):
+    """Open floor to sweep, or to stand and read: far from what stands about, from one another and from the doors."""
     open_floor = floor.free.copy()
     for step in (3, 4):
         for dx, dy in ((step, 0), (-step, 0), (0, step), (0, -step)):
             open_floor &= shifted(floor.free, dx, dy)
-    cells = [c for c in region if open_floor[c[1], c[0]]]
+    cells = [c for c in region if open_floor[c[1], c[0]] and all(math.dist(floor.middle(c), door[:2]) > door[2] for door in doors)]
     out = []
     while cells and len(out) < 4:
         cell = rng.choice(cells)
@@ -304,8 +312,9 @@ def levels(items, origin):
     return [float(np.median([h for h in heights if abs(h - level) < 0.5])) for level in out]
 
 
-def spots_of(shapes, items, origin, level, rng):
+def spots_of(shapes, layout, origin, level, rng):
     """What can be done on one storey: (kind, scenarios, place, direction, where one stands), how many sleep there, and its floor."""
+    items = layout['items']
     floor = Floor(shapes, items, origin, level)
     found = things(floor, items, origin)
     starts = [c for _, _, place, _ in found if (c := floor.nearest(*place[:2]))]
@@ -318,7 +327,7 @@ def spots_of(shapes, items, origin, level, rng):
         stand = floor.nearest(*place[:2], within=region)
         if stand and (kind != 'stand' or math.dist(floor.middle(stand), place[:2]) < 0.35):
             spots.append((kind, does, place, front, stand))
-    for cell in on_the_floor(floor, region, rng):
+    for cell in on_the_floor(floor, region, rng, doors_of(layout, level)):
         x, y = floor.middle(cell)
         spots.append(('floor', [('stand_sweep_withpushbroom', (8, 20)), ('stand_read_magazine', DAY), ('stand_drink_cellphone', DAY)], (x, y, 0.0), rng.uniform(-3.1, 3.1), cell))
     return spots, sleepers, floor
@@ -338,7 +347,7 @@ def life(shapes, layout, look, rng, most=3):
         return places.setdefault((level, cell), (len(places), world(*floor.middle(cell), level + 1.0)))[0]
 
     for level in levels(items, origin):
-        here, count, floor = spots_of(shapes, items, origin, level, rng)
+        here, count, floor = spots_of(shapes, layout, origin, level, rng)
         sleepers += count
         stands = list(dict.fromkeys(s[4] for s in here))
         for a, one in enumerate(stands):
@@ -407,7 +416,7 @@ def visitors(shapes, layout, name, rng):
         if count <= 0:
             break
         spots = list(found)
-        for cell in on_the_floor(floor, region, rng):
+        for cell in on_the_floor(floor, region, rng, doors_of(layout, level)):
             spots.append(('floor', [('stand_drink_cellphone', DAY), ('stand_read_magazine', DAY)], (*floor.middle(cell), 0.0), rng.uniform(-3.1, 3.1), cell))
         rng.shuffle(spots)
         spots = [s for s in spots if s[0] == 'desk'] + [s for s in spots if s[0] == 'bed'][:count] + [s for s in spots if s[0] not in ('bed', 'desk')][:14]

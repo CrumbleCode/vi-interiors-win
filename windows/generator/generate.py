@@ -29,7 +29,7 @@ import rpf9_bounds as bounds  # noqa: E402
 import rpf9_model  # noqa: E402
 import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
-from windows.generator import furnish, plans, styles  # noqa: E402
+from windows.generator import doors as doorways, furnish, plans, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 THICK = plans.THICK
@@ -300,6 +300,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False):
         return 'no plan for %.0f m2' % area
     cost, home, plan, shut, space = best
     cover_floors(home, plan, look=styles.STYLES[style or styles.style_for(model)], shapes=check.Shapes(game), box=box)
+    doorways.sills(home.interior)
     home.save()
     (folder / (name + '.plan.json')).write_text(json.dumps({n: [round(v, 3) for v in (r.x0, r.x1, r.y0, r.y1)] for n, r in plan.rooms.items()}))
     if not quiet:

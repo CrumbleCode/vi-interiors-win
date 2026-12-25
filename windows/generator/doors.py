@@ -17,6 +17,7 @@ POST = 0.5                                              # from the middle of the
 DOOR = 2.0                                              # what is not wider than this is a door, not a wall
 ROUND, OVER, UNDER = 0.9, 1.5, 0.6                       # how far outside the rooms a piece of wall may lie that goes with one inside: beside, above, below
 SLIVER, SHRUNK, INSIDE = 0.02, 0.01, 0.06               # metres that are left of a triangle; part that is left of a block; how far into a room something may still come
+FLOOR_BEYOND, OUTSIDE, THICK = 0.35, 0.05, 0.2         # how far a room's own floor and somebody's feet reach over a gap; how far a sill goes outside; its thickness
 REACH = 0.7                                             # how far a side of the house may go on beyond the rooms when it is taken away
 
 
@@ -39,6 +40,29 @@ class Way:
         self.room = room['low'][self.along], room['high'][self.along]
         counts = [81 if axis == self.across else 13 for axis in range(3)]
         self.points = np.stack(np.meshgrid(*(np.linspace(self.low[a], self.high[a], counts[a]) for a in range(3))), -1).reshape(-1, 3)
+
+
+def sills(layout):
+    """Adds the floor between the rooms and the outer doors. The rooms begin where all walls are clear, which can be 80 cm behind a door, and of a
+    building that is one block inside nothing is left there: one fell through the ground."""
+    room = layout['rooms'][0]
+    room.pop('floors', None)
+    level, made = layout['origin'][2], []
+    for doorway in layout['doorways']:
+        if 'aside' not in doorway:
+            continue
+        way = Way(layout, doorway)
+        wall = room['low' if way.inward > 0 else 'high'][way.across]
+        ends = sorted((float(way.middle[way.across]) - way.inward * OUTSIDE, wall))
+        if ends[1] - ends[0] - OUTSIDE < FLOOR_BEYOND:
+            continue
+        low, high = [0.0, 0.0, level - THICK], [0.0, 0.0, level]
+        low[way.across], high[way.across] = ends
+        low[way.along], high[way.along] = float(way.middle[way.along]) - POST - 0.1, float(way.middle[way.along]) + POST + 0.1
+        made.append({'low': [round(v, 4) for v in low], 'high': [round(v, 4) for v in high]})
+    if made:
+        room['floors'] = made
+    return len(made)
 
 
 def axes_of(corners):
