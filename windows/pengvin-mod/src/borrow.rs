@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, Instant};
 
 use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEMORY_BASIC_INFORMATION, PAGE_GUARD, PAGE_NOACCESS, VirtualQuery};
 
@@ -47,9 +48,12 @@ pub const ANY_SIZE: usize = usize::MAX;
 
 const LOOK_EVERY: u32 = 10;
 /// Files asked for at a time.
-const AT_ONCE: usize = 4;
+const AT_ONCE: usize = if cfg!(copy_files) { 24 } else { 4 };
 /// Seconds without a new file after which the rest is given up.
-const PATIENCE: f64 = 90.0;
+const PATIENCE: f64 = if cfg!(copy_files) { 20.0 } else { 90.0 };
+
+/// How long the game may take over a file before another one gets its turn. It is asked for again after the others.
+const TURN: Duration = Duration::from_secs(5);
 
 struct Wanted {
     source: Source,
@@ -57,6 +61,9 @@ struct Wanted {
     /// What the game keeps of the request; it may look at it as long as the game runs.
     request: &'static AtomicU32,
     copy: Option<Vec<u8>>,
+    /// When the game was asked for it, and how often before that.
+    asked: Option<Instant>,
+    turns: u32,
 }
 
 static BASE: AtomicUsize = AtomicUsize::new(0);
@@ -95,7 +102,7 @@ pub fn stage(title_base: usize, sources: Vec<Source>) -> Result<(), String> {
         }
     }
     let asked = || Box::leak(Box::new(AtomicU32::new(NOTHING)));
-    *wanted() = sources.into_iter().map(|source| Wanted { source, place: None, request: asked(), copy: None }).collect();
+    *wanted() = sources.into_iter().map(|source| Wanted { source, place: None, request: asked(), copy: None, asked: None, turns: 0 }).collect();
     BASE.store(title_base, Ordering::Relaxed);
     BUSY.store(true, Ordering::Release);
     Ok(())
@@ -119,6 +126,12 @@ pub unsafe fn look(regs: &Regs) {
     let Some(file) = all.iter_mut().find(|file| file.copy.is_none() && file.place.as_ref().is_some_and(|place| place.store == store && place.number == number)) else { return };
     // SAFETY: the third argument starts with a pointer to the record of the loaded file.
     let copy = unsafe { copy((regs.r8 as *const *const u8).read()) };
+    #[cfg(copy_files)]
+    if copy.is_some() {
+        // SAFETY: as in `copy`, which has looked at it.
+        let system = unsafe { system_size((regs.r8 as *const *const u8).read()) };
+        SYSTEM_SIZES.lock().unwrap_or_else(|broken| broken.into_inner()).insert(file.source.name.clone(), system);
+    }
     match copy {
         Some(copy) if file.source.size == ANY_SIZE || copy.len() == file.source.size && crc(&copy) == file.source.crc => {
             log::debug(&format!("{}: copied, {} bytes", file.source.name, copy.len()));
@@ -168,6 +181,18 @@ unsafe fn copy(record: *const u8) -> Option<Vec<u8>> {
         }
         Some(out)
     }
+}
+
+/// Of the files that were copied, how much is their first part, the one that is not only for the graphics card.
+#[cfg(copy_files)]
+pub static SYSTEM_SIZES: std::sync::LazyLock<Mutex<HashMap<String, u64>>> = std::sync::LazyLock::new(Mutex::default);
+
+/// # Safety
+/// `copy` could read the record.
+#[cfg(copy_files)]
+unsafe fn system_size(record: *const u8) -> u64 {
+    // SAFETY: the caller's.
+    unsafe { std::slice::from_raw_parts(record.add(PIECES_AT).cast::<[u64; 3]>(), usize::from(record.read())) }.iter().map(|[_, _, size]| size).sum()
 }
 
 /// Where the game keeps a file.
@@ -231,15 +256,20 @@ pub unsafe fn frame(frame: u32, seconds: f64, ready: bool) -> Option<Result<Copi
         unsafe { (std::mem::transmute(base + ASK), std::mem::transmute(base + IS_LOADED)) };
     // SAFETY: the script thread, as the game does it.
     unsafe { find_all(base) }
-    let (mut new, mut done, mut left) = (Vec::new(), Vec::new(), Vec::new());
-    for file in wanted().iter() {
+    let (mut waiting, mut done, mut late, mut left, mut busy) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), 0);
+    for (index, file) in wanted().iter_mut().enumerate() {
         let is_asked = file.request.load(Ordering::Relaxed) & NOTHING != NOTHING;
         if file.copy.is_none() {
             left.push(file.source.name.clone());
         }
         match &file.place {
             _ if file.copy.is_some() && is_asked => done.push(file.request),
-            Some(place) if file.copy.is_none() && left.len() <= AT_ONCE && !is_asked => new.push((file.request, place.global)),
+            _ if is_asked && file.asked.is_some_and(|asked| asked.elapsed() > TURN) => {
+                (file.asked, file.turns) = (None, file.turns + 1);
+                late.push(file.request);
+            }
+            _ if is_asked => busy += 1,
+            Some(place) if file.copy.is_none() => waiting.push((file.turns, index, file.request, place.global)),
             _ => {}
         }
     }
@@ -249,8 +279,15 @@ pub unsafe fn frame(frame: u32, seconds: f64, ready: bool) -> Option<Result<Copi
         *waited = 0.0;
         ask(request, NOTHING, 0);
     }
-    // One that is there already is not taken in again, until the game has let go of it.
-    for (request, number) in new.into_iter().filter(|(_, number)| ready && is_loaded(*number) == 0) {
+    for request in late {
+        ask(request, NOTHING, 0);
+    }
+    waiting.sort_unstable_by_key(|(turns, index, ..)| (*turns, *index));
+    // One that is there already is not taken in again until the game has let go of it, and must not keep the others waiting.
+    for (_, index, request, number) in waiting.into_iter().filter(|(.., number)| ready && is_loaded(*number) == 0).take(AT_ONCE.saturating_sub(busy)) {
+        if let Some(file) = wanted().get_mut(index) {
+            file.asked = Some(Instant::now());
+        }
         ask(request, number, TO_KEEP);
     }
     if left.is_empty() && is_quiet {
@@ -265,7 +302,13 @@ pub unsafe fn frame(frame: u32, seconds: f64, ready: bool) -> Option<Result<Copi
         for file in wanted().iter().filter(|file| file.request.load(Ordering::Relaxed) & NOTHING != NOTHING) {
             ask(file.request, NOTHING, 0);
         }
-        return Some(Err(format!("the game did not load {}", left.join(", "))));
+        let problem = format!("the game did not load {}", left.join(", "));
+        if cfg!(copy_files) {
+            log::error(&problem);
+            let files = std::mem::take(&mut *wanted());
+            return Some(Ok(files.into_iter().filter_map(|file| Some((file.source.name, file.copy?))).collect()));
+        }
+        return Some(Err(problem));
     }
     None
 }

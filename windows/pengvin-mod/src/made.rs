@@ -259,12 +259,13 @@ mod copies {
         sources.collect()
     }
 
-    /// Each with a head: the store (4 bytes), the hashes (4 and 8).
+    /// Each with a head: the store (4 bytes), the hashes (4 and 8), and the size of its first part (8).
     pub fn write(folder: &Path, copies: &Copies) {
         let _ = fs::create_dir_all(folder.join("copies"));
         for source in wanted(folder) {
             let Some(copy) = copies.get(&source.name) else { continue };
-            let head = [&u32::from(source.store).to_le_bytes()[..], &source.short_hash.to_le_bytes(), &source.hash.to_le_bytes()].concat();
+            let system = borrow::SYSTEM_SIZES.lock().unwrap_or_else(|broken| broken.into_inner()).get(&source.name).copied().unwrap_or(0);
+            let head = [&u32::from(source.store).to_le_bytes()[..], &source.short_hash.to_le_bytes(), &source.hash.to_le_bytes(), &system.to_le_bytes()].concat();
             if let Err(problem) = fs::write(folder.join("copies").join(format!("{}.bin", source.name)), [head, copy.clone()].concat()) {
                 log::error(&format!("{}: {problem}", source.name));
             }

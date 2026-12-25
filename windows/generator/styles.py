@@ -1,0 +1,103 @@
+"""What homes are furnished with, by who lives there. Models of the game's own, by name; the order does not matter unless said."""
+P, M = 'prop_am_', 'mint_'
+
+
+def named(prefix, names):
+    return [prefix + name for name in names.split()]
+
+
+# What any home has.
+USUAL = {
+    'backwards': {M + 'kitchen_units_01a'},              # made with the front to the north
+    'counter': [M + 'kitchen_units_01a'],
+    'sink': [M + 'sink_unit_07a'],
+    'cooker': named(P, 'cooker_01a cooker_01b'),
+    'fridge': named(P, 'fridge_01a fridge_01b fridge_01c'),
+    'pan': named(P, 'pan_01a pot_01a pot_02c'),
+    'counter_thing': named(P, 'microwave_01b microwave_04a kettle_01a toaster_01a breadbin_01a knife_block_01a utensils_holder_01a dishrack_01a bread_basket_01a'),
+    'calendar': named(M, 'wall_calendar_03a 2d_calendar_animal_02a calendar_hunting_01a'),
+    'plate': named(P, 'plate_01a plate_02a'),
+    'centrepiece': named(P, 'bowl_fruit_01a bowl_fruit_02a vase_08a'),
+    'mug': named(P, 'cup_mug_01a cup_mug_02a cup_mug_leonida_01a cup_mug_usflag_01a cup_mug_sugarfish_01a'),
+    'magazine': named(P, 'magazine_gossip_01a read_magazine_fishing_01a magazine_auto_01a magazine_fashion_01a magazine_hunting_01a magazine_sport_01a'),
+    'table_thing': named(P, 'bowl_nuts_01a orn_bowl_safehouse_01a tv_remote_01a'),
+    'table_lamp': named(P, 'light_table_urn_08a light_table_urn_09a light_table_urn_07a light_table_club_shade_04a'),
+    'bedside_lamp': named(P, 'light_table_urn_08a light_table_club_shade_04a light_table_urn_07a'),
+    'bedside': named(P, 'drawers_unit_01a drawers_unit_01h'),
+    'bedside_thing': [P + 'radio_alarm_01a', M + 'frame_photo_04h', P + 'books_nautical_01a'],
+    'chest_thing': [M + 'frame_photo_04g', M + 'frame_photo_04h', P + 'radio_01a', P + 'orn_skull_01a', P + 'vase_08a', P + 'orn_bowl_safehouse_01a', P + 'basket_wicker_01b'],
+    'floor_lamp': named(P, 'light_floor_lamp_01a light_floor_torchiere_02a'),
+    'plant': ['veg_pot_birdofparadise_sml_01'],
+    'bookcase': [P + 'shelf_book_res_01a'],
+    'desk_lamp': named(P, 'light_table_task_01a light_table_task_banker_01a light_table_task_swing_01a'),
+    'desk_thing': named(P, 'laptop_01a laptop_01b'),
+    'desk_chair': named(P, 'chair_office_01a'),
+    'bed_child': named(P, 'bed_twin_03a'),
+    'toy': [P + 'toy_teddy_01a'],
+    'toy_large': [M + 'toy_teddy_large_01b'],
+    'bath': named(M, 'bath_01a bath_01b'),
+    'shower': [M + 'bath_01a'],
+    'toilet': named(M, 'toilet_01a toilet_01b toilet_01c'),
+    'basin': named(M, 'sink_unit_01a sink_unit_04a'),
+    'bath_mirror': named(M, 'mirror_wall_s_02a am_mirror_wall_06a'),
+    'bath_mat': [M + 'mat_bathroom_small_01a'],
+    'toilet_brush': named(P, 'toilet_brush_01a toilet_brush_02a'),
+    'laundry_basket': named(P, 'laundrybasket_03a laundrybasket_01a'),
+    'washer': [P + 'washing_machine_01a'],
+    'dryer': [P + 'dryer_01a'],
+    'mirror': named(M, 'mirror_wall_m_06a mirror_wall_s_02a'),
+    'door_mat': named(M, 'mat_door_res_01a mat_entrance_06a'),
+    'coat_hooks': [M + 'coathooks_01a'],
+    'wardrobe': [P + 'wardrobe_01a'],
+    'floors': {'great': 'wood', 'living': 'wood', 'studio': 'wood', 'kitchen': 'tiles', 'bed': 'carpet', 'bed2': 'carpet', 'bed3': 'carpet', 'bath': 'tiles', 'bath2': 'tiles',
+               'laundry': 'tiles', 'study': 'wood', 'hall': 'carpet'},
+}
+
+# People who have lived there for long, away from the city.
+FARM = {**USUAL,
+    'sofa': named(P, 'sofa_02a_2s sofa_11a_3s sofa_02a_3s'), 'sofa_small': [P + 'sofa_02a_2s'],
+    'armchair': named(P, 'chair_rocking_01a chair_arm_14a chair_arm_08a'), 'cushion': named(P, 'cushion_04a cushion_05a cushion_02b'),
+    'tv_stand': [P + 'tv_stand_01a'], 'tv': named(P, 'tv_06a tv_03a'),
+    'coffee_table': named(P, 'table_coffee_01a table_coffee_19a'), 'side_table': named(P, 'table_side_small_11a table_side_small_19a'),
+    'rug': named(M, 'rug_14b rug_12a rug_11a rug_hide_01b rug_14a'), 'console': named(P, 'table_console_06a table_console_08a'),
+    'dining_table': named(P, 'table_dining_02b table_dining_10b'), 'dining_chair': named(P, 'chair_wood_07a chair_wood_01a'),
+    'bed': named(P, 'bed_queen_04a bed_double_02a bed_queen_02a'), 'drawers': named(P, 'drawers_unit_01c drawers_unit_01f drawers_unit_01e drawers_unit_02a'),
+    'desk': [P + 'desk_wood_01a'],
+    'painting': named(M, 'painting_low_02a painting_low_02c painting_low_02e painting_low_02h painting_low_02d'),
+    'painting_small': [M + 'painting_low_01a', M + 'painting_low_03a', M + 'painting_low_03c', M + 'frame_photo_02c', P + 'trophy_fish_02a', P + 'clock_wall_01a'],
+    'papers': {'great': 'plain', 'living': 'living', 'studio': 'plain', 'kitchen': 'kitchen', 'bed': 'bedroom', 'bed2': 'hall', 'bed3': 'living', 'bath': 'tiles', 'bath2': 'tiles',
+               'laundry': 'plain', 'study': 'living', 'hall': 'hall'},
+}
+# Little money: old things, and not many.
+POOR = {**FARM,
+    'sofa': named(P, 'sofa_02a_2s sofa_01a_2s'), 'armchair': named(P, 'chair_arm_08a chair_arm_14a_worn chair_arm_05a'), 'tv': [P + 'tv_06a'],
+    'bed': named(P, 'bed_queen_04a bed_double_04a'), 'rug': named(M, 'rug_11a rug_14a rug_18a'), 'desk': [P + 'desk_cheap_02b'],
+    'dining_table': [P + 'table_dining_10b'], 'dining_chair': [P + 'chair_wood_01a'],
+    'papers': {**FARM['papers'], 'great': 'hall', 'bed': 'plain', 'bed2': 'living'},
+    'floors': {**USUAL['floors'], 'great': 'carpet', 'living': 'carpet'},
+}
+# A house in a street of them, of a family.
+SUBURB = {**USUAL,
+    'sofa': named(P, 'sofa_11a_3s sofa_34a_3s sofa_33a_3s sofa_01a_3s'), 'sofa_small': named(P, 'sofa_34a_2s sofa_02a_2s'),
+    'armchair': named(P, 'chair_arm_05a chair_arm_14a chair_arm_10a'), 'cushion': named(P, 'cushion_05a cushion_02b cushion_02a cushion_01a'),
+    'tv_stand': [P + 'tv_stand_01a'], 'tv': [P + 'tv_04a'],
+    'coffee_table': named(P, 'table_coffee_19a table_coffee_01a table_coffee_02a'), 'side_table': named(P, 'table_side_small_11a table_side_small_19a'),
+    'rug': named(M, 'rug_14b rug_12a rug_11a rug_07a rug_14a rug_17a'), 'console': named(P, 'table_console_08a table_console_06a'),
+    'dining_table': named(P, 'table_dining_02b table_dining_10b'), 'dining_chair': named(P, 'chair_wood_07a chair_wood_04a'),
+    'bed': named(P, 'bed_queen_02a bed_double_02a bed_queen_04a'), 'drawers': named(P, 'drawers_unit_01f drawers_unit_01e drawers_unit_02a drawers_unit_01c'),
+    'desk': [P + 'desk_wood_01a'],
+    'painting': named(M, 'painting_low_02a painting_low_02b painting_low_02c painting_low_02f painting_low_02g painting_low_02h'),
+    'painting_small': [*named(M, 'painting_low_01a painting_low_03a painting_low_03b painting_low_03d painting_low_06a frame_photo_02c frame_photo_01a'), P + 'clock_wall_01b'],
+    'papers': {'great': 'living', 'living': 'living', 'studio': 'living', 'kitchen': 'plain', 'bed': 'bedroom', 'bed2': 'hall', 'bed3': 'bedroom', 'bath': 'tiles', 'bath2': 'tiles',
+               'laundry': 'plain', 'study': 'living', 'hall': 'living'},
+}
+STYLES = {'farm': FARM, 'poor': POOR, 'suburb': SUBURB}
+
+
+def style_for(model):
+    """The style that goes with a building, by its name."""
+    if any(word in model for word in ('trailer', 'shack', 'slum', 'cabin')):
+        return 'poor'
+    if any(word in model for word in ('frm', 'farm', 'rural', 'orc', 'ranch', 'cottage')):
+        return 'farm'
+    return 'suburb'

@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Writes what the mod needs to open a building for an interior, from copies of the game's files: as upstream's loader_data.py, that reads the archives.
+
+usage, from the repo's folder: python -m windows.generator.open_building COPIES TABLES RELEASE LISTS ID LAYOUT.json OUT.json
+When copies are missing it writes which, for `build.py --copies`, to OUT.missing.
+"""
+import json
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from windows.generator import generate                   # puts the tools on the path
+import build_room_pack as room_pack
+from windows.generator import compiled_here  # noqa: F401  its programs
+import loader_data
+from pres_decode import ParsedResource
+
+MAP_STORE = 0x49
+
+
+def files_with_occluders(game, missing):
+    def found(_, low, high):
+        out = []
+        with open(loader_data.OCCLUDER_FILES) as lines:
+            for line in lines:
+                _, table_at, name, _, _, *box = line.split('\t')
+                box = np.array(box, dtype=float).reshape(2, 3)
+                if (box[0] > high + loader_data.LIST_STEP).any() or (box[1] < low - loader_data.LIST_STEP).any():
+                    continue
+                if int(table_at, 16) == loader_data.GROUND_TABLE:
+                    continue                             # the ground's have other names in the game; a home's floor is above it
+                key = bytes.fromhex(name), '73'
+                if key not in game.files:
+                    missing.append((MAP_STORE, name))
+                    continue
+                content = game.content(*key)
+                out.append((name, content, ParsedResource(content, system_size=game.sizes[key]).blocks, False))
+        return out
+    return found
+
+
+def main(copies, tables, release, lists, name, layout_path, out):
+    game, missing = generate.game_of(copies, tables, release, lists), []
+    collisions = generate.Collisions(game)
+    everything = {}
+
+    def collision_files(_, layout, archive):
+        boxes = [*layout['doorways'], *room_pack.spaces(layout)]
+        whole = {'low': np.min([box['low'] for box in boxes], axis=0), 'high': np.max([box['high'] for box in boxes], axis=0)}
+        for key, resource in collisions.reaching(*loader_data.world_box(layout, whole)):
+            everything[key.hex()] = resource
+            yield key.hex(), resource
+
+    loader_data.collision_files, loader_data.files_with_occluders = collision_files, files_with_occluders(game, missing)
+    layout = room_pack.read_room_layout(layout_path)
+    data = loader_data.loader_data(None, 'int_' + name, layout, game.members_path)
+    if missing:
+        Path(out).with_suffix('.missing').write_text(''.join('%02x 00000000 %016x m%s\n' % (store, struct.unpack('<Q', bytes.fromhex(key))[0], key) for store, key in dict.fromkeys(missing)),
+                                                     newline='\n')
+        return '%d map files with occluders to copy first' % len(set(missing))
+    Path(out).write_text(json.dumps(data, separators=(',', ':')))
+    made = data['building']
+    return '%d collision files, %d corners moved, %d occluders, %d occluder boxes' % (
+        len({p['file'] for p in made['panels']}), sum(len(p['corners']) for p in made['panels']), len(made['occluders']), len(made['occluder_boxes']))
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 8:
+        sys.exit(__doc__)
+    print(main(*sys.argv[1:]))

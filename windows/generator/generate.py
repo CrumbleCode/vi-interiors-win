@@ -1,0 +1,329 @@
+#!/usr/bin/env python3
+"""Makes a home in a building of the game: finds its doors, windows and empty space, plans rooms that a home of that size has, and furnishes them.
+
+usage, from the repo's folder:
+  python -m windows.generator.generate COPIES TABLES RELEASE LISTS ID MODEL [--style farm|poor|suburb] [--seed N] [--try N]
+
+Writes windows/interiors/ID.json. COPIES needs the building's model and the collision files of its region, as c<name>.bin.
+The first four are as in copied_game.py. MODEL has to be on the map once.
+"""
+import argparse
+import json
+import math
+import pickle
+import random
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(HERE.parent), str(HERE)]
+import check  # noqa: E402
+import copied_game  # noqa: E402
+import build_room_pack as room_pack  # noqa: E402
+import doorway_panels  # noqa: E402
+import interior_files  # noqa: E402
+import rpf9_bounds as bounds  # noqa: E402
+import rpf9_model  # noqa: E402
+import start_interior  # noqa: E402
+import survey_building as survey  # noqa: E402
+from windows.generator import furnish, plans, styles  # noqa: E402
+from windows.homes.home import Home  # noqa: E402
+
+THICK = plans.THICK
+LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a home on one floor
+DEEPEST_WINDOW = 0.9
+
+
+def wall_points(building, spacing=0.06):
+    """Points all over the building's triangles, in the axes of its layout from its middle, few enough to go through often."""
+    if not hasattr(building, 'points'):
+        corners = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)).reshape(-1, 3, 3) - building.layout['origin']
+        longest = np.linalg.norm(np.roll(corners, -1, axis=1) - corners, axis=2).max(axis=1)
+        counts, cells = np.ceil(2 ** np.ceil(np.log2(np.maximum(longest / spacing, 1)))).astype(int), []
+        for count in np.unique(counts):
+            u, v = (w.ravel() for w in np.meshgrid(np.linspace(0, 1, count + 1), np.linspace(0, 1, count + 1)))
+            kept = u + v <= 1 + 1e-9
+            weights = np.c_[1 - u - v, u, v][kept]
+            for some in np.array_split(corners[counts == count], max(1, len(weights) * (counts == count).sum() // 2000000)):
+                cells.append(np.unique(np.round(np.einsum('pk,tkd->tpd', weights, some).reshape(-1, 3) / 0.05).astype(np.int64) @ (1, 1 << 16, 1 << 32) + (1 << 48)))
+        packed = np.unique(np.concatenate(cells)) - (1 << 48)
+        x = (packed + (1 << 15)) % (1 << 16) - (1 << 15)
+        packed = (packed - x) >> 16
+        y = (packed + (1 << 15)) % (1 << 16) - (1 << 15)
+        building.points = np.c_[x, y, (packed - y) >> 16] * 0.05
+    return building.points
+
+
+def empty_box(start, clear, building, heads, above):
+    """As start_interior.py's, which is made for one building at a time and wants a function that upstream took away."""
+    opening = start['openings'][0]
+    out, origin = np.array(start_interior.WAY_OUT[opening['side']]), np.array(start['origin'])
+    door = (np.array(opening['low']) + opening['high'])[:2] / 2 - origin[:2]
+    under = survey.EYE + clear['up'] - start_interior.OFF_WALLS - above
+    if under < start_interior.LOWEST:
+        return None
+    ceiling = min(max([start_interior.HIGHEST, *(head + start_interior.OVER_WINDOW for head in heads if head < start_interior.HIGHEST_WINDOW)]), under)
+    # Both layouts have the same axes: only the origins differ.
+    points = wall_points(building) + (room_pack.in_layout(start, np.array([building.layout['origin']]))[0] - origin)
+    walls = points[(points[:, 2] > start_interior.ABOVE_FLOOR) & (points[:, 2] < above + ceiling)][:, :2]
+    if not len(walls):
+        return None
+    walls = np.unique(np.round(walls / 0.05).astype(int), axis=0) * 0.05
+    low, high = walls.min(axis=0) + start_interior.OFF_WALLS, walls.max(axis=0) - start_interior.OFF_WALLS
+    low, high = start_interior.behind_doors(start, low, high)
+    spot = door - out * start_interior.INSIDE
+    while True:
+        walls = walls[((walls > low) & (walls < high)).all(axis=1)]
+        if not len(walls):
+            return *start_interior.behind_doors(start, low, high), ceiling
+        try:
+            low, high = start_interior.without(low, high, spot, walls[((walls - spot) ** 2).sum(axis=1).argmin()])
+        except SystemExit:
+            return None
+
+
+class Collisions:
+    """The collision files among the copies, by where they are."""
+
+    def __init__(self, game):
+        self.game, self.index = game, Path(game.copies) / 'collisions.index'
+        self.boxes = pickle.loads(self.index.read_bytes()) if self.index.exists() else {}
+        fresh = [key for key in game.files if key[1] == '6' and key[0] not in self.boxes]
+        for name, version in fresh:
+            try:
+                resource = self.resource(name)
+                corners = [(bounds.read_bound(resource, at), transform) for _, at, transform in doorway_panels.geometries(resource, 0, np.eye(4))]
+                points = [np.c_[g.vertices, np.ones(len(g.vertices))] @ t for g, t in corners if len(g.vertices)]
+                every = np.concatenate(points)[:, :3]
+                self.boxes[name] = every.min(axis=0).tolist(), every.max(axis=0).tolist()
+            except (ValueError, IndexError, KeyError, struct.error):
+                self.boxes[name] = None
+        if fresh:
+            self.index.write_bytes(pickle.dumps(self.boxes))
+
+    def resource(self, name):
+        return rpf9_model.Resource(self.game.content(name, '6'), self.game.sizes[name, '6'])
+
+    def reaching(self, low, high):
+        """[(name, resource)] of the files with something in a box."""
+        return [(name, self.resource(name)) for name, box in self.boxes.items()
+                if box and (np.array(box[0]) <= high).all() and (np.array(box[1]) >= low).all()]
+
+    def pieces(self, _, archive, low, high):
+        """In place of survey_building.solid_pieces."""
+        for _, resource in self.reaching(low, high):
+            for _, at, transform in doorway_panels.geometries(resource, 0, np.eye(4)):
+                geometry = bounds.read_bound(resource, at)
+                for box in geometry.boxes:
+                    yield (np.c_[bounds.box_corners(geometry.vertices[box]), np.ones(8)] @ transform)[:, :3]
+
+
+def on_edge(opening, box, origin):
+    """Whether an outer door is in a wall of the box: (side, start, end) in its metres, or None."""
+    x0, x1, y0, y1 = box
+    low, high = np.array(opening['low']) - origin, np.array(opening['high']) - origin
+    side = opening['side']
+    through, along = (0, 1) if side in ('west', 'east') else (1, 0)
+    wall = {'west': x0, 'east': x1, 'south': y0, 'north': y1}[side]
+    first, last = (y0, y1) if along else (x0, x1)
+    beyond = (low[through] + high[through]) / 2 - wall
+    if side in ('west', 'south'):
+        beyond = -beyond
+    if not 0 <= beyond < DEEPEST_WINDOW or low[along] < first + 0.25 or high[along] > last - 0.25:
+        return None
+    return side, float(low[along]), float(high[along])
+
+
+def apart(windows, least=0.12):
+    """Without those that overlap a larger one along their wall: panes before one another, as of a window with shutters."""
+    kept = []
+    for window in sorted(windows, key=lambda w: -float(np.prod(np.sort(np.subtract(w['high'], w['low']))[1:]))):
+        along = 1 if window['side'] in ('west', 'east') else 0
+        if not any(o['side'] == window['side'] and o['low'][along] - least < window['high'][along] and window['low'][along] < o['high'][along] + least
+                   and abs(o['low'][1 - along] - window['low'][1 - along]) < DEEPEST_WINDOW for o in kept):
+            kept.append(window)
+    return kept
+
+
+def starts_of(building, doors, own_places):
+    """[(area, start, box, ceiling)]: the empty space behind each of the building's fake doors."""
+    out = []
+    for number, door in enumerate(doors):
+        first = survey.Door(building, *door)
+        size = np.subtract(first.opening['high'], first.opening['low'])
+        if max(size[:2]) < survey.HUNG_DOOR - 0.12 or first.beside(own_places).any():
+            continue
+        floor = first.layout['origin'][2]
+        windows = [w for w in apart(survey.windows_of(building, first.layout)) if floor < w['low'][2] and w['high'][2] < floor + start_interior.HIGHEST_WINDOW]
+        others = [survey.Door(building, *other, first.layout) for k, other in enumerate(doors) if k != number]
+        others = [other for other in others if not other.beside(own_places).any() and abs(other.opening['low'][2] - first.opening['low'][2]) < 0.15]
+        clear = first.clear()
+        for chosen in ([first, *others], [first]) if others else ([first],):
+            start = survey.start_of_interior(chosen, [w for w in windows if not any(start_interior.in_door(w, d.opening) for d in chosen)])
+            found = empty_box(start, clear, building, [o['high'][2] - floor for o in start['openings'] if o.get('window')], 0)
+            if found is None:
+                continue
+            low, high, ceiling = found
+            box, origin = (float(low[0]), float(high[0]), float(low[1]), float(high[1])), np.array(start['origin'])
+            if any(on_edge(d.opening, box, origin) is None for d in chosen):
+                if len(chosen) > 1:                      # those that are elsewhere stay shut
+                    kept = [first, *(d for d in others if on_edge(d.opening, box, origin))]
+                    if len(kept) == len(chosen) or len(kept) == 1 or on_edge(first.opening, box, origin) is None:
+                        continue
+                    start = survey.start_of_interior(kept, [w for w in windows if not any(start_interior.in_door(w, d.opening) for d in kept)])
+                else:
+                    continue
+            area = (box[1] - box[0]) * (box[3] - box[2])
+            out.append((area, len([o for o in start['openings'] if not o.get('window')]), start, box, float(ceiling)))
+    return sorted(out, key=lambda one: (-round(one[0]), -one[1]))
+
+
+def openings_of(start, box):
+    """(outer doors, windows) as plans.py wants them."""
+    origin, doors, windows = np.array(start['origin']), [], []
+    for opening in start['openings']:
+        found = on_edge(opening, box, origin)
+        if found is None:
+            continue
+        side, first, last = found
+        if opening.get('window'):
+            windows.append(plans.Opening(side, first, last, opening['low'][2] - origin[2], opening['high'][2] - origin[2]))
+        else:
+            middle, half = (first + last) / 2, plans.DOOR / 2
+            door = plans.Opening(side, middle - half, middle + half)
+            door.outer = True
+            doors.append(door)
+    return doors, windows
+
+
+def make(name, model, start, box, ceiling, style, seed, folder):
+    """(cost, home, plan) of one try; None when it did not work out."""
+    rng = random.Random('%s %d' % (name, seed))
+    doors, windows = openings_of(start, box)
+    if not doors:
+        return None
+    space = plans.Box(*box, doors, [w for w in windows if w.high < ceiling + 0.05])
+    plan = plans.best_plan(space, rng)
+    if plan is None:
+        return None
+    look = styles.STYLES[style]
+    opening = start['openings'][0]
+    out = np.array([*start_interior.WAY_OUT[opening['side']], 0])
+    floor = start['origin'][2]
+    spot = room_pack.turned(start, [*((np.array(opening['low']) + opening['high']) / 2 + out * start_interior.IN_FRONT)[:2], floor + 1])
+    facing_in = math.radians(start['heading'] + start_interior.rooms.WALL_TURN[opening['side']])
+    interior = {'name': name, 'author': 'the generator of the Windows version', 'description': describe(plan, model),
+                'outside': [round(v, 2) for v in (*spot, (facing_in + math.pi) % (2 * math.pi) - math.pi)], **start,
+                'rooms': [], 'items': [item for o in start['openings'] if not o.get('window') for item in start_interior.door_items(o)]}
+    path = folder / (name + '.json')
+    path.write_text(json.dumps(interior))
+    home = Home(str(path)[:-5])
+    home.path = str(HERE / 'interiors' / (name + '.json'))
+    x0, x1, y0, y1 = box
+    for room in plan.rooms.values():
+        home.paper(look['papers'][room.name], *grown(room, box))
+    home.shell(x0, x1, y0, y1, ceiling)
+    for along, first, last, at, middles in plan.walls:
+        home.wall(along, first, last, at, middles)
+    for room in plan.rooms.values():
+        kind = look['floors'][room.name]
+        for choice in (kind, 'tiles' if kind == 'tiles' else 'carpet'):
+            before = len(home.items)
+            try:
+                home.floor(choice, *grown(room, box))
+                break
+            except ValueError:
+                del home.items[before:]
+    spaces = furnish.furnish(home, plan, look, rng)
+    first = doors[0]
+    inside = furnish.at_side(plan.rooms[next(n for n, r in plan.rooms.items() if first in r.doors)], first.side, 0.6, first.middle)
+    shut = furnish.cannot_reach(plan, spaces, inside)
+    missing = [n for n, s in spaces.items() if n != 'hall' and not s.taken]
+    return plan.cost + 30 * len(shut) + 10 * len(missing) - 0.05 * sum(len(s.taken) for s in spaces.values()), home, plan, shut, space
+
+
+def cover_floors(home, plan, look, shapes, box):
+    """Pieces of floor over what the notches in the edges of the others leave bare."""
+    origin = np.array(home.interior['origin'])
+    for _ in range(2):
+        items = [(item, shapes.placed(item, origin)) for item in home.items if check.is_floor(item['model'])]
+        places = check.bare({'rooms': home.interior['rooms']}, items, origin)
+        for x0, x1, y0, y1, _ in places:
+            room = min(plan.rooms.values(), key=lambda r: math.hypot(max(r.x0 - (x0 + x1) / 2, 0, (x0 + x1) / 2 - r.x1), max(r.y0 - (y0 + y1) / 2, 0, (y0 + y1) / 2 - r.y1)))
+            kind, whole = look['floors'][room.name], grown(room, box)
+            home.patch('tiles' if kind == 'tiles' else 'carpet', max(x0 - 0.35, whole[0] - 0.05), min(x1 + 0.35, whole[1] + 0.05), max(y0 - 0.35, whole[2] - 0.05), min(y1 + 0.35, whole[3] + 0.05))
+        if not places:
+            break
+
+
+def grown(room, box):
+    """The room's rectangle to the middle of its inner walls."""
+    half = THICK / 2
+    return (room.x0 - half * (room.x0 > box[0]), room.x1 + half * (room.x1 < box[1]), room.y0 - half * (room.y0 > box[2]), room.y1 + half * (room.y1 < box[3]))
+
+
+NAMES = {'great': 'living room with kitchen', 'studio': 'one room to live, cook and sleep in', 'living': 'living room', 'kitchen': 'kitchen', 'bath': 'bathroom', 'laundry': 'laundry',
+         'study': 'study', 'hall': 'hall'}
+
+
+def describe(plan, model):
+    beds = sum(name in ('bed', 'bed2', 'bed3') for name in plan.rooms)
+    parts = [NAMES[name] for name in ('great', 'studio', 'living', 'kitchen') if name in plan.rooms]
+    parts += ['a bedroom' if beds == 1 else '%d bedrooms' % beds] if beds else []
+    parts += [NAMES[name] for name in ('bath', 'laundry', 'study') if name in plan.rooms]
+    return 'A home, made by the generator: %s.' % ', '.join(parts)
+
+
+def main(game, name, model, style=None, seed=1, tries=6, quiet=False):
+    collisions = Collisions(game)
+    survey.solid_pieces = collisions.pieces
+    building = survey.find_building(None, model, str(Path(game.members_path).parent))
+    doors = survey.doors_of(None, building.archive, building.layout, building.low, building.high)
+    if not doors:
+        return 'no fake door'
+    starts = [one for one in starts_of(building, doors, game.own_places) if one[0] >= LEAST_AREA]
+    if not starts:
+        return 'no room behind its %d doors' % len(doors)
+    area, _, start, box, ceiling = starts[0]
+    if area > MOST_AREA:
+        return 'too large: %.0f m2' % area
+    folder, best = HERE / 'work' / 'starts', None
+    folder.mkdir(parents=True, exist_ok=True)
+    for number in range(tries):
+        made = make(name, model, start, box, ceiling, style or styles.style_for(model), seed + number, folder)
+        if made and (best is None or made[0] < best[0]):
+            best = made
+    if best is None:
+        return 'no plan for %.0f m2' % area
+    cost, home, plan, shut, space = best
+    cover_floors(home, plan, look=styles.STYLES[style or styles.style_for(model)], shapes=check.Shapes(game), box=box)
+    home.save()
+    (folder / (name + '.plan.json')).write_text(json.dumps({n: [round(v, 3) for v in (r.x0, r.x1, r.y0, r.y1)] for n, r in plan.rooms.items()}))
+    if not quiet:
+        print(plans.drawing(space, plan))
+    return 'cost %.1f, %.0f m2, ceiling %.2f, %d doors, %d windows, %s%s' % (
+        cost, area, ceiling, len(space.doors), len(space.windows), ' '.join(plan.rooms), ', NOT REACHED: ' + ' '.join(shut) if shut else '')
+
+
+def game_of(copies, tables, release, lists):
+    game = copied_game.Game(copies, tables, release, lists)
+    game.copies = copies
+    kept = Path(copies) / 'own_doors.index'
+    if not kept.exists():
+        kept.write_bytes(pickle.dumps(survey.own_doors(lists)[1]))
+    game.own_places = pickle.loads(kept.read_bytes())
+    return game
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for word in ('copies', 'tables', 'release', 'lists', 'id', 'model'):
+        parser.add_argument(word)
+    parser.add_argument('--style', choices=sorted(styles.STYLES))
+    parser.add_argument('--seed', type=int, default=1)
+    parser.add_argument('--try', type=int, default=6, dest='tries')
+    given = parser.parse_args()
+    print(main(game_of(given.copies, given.tables, given.release, given.lists), given.id, given.model, given.style, given.seed, given.tries))

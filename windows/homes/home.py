@@ -1,0 +1,132 @@
+"""Rooms with things on the furniture: what our furnished versions of upstream's houses are written with.
+
+    house = Home('orchard_house')                    # upstream's building, doors and windows
+    ...                                              # rooms.py: papers, shell, walls, floors
+    table = house.stand('north', 6.71, 1.2, 'prop_am_table_console_08a')
+    table.on('prop_am_vase_01a', -0.3)               # on it, 0.3 m to the west of its middle
+    house.save()                                     # to windows/interiors/
+
+Metres and sides are as in rooms.py. A thing's front is to the south at facing 0, to the east at 90.
+"""
+import math
+import os
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+for name in ('OPENVI', 'RPF9_GAME', 'RPF9_EXE', 'RPF9_KEYBANK', 'RPF9_CRYPT_CFG', 'VI_MAPDUMP'):
+    os.environ.setdefault(name, str(HERE))               # rooms.py wants them set; only the lists are used, VI_MAPDUMP
+import interior_files  # noqa: E402
+from rooms import BACK_TO, OFF_WALL, STOREY, Rooms, around  # noqa: E402
+
+NORTH, EAST, SOUTH, WEST = 180, 90, 0, 270
+HALF_WALL = 0.106
+RUG = 0.03
+
+
+class Spot:
+    """Where a piece of furniture stands, to put things on it."""
+
+    def __init__(self, house, x, y, z, facing, box):
+        self.house, self.x, self.y, self.z, self.facing, (self.low, self.high) = house, x, y, z, facing, box
+
+    def at(self, right, front):
+        """The place so many metres to the right and to the front of the middle, for somebody who looks at its front."""
+        turn = math.radians(self.facing)
+        middle = [(a + b) / 2 for a, b in zip(self.low, self.high)]
+        x, y = middle[0] + right, middle[1] - front
+        return self.x + x * math.cos(turn) - y * math.sin(turn), self.y + x * math.sin(turn) + y * math.cos(turn)
+
+    def on(self, model, right=0.0, front=0.0, turn=0, z=None):
+        """Puts a thing on top, or z metres above the floor that the furniture stands on."""
+        low, high = self.house.box_of(model)
+        x, y = self.at(right, front)
+        return self.house.set(model, x, y, self.z + (self.high[2] if z is None else z) - (low[2] if low[2] > -0.5 else 0), self.facing + turn)
+
+
+class Home(Rooms):
+    def __init__(self, name):
+        super().__init__(name)
+        self.path = str(HERE / 'interiors' / (name + '.json'))
+
+    def paper_of(self, storey, name, *part):
+        """As paper, for a storey that is not there yet: the shell already wants to know."""
+        self.base = STOREY * storey
+        self.paper(name, *part)
+        self.base = 0
+
+    def landing(self, kind, x0, x1, y0, y1, over=0.2):
+        """As floor, round the hole of the stairs: pieces made to size that go over each other, as their edges have notches."""
+        hole = self.holes[round(self.base / STOREY)]
+        for a, b, c, d in around(x0, x1, y0, y1, hole):
+            self.fit(kind, a - over * (a != hole[1]), b + over * (b != hole[0]), c - over * (c != hole[3]), d + over * (d != hole[2]))
+        for a, b, c, d in ((x0, hole[0], y0, y1), (hole[1], x1, y0, y1)):
+            self.fit(kind, a - over * (a == x0), b + over * (b == x1), c - over, d + over)
+
+    def patch(self, kind, x0, x1, y0, y1):
+        """A piece of floor over a place that check.py finds bare."""
+        self.fit(kind, x0, x1, y0, y1)
+
+    def books(self, spot, heights, rows=('prop_am_books_01a', 'prop_am_books_construction_01a', 'prop_am_books_cars_01a')):
+        """Rows of books on the boards of a bookcase."""
+        for i, height in enumerate(heights):
+            spot.on(rows[(i + len(self.items)) % len(rows)], 0, 0, z=height)
+
+    def set(self, model, x, y, z=0.0, facing=0):
+        self.put(model, x, y, z, facing % 360)
+        return Spot(self, x, y, z, facing, self.box_of(model))
+
+    def stand(self, side, wall, along, model, backwards=False):
+        """Furniture with its back to a wall, as rooms.py's against."""
+        self.against(side, wall, along, model, backwards=backwards)
+        x, y, z = (v - o for v, o in zip(self.items[-1]['position'], self.interior['origin']))
+        return Spot(self, x, y, z - self.base, BACK_TO[side] + 180 * backwards, self.box_of(model))
+
+    def hang(self, side, wall, along, model, middle):
+        """A thing on a wall, its middle so many metres above the floor."""
+        low, high = self.box_of(model)
+        if high[0] - low[0] < high[1] - low[1]:          # made to hang on a wall to the side
+            turn, (x, y) = BACK_TO[side] - 90, (along, along)
+            face = wall - (low[0] and OFF_WALL * (1 if side in ('north', 'east') else -1))
+            place = [x, y]
+            place[1 if side in ('north', 'south') else 0] = face
+            self.put(model, *place, middle - (low[2] + high[2]) / 2, turn % 360)
+            return
+        self.against(side, wall, along, model, z=middle - (low[2] + high[2]) / 2)
+
+    def lamp(self, x, y, model):
+        """One that hangs from the ceiling."""
+        self.put(model, x, y, self.ceiling - 0.01)
+
+    def bed(self, side, wall, along, model, table=None, light=None, apart=0.12):
+        """A bed with its head to a wall, and tables beside it."""
+        spot = self.stand(side, wall, along, model)
+        if table:
+            wide = (self.box_of(model)[1][0] - self.box_of(model)[0][0] + self.box_of(table)[1][0] - self.box_of(table)[0][0]) / 2 + apart
+            spot.tables = [self.stand(side, wall, along + way * wide, table) for way in (-1, 1)]
+            for one in spot.tables if light else ():
+                one.on(light, 0, -0.08)
+        return spot
+
+    def dining(self, x, y, table, chair, ends=(), sides=(), facing=0, plates=None, tucked=0.18):
+        """A table with chairs: at its long sides, so many metres from its middle, and at its ends."""
+        spot = self.set(table, x, y, facing=facing)
+        half_wide, half_deep = (spot.high[0] - spot.low[0]) / 2, (spot.high[1] - spot.low[1]) / 2
+        deep = (self.box_of(chair)[1][1] - self.box_of(chair)[0][1]) / 2
+        for right in sides:
+            for way in (1, -1):
+                self.set(chair, *spot.at(right, way * (half_deep + deep - tucked)), facing=facing + (180 if way > 0 else 0))
+                if plates:
+                    spot.on(plates, right, way * (half_deep - 0.2))
+        for way in ends:
+            self.set(chair, *spot.at(way * (half_wide + deep - tucked), 0), facing=facing + (270 if way > 0 else 90))
+            if plates:
+                spot.on(plates, way * (half_wide - 0.2), 0)
+        return spot
+
+    def save(self):
+        self.interior['items'] = self.items
+        self.interior.pop('tested', None)
+        Path(self.path).parent.mkdir(exist_ok=True)
+        with open(self.path, 'w', encoding='utf-8', newline='\n') as out:
+            out.write(interior_files.text_of(self.interior))
+        print('%s: %d items' % (self.path, len(self.items)))

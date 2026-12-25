@@ -3,7 +3,8 @@
 A built pack holds copies of the game's models: the building without its fake doors, and the walls at other sizes. None of that belongs in a
 download. A recipe names those files instead. The mod has the game load them on the player's computer, and makes the packs there (recipe.rs).
 
-usage: recipe.py ZIP GAME_FILES       ZIP: a release of upstream's; GAME_FILES: the folder of copies that a mod built with --copies made
+usage: recipe.py ZIP GAME_FILES [OWN]       ZIP: a release of upstream's; GAME_FILES: the folder of copies that a mod built with --copies made;
+                                            OWN: a folder that copied_game.py built packs in, that come in place of upstream's or beside them
 Writes windows/recipes/, with the checksum of the release in release.txt.
 Needs OpenVI's rpf9_toc.py: set OPENVI. The packs are not encrypted, so no keys are needed.
 
@@ -38,7 +39,8 @@ SHADER_LIST = 4                                          # the kind of that part
 PLACE_FORMATS = {1: '<B', 2: '<H'}                       # how a model names a shader, by the size in the list's flags
 KEY = 16                                                 # a copy starts with so many bytes that are the same
 STEP = 4
-WORTH = 2048                                             # a file that gives less than this is not worth asking the game for
+WORTH, DEFINITIONS_WORTH = 2048, 256                     # a file that gives less than this is not worth asking the game for
+DEFINITIONS = 0x4A                                       # the store of the files of definitions: these are small
 LEAST = 8                                                # shorter copies cost more than the bytes
 ID_NAMES, IDS, SECTION_HEAD = b'LSNS', b'LGID', 16
 LIFTS_AT, LIFT_BYTES, LIFTS_END = 0x3090, 128, 0x11D10
@@ -64,7 +66,7 @@ def read_source(path):
     """(name, store, short name, name's hash, bytes) of a file that the mod copied."""
     data = path.read_bytes()
     store, short, name = struct.unpack_from('<IIQ', data)
-    return path.stem, store, short, name, data[16:]
+    return path.stem, store, short, name, data[24:]
 
 
 def number(value):
@@ -247,7 +249,7 @@ def recipe(pack, interior, sources, tools):
             if path.name.startswith('elevators'):
                 data = without_stock_lifts(data)
             files.append(text(name) + bytes((PLAIN,)) + struct.pack('<I', len(data)) + data)
-    if few := {index for index, length in copier.used.items() if length < WORTH}:
+    if few := {index for index, length in copier.used.items() if length < (DEFINITIONS_WORTH if sources[index][1] == DEFINITIONS else WORTH)}:
         kept = [source for index, source in enumerate(sources) if index in copier.used and index not in few]
         return recipe(pack, interior, kept, tools)
     # A source that is not used keeps its number, with a size of 0: the mod then does not ask for it.
@@ -257,9 +259,9 @@ def recipe(pack, interior, sources, tools):
     return MAGIC + struct.pack('<I', len(body)) + zlib.compress(body, 9), [sources[i][0] for i in sorted(copier.used)]
 
 
-def main(release_zip, game_files):
+def main(release_zip, game_files, own=None):
     data, out = Path(release_zip).read_bytes(), Path(__file__).resolve().parent / 'recipes'
-    sources = [read_source(path) for path in sorted(Path(game_files).glob('*.bin'))]
+    usual = [line.split()[-1] for line in Path(__file__).with_name('copies.txt').read_text().splitlines()]
     out.mkdir(exist_ok=True)
     for old in out.iterdir():
         old.unlink()
@@ -267,7 +269,13 @@ def main(release_zip, game_files):
         zipfile.ZipFile(io.BytesIO(data)).extractall(folder)
         release = next(Path(folder).iterdir())
         with ProcessPoolExecutor(max_workers=4) as pool:
-            jobs = [pool.submit(one, pack, release, sources) for pack in sorted((release / 'game/pack').iterdir()) if (pack / 'setup2.xml').is_file()]
+            packs = {pack.name: (pack, release / 'mods/addon-packs/interiors' / (pack.name + '.json'), usual)
+                     for pack in (release / 'game/pack').iterdir() if (pack / 'setup2.xml').is_file()}
+            for pack in (Path(own) / 'pack').iterdir() if own else ():
+                data_file = Path(own) / (pack.name + '.json')
+                packs[pack.name] = (pack, data_file if data_file.is_file() else packs[pack.name][1],
+                                    list(dict.fromkeys(usual + (Path(own) / (pack.name + '.sources')).read_text().split())))
+            jobs = [pool.submit(one, *packs[name], game_files) for name in sorted(packs)]
             for job in jobs:
                 name, made, size, used = job.result()
                 (out / (name + '.recipe')).write_bytes(made)
@@ -275,13 +283,13 @@ def main(release_zip, game_files):
     (out / 'release.txt').write_text(hashlib.sha256(data).hexdigest() + '\n', newline='\n')
 
 
-def one(pack, release, sources):
-    interior = (release / 'mods/addon-packs/interiors' / (pack.name + '.json')).read_bytes()
-    made, used = recipe(pack, interior, sources, toolset())
+def one(pack, interior, names, game_files):
+    sources = [read_source(Path(game_files) / (name + '.bin')) for name in names]
+    made, used = recipe(pack, interior.read_bytes(), sources, toolset())
     return pack.name, made, sum(p.stat().st_size for p in pack.rglob('*') if p.is_file()), used
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
     main(*sys.argv[1:])
