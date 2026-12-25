@@ -36,7 +36,7 @@ WHO = {
 }
 STAFF = 'a_f_x_aa_genpop_casual_mixed_mid_00', 'a_m_x_aa_genpop_casual_mixed_mid_00'       # who stands at a desk
 # Upstream's buildings that are no homes: who is there, how many in all, and at most in one part that one can walk through.
-PUBLIC = {'hotel': ('guests', 14, 5), 'motel': ('guests', 9, 1), 'church': ('farm', 6, 6), 'asylum': ('squatters', 2, 2)}
+PUBLIC = {'hotel': ('guests', 41, 5), 'motel': ('guests', 9, 1), 'church': ('farm', 6, 6), 'asylum': ('squatters', 2, 2)}
 
 
 def joaat(name):
@@ -82,8 +82,9 @@ class Floor:
         shapes.ready({i['model'] for i in items})
         placed = [(i, t - np.array([0, 0, level])) for i in items if (t := shapes.placed(i, origin)) is not None]
         placed = [(i, t) for i, t in placed if not check.is_floor(i['model']) or abs(t[..., 2].max()) < 0.4]
-        self.low = np.array([min(t[..., a].min() for i, t in placed if check.is_floor(i['model'])) for a in (0, 1)]) - 0.2
-        high = np.array([max(t[..., a].max() for i, t in placed if check.is_floor(i['model'])) for a in (0, 1)]) + 0.2
+        floors = [t for i, t in placed if check.is_floor(i['model']) or lies_flat(i['model'], t)]
+        self.low = np.min([t[..., :2].min(axis=(0, 1)) for t in floors], axis=0) - 0.2
+        high = np.max([t[..., :2].max(axis=(0, 1)) for t in floors], axis=0) + 0.2
         self.size = tuple(np.ceil((high - self.low) / CELL).astype(int))
         self.triangles = {id(i): t for i, t in placed}
         wide, long = self.size
@@ -258,7 +259,7 @@ def things(floor, items, origin):
             out.append(('desk', [('stand_read_magazine', DAY)], at(-0.6), front))
         elif re.match(r'reception_desk_', name):
             out.append(('desk', [('stand_clipboard_inventory', ANY)], at(-1.0, 0.8), front))
-        elif re.match(r'chair_office_', name):
+        elif re.match(r'chair_office_', name) and not any('reception_desk_' in i['model'] and math.dist(i['position'], item['position']) < 1.8 for i in items):
             out.append(('table', [('sit_chair_atdesk_computer', (7, 23))], at(0.0, 0.0, 0.46), front))
         elif re.match(r'(sink_unit|kitchen_units)_', name):
             reach = max(-front_edge(floor, item, origin, ahead), 0.5)
@@ -401,26 +402,29 @@ def visitors(shapes, layout, name, rng):
     places, links, people, models, middles = [], set(), [], WHO[look], []
     seconds = {'sit': (120, 300), 'table': (120, 300), 'rest': (120, 300), 'bed': (600, 1200), 'stand': (15, 35), 'floor': (30, 80), 'pew': (150, 400), 'desk': (120, 300)}
     for level, floor, region, found in parts:
-        count = min(together, most - len(people), max(1, len(found) // 2))
+        # The mod has only those on the floors near the player.
+        count = min(together if level < 1.5 else 3, most - len(people), max(1, len(found) // 2))
         if count <= 0:
             break
         spots = list(found)
         for cell in on_the_floor(floor, region, rng):
             spots.append(('floor', [('stand_drink_cellphone', DAY), ('stand_read_magazine', DAY)], (*floor.middle(cell), 0.0), rng.uniform(-3.1, 3.1), cell))
         rng.shuffle(spots)
-        spots = [s for s in spots if s[0] in ('bed', 'desk')] + [s for s in spots if s[0] not in ('bed', 'desk')][:14]
+        spots = [s for s in spots if s[0] == 'desk'] + [s for s in spots if s[0] == 'bed'][:count] + [s for s in spots if s[0] not in ('bed', 'desk')][:14]
         number = {cell: len(places) + at for at, cell in enumerate(dict.fromkeys(s[4] for s in spots))}
         places += [world(*floor.middle(cell), level + 1.0) for cell in number]
-        for a, one in enumerate(list(number)):
-            for other in list(number)[a + 1:]:
-                way = floor.way(one, other)
-                if way is None:
-                    continue
-                for cell in way:
-                    if cell not in number:
-                        number[cell] = len(places)
-                        places.append(world(*floor.middle(cell), level + 1.0))
-                links |= {tuple(sorted((number[p], number[q]))) for p, q in zip(way, way[1:])}
+        stands = sorted(number)
+        # To those nearby, and along all of them, so that one gets everywhere.
+        pairs = {tuple(sorted((one, other))) for one in stands for other in sorted(stands, key=lambda c: math.dist(c, one))[1:5]} | set(zip(stands, stands[1:]))
+        for one, other in sorted(pairs):
+            way = floor.way(one, other)
+            if way is None:
+                continue
+            for cell in way:
+                if cell not in number:
+                    number[cell] = len(places)
+                    places.append(world(*floor.middle(cell), level + 1.0))
+            links |= {tuple(sorted((number[p], number[q]))) for p, q in zip(way, way[1:])}
         beds, desks = ([s for s in spots if s[0] == kind] for kind in ('bed', 'desk'))
         others = [s for s in spots if s[0] not in ('bed', 'desk')]
         for who in range(count):

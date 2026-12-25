@@ -4510,9 +4510,9 @@
    ]
   },
   {
-   "model": "prop_am_bed_double_04a",
+   "model": "prop_am_bed_double_02a",
    "position": [
-    -2246.4095,
+    -2245.3595,
     -5516.1959,
     2.581
    ],
@@ -4527,7 +4527,7 @@
    "model": "prop_am_drawers_unit_01a",
    "position": [
     -2245.3595,
-    -5517.2969,
+    -5517.4469,
     2.581
    ],
    "rotation": [
@@ -4541,7 +4541,7 @@
    "model": "prop_am_light_table_urn_07a",
    "position": [
     -2245.5585,
-    -5517.2969,
+    -5517.4469,
     3.182
    ],
    "rotation": [
@@ -4555,7 +4555,7 @@
    "model": "prop_am_books_nautical_01a",
    "position": [
     -2245.7485,
-    -5517.4669,
+    -5517.6169,
     3.181
    ],
    "rotation": [
@@ -4569,7 +4569,7 @@
    "model": "prop_am_drawers_unit_01a",
    "position": [
     -2245.3595,
-    -5515.0949,
+    -5514.9449,
     2.581
    ],
    "rotation": [
@@ -4583,7 +4583,7 @@
    "model": "prop_am_light_table_urn_07a",
    "position": [
     -2245.5585,
-    -5515.0949,
+    -5514.9449,
     3.182
    ],
    "rotation": [

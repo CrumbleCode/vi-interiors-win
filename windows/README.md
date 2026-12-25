@@ -86,7 +86,10 @@ with the game can make (`build.py --copies`) and which are never shared.
 The mod makes the people when the player is within 60 m and takes them away at 90 m. A shot nearby, or a weapon aimed at them, makes them cower or
 put their hands up, for 25 seconds. When somebody flees, fights, falls or dies the mod leaves them to the game. Without a file in `recipes/int_NAME.people.json` (or `people/int_NAME.json`) a building stays empty.
 
-**A home can be added without a new version of the mod**: its two files in `recipes/` are enough, from the next start but one.
+Only the people of the player's own floor exist, as the hotel has 41 of them.
+
+**A home can be added without a new version of the mod**: its two files in `recipes/` are enough, from the next start but one. `more/NAME` holds homes that
+are given out like that; `python windows/upstream.py homes NAME` tests them and makes their zip.
 
 ## Build
 

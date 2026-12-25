@@ -121,7 +121,7 @@ def homes(name):
     loader, _ = build.lay_out()
     build.cargo(loader, 'test', environment={'VI_RELEASED_MOD': str(interiors.parent)})
     files = made + sorted(folder.glob('int_*.people.json'))
-    out = build.OUT / f'vi-interiors-homes-{name}.zip'
+    out = build.OUT / f'vi-interiors-{name}.zip'
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as ours:
         for path in files:
             ours.write(path, 'addon-packs/recipes/' + path.name)

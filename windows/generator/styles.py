@@ -71,7 +71,7 @@ FARM = {**USUAL,
 # Little money: old things, and not many.
 POOR = {**FARM,
     'sofa': named(P, 'sofa_02a_2s sofa_01a_2s'), 'armchair': named(P, 'chair_arm_08a chair_arm_14a_worn chair_arm_05a'), 'tv': [P + 'tv_06a'],
-    'bed': named(P, 'bed_queen_04a bed_double_04a'), 'rug': named(M, 'rug_11a rug_14a rug_18a'), 'desk': [P + 'desk_cheap_02b'],
+    'bed': named(P, 'bed_queen_04a bed_double_02a'), 'rug': named(M, 'rug_11a rug_14a rug_18a'), 'desk': [P + 'desk_cheap_02b'],
     'dining_table': [P + 'table_dining_10b'], 'dining_chair': [P + 'chair_wood_01a'],
     'papers': {**FARM['papers'], 'great': 'hall', 'bed': 'plain', 'bed2': 'living'},
     'floors': {**USUAL['floors'], 'great': 'carpet', 'living': 'carpet'},

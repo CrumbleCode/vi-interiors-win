@@ -34,10 +34,17 @@ again after an update of the mod. It takes 30 MB.
 Every interior has a door on the map. Walk up to the building's own door and push it open.
 
 People live in the homes. They cook, eat, watch television, sweep the floor and sleep at night, and a shot or a weapon
-aimed at them frightens them.
+aimed at them frightens them. The hotel and the motel have guests and somebody at the desk, and the church has a congregation. Only the asylum
+is empty.
 
 `mods\addon-packs\settings.ini` turns the doors on the map off with `map_markers = 0`, and the people with `people = 0`. The file is made
 at the first start.
+
+## More homes
+
+There are homes in zips of their own, on the [releases page](https://github.com/CrumbleCode/vi-interiors-win/releases). Put the folder `addon-packs` of
+such a zip in `mods` of your build, over the one that is there, and start the game twice, as at the first time. The mod itself need not be new for it, and
+`install.ps1` leaves these homes alone when you put in a newer version.
 
 ## Remove one interior
 

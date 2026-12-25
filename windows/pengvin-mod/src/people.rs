@@ -39,6 +39,9 @@ const SET_ENTITY_COORDS_NO_OFFSET: u64 = 0x53E2_5C7A_DC65_CCAE;
 /// How near the player must be for the people to be there, and how far for them to go. Out of sight from the street, mostly.
 const NEAR: f32 = 60.0;
 const FAR: f32 = 90.0;
+/// The same up and down, for a tall building: who lives on another floor is not there.
+const FLOOR_NEAR: f32 = 5.0;
+const FLOOR_FAR: f32 = 8.0;
 /// How long a model may take, to get up from a seat, and one straight piece of a walk.
 const PATIENCE: f64 = 20.0;
 const GETTING_UP: f64 = 3.5;
@@ -319,6 +322,20 @@ impl Ped {
 }
 
 impl Person {
+    /// # Safety
+    /// On the script thread.
+    unsafe fn go(&mut self) {
+        let ped = Ped(self.ped);
+        // SAFETY: the caller's; only for one that is there.
+        unsafe {
+            if self.ped != [0; 2] && ped.says(DOES_ENTITY_EXIST, &[]) {
+                ped.delete();
+            }
+        }
+        (self.ped, self.refused) = ([0; 2], 0);
+        self.to(Phase::Away);
+    }
+
     fn to(&mut self, phase: Phase) {
         (self.phase, self.seconds) = (phase, 0.0);
     }
@@ -356,7 +373,6 @@ pub unsafe fn keep(player: [u64; 2], seconds: f64) {
             unsafe { household.leave() };
         } else if !household.here && distance < NEAR {
             household.here = true;
-            household.people.iter_mut().for_each(|person| person.to(Phase::Loading));
         }
         if household.here {
             // SAFETY: as above.
@@ -382,17 +398,8 @@ impl Household {
     /// On the script thread.
     unsafe fn leave(&mut self) {
         self.here = false;
-        for person in &mut self.people {
-            let ped = Ped(person.ped);
-            // SAFETY: the caller's; only for one that is there.
-            unsafe {
-                if person.ped != [0; 2] && ped.says(DOES_ENTITY_EXIST, &[]) {
-                    ped.delete();
-                }
-            }
-            (person.ped, person.refused) = ([0; 2], 0);
-            person.to(Phase::Away);
-        }
+        // SAFETY: the caller's.
+        self.people.iter_mut().for_each(|person| unsafe { person.go() });
         log::debug(&format!("{}: the player is far, so the people are gone", self.name));
     }
 
@@ -404,6 +411,14 @@ impl Household {
             let (places, links, name) = (&self.places, &self.links, &self.name);
             let person = &mut self.people[at];
             person.seconds += passed;
+            let floors = (places[person.acts[person.act].stand][2] - you[2]).abs();
+            if person.phase == Phase::Away && floors < FLOOR_NEAR {
+                person.to(Phase::Loading);
+            } else if person.phase != Phase::Away && floors > FLOOR_FAR {
+                log::debug(&format!("{name}: person {at} is on another floor, so not there"));
+                // SAFETY: the caller's.
+                unsafe { person.go() };
+            }
             let ped = Ped(person.ped);
             // SAFETY: the caller's; what the natives take is with their names above.
             unsafe {
