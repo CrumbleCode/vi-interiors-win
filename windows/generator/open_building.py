@@ -54,6 +54,7 @@ def main(copies, tables, release, lists, name, layout_path, out):
             everything[key.hex()] = resource
             yield key.hex(), resource
 
+    doors.doorway_panels.out_of_rooms = doors.out_of_rooms
     loader_data.collision_files, loader_data.files_with_occluders = collision_files, files_with_occluders(game, missing)
     layout = room_pack.read_room_layout(layout_path)
     data = loader_data.loader_data(None, 'int_' + name, layout, game.members_path)

@@ -105,6 +105,32 @@ def package():
     tell(version=version, zip=out)
 
 
+def homes(name):
+    """The zip of homes that are given out by themselves: windows/more/NAME, with the recipes and who lives there. The mod need not be new for them."""
+    folder = build.HERE / 'more' / name
+    made = sorted(folder.glob('int_*.recipe'))
+    known = {path.stem for path in RECIPES.glob('*.recipe')} | {path.stem for path in folder.parent.glob('*/*.recipe') if path.parent != folder}
+    if not made or known & {path.stem for path in made}:
+        sys.exit(f'{folder}: no recipes, or some that are given out already')
+    interiors = build.OUT / 'homes' / 'interiors'
+    interiors.mkdir(parents=True, exist_ok=True)
+    for old in interiors.iterdir():
+        old.unlink()
+    for path in made:
+        (interiors / (path.stem + '.json')).write_bytes(interior_in(path))
+    loader, _ = build.lay_out()
+    build.cargo(loader, 'test', environment={'VI_RELEASED_MOD': str(interiors.parent)})
+    files = made + sorted(folder.glob('int_*.people.json'))
+    out = build.OUT / f'vi-interiors-homes-{name}.zip'
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as ours:
+        for path in files:
+            ours.write(path, 'addon-packs/recipes/' + path.name)
+        # What the installer of the mod leaves alone.
+        ours.writestr(f'addon-packs/recipes/{name}.pack', ''.join(path.name + '\n' for path in files))
+        ours.write(folder / 'README.md', 'README.md')
+    print(f'{out}: {len(made)} homes')
+
+
 def interior_in(path):
     """The interior's own file, which is the first in a recipe."""
     # As recipe.py writes it, which itself needs more than Python alone.
@@ -123,5 +149,10 @@ def tell(**values):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('what', choices=('merge', 'package'))
-    {'merge': merge, 'package': package}[parser.parse_args().what]()
+    parser.add_argument('what', choices=('merge', 'package', 'homes'))
+    parser.add_argument('name', nargs='?', help='of the folder in windows/more, for homes')
+    wanted = parser.parse_args()
+    if wanted.what == 'homes':
+        homes(wanted.name or parser.error('homes: which?'))
+    else:
+        {'merge': merge, 'package': package}[wanted.what]()

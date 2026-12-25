@@ -6,6 +6,7 @@ download. A recipe names those files instead. The mod has the game load them on 
 usage: recipe.py ZIP GAME_FILES [OWN]       ZIP: a release of upstream's; GAME_FILES: the folder of copies that a mod built with --copies made;
                                             OWN: a folder that copied_game.py built packs in, that come in place of upstream's or beside them
 Writes windows/recipes/, with the checksum of the release in release.txt.
+Or: recipe.py --homes GAME_FILES OWN OUT   only of the packs in OWN, into the folder OUT: homes to give out by themselves (upstream.py homes)
 Needs OpenVI's rpf9_toc.py: set OPENVI. The packs are not encrypted, so no keys are needed.
 
 A recipe is MAGIC, the size unpacked (4 bytes) and a zlib stream of:
@@ -259,27 +260,42 @@ def recipe(pack, interior, sources, tools):
     return MAGIC + struct.pack('<I', len(body)) + zlib.compress(body, 9), [sources[i][0] for i in sorted(copier.used)]
 
 
+def own_packs(own, usual, interiors=None):
+    """{name: what one() needs} of the packs that copied_game.py built. interiors: of upstream's, for a pack without its own."""
+    packs = {}
+    for pack in (Path(own) / 'pack').iterdir():
+        data_file = Path(own) / (pack.name + '.json')
+        packs[pack.name] = (pack, data_file if data_file.is_file() else interiors[pack.name][1],
+                            list(dict.fromkeys(usual + (Path(own) / (pack.name + '.sources')).read_text().split())))
+    return packs
+
+
+def write(packs, game_files, out):
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob('*.recipe'):
+        old.unlink()
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        for job in [pool.submit(one, *packs[name], game_files) for name in sorted(packs)]:
+            name, made, size, used = job.result()
+            (out / (name + '.recipe')).write_bytes(made)
+            print('%s: %d bytes for %d; from %s' % (name, len(made), size, ', '.join(used)))
+
+
+def usual_sources():
+    return [line.split()[-1] for line in Path(__file__).with_name('copies.txt').read_text().splitlines()]
+
+
 def main(release_zip, game_files, own=None):
     data, out = Path(release_zip).read_bytes(), Path(__file__).resolve().parent / 'recipes'
-    usual = [line.split()[-1] for line in Path(__file__).with_name('copies.txt').read_text().splitlines()]
-    out.mkdir(exist_ok=True)
-    for old in out.iterdir():
-        old.unlink()
+    usual = usual_sources()
     with tempfile.TemporaryDirectory() as folder:
         zipfile.ZipFile(io.BytesIO(data)).extractall(folder)
         release = next(Path(folder).iterdir())
-        with ProcessPoolExecutor(max_workers=4) as pool:
-            packs = {pack.name: (pack, release / 'mods/addon-packs/interiors' / (pack.name + '.json'), usual)
-                     for pack in (release / 'game/pack').iterdir() if (pack / 'setup2.xml').is_file()}
-            for pack in (Path(own) / 'pack').iterdir() if own else ():
-                data_file = Path(own) / (pack.name + '.json')
-                packs[pack.name] = (pack, data_file if data_file.is_file() else packs[pack.name][1],
-                                    list(dict.fromkeys(usual + (Path(own) / (pack.name + '.sources')).read_text().split())))
-            jobs = [pool.submit(one, *packs[name], game_files) for name in sorted(packs)]
-            for job in jobs:
-                name, made, size, used = job.result()
-                (out / (name + '.recipe')).write_bytes(made)
-                print('%s: %d bytes for %d; from %s' % (name, len(made), size, ', '.join(used)))
+        packs = {pack.name: (pack, release / 'mods/addon-packs/interiors' / (pack.name + '.json'), usual)
+                 for pack in (release / 'game/pack').iterdir() if (pack / 'setup2.xml').is_file()}
+        if own:
+            packs.update(own_packs(own, usual, packs))
+        write(packs, game_files, out)
     (out / 'release.txt').write_text(hashlib.sha256(data).hexdigest() + '\n', newline='\n')
 
 
@@ -290,6 +306,9 @@ def one(pack, interior, names, game_files):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) not in (3, 4):
+    if sys.argv[1:2] == ['--homes'] and len(sys.argv) == 5:
+        write(own_packs(sys.argv[3], usual_sources()), sys.argv[2], Path(sys.argv[4]))
+    elif len(sys.argv) in (3, 4):
+        main(*sys.argv[1:])
+    else:
         sys.exit(__doc__)
-    main(*sys.argv[1:])

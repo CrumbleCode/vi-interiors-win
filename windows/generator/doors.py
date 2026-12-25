@@ -15,6 +15,8 @@ BOX = 3
 HALF_WIDE, LOW, HIGH, BEFORE, BEHIND = 0.33, 0.3, 1.75, 1.0, 0.05     # of the space that somebody who walks in needs, round the middle
 POST = 0.5                                              # from the middle of the door to its post
 DOOR = 2.0                                              # what is not wider than this is a door, not a wall
+ROUND, OVER, UNDER = 0.9, 1.5, 0.6                       # how far outside the rooms a piece of wall may lie that goes with one inside: beside, above, below
+SLIVER, SHRUNK, INSIDE = 0.02, 0.01, 0.06               # metres that are left of a triangle; part that is left of a block; how far into a room something may still come
 REACH = 0.7                                             # how far a side of the house may go on beyond the rooms when it is taken away
 
 
@@ -120,3 +122,109 @@ def clear(layout, data, files):
         if left:
             shut.append((number, left))
     return shut
+
+
+def with_neighbours(layout, pieces, orders):
+    """Marks what stands on the same corners as something in the rooms: the walls of many buildings hang together with what fills them. It
+    goes too, so it has to lie so near that the interior's own walls are there in its place."""
+    rooms, ways = room_pack.spaces(layout), room_pack.ways_out(layout)
+    boxes = [(np.array(box['low'], float), np.array(box['high'], float)) for box in (*rooms, *ways)]
+    moving = orders == doorway_panels.MOVE
+    for low, high in boxes:
+        for piece in np.nonzero((pieces.lows < high).all(axis=1) & (pieces.highs > low).all(axis=1) & ~moving & (orders == doorway_panels.LOOK))[0]:
+            moving[piece] = pieces.kinds[piece] != 0 or doorway_panels.cuts_box(pieces.places[pieces.owned[piece]], low, high)
+    low, high = np.min([low for low, _ in boxes[:len(rooms)]], axis=0), np.max([high for _, high in boxes[:len(rooms)]], axis=0)
+    count = [len(owned) for owned in pieces.owned]
+    while True:
+        marked = np.zeros(len(pieces.places), bool)
+        marked[pieces.flat[np.repeat(moving, count)]] = True
+        more = pieces.that_have(marked, np.logical_or) & ~moving
+        if not more.any():
+            break
+        if (orders[more] == doorway_panels.LEAVE).any():
+            raise ValueError('a piece of the wall shares a corner with the old door')
+        far = (pieces.lows[more] < low - (ROUND, ROUND, UNDER)).any() or (pieces.highs[more] > high + (ROUND, ROUND, OVER)).any()
+        if far:
+            raise ValueError('a wall that goes on outside shares a corner with a piece in the rooms')
+        orders[more] = doorway_panels.MOVE
+        moving |= more
+
+
+def in_boxes(pieces, boxes, places, which):
+    """Those of some pieces that are in one of the boxes, with their corners at the given places."""
+    out = []
+    for piece in which:
+        corners = places[pieces.owned[piece]]
+        if any((corners.min(axis=0) < high).all() and (corners.max(axis=0) > low).all() and (pieces.kinds[piece] != 0 or doorway_panels.cuts_box(corners, low, high))
+               for low, high in boxes):
+            out.append(int(piece))
+    return out
+
+
+def shrunk(layout, pieces, orders):
+    """What takes triangles out of the rooms that hang on a wall by some of their corners: the others go right up to those, so that only
+    slivers are left in the wall, which itself stays as it is. Marks them as done."""
+    boxes = [(np.array(box['low'], float), np.array(box['high'], float)) for box in (*room_pack.spaces(layout), *room_pack.ways_out(layout))]
+    count = [len(owned) for owned in pieces.owned]
+    inside = np.zeros(len(count), bool)
+    inside[in_boxes(pieces, boxes, pieces.places, np.nonzero(orders == doorway_panels.LOOK)[0])] = True
+    held = pieces.corners_without(inside)                # the corners that a wall stands on
+    hanging = np.zeros(len(count), bool)
+    while True:                                          # and what hangs on what hangs there
+        corners = held.copy()
+        corners[pieces.flat[np.repeat(hanging, count)]] = True
+        more = inside & ~hanging & pieces.that_have(corners, np.logical_or)
+        if not more.any():
+            break
+        hanging |= more
+    if not hanging.any():
+        return []
+    blocks = {}                                          # the corners of a block all go to the same one, so that it stays a block
+    for piece in np.nonzero(hanging)[0]:
+        if pieces.kinds[piece] != 0:
+            owned = pieces.owned[piece]
+            if held[owned].sum() != 1 or any(int(c) in blocks for c in owned):
+                raise ValueError('a block in the rooms is part of the walls on two sides')
+            blocks.update(dict.fromkeys(map(int, owned), int(owned[held[owned]][0])))
+    walls = np.unique(np.concatenate([pieces.owned[piece] for piece in np.nonzero(hanging)[0]]))
+    fixed = walls[held[walls]]
+    moves, places = [], pieces.places.copy()
+    for corner in walls[~held[walls]]:
+        away = pieces.places[corner] - pieces.places[fixed]
+        nearest = blocks.get(int(corner), fixed[np.argmin((away ** 2).sum(axis=1))])
+        way = pieces.stored[corner].astype(int) - pieces.stored[nearest]
+        length = np.linalg.norm(way * pieces.scale)
+        target = pieces.stored[nearest] + np.round(way * (SHRUNK if int(corner) in blocks else min(SLIVER / max(length, 1e-6), 1))).astype(int)
+        shift = target - pieces.stored[corner]
+        places[corner] = pieces.placed(target[None])[0]
+        moves.append(pieces.moved([int(corner)], shift))
+    left = in_boxes(pieces, [(low + INSIDE, high - INSIDE) for low, high in boxes], places, np.nonzero(hanging)[0])
+    if left:
+        raise ValueError('%d pieces between two walls go through the rooms' % len(left))
+    orders[hanging] = doorway_panels.LEAVE
+    return moves
+
+
+def out_of_rooms(layout, geometries, real=doorway_panels.out_of_rooms):
+    """As upstream's, but takes the neighbours along where that is needed."""
+    try:
+        return real(layout, geometries)
+    except ValueError as problem:
+        if 'shares a corner' not in str(problem):
+            raise
+    found = []
+    for pieces, orders in geometries:
+        try:
+            found += real(layout, [(pieces, orders)])
+        except ValueError as problem:
+            if 'shares a corner' not in str(problem):
+                raise
+            before = orders.copy()
+            try:
+                with_neighbours(layout, pieces, orders)
+                found += real(layout, [(pieces, orders)])
+            except ValueError:
+                orders[:] = before
+                found += shrunk(layout, pieces, orders)
+                found += real(layout, [(pieces, orders)])
+    return found

@@ -30,7 +30,13 @@ WHO = {
              'a_f_x_aa_genpoppoorrural_mixed_mixed_low_00', 'a_m_x_aa_genpoprural_casual_xxl_low_00'],
     'suburb': ['a_f_x_aa_localdaywear_casual_mixed_mid_00', 'a_m_x_aa_localdaywear_casual_mixed_mid_00',
                'a_f_x_aa_genpop_casual_mixed_mid_00', 'a_m_x_aa_genpop_casual_mixed_mid_00'],
+    'guests': ['a_f_x_aa_tourist_mixed_mixed_mid_00', 'a_m_x_aa_tourist_mixed_mixed_mid_00', 'a_f_o_ca_touristsnowbird_mixed_mixed_mid_00',
+               'a_m_o_ca_touristsnowbird_mixed_mixed_mid_00', 'a_f_x_aa_touristdaywear_casual_mixed_mid_00', 'a_m_x_aa_genpop_casual_mixed_mid_00'],
+    'squatters': ['a_m_x_aa_homelesseccentric_mixed_mixed_low_00', 'a_f_x_aa_vagrant_mixed_mixed_low_00'],
 }
+STAFF = 'a_f_x_aa_genpop_casual_mixed_mid_00', 'a_m_x_aa_genpop_casual_mixed_mid_00'       # who stands at a desk
+# Upstream's buildings that are no homes: who is there, how many in all, and at most in one part that one can walk through.
+PUBLIC = {'hotel': ('guests', 14, 5), 'motel': ('guests', 9, 1), 'church': ('farm', 6, 6), 'asylum': ('squatters', 2, 2)}
 
 
 def joaat(name):
@@ -83,7 +89,7 @@ class Floor:
         wide, long = self.size
         stands, ground = np.zeros((long, wide), bool), np.zeros((long, wide), bool)
         for item, triangles in placed:
-            if check.is_floor(item['model']):
+            if check.is_floor(item['model']) or lies_flat(item['model'], triangles):
                 ground |= check.heights(triangles, self.low, self.size, CELL) > -0.2
                 continue
             points = points_over(triangles)
@@ -157,6 +163,13 @@ class Floor:
             out.append(steps[to])
             at = to
         return out
+
+
+def lies_flat(model, triangles):
+    """Whether a piece of wall is laid down as a floor, as in the hotel."""
+    points = triangles.reshape(-1, 3)
+    low, high = points.min(axis=0), points.max(axis=0)
+    return 'wall_partition' in model and -0.2 < high[2] < 0.12 and high[2] - low[2] < 0.5 and min(high[:2] - low[:2]) > 0.8
 
 
 def points_over(triangles):
@@ -233,11 +246,20 @@ def things(floor, items, origin):
         elif re.match(r'chair_wood_\d', name):
             out.append(('table', [('sit_chair_attable_eat_handheldfood', (7, 21)), ('sit_chair_attable_read_book', DAY),
                                   ('sit_chair_attable_drink', DAY), ('sit_chair_attable_cellphone', DAY)], at(-0.24, 0, 0.44), front))
-        elif re.match(r'bed_(twin|double|queen|single)', name):
+        elif re.match(r'bed_(twin|double|queen|king|single)', name):
             wide = 0.0 if 'twin' in name or 'single' in name else 0.42
             for aside in {wide, -wide}:
                 out.append(('bed', [('lying_ground_sleep_pillow', NIGHT)], at(0.96, aside, 0.61), front))
             out.append(('rest', [('sit_bed_watchtv', DAY)], at(0.41, wide, 0.61), front))
+        elif re.match(r'bench_pew_', name):
+            for aside in (-0.6, 0.0, 0.6):
+                out.append(('pew', [('sit_bench_bored', DAY), ('sit_bench_interested_left', DAY), ('sit_bench_interested_right', DAY)], at(0.05, aside, 0.45), front))
+        elif re.match(r'lectern_', name):
+            out.append(('desk', [('stand_read_magazine', DAY)], at(-0.6), front))
+        elif re.match(r'reception_desk_', name):
+            out.append(('desk', [('stand_clipboard_inventory', ANY)], at(-1.0, 0.8), front))
+        elif re.match(r'chair_office_', name):
+            out.append(('table', [('sit_chair_atdesk_computer', (7, 23))], at(0.0, 0.0, 0.46), front))
         elif re.match(r'(sink_unit|kitchen_units)_', name):
             reach = max(-front_edge(floor, item, origin, ahead), 0.5)
             out.append(('stand', [('prop_sink_wash_hands', ANY)], at(reach + 0.2), front + math.pi))
@@ -349,6 +371,77 @@ def life(shapes, layout, look, rng, most=3):
     return {'middle': middle, 'places': [place for _, place in places.values()], 'links': sorted(map(list, links)), 'people': people}
 
 
+def visitors(shapes, layout, name, rng):
+    """The same for a building that is no home: people in many parts of it, that one cannot always walk between."""
+    look, most, together = PUBLIC[name]
+    items, origin = layout['items'], np.array(layout['origin'], dtype=float)
+    turn = math.radians(layout.get('heading', 0))
+
+    def world(x, y, z):
+        return [round(float(v), 3) for v in (origin[0] + x * math.cos(turn) - y * math.sin(turn), origin[1] + x * math.sin(turn) + y * math.cos(turn), origin[2] + z)]
+
+    parts = []
+    for level in levels(items, origin):
+        floor = Floor(shapes, items, origin, level)
+        of, regions = {}, {}
+        for spot in things(floor, items, origin):
+            cell = floor.nearest(*spot[2][:2])
+            if not cell:
+                continue
+            if cell not in of:
+                region = floor.region(cell)
+                of.update(dict.fromkeys(region, cell))
+                regions[cell] = region, []
+            regions[of[cell]][1].append((*spot, cell))
+        for region, found in regions.values():
+            if len(region) * CELL * CELL > 3:
+                parts.append((level, floor, region, found))
+    # What one enters first is full; of the rest some, all over the building, and rather a room than a bathroom.
+    parts.sort(key=lambda part: (part[0] > 1.5, -len(part[3])) if part[0] < 1.5 else (True, not any(spot[0] == 'bed' for spot in part[3]), rng.random()))
+    places, links, people, models, middles = [], set(), [], WHO[look], []
+    seconds = {'sit': (120, 300), 'table': (120, 300), 'rest': (120, 300), 'bed': (600, 1200), 'stand': (15, 35), 'floor': (30, 80), 'pew': (150, 400), 'desk': (120, 300)}
+    for level, floor, region, found in parts:
+        count = min(together, most - len(people), max(1, len(found) // 2))
+        if count <= 0:
+            break
+        spots = list(found)
+        for cell in on_the_floor(floor, region, rng):
+            spots.append(('floor', [('stand_drink_cellphone', DAY), ('stand_read_magazine', DAY)], (*floor.middle(cell), 0.0), rng.uniform(-3.1, 3.1), cell))
+        rng.shuffle(spots)
+        spots = [s for s in spots if s[0] in ('bed', 'desk')] + [s for s in spots if s[0] not in ('bed', 'desk')][:14]
+        number = {cell: len(places) + at for at, cell in enumerate(dict.fromkeys(s[4] for s in spots))}
+        places += [world(*floor.middle(cell), level + 1.0) for cell in number]
+        for a, one in enumerate(list(number)):
+            for other in list(number)[a + 1:]:
+                way = floor.way(one, other)
+                if way is None:
+                    continue
+                for cell in way:
+                    if cell not in number:
+                        number[cell] = len(places)
+                        places.append(world(*floor.middle(cell), level + 1.0))
+                links |= {tuple(sorted((number[p], number[q]))) for p, q in zip(way, way[1:])}
+        beds, desks = ([s for s in spots if s[0] == kind] for kind in ('bed', 'desk'))
+        others = [s for s in spots if s[0] not in ('bed', 'desk')]
+        for who in range(count):
+            does = []
+            # Somebody at a desk stays there.
+            mine = [desks[who]] if who < len(desks) else ([beds[who]] if who < len(beds) else []) + rng.sample(others, len(others))
+            for kind, scenarios, (x, y, z), front, stand in mine:
+                scenario, hours = scenarios[(who + len(does)) % len(scenarios)]
+                if hours == ANY and beds and kind != 'bed':
+                    hours = DAY
+                does.append({'name': scenario, 'scenario': f'0x{joaat(scenario):08x}', 'at': world(x, y, z + level), 'heading': round(turned(front + turn), 4),
+                             'seconds': list(seconds[kind]), 'hours': [h % 24 for h in hours], 'stand': number[stand]})
+            model = STAFF[len(people) % 2] if who < len(desks) else models[len(people) % len(models)]
+            people.append({'name': model, 'model': f'0x{model_key(model):016x}', 'does': does})
+        middles.append(world(*np.mean([floor.middle(c) for c in number], axis=0), level + 1.0))
+    if not people:
+        return None
+    middle = [round(float(v), 3) for v in np.mean(middles, axis=0)]
+    return {'middle': middle, 'places': places, 'links': sorted(map(list, links)), 'people': people}
+
+
 def text_of(made):
     """The file, with a line for each thing that somebody does."""
     people = ',\n'.join('  {"name": %s, "model": %s, "does": [\n%s]}' % (
@@ -360,9 +453,13 @@ def main(copies, tables, release, lists, *names):
     shapes = check.Shapes(generate.game_of(copies, tables, release, lists))
     (HERE / 'people').mkdir(exist_ok=True)
     for name in names:
-        layout = json.loads((HERE / 'interiors' / (name + '.json')).read_text(encoding='utf-8'))
-        look = {'farmhouse': 'farm', 'orchard_house': 'farm', 'bayou_house': 'poor'}.get(name) or styles.style_for(layout['cutout']['model'])
-        made = life(shapes, layout, look, random.Random(name))
+        ours = HERE / 'interiors' / (name + '.json')
+        layout = json.loads((ours if ours.exists() else HERE.parent / 'interiors' / ours.name).read_text(encoding='utf-8'))
+        if PUBLIC.get(name):
+            made = visitors(shapes, layout, name, random.Random(name))
+        else:
+            look = {'farmhouse': 'farm', 'orchard_house': 'farm', 'bayou_house': 'poor'}.get(name) or styles.style_for(layout['cutout']['model'])
+            made = life(shapes, layout, look, random.Random(name))
         if not made:
             print(f'{name}: nothing to do there')
             continue

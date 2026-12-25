@@ -73,10 +73,12 @@ It works from the building itself:
    (`styles.py`). At the end somebody has to be able to walk from the front door into every room.
 4. **The people** (`people.py`). One for every place to sleep, at most three, of a kind that the game has on the streets there. What
    they can do comes from the furniture: watch television on the sofa, eat, read, cook, wash their hands, sweep, sleep at night. The ways
-   between are looked up in advance, past the furniture, as the game has no walking map indoors.
+   between are looked up in advance, past the furniture, as the game has no walking map indoors. Upstream's hotel, motel and church get their
+   people from the same program: somebody at the desk, guests in some of the rooms, a congregation (`PUBLIC`).
 
 `open_building.py` also opens doorways that upstream's tools leave blocked (`doors.py`): when a whole side of the house is one box right through the
-door, its end is pulled back to the door post. A home whose door stays blocked is refused.
+door, its end is pulled back to the door post. And what fills many buildings shares corners with their walls, so it cannot be moved away: its
+triangles are drawn in to those corners, and the wall stays as it is. A home whose door stays blocked is refused.
 
 `check.py` finds what floats or where a floor is bare, `plan.py` draws a home from above. All of them read copies of the game's files, which only somebody
 with the game can make (`build.py --copies`) and which are never shared.

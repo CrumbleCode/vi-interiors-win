@@ -18,15 +18,22 @@ $vise = Test-Path -LiteralPath (Join-Path $root 'vise_core.dll')
 $place = if ($vise) { Join-Path $root 'plugins' } else { $mods }
 if (Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$root\", 'OrdinalIgnoreCase') }) { throw 'Close the game first.' }
 
-$old = (Join-Path $root 'plugins\addon-packs.asi'), (Join-Path $mods 'addon-packs.asi'), (Join-Path $folder 'recipes')
+$old = @((Join-Path $root 'plugins\addon-packs.asi'), (Join-Path $mods 'addon-packs.asi'))
 if ($Remove) { $old += $folder }
+else {
+    # Homes that were added by themselves stay: each such pack has a list of its files.
+    $recipes = Join-Path $folder 'recipes'
+    $lists = @(Get-ChildItem -LiteralPath $recipes -Filter *.pack -ErrorAction SilentlyContinue)
+    $keep = @($lists.Name) + @($lists | ForEach-Object { Get-Content -LiteralPath $_.FullName })
+    $old += @(Get-ChildItem -LiteralPath $recipes -File -ErrorAction SilentlyContinue | Where-Object Name -notin $keep | ForEach-Object FullName)
+}
 foreach ($path in $old) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force } }
 if ($Remove) {
     Write-Host "VI Interiors is gone from $root"
     return
 }
-New-Item -ItemType Directory -Path $folder, $place -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'addon-packs\recipes') -Destination $folder -Recurse
+New-Item -ItemType Directory -Path (Join-Path $folder 'recipes'), $place -Force | Out-Null
+Copy-Item -Path (Join-Path $PSScriptRoot 'addon-packs\recipes\*') -Destination (Join-Path $folder 'recipes')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'addon-packs.asi') -Destination $place
 $count = (Get-ChildItem -LiteralPath (Join-Path $folder 'recipes') -Filter *.recipe).Count
 Write-Host "$count interiors are in $folder, and the mod in $place"
