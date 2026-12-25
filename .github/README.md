@@ -8,8 +8,8 @@ of the game changed.
 
 | Download | What you can enter | |
 |---|---|---|
-| **1. [The mod](https://github.com/CrumbleCode/vi-interiors-win/releases/latest/download/vi-interiors-windows-0.7.1.zip)** | 37 buildings: hotel, church, motel, asylum, 33 houses | always needed |
-| **2. [Extension: 47 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes-2/vi-interiors-homes-2.zip)** | 47 homes more, **84 buildings in all** | optional, on top of the mod |
+| **1. [The mod](https://github.com/CrumbleCode/vi-interiors-win/releases/latest/download/vi-interiors-windows-0.7.1.zip)** | 36 buildings: hotel, church, motel, asylum, 32 houses | always needed |
+| **2. [Extension: 46 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes-2/vi-interiors-homes-2.zip)** | 46 homes more, **82 buildings in all** | optional, on top of the mod |
 
 Extensions add more interiors to the mod. Take as many as you like: they go in the same folder, and the mod itself stays as it is.
 [How to install both](../windows/PLAYERS.md).

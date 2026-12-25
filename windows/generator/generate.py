@@ -264,7 +264,7 @@ def cover_floors(home, plan, look, shapes, box):
 
 def set_on_floor(interior, shapes):
     """Puts what stands or lies on the floor on top of it, and what stands on that along with it. Pieces of floor that go over each other each lie a
-    little higher, up to 6 cm above the room's own height: a sofa that is that deep in the floor can be gone in the game, and a rug is under it."""
+    little higher, up to 6 cm above the room's own height: furniture would stand in the floor, and a rug lie under it."""
     origin, step = np.array(interior['origin']), 0.05
     floors = np.concatenate([shapes.placed(item, origin) for item in interior['items'] if check.is_floor(item['model'])])
     corner = floors[:, :, :2].reshape(-1, 2).min(axis=0)

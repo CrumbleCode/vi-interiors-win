@@ -23,6 +23,11 @@ const INTERIOR: &str = "interior.json";
 /// In a pack that is made here: the checksum of its recipe. It is the last file to be written.
 const MADE_FROM: &str = "made-from.txt";
 
+/// What the names of the generator's homes begin with.
+const HOME: &str = "int_home_";
+/// Two interiors whose doors are this near, in metres, are in the same building.
+const SAME_BUILDING: f64 = 4.0;
+
 struct Order {
     name: String,
     recipe: Recipe,
@@ -77,6 +82,41 @@ fn put_in_place(folder: &Path, name: &str) -> std::io::Result<()> {
     fs::copy(pack.join(INTERIOR), folder.join(INTERIORS).join(format!("{name}.json"))).map(|_| ())
 }
 
+/// Where somebody who comes in stands, from the file that says what an interior is.
+fn inside(path: &Path) -> Option<[f64; 3]> {
+    let interior: serde_json::Value = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+    let place = interior.get("inside")?.as_array()?;
+    Some([place.first()?.as_f64()?, place.get(1)?.as_f64()?, place.get(2)?.as_f64()?])
+}
+
+/// The homes of the generator that are in a building which has another interior too: two in one building stand through each other. The other
+/// stays, as upstream makes its interiors by hand; of two homes the first does.
+fn doubles(folder: &Path) -> Vec<(String, String)> {
+    let mut all: Vec<(String, [f64; 3])> = Vec::new();
+    for file in names(&folder.join(INTERIORS)) {
+        let (Some(name), Some(place)) = (file.strip_suffix(".json"), inside(&folder.join(INTERIORS).join(&file))) else { continue };
+        all.push((name.to_owned(), place));
+    }
+    all.sort_by_key(|(name, _)| name.starts_with(HOME));
+    let mut out = Vec::new();
+    for (at, (name, place)) in all.iter().enumerate().filter(|(_, (name, _))| name.starts_with(HOME)) {
+        let near = |other: &[f64; 3]| place.iter().zip(other).map(|(a, b)| (a - b).powi(2)).sum::<f64>() < SAME_BUILDING * SAME_BUILDING;
+        if let Some((other, _)) = all[..at].iter().find(|(_, other)| near(other)) {
+            out.push((name.clone(), other.clone()));
+        }
+    }
+    out
+}
+
+/// Switches such a home off: its recipe stays, under another name.
+fn switch_off(folder: &Path, name: &str) -> std::io::Result<()> {
+    let recipe = folder.join(RECIPES).join(format!("{name}.recipe"));
+    if recipe.is_file() {
+        fs::rename(&recipe, recipe.with_extension("recipe.off"))?;
+    }
+    remove(folder, name)
+}
+
 /// Before the game looks for its packs: puts new packs in their place, takes away those whose recipe is gone, and finds out what is to be made.
 fn tidy(folder: &Path) -> Vec<Order> {
     let mut recipes = Vec::new();
@@ -109,6 +149,13 @@ fn tidy(folder: &Path) -> Vec<Order> {
                 Err(problem) => log::error(&format!("{name}: the pack cannot be removed: {problem}")),
             }
         }
+    }
+    for (name, other) in doubles(folder) {
+        match switch_off(folder, &name) {
+            Ok(()) => log::info(&format!("{name}: switched off, as {other} is in the same building")),
+            Err(problem) => log::error(&format!("{name} is in the same building as {other}, and cannot be switched off: {problem}")),
+        }
+        recipes.retain(|(wanted, ..)| *wanted != name);
     }
     let mut orders = Vec::new();
     for (name, sum, bytes) in recipes {
@@ -355,6 +402,28 @@ mod tests {
         let orders = tidy(&folder);
         assert_eq!(orders.iter().map(|order| &order.name[..]).collect::<Vec<_>>(), ["int_a"]);
         assert!(!folder.join("new").exists() && !folder.join("pack/int_a").exists());
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_home_goes_where_another_interior_is() {
+        let folder = folder("doubles");
+        let places = [("int_bayou", "[10.0, 20.0, 3.0]"), ("int_home_a", "[11.5, 20.0, 3.0]"), ("int_home_b", "[60.0, 20.0, 3.0]"), ("int_home_c", "[60.0, 21.0, 3.0]"), ("int_home_d", "[60.0, 20.0, 9.0]")];
+        for (name, place) in places {
+            fs::create_dir_all(folder.join(INTERIORS)).unwrap();
+            fs::create_dir_all(folder.join(RECIPES)).unwrap();
+            fs::create_dir_all(folder.join(PACKS).join(name)).unwrap();
+            let bytes = recipe(&[(INTERIOR, &format!("{{\"inside\": {place}}}"))]);
+            fs::write(folder.join(INTERIORS).join(format!("{name}.json")), format!("{{\"inside\": {place}}}")).unwrap();
+            fs::write(folder.join(PACKS).join(name).join(MADE_FROM), format!("{:08x}", crc(&bytes))).unwrap();
+            fs::write(folder.join(RECIPES).join(format!("{name}.recipe")), bytes).unwrap();
+        }
+        for _ in 0..2 {
+            assert!(tidy(&folder).is_empty());
+            assert_eq!(names(&folder.join(PACKS)), ["int_bayou", "int_home_b", "int_home_d"]);
+            assert_eq!(names(&folder.join(INTERIORS)), ["int_bayou.json", "int_home_b.json", "int_home_d.json"]);
+            assert_eq!(names(&folder.join(RECIPES)), ["int_bayou.recipe", "int_home_a.recipe.off", "int_home_b.recipe", "int_home_c.recipe.off", "int_home_d.recipe"]);
+        }
         fs::remove_dir_all(folder).unwrap();
     }
 

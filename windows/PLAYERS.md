@@ -1,12 +1,12 @@
 # VI Interiors for Windows
 
 Makes buildings of Leonida enterable in the Windows builds of GTA VI (Xbox build 1.0.2.1): a hotel with a working
-lift, a motel, a church, an asylum and 33 houses, with people in them. You walk in through a real door; there is no loading screen. No file of the game is changed.
+lift, a motel, a church, an asylum and 32 houses, with people in them. You walk in through a real door; there is no loading screen. No file of the game is changed.
 
 The mod and eight of the interiors are by [PhialsBasement](https://github.com/PhialsBasement/vi-interiors), who makes them for Linux. This is
-the same mod, made to run on Windows. The other 29 homes and the people are only in the Windows version.
+the same mod, made to run on Windows. The other 28 homes and the people are only in the Windows version.
 
-**Want more buildings?** Extensions add them to this mod. There is one with **47 more homes**, which makes 84 buildings in all:
+**Want more buildings?** Extensions add them to this mod. There is one with **46 more homes**, which makes 82 buildings in all:
 [download it here](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes-2/vi-interiors-homes-2.zip). Step 3 below puts it in.
 
 ## What you need
@@ -35,7 +35,7 @@ By hand: put the folder `addon-packs` in `mods` of your build. Put `addon-packs.
 
 There is nothing of the game in this download. At the first start the mod makes the interiors itself, out of the files of your own game:
 load your save, and within a few minutes it says that they are ready. **Start the game again**, and you can walk in. This happens once, and
-again after an update of the mod or a new extension. The interiors take about 90 MB, and 180 MB with the 47 more homes.
+again after an update of the mod or a new extension. The interiors take about 90 MB, and 180 MB with the 46 more homes.
 
 ## In the game
 

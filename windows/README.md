@@ -74,7 +74,7 @@ It works from the building itself:
    look, by its name; `--look` asks for another. A bathroom is tried in several ways until a toilet, a basin and a bath fit; what a room lacks
    counts against the plan. At the end somebody has to be able to walk from the front door into every room.
    Everything is then put on the real top of the floor (`set_on_floor`): pieces of floor lie over each other, up to 6 cm above the room's own
-   height, and the game leaves out a sofa that is that deep in the floor.
+   height, and a rug would lie under it.
 4. **The people** (`people.py`). One for every place to sleep, at most three, of a kind that the game has on the streets there. What
    they can do comes from the furniture: watch television on the sofa, eat, read, cook, wash their hands, sweep, sleep at night. The ways
    between are looked up in advance, past the furniture, as the game has no walking map indoors. Upstream's hotel, motel and church get their
@@ -93,6 +93,9 @@ The mod makes the people when the player is within 60 m and takes them away at 9
 put their hands up, for 25 seconds. When somebody flees, fights, falls or dies the mod leaves them to the game. Without a file in `recipes/int_NAME.people.json` (or `people/int_NAME.json`) a building stays empty.
 
 Only the people of the player's own floor exist, as the hotel has 41 of them.
+
+**One building, one interior.** When a home of the generator is in a building that has another interior too, the mod switches the home off (`made.rs`):
+its recipe gets the ending `.off`. So what upstream opens goes before what the generator made of it. The generator does not look at that itself yet.
 
 **A home can be added without a new version of the mod**: its two files in `recipes/` are enough, from the next start but one. `more/NAME` holds homes that
 are given out like that; `python windows/upstream.py homes NAME` tests them and makes their zip.
