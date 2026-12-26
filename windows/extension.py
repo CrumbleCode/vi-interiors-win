@@ -77,10 +77,12 @@ def main(work, name, ids, workers):
     text = run(work, HERE / 'recipe.py', '--homes', work / 'copies', chosen, recipes)
     if text:
         sys.exit('recipes: ' + text)
+    from outer_doors import outer_doors
     more.mkdir(parents=True, exist_ok=True)
     for one in ids:
         shutil.copy(recipes / f'int_{one}.recipe', more)
         people = json.loads((HERE / 'people' / f'int_{one}.json').read_text('utf-8'))
+        people['doors'] = outer_doors(one)      # for the mod's lock
         (more / f'int_{one}.people.json').write_text(json.dumps(people, separators=(',', ':')), 'utf-8', newline='\n')
     readme = more / 'README.md'
     if not readme.exists():

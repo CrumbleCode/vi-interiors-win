@@ -1,6 +1,6 @@
 //! What other mods can ask this one, as exports of `addon-packs.asi`. `windows/sdk/vi_interiors.h` tells how to use them from C or C++.
 //!
-//! They only read what the mod knows already, so any thread may call them. A function that is there keeps its name and what it takes; what is new
+//! They only read or change what the mod itself keeps, so any thread may call them. A function that is there keeps its name and what it takes; what is new
 //! comes beside it, and then `ViInteriorsApi` gives a higher number.
 
 use std::ffi::{CString, c_char};

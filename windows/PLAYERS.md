@@ -43,6 +43,10 @@ again after an update of the mod or a new extension. The interiors take about 90
 
 Every interior has a door on the map. Walk up to the building's own door and push it open.
 
+**About 80 of every hundred ordinary homes are locked.** The game says "Break open" at such a door: hold Shift and W, as if you run through it, and you are in. The people who live
+there are at home. Shops, the church, the hotel and the like are open, and so are the other homes. Want every home open? Put `locked_homes = 0` in
+`mods\addon-packs\settings.ini`; it is how many of every hundred are locked, and may have to be added to a file of an older version.
+
 People live in the homes. They cook, eat, watch television, sweep the floor and sleep at night, and a shot or a weapon
 aimed at them frightens them. The hotel and the motel have guests and somebody at the desk, and the church has a congregation. The shops have staff and customers, but you cannot buy anything there. Only the asylum
 is empty.

@@ -54,7 +54,7 @@ struct Locks {
     doorways: Vec<Doorway>,
     /// The buildings that are to be locked.
     locked: Vec<String>,
-    /// The doors that the game has locked for the mod, and of which building.
+    /// The doors that the game has locked for the mod, and of which building. The game can give a number to another door later.
     done: Vec<(u64, String)>,
     title_base: usize,
     group: u32,
@@ -169,20 +169,17 @@ impl Locks {
     /// What is to be done about a door, and the building when it turns out to be broken into.
     fn look(&mut self, door: Door) -> (Ask, Option<String>) {
         let known = self.done.iter().position(|(number, _)| *number == door.number);
-        let Some(building) = known.map(|at| self.done[at].1.clone()).or_else(|| self.building(door.hinge).map(str::to_owned)) else {
-            return (Ask::Nothing, None);
-        };
+        let Some(building) = self.building(door.hinge).map(str::to_owned) else { return (Ask::Nothing, None) };
         let wanted = self.locked.contains(&building);
         match (wanted, door.flags & LOCKED != 0, known) {
             // The marks that stay tell a door that was opened from one that the game made anew, after loading a save.
-            (true, false, Some(_)) if door.flags & BREAKABLE == BREAKABLE => {
+            (true, false, Some(at)) if self.done[at].1 == building && door.flags & BREAKABLE == BREAKABLE => {
                 self.unlock(&building);
                 (Ask::Nothing, Some(building))
             }
             (true, false, _) => {
-                if known.is_none() {
-                    self.done.push((door.number, building));
-                }
+                self.done.retain(|(number, _)| *number != door.number);
+                self.done.push((door.number, building));
                 (Ask::Lock, None)
             }
             (false, true, Some(at)) => {
@@ -304,6 +301,9 @@ mod tests {
         assert!(locks.lock("a"));
         assert_eq!(locks.look(door(1, 0.0, 0x107_1FC2)), (Ask::Lock, None), "locked again by a mod");
         assert!(locks.unlock("a") && !locks.unlock("a"));
+        assert!(locks.lock("b"));
+        assert_eq!(locks.look(door(1, 50.0, 0x107_1FC2)), (Ask::Lock, None), "a number that was another door's");
+        assert_eq!(locks.look(door(1, 0.0, 0x107_1FC3)), (Ask::Unlock, None), "and is again");
     }
 
     #[test]
