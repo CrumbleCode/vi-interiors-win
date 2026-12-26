@@ -48,7 +48,7 @@ SEEN_SHUT = {
 LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a home on one floor
 MOST_SHOP = 380
 DEEPEST_WINDOW = 0.9
-TWO_DOORS = 2.6                                          # metres between the middles of two outer doors in one wall, at least
+TWO_DOORS, PARTED = 2.6, 1.9                             # metres between the middles of two outer doors in one wall, at least; and when their old leaves go away from each other
 
 LIES = 0.012                        # metres that a rug lies above the floor, not to flicker
 
@@ -167,7 +167,18 @@ def apart(windows, least=0.12):
 def too_near(door, other):
     """Whether two doors are side by side in one wall: the old leaf of the one is moved into the opening of the other."""
     middles = [(np.array(one.opening['low']) + one.opening['high']) / 2 for one in (door, other)]
-    return door.side == other.side and np.linalg.norm(middles[0] - middles[1]) < TWO_DOORS
+    widest = max(np.linalg.norm(np.subtract(one.opening['high'], one.opening['low'])[:2]) for one in (door, other))
+    return door.side == other.side and np.linalg.norm(middles[0] - middles[1]) < (PARTED if widest < 1.3 else TWO_DOORS)
+
+
+def part_leaves(doors):
+    """Of two doors that are near each other, the old leaves go away from each other."""
+    for n, door in enumerate(doors):
+        for other in doors[:n]:
+            one, two = ((np.array(d.doorway['low']) + d.doorway['high']) / 2 for d in (door, other))
+            if door.side == other.side and np.linalg.norm(one - two) < TWO_DOORS:
+                for d, way in ((door, one - two), (other, two - one)):
+                    d.doorway['aside'] = [round(math.copysign(abs(v), w), 4) if v else 0.0 for v, w in zip(d.doorway['aside'], way)]
 
 
 def starts_of(building, doors, own_places, shut=(), storey=0):
@@ -191,6 +202,7 @@ def starts_of(building, doors, own_places, shut=(), storey=0):
                 others[-1].number = k
         others = [other for n, other in enumerate(others) if not any(too_near(other, one) for one in (first, *others[:n]))]
         others = [other for other in others if not other.beside(own_places).any() and abs(other.opening['low'][2] - first.opening['low'][2]) < 0.15]
+        part_leaves([first, *others])
         clear = first.clear()
         for chosen in ([first, *others], [first]) if others else ([first],):
             start = survey.start_of_interior(chosen, [w for w in windows if not any(start_interior.in_door(w, d.opening) for d in chosen)])
@@ -274,7 +286,8 @@ def make(name, model, start, box, ceiling, look, seed, folder):
     if not doors:
         return None
     space = plans.Box(*box, doors, [w for w in windows if w.high < ceiling + 0.05])
-    plan = plans.best_plan(space, rng, shops.program(space.area, look['shop']) if 'shop' in look else None, fits=shops.fits if 'shop' in look else None)
+    fixed = shops.KINDS[look['shop']].get('plan') if 'shop' in look else None
+    plan = fixed(space, rng) if fixed else plans.best_plan(space, rng, shops.program(space.area, look['shop']) if 'shop' in look else None, fits=shops.fits if 'shop' in look else None)
     if plan is None:
         return None
     interior = interior_of(name, start, describe(plan, look.get('shop')))
@@ -287,6 +300,8 @@ def make(name, model, start, box, ceiling, look, seed, folder):
     walls_and_floors(home, plan, look, box)
     spaces = shops.furnish(home, plan, look, rng, ceiling) if 'shop' in look else furnish.furnish(home, plan, look, rng)
     shut = furnish.cannot_reach(plan, spaces, inside_of(plan, doors[0]))
+    if fixed:                                            # units that one walks into from the street, each through its own door
+        shut = [n for n in shut if all(n in furnish.cannot_reach(plan, spaces, inside_of(plan, door)) for door in doors[1:])]
     lacks = sorted({what for s in spaces.values() for what in s.lacks})
     return price_of(plan, spaces, shut), home, plan, shut, space, lacks
 

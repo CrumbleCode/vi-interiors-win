@@ -15,7 +15,7 @@ from pathlib import Path
 
 import rooms as walls
 
-from . import blocks, colours, furnish as homes, plans, special
+from . import blocks, colours, furnish as homes, plans, row, special
 
 AISLE, BEFORE = 1.05, 0.95                               # metres between what stands free, and before a wall
 MOST_THINGS = 420                                        # in a shop of 100 m2; a larger one has more, but not as many for each metre
@@ -449,7 +449,7 @@ def fill_middle(space, options, rng, main, ceiling, most=MOST_THINGS):
             count += 1
     return count
 
-KINDS.update(special.KINDS)
+KINDS.update({**special.KINDS, **row.KINDS})
 
 
 def gap(a, b):
@@ -492,7 +492,7 @@ def look(kind, name, rooms):
     for room, number in (('shop', paint), ('store', plain), ('office', rng.choice((7, 36, 47, 6))), *KINDS[kind].get('papers', {}).items()):
         papers[room] = 'paint %d' % number
         rooms.WALLPAPERS[papers[room]] = '%s%s%d' % (colours.PLASTER, colours.SIGN, number)
-    return {'papers': {**papers, 'bath': 'white_tiles'}, 'floors': {'shop': floor, 'store': 'ceramic', 'office': 'grey' if kind in ('agency', 'clinic', 'jeweller') else 'ceramic', 'bath': 'diamond', **KINDS[kind].get('more_floors', {})}}
+    return {'papers': {**papers, 'bath': 'white_tiles', 'bath2': 'white_tiles'}, 'floors': {'shop': floor, 'store': 'ceramic', 'office': 'grey' if kind in ('agency', 'clinic', 'jeweller') else 'ceramic', 'bath': 'diamond', 'bath2': 'diamond', **KINDS[kind].get('more_floors', {})}}
 
 
 DOORS = ['prop_am_door_com_' + n for n in ('03f_l', '06c_l', '05a_l', '09a_l', '09c_l', '25a_l')]          # as wide as that of a home, and hung on the same side
@@ -523,7 +523,7 @@ def furnish(home, plan, style, rng, ceiling):
     spaces = {name: homes.Space(home, room, rng) for name, room in plan.rooms.items()}
     if look.get('made'):
         import sys
-        home.sale, home.main = sale, main                # the real shops that it may take from
+        home.sale, home.main, home.lists, home.look = sale, main, lists, style       # the real shops that it may take from
         for name, space in spaces.items():
             if name == 'bath':
                 space.lights()

@@ -642,6 +642,33 @@ def customers(shapes, layout, name, rng):
     return {'middle': [round(float(v), 3) for v in np.mean(places, axis=0)], 'places': places, 'links': sorted(map(list, links)), 'people': people}
 
 
+def in_a_row(shapes, layout, name, rng):
+    """The people of shops side by side that share one interior: each unit gets its own, as if it were alone."""
+    origin, whole = np.array(layout['origin'], dtype=float), {'middle': [], 'places': [], 'links': [], 'people': []}
+    floor, doors = Floor(shapes, layout['items'], origin), [o for o in layout['openings'] if not o.get('window')]
+    for door in doors:
+        start = floor.nearest(*((np.array(door['low']) + door['high']) / 2 - origin)[:2], most=1.8)
+        if start is None:
+            continue
+        cells = np.array(sorted(floor.region(start)))
+        (x0, y0), (x1, y1) = floor.middle(cells.min(axis=0)), floor.middle(cells.max(axis=0))
+        # What stands against its walls belongs to it; a wall between two units to both.
+        near = [i for i in layout['items'] if x0 - 0.75 < i['position'][0] - origin[0] < x1 + 0.75 and y0 - 0.75 < i['position'][1] - origin[1] < y1 + 0.75 or check.is_floor(i['model']) or 'wall' in i['model']]
+        made = customers(shapes, {**layout, 'items': near, 'openings': [door]}, name, rng)
+        if made:
+            before = len(whole['places'])
+            for person in made['people']:
+                for act in person['does']:
+                    act['stand'] += before
+            whole['places'] += made['places']
+            whole['links'] += [[a + before, b + before] for a, b in made['links']]
+            whole['people'] += made['people']
+    if not whole['people']:
+        return None
+    whole['middle'] = [round(float(v), 3) for v in np.mean(whole['places'], axis=0)]
+    return whole
+
+
 def text_of(made):
     """The file, with a line for each thing that somebody does."""
     people = ',\n'.join('  {"name": %s, "model": %s, "does": [\n%s]}' % (
@@ -656,7 +683,7 @@ def main(copies, tables, release, lists, *names):
         ours = HERE / 'interiors' / (name + '.json')
         layout = json.loads((ours if ours.exists() else HERE.parent / 'interiors' / ours.name).read_text(encoding='utf-8'))
         if layout.get('description', '').startswith('A shop'):
-            made = customers(shapes, layout, name, random.Random(name))
+            made = (in_a_row if 'row of' in layout['description'] else customers)(shapes, layout, name, random.Random(name))
         elif PUBLIC.get(name):
             made = visitors(shapes, layout, name, random.Random(name))
         else:
