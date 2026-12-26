@@ -25,7 +25,7 @@ use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 use windows_sys::Win32::System::Threading::{CreateThread, GetCurrentProcessId};
 
 use crate::settings::Settings;
-use crate::{Host, LogLevel, NativeMod, after_load, diary, emptied, fake_doors, held_lights, hooks, image, kept_whole, log, made, markers, packs, people, vicehook};
+use crate::{Host, LogLevel, NativeMod, after_load, diary, emptied, fake_doors, held_lights, hooks, image, kept_whole, locked, log, made, markers, packs, people, vicehook};
 
 /// The mod's folder beside the `.asi`, named as in upstream's releases, so that what is in one can be put here as it is.
 const FOLDER: &str = "addon-packs";
@@ -167,6 +167,7 @@ fn run<T: NativeMod>() {
         return log::error(&format!("the mod is off: {problem}"));
     }
     diary::prepare(Path::new(folder));
+    locked::prepare(settings.locked_homes(), |home| diary::with(|rooms, _| rooms.iter().any(|room| room.name == home)));
     if settings.people() {
         people::prepare(Path::new(folder));
     }
@@ -254,6 +255,7 @@ unsafe extern "C" fn script() {
                 // SAFETY: as above.
                 unsafe {
                     diary::keep(player, frame, seconds);
+                    locked::keep(player, seconds);
                     people::keep(player, seconds);
                 }
             }

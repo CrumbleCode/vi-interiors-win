@@ -6,6 +6,7 @@ const FILE: &str = "settings.ini";
 const FIRST: &str = "; Settings of VI Interiors for Windows. The game reads them as it starts.\r\n\r\n\
     ; A door on the map at every interior: 1 or 0.\r\nmap_markers = 1\r\n\r\n\
     ; People in the interiors: 1 or 0.\r\npeople = 1\r\n\r\n\
+    ; How many of every hundred ordinary homes are locked until you break in, 0 to 100. Shops and the like are open.\r\nlocked_homes = 80\r\n\r\n\
     ; What goes in addon-packs.log: normal, or full for more detail when you look for a fault.\r\nlog = normal\r\n";
 
 pub struct Settings(String);
@@ -35,6 +36,11 @@ impl Settings {
         self.is_on("people")
     }
 
+    /// How many of every hundred homes are locked; four in five when it does not say.
+    pub fn locked_homes(&self) -> u32 {
+        self.value("locked_homes").and_then(|value| value.parse::<u32>().ok()).map_or(80, |value| value.min(100))
+    }
+
     fn is_on(&self, name: &str) -> bool {
         self.value(name).is_none_or(|value| !["0", "false", "no", "off"].contains(&value.as_str()))
     }
@@ -53,6 +59,12 @@ mod tests {
         let on = |text: &str| Settings(text.into()).map_markers();
         assert!(on(FIRST) && on("") && on("map_markers = 1") && on("; map_markers = 0"));
         assert!(!on("map_markers = 0") && !on("[x]\r\n MAP_MARKERS=Off \r\n"));
+    }
+
+    #[test]
+    fn four_in_five_homes_are_locked_unless_the_settings_say_otherwise() {
+        let locked = |text: &str| Settings(text.into()).locked_homes();
+        assert_eq!([FIRST, "", "locked_homes = x", "locked_homes = 0", "locked_homes=35", "locked_homes = 900"].map(locked), [80, 80, 80, 0, 35, 100]);
     }
 
     #[test]

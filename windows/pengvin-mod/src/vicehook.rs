@@ -1,6 +1,6 @@
 //! ViceHook's exports, found in the copy that is loaded: its own `ViceHook.dll` or the one VISE brings, which has the same.
 
-use std::ffi::{CStr, c_void};
+use std::ffi::{CStr, c_char, c_void};
 use std::sync::OnceLock;
 
 use windows_sys::Win32::Foundation::HMODULE;
@@ -12,6 +12,9 @@ type SpawnPed = unsafe extern "C" fn(u64, *const Place, f32, *mut [u64; 2]) -> i
 #[repr(C, align(16))]
 struct Place([f32; 4]);
 
+const TOAST: i32 = 11;
+const NOTICE_SECONDS: f32 = 8.0;
+
 struct ViceHook {
     register: unsafe extern "C" fn(HMODULE, unsafe extern "C" fn()),
     wait: unsafe extern "C" fn(u32),
@@ -22,6 +25,10 @@ struct ViceHook {
     notify: unsafe extern "C" fn(*const std::ffi::c_char),
     /// Not in the oldest versions.
     spawn_ped: Option<SpawnPed>,
+    /// These are newer: a line on the screen, and a button with words.
+    notice: Option<unsafe extern "C" fn(i32, *const c_char, f32) -> i32>,
+    prompt: Option<unsafe extern "C" fn(*const c_char, u32) -> i32>,
+    prompt_delete: Option<unsafe extern "C" fn(i32)>,
     version: u32,
 }
 
@@ -59,6 +66,9 @@ fn load(module: HMODULE) -> Result<ViceHook, String> {
             exists: std::mem::transmute::<*const c_void, _>(export(c"nativeExists")?),
             notify: std::mem::transmute::<*const c_void, _>(export(c"showNotification")?),
             spawn_ped: export(c"spawnPed").ok().map(|found| std::mem::transmute::<*const c_void, SpawnPed>(found)),
+            notice: export(c"hudNotice").ok().map(|found| std::mem::transmute::<*const c_void, unsafe extern "C" fn(i32, *const c_char, f32) -> i32>(found)),
+            prompt: export(c"hudPromptFor").ok().map(|found| std::mem::transmute::<*const c_void, unsafe extern "C" fn(*const c_char, u32) -> i32>(found)),
+            prompt_delete: export(c"hudPromptDelete").ok().map(|found| std::mem::transmute::<*const c_void, unsafe extern "C" fn(i32)>(found)),
             version: version(),
         })
     }
@@ -80,11 +90,33 @@ pub fn next_frame() {
     }
 }
 
-/// A message in the corner of the screen.
+/// A line of the game's own on the screen, from a script. VISE's ViceHook only writes what the older `showNotification` is given in its log.
 pub fn notify(message: &str) {
     if let (Some(hook), Ok(message)) = (VICEHOOK.get(), std::ffi::CString::new(message)) {
         // SAFETY: ViceHook copies the text.
-        unsafe { (hook.notify)(message.as_ptr()) }
+        unsafe {
+            if hook.notice.is_none_or(|notice| notice(TOAST, message.as_ptr(), NOTICE_SECONDS) == 0) {
+                (hook.notify)(message.as_ptr());
+            }
+        }
+    }
+}
+
+/// The game's own sign of the button for an action, with these words, until [`prompt_off`]. Its number, if there is one.
+///
+/// # Safety
+/// On the script thread.
+pub unsafe fn prompt(words: &CStr, action: u32) -> Option<i32> {
+    // SAFETY: the caller's; ViceHook copies the text.
+    Some(unsafe { (VICEHOOK.get()?.prompt?)(words.as_ptr(), action) }).filter(|number| *number != 0)
+}
+
+/// # Safety
+/// On the script thread, for a number that [`prompt`] gave.
+pub unsafe fn prompt_off(number: i32) {
+    if let Some(delete) = VICEHOOK.get().and_then(|hook| hook.prompt_delete) {
+        // SAFETY: the caller's.
+        unsafe { delete(number) }
     }
 }
 

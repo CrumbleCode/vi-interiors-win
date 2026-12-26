@@ -5,9 +5,9 @@
 
 use std::ffi::{CString, c_char};
 
-use crate::{diary, people};
+use crate::{diary, locked, people};
 
-const API: i32 = 1;
+const API: i32 = 2;
 
 /// Copies a text with its end to where there is room for `size` bytes. Gives how long it is without the end, also when it did not fit.
 ///
@@ -83,6 +83,20 @@ pub unsafe extern "system" fn ViInteriorPeople(index: i32, out: *mut [u64; 2], m
     there.len() as i32
 }
 
+/// Whether it is a home that is locked: 1 until the player breaks in or a mod unlocks it. Since `ViInteriorsApi` 2.
+#[unsafe(no_mangle)]
+pub extern "system" fn ViInteriorLocked(index: i32) -> i32 {
+    let name = diary::with(|rooms, _| rooms.get(index as usize).map(|room| room.name.clone()));
+    i32::from(name.is_some_and(|name| locked::is_locked(&name)))
+}
+
+/// Unlocks a home for as long as the game runs. Gives 1, or 0 when it was not locked. Since `ViInteriorsApi` 2.
+#[unsafe(no_mangle)]
+pub extern "system" fn ViInteriorUnlock(index: i32) -> i32 {
+    let name = diary::with(|rooms, _| rooms.get(index as usize).map(|room| room.name.clone()));
+    i32::from(name.is_some_and(|name| locked::unlock(&name)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,6 +118,7 @@ mod tests {
         unsafe {
             assert_eq!((ViInteriorName(-1, std::ptr::null_mut(), 0), ViInteriorName(9999, std::ptr::null_mut(), 0)), (-1, -1));
             assert_eq!((ViInteriorPlace(9999, std::ptr::null_mut()), ViInteriorPeople(9999, std::ptr::null_mut(), 5)), (0, 0));
+            assert_eq!((ViInteriorLocked(9999), ViInteriorUnlock(-1)), (0, 0));
         }
     }
 }

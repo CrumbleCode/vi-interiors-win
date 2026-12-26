@@ -161,7 +161,9 @@ impl NativeMod for AddonPacks {
         let frame = self.frames.fetch_add(1, Ordering::Relaxed);
         if frame % FRAMES_BETWEEN_DOORWAY_CHECKS == 0 {
             for (interior, doorway) in &self.interiors {
-                if let Some(doorway) = doorway {
+                if let Some(doorway) = doorway
+                    && !self.host.is_locked(&interior.pack)
+                {
                     doorway.update(&self.host, &interior.pack);
                 }
             }

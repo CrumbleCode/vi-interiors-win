@@ -17,6 +17,7 @@ mod held_lights;
 pub mod hooks;
 mod image;
 mod kept_whole;
+mod locked;
 mod log;
 mod made;
 mod markers;
@@ -73,6 +74,11 @@ impl Host {
 
     pub fn hooks(&self) -> Hooks {
         Hooks
+    }
+
+    /// Whether an interior's building is to be left as it is, shut.
+    pub fn is_locked(&self, pack: &str) -> bool {
+        locked::is_locked(pack)
     }
 }
 
