@@ -101,7 +101,8 @@ walked through in the game.
 into pieces: stretches of wall with all that stands and hangs there, counters with what is behind them, stands. A shop of ours is put together from
 the pieces of its own kind, so what is on a shelf belongs on that shelf, and two shops of a kind still differ. Behind the shop are a store room or a
 kitchen, an office and a toilet; the windows are for the customers. What kind a building is comes from its name on the map and from what is painted on
-its front: look at a photo first. The room that the game fakes behind the shop window (`prefab_am_fakeint_cafe_5m`) tells it too.
+its front: look at a photo first. Some are made by hand, each like no other (`special.py`; `row.py` for small shops in a row, each with a door of its own;
+`water.py` for tackle and boats). The room that the game fakes behind the shop window (`prefab_am_fakeint_cafe_5m`) tells it too.
 - *Front doors* are of glass and often have two leaves. The survey finds each leaf as a door of its own, 0.83 m wide and 1.00 m apart
   (`pairs.of_glass`), or none at all when they are one piece with the wall (`find_pairs.py`). Such a door comes before the one for those who work there.
 - *What the map has in our rooms* (`fakes.py`): the fake room behind the glass, which there often is twice, once without a name and a few

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import rooms as walls
 
-from . import blocks, colours, furnish as homes, plans, row, special
+from . import blocks, colours, furnish as homes, plans, row, special, water
 
 AISLE, BEFORE = 1.05, 0.95                               # metres between what stands free, and before a wall
 MOST_THINGS = 420                                        # in a shop of 100 m2; a larger one has more, but not as many for each metre
@@ -449,7 +449,7 @@ def fill_middle(space, options, rng, main, ceiling, most=MOST_THINGS):
             count += 1
     return count
 
-KINDS.update({**special.KINDS, **row.KINDS})
+KINDS.update({**special.KINDS, **row.KINDS, **water.KINDS})
 
 
 def gap(a, b):
@@ -537,6 +537,7 @@ def furnish(home, plan, style, rng, ceiling):
                 stock = only([(s.name, w) for s, r in rooms_for(lists, ('ffd', 'del'), lambda role: not TOILET.search(role)) for w in r.walls], {'goods': KITCHENWARE, 'never': WASHROOM}, 0.15)
             else:
                 stock = [(s.name, w) for s, r in rooms_for(lists, look['back'], STOCK.search) for w in r.walls]
+                stock = only(stock, {'never': look['no_stock']}, 0) if 'no_stock' in look else stock
             fill_walls(spaces['store'], stock, rng, main, ceiling, 1.05 if look.get('kitchen') else 0.8, len(home.items) + (90 if look.get('kitchen') else 60))
         if 'office' in spaces:
             office = [(s.name, w) for s, r in rooms_for(lists, look['back'] + ('gas',), OFFICE.search) for w in r.walls]

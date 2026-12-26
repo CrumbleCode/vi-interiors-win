@@ -10,7 +10,7 @@ of the game changed.
 |---|---|---|
 | **1. [The mod](https://github.com/CrumbleCode/vi-interiors-win/releases/latest/download/vi-interiors-windows-0.7.1.zip)** | 36 buildings: hotel, church, motel, asylum, 32 houses | always needed |
 | **2. [Extension: 141 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes/vi-interiors-homes.zip)** | 141 homes more, 17 of them with an upper floor | optional, on top of the mod |
-| **3. [Extension: shops](https://github.com/CrumbleCode/vi-interiors-win/releases/download/shops/vi-interiors-shops.zip)** | **new:** 20 shops, bars, restaurants, clinics and offices, all in Key Lento. With both extensions **197 buildings in all** | optional, on top of the mod |
+| **3. [Extension: shops](https://github.com/CrumbleCode/vi-interiors-win/releases/download/shops/vi-interiors-shops.zip)** | 23 buildings with shops, bars, restaurants, clinics and offices, all in Key Lento. With both extensions **200 buildings in all** | optional, on top of the mod |
 
 Extensions add more interiors to the mod. Take as many as you like: they go in the same folder, and the mod itself stays as it is.
 [How to install them](../windows/PLAYERS.md).
@@ -26,10 +26,10 @@ Extensions add more interiors to the mod. Take as many as you like: they go in t
 | Homes that only the Windows version has | People live in them |
 
 This is a fork of [PhialsBasement/vi-interiors](https://github.com/PhialsBasement/vi-interiors), which makes the interiors and the mod for Linux
-(PengVIn). It follows upstream: what is new there is taken in by itself, and released once it has been tried in the game.
+(PengVIn). It goes its own way now: ordinary buildings of Leonida, furnished to fit what they are, with people in them. Repairs of upstream are taken in where they help.
 
 - **Play:** the downloads are at the top; [these are the instructions](../windows/PLAYERS.md). [Upstream's interiors](../interiors/README.md).
-- **Make an interior:** that is upstream's work, and goes there: [CONTRIBUTING.md](../CONTRIBUTING.md). It then comes here too.
+- **Make an interior:** a building of your own can become an extension of this mod, and its recipe holds nothing of the game: [windows/README.md](../windows/README.md). A guide is on its way.
 - **How the Windows version works, and how to build it:** [windows/README.md](../windows/README.md).
 - **Something wrong on Windows?** [Tell it here](../../issues), with `mods\addon-packs\addon-packs.log`.
 

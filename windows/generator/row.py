@@ -2,6 +2,8 @@
 
 They are one interior, with whole walls between them: nobody walks from one to another inside.
 """
+import re
+
 from . import blocks, furnish as homes, plans
 from .special import M, P, along, free_middle, piece
 
@@ -64,6 +66,10 @@ def plan(units):
     return made
 
 
+# What a shop with food keeps in its store room, and these do not.
+FOOD = re.compile(r'fridge|chiller|freezer|coldstorage|water_raine|soda|beer|liquor|wine_|lavazas|patriot|pisswasser|milk|dairy|grocery|food|citrus|fruit|snack|crisps|cereal|ecola|sprunk|bread|egg_|juice')
+
+
 def shelf(goods, rng, wide=2.15, tops=(0.92,)):
     """Two low bookcases with something on top."""
     x, things = 0.2, [[P + 'shelf_book_01a', 0.55, 0.02, 0, 180], [P + 'shelf_book_01a', 1.6, 0.02, 0, 180]]
@@ -91,17 +97,37 @@ def builder(shops, home, front, back, rng, ceiling):
     hats = piece([[P + 'table_console_05a', 0.85, 0.35, 0, 180], [P + 'hardhat_01a', 0.3, 0.35, 0.8, 170], [P + 'hardhat_01a', 0.62, 0.33, 0.8, 200], [P + 'toolbox_01a', 1.15, 0.33, 0.8, 180], [P + 'book_architecture_01a', 1.5, 0.32, 0.8, 195],
                   [M + 'poster_office_01a', 0.85, 0.03, 1.7, 180]], 1.75, 0.6, 2.2)
     wait = piece([[P + 'chair_waiting_01a', 0.35 + 0.66 * k, 0.4, 0, 180] for k in range(3)] + [[M + 'frame_certificate_01b', 0.7, 0.02, 1.7, 180], [M + 'frame_certificate_01b', 1.25, 0.02, 1.7, 180]], 2.05, 0.8, 1.9)
-    along(shops, front, [choose, wood, hats, wait], rng)
+    board = piece([[P + 'whiteboard_01a', 1.05, 0.03, 0.1, 180], ['veg_pot_corn_int_02', 2.5, 0.45, 0, 0]], 2.95, 0.9, 2.4)
+    rolls = piece([[P + 'insulation_roll_01a', 0.35, 0.36, 0, 0], [P + 'insulation_roll_01a', 1.0, 0.36, 0, 40], [P + 'insulation_roll_01a', 1.65, 0.36, 0, 80]], 2.0, 0.72, 1.3)
+    along(shops, front, [choose, wood, board, hats, wait, shelf((('paint_tin_02a', 0.2), ('paint_tin_03a', 0.17), ('paint_tin_03b', 0.17), ('paint_tin_02b', 0.2), ('book_architecture_01a', 0.27)), rng), rolls], rng)
+    # What is to be built, on a table to stand round.
+    plans_on = [[P + 'table_dining_10a', 0, 0, 0, 0], [P + 'book_architecture_01a', -0.2, 0.12, 0.752, 12], [P + 'book_architecture_stack_01a', 0.24, 0.2, 0.752, -20], [P + 'hardhat_01a', 0.22, -0.22, 0.752, 30], [P + 'clutter_desk_06a', -0.12, -0.2, 0.752, 5]]
+    free_middle(front, plans_on, 1.9, 1.9, (0.55, 0.6))
     bench = piece([[P + 'workbench_wood_02a', 0.9, 0.42, 0, 180], [P + 'tool_pegboard_01a', 0.9, 0.02, 1.7, 180], [P + 'tool_drill_01a', 0.5, 0.4, 0.9, 200], [P + 'toolbox_02a', 1.2, 0.35, 0.9, 180]], 2.8, 0.85, 2.55)
     cones = piece([[P + 'roadcone_01a', 0.25, 0.3, 0, 0], [P + 'roadcone_01b', 0.7, 0.32, 0, 20], [P + 'paint_tin_01a', 1.15, 0.25, 0, 0], [P + 'paint_tin_01b', 1.48, 0.27, 0, 40], [P + 'paint_tin_01a', 1.3, 0.25, 0.32, 80]], 1.75, 0.6, 1.2)
     along(shops, back, [bench, cones, wood], rng)
 
 
+PRESSED = ('jacket_blazer_m_hang_01a', 'jacket_blazer_m_hang_01b', 'jacket_blazer_f_hang_01a', 'shirt_office_m_hang_01a', 'shirt_office_m_hang_01b', 'shirt_office_f_hang_01a', 'shirt_blouse_f_hang_01a', 'dress_cocktail_f_hang_01a', 'dress_cocktail_f_hang_01b',
+           'dress_mini_f_hang_01a', 'skirt_maxi_f_hang_01a')
+
+
+def rail(rng):
+    """A rail full of what is ready: jackets, shirts and dresses, side by side on their hangers."""
+    things, x = [[P + 'rack_clothes_01a', 0.8, 0.42, 0, 180]], 0.2
+    while x < 1.42:
+        model = rng.choice(PRESSED)
+        for _ in range(rng.randrange(1, 4)):
+            if x < 1.42:
+                things.append(['gmt_' + model, round(x, 3), 0.42, 1.385, 90 + rng.uniform(-5, 5)])
+                x += rng.uniform(0.085, 0.13)
+    return things
+
+
 def cleaner(shops, home, front, back, rng, ceiling):
     """A counter to hand it over at, rails with what is ready, and behind that the machines."""
     till = piece([[M + 'countertop_laundry_01a', 0.95, 0.04, 0, 180], [P + 'till_01b', 0.75, 0.3, 1.13, 180], [M + 'wall_signs_laundry_01a', 1.0, 0.02, 2.0, 180]], 1.8, 0.65, 2.4)
-    rails = [piece([[P + 'rack_clothes_01a', 0.8, 0.42, 0, 180], [M + 'wall_signs_laundry_02a', 0.8, 0.02, 1.95, 180]], 1.6, 0.85, 2.4), piece([[P + 'rack_clothes_01a', 0.8, 0.42, 0, 180]], 1.6, 0.85, 1.5),
-             piece([[P + 'rack_clothes_02a', 0.52, 0.28, 0, 180]], 1.05, 0.55, 1.7)]
+    rails = [piece([*rail(rng), [M + 'wall_signs_laundry_02a', 0.8, 0.02, 1.95, 180]], 1.6, 0.85, 2.4), piece(rail(rng), 1.6, 0.85, 1.5), piece(rail(rng), 1.6, 0.85, 1.5)]
     bags = piece([[P + 'laundry_bag_01a', 0.42, 0.32, 0, 180], [P + 'laundrybasket_01a', 1.1, 0.28, 0, 0], [P + 'laundrybasket_02a', 1.62, 0.27, 0, 30]], 1.9, 0.65, 1.1)
     wait = piece([[P + 'chair_waiting_01a', 0.35, 0.4, 0, 180], [P + 'chair_waiting_01a', 1.0, 0.4, 0, 180]], 1.35, 0.8, 1.2)
     if till in along(shops, front, [till, *rails, bags, wait], rng):
@@ -109,7 +135,7 @@ def cleaner(shops, home, front, back, rng, ceiling):
     dry = piece([[P + 'dryer_ind_01a', 0.36 + 0.7 * k, 0.05, 0, 180] for k in range(4)] + [[P + 'laundrybasket_03a', 0.5, 0.35, 1.07, 10], [P + 'laundrybasket_03b', 1.9, 0.35, 1.07, 70]], 2.85, 0.8, 1.8)
     wash = piece([[P + 'washing_machine_02a', 0.37 + 0.7 * k, 0.06, 0, 180] for k in range(3)], 2.15, 0.85, 1.2)
     press = piece([[P + 'iron_board_01a', 0.25, 0.08, 0, 180], [P + 'laundry_pole_01a', 1.1, 0.12, 0.09, 180], [P + 'laundry_cart_01a', 2.15, 0.7, 0, 0]], 2.7, 1.4, 2.1)
-    along(shops, back, [dry, wash, press, rails[1]], rng)
+    along(shops, back, [dry, wash, press, piece(rail(rng), 1.6, 0.85, 1.5)], rng)
 
 
 def insurance(shops, home, front, back, rng, ceiling):
@@ -133,11 +159,19 @@ def locksmith(shops, home, front, back, rng, ceiling):
                    [P + 'rob_safe_small_keylock_01a', 0.85, 0.08, 0.6, 180], [M + 'clutter_keys_01a', 0.55, 0.02, 1.7, 180]], 2.0, 0.85, 2.0)
     boxes = shelf((('rob_lockbox_01a', 0.45), ('rob_lockbox_02a', 0.37), ('rob_lockbox_03a', 0.37), ('rob_lockbox_01b', 0.37)), rng)
     along(shops, front, [keys, safes, boxes], rng)
+    more = piece([[M + 'pegboard_01a', 1.02, 0.02, 1.6, 180], *[[P + 'padlock_01a', 0.2 + 0.14 * k, 0.05, z, 180] for k in range(12) for z in (1.35, 1.6, 1.85)], [P + 'shelf_book_01a', 0.55, 0.02, 0, 180], [P + 'shelf_book_01a', 1.55, 0.02, 0, 180],
+                  *[[P + 'rob_lockbox_0%s' % one, 0.25 + 0.42 * k, 0.22, 0.92, 180] for k, one in enumerate(('2a', '3b', '1b', '3a', '2a'))]], 2.1, 0.5, 2.2)
+    rings = piece([[P + 'display_keyring_01a', 0.36, 0.36, 0, 180], [P + 'display_keyring_01a', 1.1, 0.36, 0, 180]], 1.5, 0.7, 1.6)
+    wait = piece([[P + 'chair_waiting_01a', 0.35, 0.4, 0, 180], [P + 'chair_waiting_01a', 1.0, 0.4, 0, 180], ['veg_pot_bamboo_int_02', 1.7, 0.4, 0, 0], [M + 'frame_certificate_01b', 0.68, 0.02, 1.7, 180]], 2.05, 0.8, 2.1)
+    along(shops, front, [more, rings, wait], rng)
+    # The large ones stand back to back, to walk round and look at.
+    big = [[P + model, x, y, 0, 180 if y > 0 else 0] for x in (-0.85, 0.0, 0.85) for y, model in ((-0.45, 'rob_safe_large_keypad_01a'), (0.45, 'rob_safe_reinforced_large_01a'))]
+    free_middle(front, big, 2.6, 1.9, (0.45, 0.6)) or free_middle(front, [[m, -y, x, z, t + 90] for m, x, y, z, t in big], 1.9, 2.6, (0.45, 0.6))
     bench = piece([[P + 'workbench_metal_01a', 0.9, 0.42, 0, 180], [P + 'tool_pegboard_01a', 0.9, 0.02, 1.7, 180], [P + 'tool_bench_vice_01a', 0.3, 0.45, 0.9, 180], [P + 'tool_bench_grinder_01a', 0.85, 0.35, 0.9, 180],
                    [M + 'key_holder_01a', 2.5, 0.02, 1.2, 180], [P + 'tool_drillpress_01a', 2.2, 0.45, 0, 180]], 2.8, 0.9, 2.55)
     along(shops, back, [bench, safes], rng)
     store = [(s.name, w) for s, r in shops.rooms_for(home.lists, ('cnv', 'gas'), shops.STOCK.search) for w in r.walls]
-    shops.fill_walls(back, store, rng, home.main, ceiling, 0.8, len(home.items) + 40)
+    shops.fill_walls(back, shops.only(store, {'never': FOOD}, 0), rng, home.main, ceiling, 0.8, len(home.items) + 40)
 
 
 def furnish(shops, home, spaces, rng, ceiling):
@@ -157,6 +191,6 @@ def furnish(shops, home, spaces, rng, ceiling):
 
 
 KINDS = {
-    'row': {'name': 'row of small shops', 'from': ('clt', 'har', 'off'), 'floors': ('wood',), 'paints': (6,), 'back': ('cnv', 'gas'), 'made': furnish, 'lamp': None, 'rooms': (), 'plan': plan(('builder', 'cleaner', 'insurance', 'locksmith')),
-            'papers': {'cleaners': 25, 'insurance': 7, 'locksmith': 22, 'pressing': 0, 'archive': 1, 'workshop': 14}, 'more_floors': {'cleaners': 'tiles', 'insurance': 'grey', 'locksmith': 'tiles', 'pressing': 'ceramic', 'archive': 'grey', 'workshop': 'ceramic'}},
+    'row': {'name': 'row of small shops', 'from': ('clt', 'har', 'off'), 'floors': ('wood',), 'paints': (6,), 'back': ('cnv', 'gas'), 'made': furnish, 'lamp': None, 'no_stock': FOOD, 'rooms': (), 'plan': plan(('locksmith', 'insurance', 'cleaner', 'builder')),
+            'papers': {'cleaners': 25, 'insurance': 7, 'locksmith': 43, 'pressing': 0, 'archive': 1, 'workshop': 14}, 'more_floors': {'cleaners': 'tiles', 'insurance': 'grey', 'locksmith': 'tiles', 'pressing': 'ceramic', 'archive': 'grey', 'workshop': 'ceramic'}},
 }

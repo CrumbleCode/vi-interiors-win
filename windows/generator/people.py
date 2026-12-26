@@ -566,7 +566,7 @@ def customers(shapes, layout, name, rng):
             spots.append(('stand_read_magazine', (x, y, at[2]), front, (200, 600), STAFF[0]))
         for pattern, usual, forward, does, share, most in (
                 (r'chair_(fold|plastic)_\d', 0.45, 0.05, ('sit_chair_bored', 'sit_chair_drink', 'sit_chair_cellphone', 'sit_chair_noback') if talk else ('sit_chair_bored', 'sit_chair_drink'), 0.4, 10 if talk else 3),
-                (r'chair_office_', 0.46, 0.0, ('sit_officechair_atdesk_computer', 'sit_officechair_atdesk_laptop', 'sit_officechair_atdesk_cellphone'), 0.7, 3),
+                (r'chair_office_', 0.46, 0.0, ('sit_officechair_atdesk_laptop', 'sit_officechair_atdesk_laptop', 'sit_officechair_atdesk_cellphone'), 0.7, 3),
                 (r'chair_(barber|hair)_\d', 0.55, 0.05, ('sit_chair_read_magazine', 'sit_chair_cellphone', 'sit_chair_bored'), 0.6, 3),
                 (r'chair_(waiting|metal|modern|dining|wood)_\d', 0.45, 0.05, ('sit_chair_cellphone', 'sit_chair_read_magazine', 'sit_chair_bored', 'sit_chair_drink'), 0.3, 3)):
             some = [(item, at) for item, at in places_of(pattern) if at[2] < 0.15]
@@ -587,8 +587,8 @@ def customers(shapes, layout, name, rng):
             if places_of(r'table_spiritual'):
                 spots.append(('sit_chair_attable_drink', *on(item, at, 0.46, 0.05), (200, 500), TELLER))
         # In a garage: at the bench, at the engine that hangs beside its car, and under the lift.
-        if places_of(r'car_lift_'):
-            for pattern, does, forward, most in ((r'workbench_metal', 'stand_workbench_clean_carpart', 0.68, 1), (r'engine_hoist', 'stand_inspect', -1.25, 1), (r'tool_trolley_01a', 'stand_clipboard_inventory', 0.95, 1)):
+        if places_of(r'car_lift_|outboard_rack_0[12]'):
+            for pattern, does, forward, most in ((r'workbench_(metal|wood)', 'stand_workbench_clean_carpart', 0.68, 1), (r'engine_hoist', 'stand_inspect', -1.25, 1), (r'tool_trolley_01a', 'stand_clipboard_inventory', 0.95, 1)):
                 for k, (item, at) in enumerate(places_of(pattern)[:most]):
                     (x, y, _), front = on(item, at, 0.0, forward)
                     spots.append((does, (x, y, 0.0), towards((x, y), at), (120, 400), STAFF[1 - k % 2]))
