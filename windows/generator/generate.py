@@ -560,6 +560,8 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     for number in range(len(floors)):
         set_on_floor(home.interior, shapes, number * height)
     fakes.hide(home.interior, Path(game.members_path).parent)
+    if home.interior.get('cutout'):
+        fakes.right_part(home.interior, Path(game.members_path).parent, shapes.of)
     home.save()
     rooms = {('up_' if number else '') + n: [round(v, 3) for v in (r.x0, r.x1, r.y0, r.y1)] + [number * height] * bool(number) for number, (one, _, _) in enumerate(floors) for n, r in one.rooms.items()}
     (folder / (name + '.plan.json')).write_text(json.dumps(rooms))

@@ -93,6 +93,47 @@ def hide(layout, lists):
     return len(things)
 
 
+PARTS = re.compile(r'_(dtl|details|detail)(?=(_cln)?$)')      # of a building that is in two models: the walls in the one, what is on them in the other
+
+
+@functools.lru_cache(maxsize=4)
+def of_buildings(lists):
+    """{model: its places} of all that is in two parts or could be."""
+    out = {}
+    with open(Path(lists) / 'levels.placements.tsv', encoding='utf-8') as source:
+        for row in csv.DictReader(source, delimiter='\t'):
+            if row['name'][:1].islower() and not row['name'].startswith((*LOOSE, 'veg_', 'rock_')):
+                out.setdefault(row['name'], []).append([float(row[k]) for k in ('x', 'y', 'z', 'qz', 'qw')])
+    return out
+
+
+def right_part(layout, lists, shape):
+    """The old doors have to be taken out of the part of the building that they are in. The rooms can have been found with the other part. shape: gives
+    the triangles of a model. Puts the right part in the layout, and gives its name if that is another."""
+    cutout, origin, turn = layout['cutout'], np.array(layout['origin']), math.radians(layout['heading'])
+    base, best = PARTS.sub('', cutout['model']), None
+    for model in dict.fromkeys((cutout['model'], base, base + '_dtl', base + '_details', base + '_detail')):
+        for x, y, z, qz, qw in of_buildings(str(lists)).get(model, ()):
+            if math.dist((x, y), cutout['position'][:2]) > 20:
+                continue
+            try:
+                triangles = np.asarray(shape(model), float)
+            except (FileNotFoundError, KeyError, ValueError):
+                break
+            own = 2 * math.atan2(qz, qw)
+            at = np.stack([triangles[..., 0] * math.cos(own) - triangles[..., 1] * math.sin(own) + x,
+                           triangles[..., 0] * math.sin(own) + triangles[..., 1] * math.cos(own) + y, triangles[..., 2] + z], -1) - origin
+            at = np.stack([at[..., 0] * math.cos(turn) + at[..., 1] * math.sin(turn), at[..., 1] * math.cos(turn) - at[..., 0] * math.sin(turn), at[..., 2]], -1) + origin
+            large = np.linalg.norm(np.cross(at[:, 1] - at[:, 0], at[:, 2] - at[:, 0]), axis=1) / 2
+            area = sum(float(large[((at > np.array(box['low']) - 0.02) & (at < np.array(box['high']) + 0.02)).all(axis=(1, 2))].sum()) for box in cutout['boxes'])
+            if best is None or area > best[0] + 1:           # square metres: a door has two sides of two
+                best = area, model, [x, y, z]
+    if best and best[1] != cutout['model']:
+        cutout['model'], cutout['position'] = best[1:]
+        return best[1]
+    return None
+
+
 if __name__ == '__main__':
     for path in sys.argv[2:]:
         layout = json.loads(Path(path).read_text(encoding='utf-8'))

@@ -9,6 +9,7 @@ usage: copied_game.py COPIES TABLES RELEASE LISTS ID LAYOUT.json OUT [--as-upstr
 import functools
 import math
 import os
+import pickle
 import struct
 import sys
 from pathlib import Path
@@ -182,6 +183,30 @@ def copied_model(browser, folder, model, name, change, real=layout_pack.copied_m
     return real(browser, folder, model, name, lambda data, system_size: panel.panel(data, system_size, size, panel.HOSTS[model]))
 
 
+@functools.lru_cache(maxsize=64)
+def definitions_in(content, system_size):
+    """{number of a model: where its definition starts}, field offsets and the size of one, for a stock file of definitions."""
+    resource = layout_pack.ParsedResource(content, system_size=system_size)
+    definition = resource.structs[layout_pack.MODEL_TYPE]
+    offsets, size = layout_pack.field_offsets(definition), definition['size']
+    at_name, starts = offsets[layout_pack.MODEL_NAME], {}
+    for block in resource.blocks:
+        if block['type'] == layout_pack.MODEL_TYPE:
+            for at in range(block['pos'], block['pos'] + block['size'], size):
+                starts.setdefault(bytes(content[at + at_name:at + at_name + 8]), at)
+    return starts, offsets, size
+
+
+def stock_definition(browser, path, model):
+    """As upstream's, which goes through the whole file for each model; a shop has some 300 kinds of things from a few files."""
+    content, system_size = pack.read_content(browser, path)
+    content = bytes(content)
+    starts, offsets, size = definitions_in(content, system_size)
+    start = starts[layout_pack.name_hash(model)]
+    record = content[start:start + size]
+    return record, offsets, struct.unpack_from('<QH', record, offsets[layout_pack.EXTENSIONS])[1] > 0
+
+
 def definition_record(browser, path, model, stretch, name, drop_extensions=False, real=layout_pack.definition_record):
     out = real(browser, path, model, stretch, name, drop_extensions)
     if model not in panel.HOSTS:
@@ -206,6 +231,7 @@ def corners(item, models, real=layout_pack.corners):
 
 layout_pack.read_models, layout_pack.copied_model, layout_pack.definition_record, layout_pack.placed_items = read_models, copied_model, definition_record, placed_items
 layout_pack.corners = corners
+layout_pack.stock_definition = stock_definition
 
 
 def stretch_collision(edit, real=solid_copy.stretch_collision):
@@ -246,15 +272,38 @@ def key_of(name):
     return bytes.fromhex(name[1:]) if name.startswith('#') else name_hash(name)
 
 
+def heads(copies):
+    """[(path, what is before the file in it)] of all copies. There are thousands, so what was read is kept beside them."""
+    kept = Path(copies) / 'heads.index'
+    known = pickle.loads(kept.read_bytes()) if kept.exists() else {}
+    found, new = {}, 0
+    with os.scandir(copies) as there:
+        for one in there:
+            if one.name.endswith('.bin'):
+                stat = one.stat()
+                key = one.name, stat.st_size, stat.st_mtime_ns
+                if key not in known:
+                    with open(one.path, 'rb') as file:
+                        known[key] = struct.unpack('<II8sQ', file.read(HEAD))
+                    new += 1
+                found[key] = known[key]
+    if new:
+        part = kept.with_suffix('.%d' % os.getpid())
+        part.write_bytes(pickle.dumps(found))
+        try:
+            part.replace(kept)
+        except OSError:                                  # another one that runs beside this has it open, and writes the same
+            part.unlink(missing_ok=True)
+    return [(Path(copies) / name, head) for (name, _, _), head in found.items()]
+
+
 class Game:
     """Stands in for the tools' Browser."""
 
     def __init__(self, copies, tables, release, lists):
         self.tables = [path.read_bytes() for path in sorted(Path(tables).glob('*.toc'))]
         self.files, self.sizes, self.rows, self.missing = {}, {}, {}, set()
-        for path in Path(copies).glob('*.bin'):
-            with open(path, 'rb') as file:
-                store, _, name, system_size = struct.unpack('<II8sQ', file.read(HEAD))
+        for path, (store, _, name, system_size) in heads(copies):
             self.files[name, VERSION_OF_STORE[store]] = path
             self.sizes[name, VERSION_OF_STORE[store]] = system_size
         self.models_path, self.members_path = str(Path(lists) / 'levels.models.tsv'), str(Path(lists) / 'members.tsv')
