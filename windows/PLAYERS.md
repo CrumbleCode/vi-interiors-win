@@ -6,10 +6,11 @@ lift, a motel, a church, an asylum and 32 houses, with people in them. You walk 
 The mod and eight of the interiors are by [PhialsBasement](https://github.com/PhialsBasement/vi-interiors), who makes them for Linux. This is
 the same mod, made to run on Windows. The other 28 homes and the people are only in the Windows version.
 
-**Want more buildings?** Extensions add them to this mod. With both there are 141 buildings in all; step 3 below puts them in.
+**Want more buildings?** Extensions add them to this mod. With all three there are 192 buildings; step 3 below puts them in.
 
 - [46 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes-2/vi-interiors-homes-2.zip)
 - [59 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes-3/vi-interiors-homes-3.zip), twelve of them with an upper floor and stairs
+- [Key Lento](https://github.com/CrumbleCode/vi-interiors-win/releases/download/key-lento/vi-interiors-key-lento.zip): 15 shops, bars, cafés, clinics and offices, and 36 homes
 
 ## What you need
 
@@ -37,14 +38,14 @@ By hand: put the folder `addon-packs` in `mods` of your build. Put `addon-packs.
 
 There is nothing of the game in this download. At the first start the mod makes the interiors itself, out of the files of your own game:
 load your save, and within a few minutes it says that they are ready. **Start the game again**, and you can walk in. This happens once, and
-again after an update of the mod or a new extension. The interiors take about 90 MB, and 300 MB with both extensions.
+again after an update of the mod or a new extension. The interiors take about 90 MB, and 400 MB with all extensions.
 
 ## In the game
 
 Every interior has a door on the map. Walk up to the building's own door and push it open.
 
 People live in the homes. They cook, eat, watch television, sweep the floor and sleep at night, and a shot or a weapon
-aimed at them frightens them. The hotel and the motel have guests and somebody at the desk, and the church has a congregation. Only the asylum
+aimed at them frightens them. The hotel and the motel have guests and somebody at the desk, and the church has a congregation. The shops have staff and customers, but you cannot buy anything there. Only the asylum
 is empty.
 
 `mods\addon-packs\settings.ini` turns the doors on the map off with `map_markers = 0`, and the people with `people = 0`. The file is made

@@ -253,16 +253,33 @@ EAT_POSTERS = ['mint_poster_' + n for n in ('conv_01a', 'conv_02a', 'conv_03a', 
                                            'independent_01b', 'independent_01c', 'hispmid_01a', 'hispmid_01b', 'hispmid_01c', 'sport_01a', 'sport_01b')]
 
 
-def booths(rng, count):
+TABLELESS, TABLE = 'mint_ffl_tables_05a', 'mint_table_diner_01a'            # the one bench that comes without its table
+
+
+def booths(rng, count, bench=None):
     """The same for who sells food: benches with a table, each with other pictures over it."""
-    posters, bench = rng.sample(EAT_POSTERS, len(EAT_POSTERS)), rng.choice(('mint_ffl_tables_04b', 'mint_ffl_tables_04a', 'mint_ffl_tables_05a'))
+    posters, bench = rng.sample(EAT_POSTERS, len(EAT_POSTERS)), bench or rng.choice(('mint_ffl_tables_04b', 'mint_ffl_tables_04a', 'mint_ffl_tables_05a'))
     out = []
     for k in range(count):
         parts = [[bench, 1.08, 0.80, 0, 0, 0, *((1, 0) if bench.endswith('04a') else (0, 1))]]           # that one has a screen, for the wall side
+        parts += [[TABLE, 1.08, 0.80, 0, 0, 0, 0, 1]] if bench == TABLELESS else []
         parts += [[posters[(2 * k + i) % len(posters)], x, 0.03, 1.72, 0, 0, 1, 0] for i, x in enumerate((0.62, 1.5))]
         parts += [[m, round(1.08 + x, 3), round(0.8 + y, 3), 0.755, 0, 0, 0, 1] for m, (x, y) in zip(rng.sample(ALWAYS, 2) + rng.sample(SERVED, 2), ((-0.04, -0.52), (0.08, -0.45), (-0.2, 0.1), (0.2, -0.05)))]
         out.append(blocks.Piece([(0.0, 2.16, parts)], 1.58, 2.2, 'booth %d' % k))
     return out
+
+
+def booth_rows(rng, booth, long):
+    """The benches of a booth in the middle of a large hall: two rows with their ends together, and no pictures over them."""
+    bench, out = booth.parts[0][2][0][0], []
+    for k in range(long):
+        for back in (0, 1):
+            x, y, turn = 1.08 + 2.16 * k, 0.78 + 1.56 * back, bool(back) == bench.endswith('04a')
+            out.append([bench, x, y, 0, 0, 0, *((1, 0) if turn else (0, 1))])
+            out += [[TABLE, x, y, 0, 0, 0, 0, 1]] if bench == TABLELESS else []
+            for m, (a, b) in zip(rng.sample(ALWAYS, 2) + rng.sample(SERVED, 2 if rng.random() < 0.6 else 0), ((-0.04, 0.5), (0.08, 0.43), (-0.2, -0.1), (0.2, 0.05))):
+                out.append([m, round(x + a, 3), round(y + (b if back == 0 else -b), 3), 0.755, 0, 0, 0, 1])
+    return blocks.Piece([(0.0, 2.16 * long, out)], 3.12, 1.1, 'made')
 
 
 def dining(rng):
@@ -516,7 +533,7 @@ def furnish(home, plan, style, rng, ceiling):
                 counters = [(shop.name, c) for shop, r in rooms_for(lists, COUNTERS.get(style['shop'], ('clt', 'har')), is_sale) for c in r.counters]
             stands = only([one for one in stands if not all(LOOSE.search(thing[0]) for part in one[1].parts for thing in part[2])], look)
             if style['shop'] in ('food', 'cafe'):         # somewhere to sit
-                stands = [one for one in stands if re.search('table_|booth|tables', str(one[1].parts)) and 'broom' not in str(one[1].parts)] + [(main, dining(rng)) for _ in range(int(space.room.area / 11))]
+                stands = [one for one in stands if re.search('table_|booth|tables', str(one[1].parts)) and 'broom' not in str(one[1].parts)] + [(main, dining(rng)) for _ in range(int(space.room.area / 7.5))]
             if look.get('goods'):
                 stands += only([(s.name, i) for s, r in rooms_for(lists, MORE[style['shop']], is_sale) for i in r.islands], {'never': look.get('never'), 'goods': MORE_GOODS.get(style['shop'])})
             counters = only(counters, {'never': look.get('never')}, 0) or only([(shop.name, c) for shop, r in rooms_for(lists, ('clt', 'har', 'elc'), is_sale) for c in r.counters], {'never': look.get('never')}, 0)
@@ -528,7 +545,10 @@ def furnish(home, plan, style, rng, ceiling):
                 shelves = [(s.name, w) for s, r in sale for w in r.walls]
                 deepest = 2.8 if style['shop'] == 'salon' else 1.0
                 if style['shop'] in ('food', 'cafe'):
-                    fill_walls(space, [('made', one) for one in booths(rng, int((space.room.wide + space.room.deep) * 0.9 / 2.6))], rng, 'made', ceiling, 1.6, 0.4 * most_things(space.room))
+                    along = booths(rng, 1)[0]
+                    if space.room.area > 110:
+                        stands += [(main, booth_rows(rng, along, 3 if space.room.area > 180 else 2)) for _ in range(int(space.room.area / 60))]
+                    fill_walls(space, [('made', one) for one in booths(rng, int((space.room.wide + space.room.deep) * 0.9 / 2.6), along.parts[0][2][0][0])], rng, 'made', ceiling, 1.6, 0.4 * most_things(space.room))
                 filled = fill_walls(space, only(shelves, look), rng, main, ceiling, deepest, 0.75 * most_things(space.room), 2 if look.get('goods') else 9)
                 if look.get('goods'):                    # what others sell too, where there is room left
                     more = [(s.name, w) for s, r in rooms_for(lists, MORE[style['shop']], is_sale) for w in r.walls]
@@ -536,7 +556,8 @@ def furnish(home, plan, style, rng, ceiling):
             free = sum(b - a for a, b in ((r[0], r[1]) for r in ())) or 2 * (space.room.wide + space.room.deep)
             if filled < 0.35 * free:
                 space.lacks['things at the walls'] = 12 * (0.35 - filled / free) / 0.35
-            fill_middle(space, stands, rng, main, ceiling, most_things(space.room))
+            # A large hall with a few tables looks deserted.
+            fill_middle(space, stands, rng, main, ceiling, most_things(space.room) + (0.9 * space.room.area if style['shop'] in ('food', 'cafe') else 0))
         elif name == 'store':
             if style['shop'] in ('food', 'cafe'):        # where they cook
                 stock = only([(s.name, w) for s, r in rooms_for(lists, ('ffd', 'del'), lambda role: not TOILET.search(role)) for w in r.walls], {'goods': KITCHENWARE, 'never': WASHROOM}, 0.15)

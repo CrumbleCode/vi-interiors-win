@@ -1,7 +1,7 @@
 # VI Interiors for Windows
 
 Enterable buildings for GTA VI on the Windows builds: **LarpMoreBetter, VODKA and VIctory Bogdy**. A hotel with a working lift to
-thirteen floors, a church, a motel, an asylum and dozens of houses, with people who live there. Real doors, no loading screen, and no file
+thirteen floors, a church, a motel, an asylum, shops, bars and more than a hundred homes, with people in them. Real doors, no loading screen, and no file
 of the game changed.
 
 ## Download
@@ -9,8 +9,9 @@ of the game changed.
 | Download | What you can enter | |
 |---|---|---|
 | **1. [The mod](https://github.com/CrumbleCode/vi-interiors-win/releases/latest/download/vi-interiors-windows-0.7.1.zip)** | 36 buildings: hotel, church, motel, asylum, 32 houses | always needed |
-| **2. [Extension: 46 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes-2/vi-interiors-homes-2.zip)** | 46 homes more, **82 buildings in all** | optional, on top of the mod |
-| **3. [Extension: 59 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes-3/vi-interiors-homes-3.zip)** | another 59, twelve of them with an upper floor: **141 buildings in all** | optional, with or without the one above |
+| **2. [Extension: 46 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes-2/vi-interiors-homes-2.zip)** | 46 homes more, 82 buildings in all | optional, on top of the mod |
+| **3. [Extension: 59 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes-3/vi-interiors-homes-3.zip)** | another 59, twelve of them with an upper floor: 141 buildings in all | optional, with or without the one above |
+| **4. [Extension: Key Lento](https://github.com/CrumbleCode/vi-interiors-win/releases/download/key-lento/vi-interiors-key-lento.zip)** | the first **shops**: 15 shops, bars, cafés, clinics and offices, and 36 homes, all in Key Lento: **192 buildings in all** | optional, with or without the others |
 
 Extensions add more interiors to the mod. Take as many as you like: they go in the same folder, and the mod itself stays as it is.
 [How to install them](../windows/PLAYERS.md).

@@ -307,6 +307,8 @@ def home_of(interior, name, folder):
     path.write_text(json.dumps(interior))
     home = Home(str(path)[:-5])
     home.path = str(HERE / 'interiors' / (name + '.json'))
+    # Upstream's keeps only what is outside, as it makes the frames of single doors itself.
+    home.items += [item for item in interior['items'] if item['model'] in {frame[2] for frame in pairs.FRAMES} and not item.get('outside')]
     return home
 
 
