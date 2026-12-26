@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """What the Windows version takes from upstream: its newest source, and the built interiors of its release.
 
+    python windows/upstream.py news         what is new there since the commit in upstream-seen.txt, which says up to where we chose what fits
     python windows/upstream.py merge        merge upstream's main branch
     python windows/upstream.py package      after build.py: check the mod against upstream's release of this version, and make the zip
 
@@ -32,6 +33,17 @@ RECIPES = build.HERE / 'recipes'
 
 def git(*words):
     return subprocess.run(['git', *words], cwd=ROOT, check=True, capture_output=True, text=True, encoding='utf-8').stdout.strip()
+
+
+def news():
+    """Prints the newest commit, and a line for each that we have not looked at. Nothing when there is none."""
+    git('fetch', '--no-tags', UPSTREAM, 'main')
+    seen = (build.HERE / 'upstream-seen.txt').read_text().split()[0]
+    lines = git('log', '--format=%h %s', seen + '..FETCH_HEAD').splitlines()
+    if lines:
+        print(git('rev-parse', '--short', 'FETCH_HEAD').strip())
+        print('\nChoose what fits, `git cherry-pick -x` that, and put the newest one in `windows/upstream-seen.txt`.\n')
+        print('\n'.join('- ' + line for line in lines))
 
 
 def merge():
@@ -149,10 +161,10 @@ def tell(**values):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('what', choices=('merge', 'package', 'homes'))
+    parser.add_argument('what', choices=('news', 'merge', 'package', 'homes'))
     parser.add_argument('name', nargs='?', help='of the folder in windows/more, for homes')
     wanted = parser.parse_args()
     if wanted.what == 'homes':
         homes(wanted.name or parser.error('homes: which?'))
     else:
-        {'merge': merge, 'package': package}[wanted.what]()
+        {'news': news, 'merge': merge, 'package': package}[wanted.what]()

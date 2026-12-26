@@ -1,7 +1,7 @@
 # The Windows version
 
-Everything Windows needs is in this folder, in `.github/README.md` and in `.github/workflows/windows.yml`. **No file of upstream's is changed**, so its
-new interiors and fixes always merge without a conflict.
+Everything Windows needs is in this folder, in `.github/README.md` and in `.github/workflows/windows.yml`. **No file of upstream's is changed**, so what
+is new there can be taken without a conflict. We do not take all of it: this version goes its own way, and we choose what fits.
 
 ## How it fits
 
@@ -150,7 +150,8 @@ are given out like that; `python windows/upstream.py homes NAME` tests them and 
 Needs Rust and Python 3, on Windows.
 
     python windows/build.py --test      test and build
-    python windows/upstream.py merge    take in what is new upstream
+    python windows/upstream.py news     what is new upstream since we last looked (windows/upstream-seen.txt)
+    python windows/upstream.py merge    take in all of it; to take one change, git cherry-pick -x it
     python windows/upstream.py package  check against upstream's release of this version, and make the zip
 
 The workflow does the same every few hours. When upstream has a new version it opens an issue, as somebody with the game has to make the
