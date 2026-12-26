@@ -63,7 +63,7 @@ From version **0.7.1-win.9** on, `addon-packs.asi` has functions that other mods
 
 | Function | What it gives |
 |---|---|
-| `ViInteriorsApi()` | 2; 1 in win.9, which does not have the last three functions |
+| `ViInteriorsApi()` | 3; 2 in win.10, which does not have `ViInteriorLockAs`; 1 in win.9, which has none of the four for locks |
 | `ViInteriorCount()` | how many interiors there are, with the extensions that the player has |
 | `ViInteriorName(index, out, size)` | its name. That stays the same between versions; the number may differ after a new start |
 | `ViInteriorPlace(index, out)` | a place on its floor, a step inside the door |
@@ -71,6 +71,7 @@ From version **0.7.1-win.9** on, `addon-packs.asi` has functions that other mods
 | `ViInteriorPeople(index, out, most)` | who of our people is there now, as handles that the game's own calls take |
 | `ViInteriorLocked(index)` | 1 when the building is locked |
 | `ViInteriorLock(index)` | locks it: 1, or 0 when the mod knows no door of it |
+| `ViInteriorLockAs(index, kind)` | locks it with `kind` 1 as `ViInteriorLock` does, or 2: the player cannot break the door open and needs a snap gun |
 | `ViInteriorUnlock(index)` | unlocks it: 1, or 0 when it was not locked |
 
 [`sdk/example.rs`](sdk/example.rs) is a whole small mod that uses them, in Rust, with nothing else needed to build it.
@@ -91,7 +92,7 @@ the mod counts it among the homes that can be locked.
 
 ### Good to know
 
-Except for `Lock` and `Unlock`, the functions only tell and change nothing. Any thread may call them. Ask for them when you need them and not while your mod is loaded, as the order in
+Except for `Lock`, `LockAs` and `Unlock`, the functions only tell and change nothing. Any thread may call them. Ask for them when you need them and not while your mod is loaded, as the order in
 which mods load is not certain. Do not delete our people: the mod does that itself when the player is far away. When you give one of them something else to
 do, the mod may give them their own thing to do again after a while.
 

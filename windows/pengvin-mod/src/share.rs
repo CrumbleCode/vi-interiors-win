@@ -7,7 +7,7 @@ use std::ffi::{CString, c_char};
 
 use crate::{diary, locked, people};
 
-const API: i32 = 2;
+const API: i32 = 3;
 
 /// Copies a text with its end to where there is room for `size` bytes. Gives how long it is without the end, also when it did not fit.
 ///
@@ -95,7 +95,20 @@ pub extern "system" fn ViInteriorLocked(index: i32) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "system" fn ViInteriorLock(index: i32) -> i32 {
     let name = diary::with(|rooms, _| rooms.get(index as usize).map(|room| room.name.clone()));
-    i32::from(name.is_some_and(|name| locked::lock(&name)))
+    i32::from(name.is_some_and(|name| locked::lock(&name, locked::Kind::Breakable)))
+}
+
+/// As `ViInteriorLock`, and how: 1 as that one does, 2 so that the player cannot break the door open and needs a snap gun. Can change how a
+/// locked building is locked. Gives 1, or 0 for another number or when the mod knows no door of it. Since `ViInteriorsApi` 3.
+#[unsafe(no_mangle)]
+pub extern "system" fn ViInteriorLockAs(index: i32, kind: i32) -> i32 {
+    let kind = match kind {
+        1 => locked::Kind::Breakable,
+        2 => locked::Kind::Picked,
+        _ => return 0,
+    };
+    let name = diary::with(|rooms, _| rooms.get(index as usize).map(|room| room.name.clone()));
+    i32::from(name.is_some_and(|name| locked::lock(&name, kind)))
 }
 
 /// Unlocks a building for as long as the game runs. Gives 1, or 0 when it was not locked. Since `ViInteriorsApi` 2.
@@ -126,6 +139,7 @@ mod tests {
         unsafe {
             assert_eq!((ViInteriorName(-1, std::ptr::null_mut(), 0), ViInteriorName(9999, std::ptr::null_mut(), 0)), (-1, -1));
             assert_eq!((ViInteriorPlace(9999, std::ptr::null_mut()), ViInteriorPeople(9999, std::ptr::null_mut(), 5)), (0, 0));
+            assert_eq!((ViInteriorLockAs(9999, 2), ViInteriorLockAs(0, 3)), (0, 0));
             assert_eq!((ViInteriorLocked(9999), ViInteriorLock(9999), ViInteriorUnlock(-1)), (0, 0, 0));
         }
     }

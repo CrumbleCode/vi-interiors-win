@@ -19,6 +19,8 @@ const REQUEST_DOOR_FLAGS: u64 = 0x3952_69F1_9E3F_424E;
 /// What a shut house has that can be broken into: the lowest is the lock, and those after it stay when it is gone.
 const LOCKED: u32 = 0x1;
 const BREAKABLE: u32 = 0x1FC2;
+/// The one of those that offers to break it open. Without it a door only opens with what the player has for a lock.
+const BREAK_OPEN: u32 = 0x400;
 
 /// The game's list of doors: how many groups, and where they are. A group is 16 bytes that say which of its 16 pairs of a door's number and
 /// its record are used, and those pairs.
@@ -52,8 +54,8 @@ struct Doorway {
 #[derive(Default)]
 struct Locks {
     doorways: Vec<Doorway>,
-    /// The buildings that are to be locked.
-    locked: Vec<String>,
+    /// The buildings that are to be locked, and with which marks.
+    locked: Vec<(String, u32)>,
     /// The doors that the game has locked for the mod, and of which building. The game can give a number to another door later.
     done: Vec<(u64, String)>,
     title_base: usize,
@@ -115,18 +117,19 @@ pub fn prepare(title_base: usize, mod_dir: &Path, of_hundred: u32, buildings: &[
         }
     }
     let has_door = |building: &&String| doorways.iter().any(|doorway| doorway.building == **building);
-    let locked: Vec<String> = buildings.iter().filter(|building| is_chosen(building, of_hundred)).filter(has_door).cloned().collect();
+    let chosen = buildings.iter().filter(|building| is_chosen(building, of_hundred)).filter(has_door);
+    let locked: Vec<_> = chosen.map(|building| (building.clone(), Kind::Breakable.marks())).collect();
     log::info(&format!("{} homes are locked ({of_hundred} of every hundred; locked_homes in settings.ini)", locked.len()));
     with(|locks| *locks = Locks { doorways, locked, title_base, ..Locks::default() });
 }
 
 pub fn is_locked(building: &str) -> bool {
-    with(|locks| locks.locked.iter().any(|locked| locked == building))
+    with(|locks| locks.locked.iter().any(|(locked, _)| locked == building))
 }
 
 /// Locks a building until it is broken into or unlocked, or the game stops. Whether it is one with a door that the mod knows.
-pub fn lock(building: &str) -> bool {
-    with(|locks| locks.lock(building))
+pub fn lock(building: &str, kind: Kind) -> bool {
+    with(|locks| locks.lock(building, kind))
 }
 
 /// Unlocks a building for as long as the game runs. Whether it was locked.
@@ -134,20 +137,37 @@ pub fn unlock(building: &str) -> bool {
     with(|locks| locks.unlock(building))
 }
 
-/// What to ask the game for a door: these marks on, or these off.
+/// How a building is locked.
+#[derive(Clone, Copy)]
+pub enum Kind {
+    /// The player can break the door open.
+    Breakable,
+    /// The player cannot: it takes a snap gun.
+    Picked,
+}
+
+impl Kind {
+    fn marks(self) -> u32 {
+        LOCKED | BREAKABLE & !if matches!(self, Kind::Picked) { BREAK_OPEN } else { 0 }
+    }
+}
+
+/// What to ask the game for a door: these marks on, or all of them off.
 #[derive(Debug, PartialEq)]
 enum Ask {
     Nothing,
-    Lock,
+    Lock(u32),
     Unlock,
 }
 
 impl Locks {
-    fn lock(&mut self, building: &str) -> bool {
+    fn lock(&mut self, building: &str, kind: Kind) -> bool {
         let known = self.doorways.iter().any(|doorway| doorway.building == building);
-        if known && !self.locked.iter().any(|locked| locked == building) {
-            self.locked.push(building.into());
-            // Its doors may have been broken open before.
+        let wanted = (building.to_owned(), kind.marks());
+        if known && !self.locked.contains(&wanted) {
+            self.locked.retain(|(locked, _)| locked != building);
+            self.locked.push(wanted);
+            // Its doors may have been opened before, or be locked in the other way.
             self.done.retain(|(_, of)| of != building);
         }
         known
@@ -155,7 +175,7 @@ impl Locks {
 
     fn unlock(&mut self, building: &str) -> bool {
         let before = self.locked.len();
-        self.locked.retain(|locked| locked != building);
+        self.locked.retain(|(locked, _)| locked != building);
         before != self.locked.len()
     }
 
@@ -170,19 +190,20 @@ impl Locks {
     fn look(&mut self, door: Door) -> (Ask, Option<String>) {
         let known = self.done.iter().position(|(number, _)| *number == door.number);
         let Some(building) = self.building(door.hinge).map(str::to_owned) else { return (Ask::Nothing, None) };
-        let wanted = self.locked.contains(&building);
+        let wanted = self.locked.iter().find(|(locked, _)| *locked == building).map(|(_, marks)| *marks);
+        let ours = known.is_some_and(|at| self.done[at].1 == building);
         match (wanted, door.flags & LOCKED != 0, known) {
             // The marks that stay tell a door that was opened from one that the game made anew, after loading a save.
-            (true, false, Some(at)) if self.done[at].1 == building && door.flags & BREAKABLE == BREAKABLE => {
+            (Some(_), false, _) if ours && door.flags & BREAKABLE != 0 => {
                 self.unlock(&building);
                 (Ask::Nothing, Some(building))
             }
-            (true, false, _) => {
+            (Some(marks), locked, _) if !locked || !ours => {
                 self.done.retain(|(number, _)| *number != door.number);
                 self.done.push((door.number, building));
-                (Ask::Lock, None)
+                (Ask::Lock(marks), None)
             }
-            (false, true, Some(at)) => {
+            (None, true, Some(at)) => {
                 self.done.remove(at);
                 (Ask::Unlock, None)
             }
@@ -249,7 +270,7 @@ pub unsafe fn keep() {
                 let (ask, building) = locks.look(door);
                 broken.extend(building);
                 match ask {
-                    Ask::Lock => asks.push([door.number, 1, (LOCKED | BREAKABLE).into(), (LOCKED | BREAKABLE).into(), 0]),
+                    Ask::Lock(marks) => asks.push([door.number, 1, (LOCKED | BREAKABLE).into(), marks.into(), 0]),
                     Ask::Unlock => asks.push([door.number, 1, (LOCKED | BREAKABLE).into(), 0, 0]),
                     Ask::Nothing => {}
                 }
@@ -289,20 +310,27 @@ mod tests {
         let mut locks = Locks { doorways: vec![doorway("a", 0.0), doorway("a", 9.0), doorway("b", 50.0)], ..Locks::default() };
         let door = |number, x, flags| Door { number, flags, hinge: [x, 0.5, 5.1] };
         assert_eq!(locks.look(door(1, 0.0, 0x107_0000)), (Ask::Nothing, None), "open");
-        assert!(locks.lock("a") && locks.lock("a") && !locks.lock("c"));
+        assert!(locks.lock("a", Kind::Breakable) && locks.lock("a", Kind::Breakable) && !locks.lock("c", Kind::Breakable));
         assert_eq!(locks.look(door(9, 20.0, 0)), (Ask::Nothing, None), "another door");
-        assert_eq!(locks.look(door(1, 0.0, 0x107_0000)), (Ask::Lock, None));
-        assert_eq!(locks.look(door(2, 9.0, 0x107_0000)), (Ask::Lock, None));
+        assert_eq!(locks.look(door(1, 0.0, 0x107_0000)), (Ask::Lock(0x1FC3), None));
+        assert_eq!(locks.look(door(2, 9.0, 0x107_0000)), (Ask::Lock(0x1FC3), None));
         assert_eq!(locks.look(door(1, 0.0, 0x107_1FC3)), (Ask::Nothing, None));
-        assert_eq!(locks.look(door(1, 0.0, 0x107_0000)), (Ask::Lock, None), "made anew by the game");
+        assert_eq!(locks.look(door(1, 0.0, 0x107_0000)), (Ask::Lock(0x1FC3), None), "made anew by the game");
         assert_eq!(locks.look(door(1, 0.0, 0x107_1FC2)), (Ask::Nothing, Some("a".into())), "broken open");
         assert_eq!(locks.look(door(2, 9.0, 0x107_1FC3)), (Ask::Unlock, None), "its other door");
+        assert!(locks.lock("b", Kind::Breakable));
+        assert_eq!(locks.look(door(3, 50.0, 0x107_0000)), (Ask::Lock(0x1FC3), None));
+        assert_eq!(locks.look(door(3, 50.0, 0x107_1FC3)), (Ask::Nothing, None));
+        assert!(locks.lock("b", Kind::Picked) && locks.locked.len() == 1);
+        assert_eq!(locks.look(door(3, 50.0, 0x107_1FC3)), (Ask::Lock(0x1BC3), None), "the other way");
+        assert_eq!(locks.look(door(3, 50.0, 0x107_1BC3)), (Ask::Nothing, None));
+        assert_eq!(locks.look(door(3, 50.0, 0x107_1BC2)), (Ask::Nothing, Some("b".into())), "opened with a snap gun");
         assert_eq!(locks.look(door(2, 9.0, 0x107_0000)), (Ask::Nothing, None));
-        assert!(locks.lock("a"));
-        assert_eq!(locks.look(door(1, 0.0, 0x107_1FC2)), (Ask::Lock, None), "locked again by a mod");
+        assert!(locks.lock("a", Kind::Breakable));
+        assert_eq!(locks.look(door(1, 0.0, 0x107_1FC2)), (Ask::Lock(0x1FC3), None), "locked again by a mod");
         assert!(locks.unlock("a") && !locks.unlock("a"));
-        assert!(locks.lock("b"));
-        assert_eq!(locks.look(door(1, 50.0, 0x107_1FC2)), (Ask::Lock, None), "a number that was another door's");
+        assert!(locks.lock("b", Kind::Breakable));
+        assert_eq!(locks.look(door(1, 50.0, 0x107_1FC2)), (Ask::Lock(0x1FC3), None), "a number that was another door's");
         assert_eq!(locks.look(door(1, 0.0, 0x107_1FC3)), (Ask::Unlock, None), "and is again");
     }
 
