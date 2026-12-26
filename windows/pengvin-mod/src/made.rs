@@ -36,7 +36,37 @@ struct Order {
 
 static ORDERS: Mutex<Vec<Order>> = Mutex::new(Vec::new());
 static FOLDER: Mutex<Option<PathBuf>> = Mutex::new(None);
-static MESSAGE: Mutex<Option<String>> = Mutex::new(None);
+static MESSAGE: Mutex<Option<Message>> = Mutex::new(None);
+/// Seconds in the world before the player is told anything: the game has tips of its own then. And between two times of the same message.
+const FIRST: f64 = 10.0;
+const AGAIN: f64 = 45.0;
+
+/// What to tell the player, how many times, and in how many seconds of being in the world.
+struct Message {
+    text: String,
+    times: u32,
+    wait: f64,
+}
+
+impl Message {
+    /// Whether it is time to say it.
+    fn is_due(&mut self, seconds: f64) -> bool {
+        self.wait -= seconds;
+        let due = self.times > 0 && self.wait <= 0.0;
+        if due {
+            self.times -= 1;
+            self.wait = AGAIN;
+        }
+        due
+    }
+}
+
+fn say(text: String, times: u32) {
+    let mut message = MESSAGE.lock().unwrap_or_else(|broken| broken.into_inner());
+    // One that was not said yet had to wait for the world; one that was has given the player time to read it.
+    let wait = message.as_ref().map_or(FIRST, |before| before.wait.clamp(0.0, FIRST));
+    *message = Some(Message { text, times, wait });
+}
 
 fn names(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(folder).into_iter().flatten().flatten().map(|entry| entry.file_name().to_string_lossy().into_owned()).collect();
@@ -258,9 +288,11 @@ fn make_all(folder: &Path, orders: &[Order], copies: &Copies) -> String {
 /// # Safety
 /// Only on the script thread.
 pub unsafe fn frame(frame: u32, seconds: f64, ready: bool) {
-    let message = MESSAGE.lock().unwrap_or_else(|broken| broken.into_inner()).take();
-    if let Some(message) = message {
-        vicehook::notify(&message);
+    if let Some(message) = MESSAGE.lock().unwrap_or_else(|broken| broken.into_inner()).as_mut()
+        && ready
+        && message.is_due(seconds)
+    {
+        vicehook::notify(&message.text);
     }
     // SAFETY: the caller's.
     let Some(copies) = (unsafe { borrow::frame(frame, seconds, ready) }) else { return };
@@ -278,7 +310,7 @@ pub unsafe fn frame(frame: u32, seconds: f64, ready: bool) {
                 "VI Interiors could not prepare its buildings yet. The next start tries again".into()
             }
         };
-        *MESSAGE.lock().unwrap_or_else(|broken| broken.into_inner()) = Some(message);
+        say(message, 3);
     });
 }
 
@@ -286,7 +318,7 @@ pub unsafe fn frame(frame: u32, seconds: f64, ready: bool) {
 pub fn in_world() {
     let count = ORDERS.lock().unwrap_or_else(|broken| broken.into_inner()).len();
     if count > 0 {
-        vicehook::notify(&format!("VI Interiors is preparing {count} buildings. This happens once"));
+        say(format!("VI Interiors is preparing {count} buildings. This happens once"), 1);
     }
 }
 
@@ -349,6 +381,13 @@ mod tests {
 
     fn text(path: PathBuf) -> String {
         fs::read_to_string(path).unwrap()
+    }
+
+    #[test]
+    fn a_message_waits_and_is_said_so_many_times() {
+        let mut message = Message { text: String::new(), times: 2, wait: FIRST };
+        let said: Vec<u32> = (1..200).filter(|_| message.is_due(1.0)).collect();
+        assert_eq!(said, [10, 55]);
     }
 
     #[test]

@@ -12,7 +12,7 @@ type SpawnPed = unsafe extern "C" fn(u64, *const Place, f32, *mut [u64; 2]) -> i
 #[repr(C, align(16))]
 struct Place([f32; 4]);
 
-const TOAST: i32 = 11;
+const TIP: i32 = 4;
 const NOTICE_SECONDS: f32 = 8.0;
 
 struct ViceHook {
@@ -91,7 +91,7 @@ pub fn notify(message: &str) {
     if let (Some(hook), Ok(message)) = (VICEHOOK.get(), std::ffi::CString::new(message)) {
         // SAFETY: ViceHook copies the text.
         unsafe {
-            if hook.notice.is_none_or(|notice| notice(TOAST, message.as_ptr(), NOTICE_SECONDS) == 0) {
+            if hook.notice.is_none_or(|notice| notice(TIP, message.as_ptr(), NOTICE_SECONDS) == 0) {
                 (hook.notify)(message.as_ptr());
             }
         }
