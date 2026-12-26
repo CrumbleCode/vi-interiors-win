@@ -25,10 +25,8 @@ struct ViceHook {
     notify: unsafe extern "C" fn(*const std::ffi::c_char),
     /// Not in the oldest versions.
     spawn_ped: Option<SpawnPed>,
-    /// These are newer: a line on the screen, and a button with words.
+    /// This is newer: a line on the screen.
     notice: Option<unsafe extern "C" fn(i32, *const c_char, f32) -> i32>,
-    prompt: Option<unsafe extern "C" fn(*const c_char, u32) -> i32>,
-    prompt_delete: Option<unsafe extern "C" fn(i32)>,
     version: u32,
 }
 
@@ -67,8 +65,6 @@ fn load(module: HMODULE) -> Result<ViceHook, String> {
             notify: std::mem::transmute::<*const c_void, _>(export(c"showNotification")?),
             spawn_ped: export(c"spawnPed").ok().map(|found| std::mem::transmute::<*const c_void, SpawnPed>(found)),
             notice: export(c"hudNotice").ok().map(|found| std::mem::transmute::<*const c_void, unsafe extern "C" fn(i32, *const c_char, f32) -> i32>(found)),
-            prompt: export(c"hudPromptFor").ok().map(|found| std::mem::transmute::<*const c_void, unsafe extern "C" fn(*const c_char, u32) -> i32>(found)),
-            prompt_delete: export(c"hudPromptDelete").ok().map(|found| std::mem::transmute::<*const c_void, unsafe extern "C" fn(i32)>(found)),
             version: version(),
         })
     }
@@ -99,24 +95,6 @@ pub fn notify(message: &str) {
                 (hook.notify)(message.as_ptr());
             }
         }
-    }
-}
-
-/// The game's own sign of the button for an action, with these words, until [`prompt_off`]. Its number, if there is one.
-///
-/// # Safety
-/// On the script thread.
-pub unsafe fn prompt(words: &CStr, action: u32) -> Option<i32> {
-    // SAFETY: the caller's; ViceHook copies the text.
-    Some(unsafe { (VICEHOOK.get()?.prompt?)(words.as_ptr(), action) }).filter(|number| *number != 0)
-}
-
-/// # Safety
-/// On the script thread, for a number that [`prompt`] gave.
-pub unsafe fn prompt_off(number: i32) {
-    if let Some(delete) = VICEHOOK.get().and_then(|hook| hook.prompt_delete) {
-        // SAFETY: the caller's.
-        unsafe { delete(number) }
     }
 }
 

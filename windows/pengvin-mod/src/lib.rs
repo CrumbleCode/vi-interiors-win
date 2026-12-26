@@ -75,11 +75,6 @@ impl Host {
     pub fn hooks(&self) -> Hooks {
         Hooks
     }
-
-    /// Whether an interior's building is to be left as it is, shut.
-    pub fn is_locked(&self, pack: &str) -> bool {
-        locked::is_locked(pack)
-    }
 }
 
 /// A mod, as PengVIn's trait of this name.

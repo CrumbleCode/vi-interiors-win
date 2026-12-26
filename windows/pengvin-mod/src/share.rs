@@ -83,14 +83,22 @@ pub unsafe extern "system" fn ViInteriorPeople(index: i32, out: *mut [u64; 2], m
     there.len() as i32
 }
 
-/// Whether it is a home that is locked: 1 until the player breaks in or a mod unlocks it. Since `ViInteriorsApi` 2.
+/// Whether the building is locked: 1 until the player breaks in or a mod unlocks it. Since `ViInteriorsApi` 2.
 #[unsafe(no_mangle)]
 pub extern "system" fn ViInteriorLocked(index: i32) -> i32 {
     let name = diary::with(|rooms, _| rooms.get(index as usize).map(|room| room.name.clone()));
     i32::from(name.is_some_and(|name| locked::is_locked(&name)))
 }
 
-/// Unlocks a home for as long as the game runs. Gives 1, or 0 when it was not locked. Since `ViInteriorsApi` 2.
+/// Locks any building, a shop or a church too, until the player breaks in, a mod unlocks it or the game stops. Gives 1, or 0 when the mod knows
+/// no door of it. Since `ViInteriorsApi` 2.
+#[unsafe(no_mangle)]
+pub extern "system" fn ViInteriorLock(index: i32) -> i32 {
+    let name = diary::with(|rooms, _| rooms.get(index as usize).map(|room| room.name.clone()));
+    i32::from(name.is_some_and(|name| locked::lock(&name)))
+}
+
+/// Unlocks a building for as long as the game runs. Gives 1, or 0 when it was not locked. Since `ViInteriorsApi` 2.
 #[unsafe(no_mangle)]
 pub extern "system" fn ViInteriorUnlock(index: i32) -> i32 {
     let name = diary::with(|rooms, _| rooms.get(index as usize).map(|room| room.name.clone()));
@@ -118,7 +126,7 @@ mod tests {
         unsafe {
             assert_eq!((ViInteriorName(-1, std::ptr::null_mut(), 0), ViInteriorName(9999, std::ptr::null_mut(), 0)), (-1, -1));
             assert_eq!((ViInteriorPlace(9999, std::ptr::null_mut()), ViInteriorPeople(9999, std::ptr::null_mut(), 5)), (0, 0));
-            assert_eq!((ViInteriorLocked(9999), ViInteriorUnlock(-1)), (0, 0));
+            assert_eq!((ViInteriorLocked(9999), ViInteriorLock(9999), ViInteriorUnlock(-1)), (0, 0, 0));
         }
     }
 }

@@ -484,7 +484,7 @@ pub unsafe fn keep(player: [u64; 2], seconds: f64) {
         if household.here && distance > FAR {
             // SAFETY: as above.
             unsafe { household.leave() };
-        } else if !household.here && distance < NEAR && !crate::locked::is_locked(&household.name) {
+        } else if !household.here && distance < NEAR {
             household.here = true;
         }
         if household.here {

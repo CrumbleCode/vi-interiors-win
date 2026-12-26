@@ -1,228 +1,271 @@
-//! Homes that are locked until the player breaks in. `locked_homes` in `settings.ini` says how many of every hundred; 0 leaves them all open.
+//! Buildings that are locked. `locked_homes` in `settings.ini` says how many of every hundred ordinary homes; 0 leaves them all open. Shops
+//! and the like are open. Another mod can lock and unlock any of them.
 //!
-//! A locked home is the stock building with its own shut door: the mod changes nothing of it and nobody is made in it. The door that the pack
-//! hangs in the same place is changed for a speck, or it would swing open behind the stock one when the player pushes. When the player holds the
-//! button at a door, the home is taken from the list, and from then on it is like any other for as long as the game runs.
-//! Only ordinary homes can be locked, as `home_doors.txt` has them: a shop, a hotel or a church is open.
+//! The doors that the packs hang are doors to the game: it has them in its own list, with those of its own houses. So the lock is the game's
+//! own too. The mod finds a building's outer doors in that list by their place, and has the game mark them as it marks the shut doors of a
+//! house: locked, and to be broken open. The rest is the game's: its words at the door, the push that breaks it open, and what the player has
+//! with them for a lock. The mod then sees that a door is no longer locked, and takes the lock from the building's other doors.
 
+use std::path::Path;
 use std::sync::Mutex;
 
+use serde_json::Value;
+
 use crate::hooks::Natives;
-use crate::{log, vicehook};
+use crate::{image, log};
 
-const GET_ENTITY_COORDS: u64 = 0x6C66_0BB2_5792_A0F9;
-const IS_CONTROL_PRESSED: u64 = 0x6A8D_A5B5_0C5D_E432;
-const HAS_MODEL_LOADED: u64 = 0x622A_2E49_ED7C_4747;
-const REQUEST_MODEL: u64 = 0x9DB9_03CF_05D7_01C5;
-const CREATE_MODEL_SWAP: u64 = 0xDF49_0A53_EF4D_DE7C;
-const REMOVE_MODEL_SWAP: u64 = 0x5EB3_47E8_7DB1_E3D9;
-/// `light_spo`: the game's own model for a lamp without a shape.
-const SPECK: u64 = 0xFE29_8E86_D514_74D6;
-/// `INPUT_CONTEXT`: E, or the button of a controller that does the same.
-const BUTTON: u32 = hash("INPUT_CONTEXT");
-/// Of every door of every home that is given out: the home's name, a place in the opening on the floor, which way is out, and the model and the
-/// place of the pack's own door.
-const DOORS: &str = include_str!("home_doors.txt");
-/// Metres from the door, over the ground and up or down. A player's own place is a metre above their feet.
-const REACH: f32 = 1.7;
-const STEP: f32 = 1.3;
-const WAIST: f32 = 1.0;
-/// Metres from the player from where a door is changed: before it can be seen.
-const IN_SIGHT: f32 = 250.0;
-const NEAR_ENOUGH: f32 = 0.3;
-const FRAMES_BETWEEN_LOOKS: u32 = 15;
-const WORDS: &std::ffi::CStr = c"Hold to break in";
-/// Seconds to hold the button.
-const TO_BREAK: f64 = 2.0;
+/// `(door, by a script, which marks, how, 0)`.
+const REQUEST_DOOR_FLAGS: u64 = 0x3952_69F1_9E3F_424E;
+/// What a shut house has that can be broken into: the lowest is the lock, and those after it stay when it is gone.
+const LOCKED: u32 = 0x1;
+const BREAKABLE: u32 = 0x1FC2;
 
-#[derive(Debug, PartialEq)]
-struct Door {
-    home: &'static str,
-    place: [f32; 3],
-    out: [f32; 2],
-    model: u64,
-    hinge: [f32; 3],
-    /// Whether it is a speck now.
-    away: bool,
+/// The game's list of doors: how many groups, and where they are. A group is 16 bytes that say which of its 16 pairs of a door's number and
+/// its record are used, and those pairs.
+const GROUPS: usize = 0x7C2_2880;
+const GROUP: usize = 0x110;
+const MOST_GROUPS: u32 = 0x1000;
+const RECORD_OBJECT: usize = 0x2C;
+const RECORD_FLAGS: usize = 0x34;
+/// The game's list of objects: where they are, how big one is, and how many there can be.
+const OBJECTS: usize = 0xABB_E2E8;
+const OBJECT_NUMBER: u32 = 0x1_FFFF;
+const OBJECT_PLACES: usize = 0xF0;
+
+/// Of every building that is given out: its name, and the middle of a doorway to the outside, on the floor.
+const DOORS: &str = include_str!("doors.txt");
+const HOME: &str = "int_home_";
+/// Metres between the middle of a doorway and the hinge of a door in it, over the ground and up or down.
+const TO_HINGE: f32 = 0.9;
+const STEP: f32 = 0.6;
+/// A round through the list takes about a second.
+const GROUPS_A_FRAME: u32 = 2;
+
+type Place = [f32; 3];
+
+#[derive(Debug, PartialEq, Clone)]
+struct Doorway {
+    building: String,
+    middle: Place,
 }
 
+#[derive(Default)]
 struct Locks {
-    /// The doors of the homes that are locked now.
-    doors: Vec<Door>,
-    /// The home whose door the player is at, and for how long they hold the button.
-    at: Option<&'static str>,
-    held: f64,
-    /// Doors of homes that were unlocked, to be put back.
-    back: Vec<Door>,
-    prompt: Option<i32>,
-    frames: u32,
+    doorways: Vec<Doorway>,
+    /// The buildings that are to be locked.
+    locked: Vec<String>,
+    /// The doors that the game has locked for the mod, and of which building.
+    done: Vec<(u64, String)>,
+    title_base: usize,
+    group: u32,
 }
 
-static LOCKS: Mutex<Locks> = Mutex::new(Locks { doors: Vec::new(), at: None, held: 0.0, back: Vec::new(), prompt: None, frames: 0 });
+/// A door of the game's list that is in the world now.
+#[derive(Debug, PartialEq, Clone, Copy)]
+struct Door {
+    number: u64,
+    flags: u32,
+    hinge: Place,
+}
+
+static LOCKS: Mutex<Locks> = Mutex::new(Locks { doorways: Vec::new(), locked: Vec::new(), done: Vec::new(), title_base: 0, group: 0 });
+
+fn with<T>(what: impl FnOnce(&mut Locks) -> T) -> T {
+    what(&mut LOCKS.lock().unwrap_or_else(|broken| broken.into_inner()))
+}
 
 /// The game's 32-bit hash of a name.
-const fn hash(name: &str) -> u32 {
-    let (name, mut hash, mut at) = (name.as_bytes(), 0u32, 0);
-    while at < name.len() {
-        hash = hash.wrapping_add(name[at].to_ascii_lowercase() as u32);
-        hash = hash.wrapping_add(hash << 10);
-        hash ^= hash >> 6;
-        at += 1;
-    }
+fn hash(name: &str) -> u32 {
+    let mut hash = name.bytes().fold(0u32, |hash, byte| {
+        let hash = hash.wrapping_add(byte.to_ascii_lowercase().into());
+        let hash = hash.wrapping_add(hash << 10);
+        hash ^ hash >> 6
+    });
     hash = hash.wrapping_add(hash << 3);
     hash ^= hash >> 11;
     hash.wrapping_add(hash << 15)
 }
 
 /// Whether a home is one of so many of every hundred. The same homes for everybody, and those of a lower number are among those of a higher.
-fn is_chosen(home: &str, of_hundred: u32) -> bool {
-    hash(home) % 100 < of_hundred
+fn is_chosen(building: &str, of_hundred: u32) -> bool {
+    building.starts_with(HOME) && hash(building) % 100 < of_hundred
 }
 
-fn number<'a>(words: &mut impl Iterator<Item = &'a str>) -> Option<f32> {
-    words.next()?.parse().ok()
-}
-
-fn three<'a>(words: &mut impl Iterator<Item = &'a str>) -> Option<[f32; 3]> {
-    Some([number(words)?, number(words)?, number(words)?])
-}
-
-fn door(line: &'static str) -> Option<Door> {
+fn doorway(line: &str) -> Option<Doorway> {
     let mut words = line.split_ascii_whitespace();
-    let home = words.next()?;
-    let place = three(&mut words)?;
-    let out = [number(&mut words)?, number(&mut words)?];
-    let model = u64::from_str_radix(words.next()?, 16).ok()?;
-    Some(Door { home, place, out, model, hinge: three(&mut words)?, away: false })
+    let building = words.next()?.to_owned();
+    let mut number = || words.next()?.parse().ok();
+    Some(Doorway { building, middle: [number()?, number()?, number()?] })
 }
 
-fn doors(of_hundred: u32) -> Vec<Door> {
-    DOORS.lines().filter_map(door).filter(|door| is_chosen(door.home, of_hundred)).collect()
+/// The doorways that an extension gives with a building, beside the people in it.
+fn given(building: &str, file: &Value) -> Vec<Doorway> {
+    let place = |place: &Value| <[f32; 3]>::try_from(place.as_array()?.iter().map(|v| Some(v.as_f64()? as f32)).collect::<Option<Vec<_>>>()?).ok();
+    let doors = file.get("doors").and_then(Value::as_array);
+    doors.into_iter().flatten().filter_map(place).map(|middle| Doorway { building: building.into(), middle }).collect()
 }
 
-/// Locks the homes, before the game is in the world.
-pub fn prepare(of_hundred: u32, is_there: impl Fn(&str) -> bool) {
-    let mut locks = LOCKS.lock().unwrap_or_else(|broken| broken.into_inner());
-    locks.doors = doors(of_hundred);
-    locks.doors.retain(|door| is_there(door.home));
-    let mut homes: Vec<&str> = locks.doors.iter().map(|door| door.home).collect();
-    homes.dedup();
-    log::info(&format!("{} homes are locked ({of_hundred} of every hundred; locked_homes in settings.ini)", homes.len()));
+/// Finds the doorways of the buildings that are there, and chooses the homes to lock.
+pub fn prepare(title_base: usize, mod_dir: &Path, of_hundred: u32, buildings: &[String]) {
+    let mut doorways: Vec<Doorway> = DOORS.lines().filter_map(doorway).filter(|doorway| buildings.contains(&doorway.building)).collect();
+    for building in buildings {
+        if !doorways.iter().any(|doorway| doorway.building == *building) {
+            let file = std::fs::read(mod_dir.join(format!("recipes/{building}.people.json"))).ok();
+            doorways.extend(file.and_then(|bytes| serde_json::from_slice(&bytes).ok()).map(|file| given(building, &file)).unwrap_or_default());
+        }
+    }
+    let has_door = |building: &&String| doorways.iter().any(|doorway| doorway.building == **building);
+    let locked: Vec<String> = buildings.iter().filter(|building| is_chosen(building, of_hundred)).filter(has_door).cloned().collect();
+    log::info(&format!("{} homes are locked ({of_hundred} of every hundred; locked_homes in settings.ini)", locked.len()));
+    with(|locks| *locks = Locks { doorways, locked, title_base, ..Locks::default() });
 }
 
-pub fn is_locked(name: &str) -> bool {
-    LOCKS.lock().unwrap_or_else(|broken| broken.into_inner()).doors.iter().any(|door| door.home == name)
+pub fn is_locked(building: &str) -> bool {
+    with(|locks| locks.locked.iter().any(|locked| locked == building))
 }
 
-/// Opens a home for as long as the game runs. Whether it was locked.
-pub fn unlock(name: &str) -> bool {
-    LOCKS.lock().unwrap_or_else(|broken| broken.into_inner()).open(name)
+/// Locks a building until it is broken into or unlocked, or the game stops. Whether it is one with a door that the mod knows.
+pub fn lock(building: &str) -> bool {
+    with(|locks| locks.lock(building))
 }
 
-/// Whether somebody stands before the door, outside.
-fn is_before(door: &Door, [x, y, z]: [f32; 3]) -> bool {
-    let (east, north) = (x - door.place[0], y - door.place[1]);
-    east.hypot(north) < REACH && (z - WAIST - door.place[2]).abs() < STEP && east * door.out[0] + north * door.out[1] > 0.0
+/// Unlocks a building for as long as the game runs. Whether it was locked.
+pub fn unlock(building: &str) -> bool {
+    with(|locks| locks.unlock(building))
 }
 
-fn swap(door: &Door) -> [u64; 6] {
-    let [x, y, z] = door.hinge.map(|value| u64::from(value.to_bits()));
-    [x | y << 32, z, u64::from(NEAR_ENOUGH.to_bits()), door.model, SPECK, 1]
-}
-
-/// What there is to tell or do: nothing, the hint, or the home that is open now.
+/// What to ask the game for a door: these marks on, or these off.
 #[derive(Debug, PartialEq)]
-enum News {
-    None,
-    Hint,
-    Broken(&'static str),
+enum Ask {
+    Nothing,
+    Lock,
+    Unlock,
 }
 
 impl Locks {
-    fn open(&mut self, home: &str) -> bool {
-        let (open, shut): (Vec<Door>, Vec<Door>) = std::mem::take(&mut self.doors).into_iter().partition(|door| door.home == home);
-        self.doors = shut;
-        let was_locked = !open.is_empty();
-        self.back.extend(open.into_iter().filter(|door| door.away));
-        was_locked
+    fn lock(&mut self, building: &str) -> bool {
+        let known = self.doorways.iter().any(|doorway| doorway.building == building);
+        if known && !self.locked.iter().any(|locked| locked == building) {
+            self.locked.push(building.into());
+            // Its doors may have been broken open before.
+            self.done.retain(|(_, of)| of != building);
+        }
+        known
     }
 
-    /// The changes to make now: a door for a speck, or back.
-    fn doors_to_change(&mut self, you: [f32; 3]) -> Vec<(u64, [u64; 6])> {
-        let mut changes: Vec<_> = self.back.drain(..).map(|door| (REMOVE_MODEL_SWAP, swap(&door))).collect();
-        for door in self.doors.iter_mut().filter(|door| !door.away && (door.place[0] - you[0]).hypot(door.place[1] - you[1]) < IN_SIGHT) {
-            door.away = true;
-            changes.push((CREATE_MODEL_SWAP, swap(door)));
-        }
-        changes
+    fn unlock(&mut self, building: &str) -> bool {
+        let before = self.locked.len();
+        self.locked.retain(|locked| locked != building);
+        before != self.locked.len()
     }
 
-    fn look(&mut self, you: [f32; 3], pressed: bool, seconds: f64) -> News {
-        let at = self.doors.iter().find(|door| is_before(door, you)).map(|door| door.home);
-        let came = at.is_some() && at != self.at;
-        if came || at.is_none() || !pressed {
-            self.held = 0.0;
-        } else {
-            self.held += seconds;
-        }
-        self.at = at;
-        match at {
-            Some(home) if self.held >= TO_BREAK => {
-                self.open(home);
-                (self.at, self.held) = (None, 0.0);
-                News::Broken(home)
+    /// The building that a door is an outer door of.
+    fn building(&self, [x, y, z]: Place) -> Option<&str> {
+        let apart = |doorway: &Doorway| (x - doorway.middle[0]).hypot(y - doorway.middle[1]);
+        let near = self.doorways.iter().filter(|doorway| apart(doorway) < TO_HINGE && (z - doorway.middle[2]).abs() < STEP);
+        near.min_by(|a, b| apart(a).total_cmp(&apart(b))).map(|doorway| doorway.building.as_str())
+    }
+
+    /// What is to be done about a door, and the building when it turns out to be broken into.
+    fn look(&mut self, door: Door) -> (Ask, Option<String>) {
+        let known = self.done.iter().position(|(number, _)| *number == door.number);
+        let Some(building) = known.map(|at| self.done[at].1.clone()).or_else(|| self.building(door.hinge).map(str::to_owned)) else {
+            return (Ask::Nothing, None);
+        };
+        let wanted = self.locked.contains(&building);
+        match (wanted, door.flags & LOCKED != 0, known) {
+            // The marks that stay tell a door that was opened from one that the game made anew, after loading a save.
+            (true, false, Some(_)) if door.flags & BREAKABLE == BREAKABLE => {
+                self.unlock(&building);
+                (Ask::Nothing, Some(building))
             }
-            Some(_) if came => News::Hint,
-            _ => News::None,
+            (true, false, _) => {
+                if known.is_none() {
+                    self.done.push((door.number, building));
+                }
+                (Ask::Lock, None)
+            }
+            (false, true, Some(at)) => {
+                self.done.remove(at);
+                (Ask::Unlock, None)
+            }
+            _ => (Ask::Nothing, None),
         }
     }
+}
+
+fn read<const N: usize>(address: usize) -> Option<[u8; N]> {
+    let mut bytes = [0; N];
+    image::read(address, &mut bytes).then_some(bytes)
+}
+
+fn long(bytes: &[u8], at: usize) -> usize {
+    u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap()) as usize
+}
+
+fn word(bytes: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap())
+}
+
+/// The doors of one group of the game's list that are in the world, and how many groups there are.
+fn group(title_base: usize, at: u32) -> Option<(Vec<Door>, u32)> {
+    let list: [u8; 16] = read(title_base + GROUPS)?;
+    let (groups, first) = (word(&list, 0), long(&list, 8));
+    if !groups.is_power_of_two() || groups > MOST_GROUPS || first == 0 {
+        return None;
+    }
+    let group: [u8; GROUP] = read(first + (at % groups) as usize * GROUP)?;
+    let pairs = (0..16).filter(|&at| group[at] < 0x80).map(|at| (long(&group, 16 + 16 * at) as u64, long(&group, 24 + 16 * at)));
+    Some((pairs.filter_map(|(number, record)| door(title_base, number, record)).collect(), groups))
+}
+
+fn door(title_base: usize, number: u64, record: usize) -> Option<Door> {
+    let record: [u8; 0x38] = read(record)?;
+    let at = word(&record, RECORD_OBJECT) & OBJECT_NUMBER;
+    if at == OBJECT_NUMBER {
+        return None;
+    }
+    let objects: [u8; 16] = read(usize::from_le_bytes(read(title_base + OBJECTS)?))?;
+    let (first, size, most) = (long(&objects, 0), word(&objects, 8), word(&objects, 12));
+    if at >= most {
+        return None;
+    }
+    let places = usize::from_le_bytes(read(first + at as usize * size as usize + OBJECT_PLACES)?);
+    let place: [u8; 12] = read(places)?;
+    Some(Door { number, flags: word(&record, RECORD_FLAGS), hinge: [0, 4, 8].map(|at| f32::from_bits(word(&place, at))) })
 }
 
 /// Every frame.
 ///
 /// # Safety
 /// On the script thread, with the player in the world.
-pub unsafe fn keep(player: [u64; 2], seconds: f64) {
-    let mut locks = LOCKS.lock().unwrap_or_else(|broken| broken.into_inner());
-    if locks.doors.is_empty() && locks.back.is_empty() && locks.prompt.is_none() {
-        return;
-    }
-    // SAFETY: the caller's; an entity's 16-byte handle and a flag, and a kind of controls with one of them.
-    let (place, pressed) = unsafe {
-        let Some([xy, z]) = Natives.call::<2>(GET_ENTITY_COORDS, &[player[0], player[1], 1]) else { return };
-        (
-            [xy as u32, (xy >> 32) as u32, z as u32].map(f32::from_bits),
-            Natives.call::<1>(IS_CONTROL_PRESSED, &[0, u64::from(BUTTON)]).is_some_and(|[pressed]| pressed as u8 != 0),
-        )
-    };
-    let news = locks.look(place, pressed, seconds);
-    locks.frames += 1;
-    // SAFETY: the caller's; what the natives take is with their names above. The speck is loaded before a door is changed for it.
-    unsafe {
-        if locks.frames % FRAMES_BETWEEN_LOOKS == 0 || news != News::None {
-            if Natives.call::<1>(HAS_MODEL_LOADED, &[SPECK]).is_some_and(|[loaded]| loaded as u8 != 0) {
-                locks.doors_to_change(place).iter().for_each(|(native, values)| {
-                    Natives.call_void(*native, values);
-                });
-            } else {
-                Natives.call_void(REQUEST_MODEL, &[SPECK, 0]);
+pub unsafe fn keep() {
+    let (asks, broken) = with(|locks| {
+        let (mut asks, mut broken) = (Vec::new(), Vec::new());
+        if locks.locked.is_empty() && locks.done.is_empty() {
+            return (asks, broken);
+        }
+        for _ in 0..GROUPS_A_FRAME {
+            let Some((doors, groups)) = group(locks.title_base, locks.group) else { break };
+            locks.group = (locks.group + 1) % groups;
+            for door in doors {
+                let (ask, building) = locks.look(door);
+                broken.extend(building);
+                match ask {
+                    Ask::Lock => asks.push([door.number, 1, (LOCKED | BREAKABLE).into(), (LOCKED | BREAKABLE).into(), 0]),
+                    Ask::Unlock => asks.push([door.number, 1, (LOCKED | BREAKABLE).into(), 0, 0]),
+                    Ask::Nothing => {}
+                }
             }
         }
-        if locks.at.is_some() && locks.prompt.is_none() && news == News::Hint {
-            locks.prompt = vicehook::prompt(WORDS, BUTTON);
-            if locks.prompt.is_none() {
-                vicehook::notify("Locked. Hold E to break in");
-            }
-        } else if locks.at.is_none()
-            && let Some(prompt) = locks.prompt.take()
-        {
-            vicehook::prompt_off(prompt);
-        }
+        (asks, broken)
+    });
+    for ask in asks {
+        // SAFETY: the caller's; a door of the game's list, and what the native takes is with its name above.
+        unsafe { Natives.call_void(REQUEST_DOOR_FLAGS, &ask) };
     }
-    drop(locks);
-    match news {
-        News::Broken(home) => log::info(&format!("{home}: the player broke in")),
-        News::Hint | News::None => {}
+    for building in broken {
+        log::info(&format!("{building}: the player broke in"));
     }
 }
 
@@ -231,36 +274,42 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_home_has_its_doors_and_about_as_many_are_locked_as_asked() {
-        let lines = DOORS.lines().count();
-        assert!(lines > 200 && doors(100).len() == lines);
-        assert!(doors(0).is_empty());
-        let count = |of_hundred| {
-            let mut homes: Vec<&str> = doors(of_hundred).iter().map(|door| door.home).collect();
-            homes.dedup();
-            homes.len() * 100 / 169
-        };
-        assert!((70..=90).contains(&count(80)), "{}", count(80));
-        assert!(doors(30).iter().all(|door| is_chosen(door.home, 80)));
-        assert!(doors(100).iter().all(|door| door.home.starts_with("int_home_") && (door.out[0].hypot(door.out[1]) - 1.0).abs() < 0.01));
+    fn about_as_many_homes_are_locked_as_asked_and_nothing_else() {
+        let mut buildings: Vec<String> = DOORS.lines().filter_map(doorway).map(|doorway| doorway.building).collect();
+        assert_eq!(buildings.len(), DOORS.lines().count());
+        buildings.dedup();
+        let chosen = |of_hundred| buildings.iter().filter(|building| is_chosen(building, of_hundred)).collect::<Vec<_>>();
+        let homes = chosen(100).len();
+        assert!(chosen(0).is_empty() && homes > 160 && homes < buildings.len());
+        assert!((70..=90).contains(&(chosen(80).len() * 100 / homes)));
+        assert!(chosen(30).iter().all(|home| chosen(80).contains(home)));
+        assert!(!is_chosen("int_church", 100));
     }
 
     #[test]
-    fn holding_the_button_at_the_door_breaks_it() {
-        let door = |home, x| Door { home, place: [x, 0.0, 5.0], out: [0.0, -1.0], model: 7, hinge: [x, 0.5, 5.0], away: false };
-        let mut locks = Locks { doors: vec![door("a", 0.0), door("a", 9.0), door("b", 50.0)], at: None, held: 0.0, back: Vec::new(), prompt: None, frames: 0 };
-        assert_eq!(locks.doors_to_change([0.0; 3]).len(), 3);
-        assert!(locks.doors_to_change([0.0; 3]).is_empty(), "once");
-        locks.doors[2].away = false;
-        assert_eq!(locks.look([0.0, 1.0, 6.0], true, 5.0), News::None, "behind it");
-        assert_eq!(locks.look([0.0, -1.0, 9.0], true, 5.0), News::None, "a floor higher");
-        assert_eq!(locks.look([0.0, -1.0, 6.0], true, 5.0), News::Hint, "the button that was down already does not count");
-        assert_eq!(locks.look([0.0, -1.0, 6.0], true, 1.5), News::None);
-        assert_eq!(locks.look([0.0, -1.0, 6.0], false, 0.1), News::None);
-        assert_eq!(locks.look([0.0, -1.0, 6.0], true, 1.5), News::None, "it was let go");
-        assert_eq!(locks.look([0.0, -1.0, 6.0], true, 0.6), News::Broken("a"));
-        assert_eq!(locks.doors, [door("b", 50.0)], "all doors of the home");
-        assert_eq!(locks.look([0.0, -1.0, 6.0], true, 9.0), News::None);
-        assert_eq!(locks.doors_to_change([900.0; 3]).iter().map(|change| change.0).collect::<Vec<_>>(), [REMOVE_MODEL_SWAP; 2], "its doors are back");
+    fn a_door_is_locked_once_and_the_building_is_open_when_it_is_broken() {
+        let doorway = |building: &str, x| Doorway { building: building.into(), middle: [x, 0.0, 5.0] };
+        let mut locks = Locks { doorways: vec![doorway("a", 0.0), doorway("a", 9.0), doorway("b", 50.0)], ..Locks::default() };
+        let door = |number, x, flags| Door { number, flags, hinge: [x, 0.5, 5.1] };
+        assert_eq!(locks.look(door(1, 0.0, 0x107_0000)), (Ask::Nothing, None), "open");
+        assert!(locks.lock("a") && locks.lock("a") && !locks.lock("c"));
+        assert_eq!(locks.look(door(9, 20.0, 0)), (Ask::Nothing, None), "another door");
+        assert_eq!(locks.look(door(1, 0.0, 0x107_0000)), (Ask::Lock, None));
+        assert_eq!(locks.look(door(2, 9.0, 0x107_0000)), (Ask::Lock, None));
+        assert_eq!(locks.look(door(1, 0.0, 0x107_1FC3)), (Ask::Nothing, None));
+        assert_eq!(locks.look(door(1, 0.0, 0x107_0000)), (Ask::Lock, None), "made anew by the game");
+        assert_eq!(locks.look(door(1, 0.0, 0x107_1FC2)), (Ask::Nothing, Some("a".into())), "broken open");
+        assert_eq!(locks.look(door(2, 9.0, 0x107_1FC3)), (Ask::Unlock, None), "its other door");
+        assert_eq!(locks.look(door(2, 9.0, 0x107_0000)), (Ask::Nothing, None));
+        assert!(locks.lock("a"));
+        assert_eq!(locks.look(door(1, 0.0, 0x107_1FC2)), (Ask::Lock, None), "locked again by a mod");
+        assert!(locks.unlock("a") && !locks.unlock("a"));
+    }
+
+    #[test]
+    fn an_extension_can_give_its_doors() {
+        let file = serde_json::json!({"doors": [[1.0, 2.0, 3.5], [1.0]]});
+        assert_eq!(given("int_x", &file), [Doorway { building: "int_x".into(), middle: [1.0, 2.0, 3.5] }]);
+        assert!(given("int_x", &serde_json::json!({})).is_empty());
     }
 }

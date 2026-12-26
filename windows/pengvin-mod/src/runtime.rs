@@ -167,7 +167,7 @@ fn run<T: NativeMod>() {
         return log::error(&format!("the mod is off: {problem}"));
     }
     diary::prepare(Path::new(folder));
-    locked::prepare(settings.locked_homes(), |home| diary::with(|rooms, _| rooms.iter().any(|room| room.name == home)));
+    locked::prepare(title_base, Path::new(folder), settings.locked_homes(), &diary::with(|rooms, _| rooms.iter().map(|room| room.name.clone()).collect::<Vec<_>>()));
     if settings.people() {
         people::prepare(Path::new(folder));
     }
@@ -255,7 +255,7 @@ unsafe extern "C" fn script() {
                 // SAFETY: as above.
                 unsafe {
                     diary::keep(player, frame, seconds);
-                    locked::keep(player, seconds);
+                    locked::keep();
                     people::keep(player, seconds);
                 }
             }
