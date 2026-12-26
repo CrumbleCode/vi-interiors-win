@@ -11,6 +11,7 @@
 mod after_load;
 mod borrow;
 mod diary;
+mod emptied;
 mod fake_doors;
 mod held_lights;
 pub mod hooks;

@@ -511,7 +511,7 @@ def furnish(home, plan, style, rng, ceiling):
                 real = rng.sample(blocks.desks(lists), 14)
                 counters = [(main, desk(one, rng, 0.35, 1 if style['shop'] == 'clinic' else 2)) for one in real[:6]]
                 if style['shop'] == 'agency':
-                    stands = [one for one in stands if not re.search('trolley|turnstile|server|bin_|crate|cleaner', str(one[1].parts))] + [(main, desk(one, rng)) for one in real[6:6 + int(space.room.area / 14)]]
+                    stands = [one for one in stands if not re.search('trolley|turnstile|server|bin_|crate|cleaner|ladder|cone_|wetfloor|paint|barrier', str(one[1].parts))] + [(main, desk(one, rng)) for one in real[6:6 + int(space.room.area / 14)]]
             if not counters:                             # its rooms have none that stands by itself
                 counters = [(shop.name, c) for shop, r in rooms_for(lists, COUNTERS.get(style['shop'], ('clt', 'har')), is_sale) for c in r.counters]
             stands = only([one for one in stands if not all(LOOSE.search(thing[0]) for part in one[1].parts for thing in part[2])], look)

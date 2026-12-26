@@ -25,7 +25,7 @@ use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 use windows_sys::Win32::System::Threading::{CreateThread, GetCurrentProcessId};
 
 use crate::settings::Settings;
-use crate::{Host, LogLevel, NativeMod, after_load, diary, fake_doors, held_lights, hooks, image, kept_whole, log, made, markers, packs, people, vicehook};
+use crate::{Host, LogLevel, NativeMod, after_load, diary, emptied, fake_doors, held_lights, hooks, image, kept_whole, log, made, markers, packs, people, vicehook};
 
 /// The mod's folder beside the `.asi`, named as in upstream's releases, so that what is in one can be put here as it is.
 const FOLDER: &str = "addon-packs";
@@ -239,6 +239,16 @@ unsafe extern "C" fn script() {
             if ready && frame % FRAMES_BETWEEN_MARKER_CHECKS == 0 {
                 // SAFETY: as above.
                 unsafe { markers::keep() }
+            }
+            if ready {
+                // SAFETY: as above; `call_void` keeps in mind what has to be made again after a load.
+                emptied::keep(|native, values| unsafe {
+                    if native == emptied::HAS_MODEL_LOADED {
+                        return hooks::Natives.call::<1>(native, values).map_or(0, |[loaded]| loaded);
+                    }
+                    hooks::Natives.call_void(native, values);
+                    0
+                });
             }
             if let (true, Some(player)) = (ready, player) {
                 // SAFETY: as above.

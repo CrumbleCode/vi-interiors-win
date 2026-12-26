@@ -9,6 +9,7 @@
  "cutout": {"model": "sb_45_house_08", "position": [1556.5, 1112.99, 7.868], "boxes": [{"low": [1549.5133, 1115.404, 3.9498], "high": [1550.0406, 1116.6865, 6.3298]}]},
  "doorways": [{"low": [1549.5133, 1115.214, 3.8798], "high": [1550.0406, 1116.8765, 6.4998], "aside": [0.0, -1.6, 0.0]}],
  "rooms": [{"low": [1550.0969, 1110.3953, 3.9798], "high": [1562.1769, 1117.7453, 6.9821]}],
+ "hidden": [{"model": "prefab_am_fakeint_house_lvrm_5m", "position": [1555.764, 1118.688, 4.551]}],
  "items": [
   {"model": "prop_am_door_res_07a_l", "position": [1549.7769, 1115.4953, 4.0298], "rotation": [0, 0, -0.70710678, -0.70710678], "outside": true, "door": true},
   {"model": "prefab_am_wall_partition_04c", "position": [1554.6847, 1118.0818, 5.1448], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_trl_3_gfa_trailer_wall_2", "stretch": [0.11217, 0.09434, 0.54622]},

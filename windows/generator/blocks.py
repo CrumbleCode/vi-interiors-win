@@ -44,7 +44,8 @@ class Thing:
 def before_wall(things):
     """What hangs flat on the wall, or is for a good part in it, comes out: our walls are straight, those of the game often lie a little behind."""
     for t in things:
-        inside, deep = 0.004 - t.low[1], t.high[1] - t.low[1]
+        deep = t.high[1] - t.low[1]
+        inside = (0.014 if deep < 0.04 else 0.004) - t.low[1]            # a large sheet is a little bent, and a wall not quite flat
         if inside > 0 and (deep < 0.12 or inside > 0.3 * deep):
             t.at = (t.at[0], t.at[1] + inside, t.at[2])
             t.low[1], t.high[1] = t.low[1] + inside, t.high[1] + inside

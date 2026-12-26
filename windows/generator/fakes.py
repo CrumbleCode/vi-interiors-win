@@ -14,9 +14,11 @@ import interior_files  # noqa: E402
 KEPT = Path(__file__).resolve().parent.parent / 'work' / 'standing.npz'
 LOOSE = ('prop_am_', 'mint_', 'gmt_', 'prefab_')
 FAKE = 'fakeint'
+HEAPS = re.compile(r'_(cages|props?|clutter|junk|crates|racks?|shelves|debris|trash|goods)(_\d+\w?)?$')      # of one building, by its name, but not a part of it
 NEAR, ALIKE = 0.6, 0.35                 # metres between a fake room and its double without a name, and how much their sizes differ
+MUCH = 0.2                              # the part of a thing that has to be in a room for it to be hidden
 INSIDE = 0.12                           # metres: what reaches less far into a room belongs to the front of the building
-FRONT = re.compile(r'window|walllight|awning|canopy|shade_|shutter|fence|aircon|_vent|cable|gutter|pipe|satellite|electric|meter_|cctv|alarm|sign_')          # hangs outside, though its middle can be past the wall
+FRONT = re.compile(r'window|door_|kayak|porch|carport|ceilinglight|walllight|awning|canopy|shade_|shutter|fence|aircon|_vent|cable|gutter|pipe|satellite|electric|meter_|cctv|alarm|sign_')          # hangs outside, though its middle can be past the wall
 
 
 @functools.lru_cache(maxsize=None)
@@ -31,7 +33,7 @@ def standing(lists):
                 name, at = row['name'], [float(row[k]) for k in ('x', 'y', 'z', 'qz', 'qw')]
                 if name == '?':
                     nameless.append(('#' + row['hash'], at))
-                elif FAKE in name or name.startswith(LOOSE):
+                elif FAKE in name or name.startswith(LOOSE) or HEAPS.search(name):
                     names.append(name), places.append(at)
                     if FAKE in name:
                         fakes.setdefault((round(at[0]), round(at[1])), []).append((name, at))
@@ -71,8 +73,8 @@ def found(layout, lists):
     for i in np.flatnonzero((np.abs(places[:, :3] - origin) < (45, 45, 12)).all(axis=1)):
         x, y, z, qz, qw = places[i]
         low, high, own = sizes[i][:3], sizes[i][3:], 2 * math.atan2(qz, qw)
-        fake = FAKE in names[i] or names[i][0] == '#'
-        steps = [np.linspace(a, b, max(3, int((b - a) / 0.4) + 1)) if fake else np.array([(a + b) / 2]) for a, b in zip(low, high)]
+        fake = FAKE in names[i] or names[i][0] == '#' or HEAPS.search(str(names[i]))
+        steps = [np.linspace(a, b, max(3, int((b - a) / 0.4) + 1)) if fake else a + (b - a) * np.arange(0.1, 1, 0.2) for a, b in zip(low, high)]
         points = np.stack(np.meshgrid(*steps, indexing='ij'), -1).reshape(-1, 3)
         points = np.stack([points[:, 0] * math.cos(own) - points[:, 1] * math.sin(own) + x,
                            points[:, 0] * math.sin(own) + points[:, 1] * math.cos(own) + y, points[:, 2] + z], -1) - origin
@@ -80,7 +82,8 @@ def found(layout, lists):
                            points[:, 1] * math.cos(turn) - points[:, 0] * math.sin(turn), points[:, 2]], -1) + origin
         if not fake and FRONT.search(str(names[i])):
             continue
-        if any(((points > a) & (points < b)).all(axis=1).any() for a, b in rooms):
+        within = np.any([((points > a) & (points < b)).all(axis=1) for a, b in rooms], axis=0).mean()
+        if within > (0 if fake else MUCH):
             out.append({'model': str(names[i]), 'position': [float(v) for v in places[i][:3]]})
     return out
 

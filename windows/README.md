@@ -106,6 +106,8 @@ its front: look at a photo first. The room that the game fakes behind the shop w
   (`pairs.of_glass`), or none at all when they are one piece with the wall (`find_pairs.py`). Such a door comes before the one for those who work there.
 - *What the map has in our rooms* (`fakes.py`): the fake room behind the glass, which there often is twice, once without a name and a few
   centimetres off, and what stands in the shop window. All of it goes into `"hidden"`. This holds for homes as well.
+  The mod asks the game to hide those things, but the game takes a hidden thing for one that is not there yet, and then it shows the far model of the
+  whole block, with the same fake rooms in it. So `emptied.rs` changes them for a model of a centimetre instead.
 
 **Colours.** Most furniture, doors and door frames of the game come in several colours, and so do the walls of its own homes: the number of the colour is
 with each thing that is placed. An item of a layout can have it as `"tint"` (`copied_game.py`); 0 is the plain one. Upstream's walls ignore it, so a
