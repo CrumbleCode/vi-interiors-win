@@ -19,8 +19,8 @@ const REQUEST_DOOR_FLAGS: u64 = 0x3952_69F1_9E3F_424E;
 /// What a shut house has that can be broken into: the lowest is the lock, and those after it stay when it is gone.
 const LOCKED: u32 = 0x1;
 const BREAKABLE: u32 = 0x1FC2;
-/// The one of those that offers to break it open. Without it a door only opens with what the player has for a lock.
-const BREAK_OPEN: u32 = 0x400;
+/// Of those, the ones that offer to break it open and that let it break. Without them a door only opens with what the player has for a lock.
+const BREAK_OPEN: u32 = 0x400 | 0x800;
 
 /// The game's list of doors: how many groups, and where they are. A group is 16 bytes that say which of its 16 pairs of a door's number and
 /// its record are used, and those pairs.
@@ -322,9 +322,9 @@ mod tests {
         assert_eq!(locks.look(door(3, 50.0, 0x107_0000)), (Ask::Lock(0x1FC3), None));
         assert_eq!(locks.look(door(3, 50.0, 0x107_1FC3)), (Ask::Nothing, None));
         assert!(locks.lock("b", Kind::Picked) && locks.locked.len() == 1);
-        assert_eq!(locks.look(door(3, 50.0, 0x107_1FC3)), (Ask::Lock(0x1BC3), None), "the other way");
-        assert_eq!(locks.look(door(3, 50.0, 0x107_1BC3)), (Ask::Nothing, None));
-        assert_eq!(locks.look(door(3, 50.0, 0x107_1BC2)), (Ask::Nothing, Some("b".into())), "opened with a snap gun");
+        assert_eq!(locks.look(door(3, 50.0, 0x107_1FC3)), (Ask::Lock(0x13C3), None), "the other way");
+        assert_eq!(locks.look(door(3, 50.0, 0x107_13C3)), (Ask::Nothing, None));
+        assert_eq!(locks.look(door(3, 50.0, 0x107_13C2)), (Ask::Nothing, Some("b".into())), "opened with a snap gun");
         assert_eq!(locks.look(door(2, 9.0, 0x107_0000)), (Ask::Nothing, None));
         assert!(locks.lock("a", Kind::Breakable));
         assert_eq!(locks.look(door(1, 0.0, 0x107_1FC2)), (Ask::Lock(0x1FC3), None), "locked again by a mod");
