@@ -149,6 +149,30 @@ def renu(shops, home, spaces, rng, ceiling):
                                  *[piece([[M + 'wall_poster_medical_01' + one, 0.3, 0.02, 1.65, 180]], 0.6, 0.1, 2.0) for one in 'abc'], piece([[P + 'vase_06a', 0.25, 0.25, 0, 0]], 0.5, 0.5, 1.1)], rng)
 
 
+def community(shops, home, spaces, rng, ceiling):
+    """The hall of a community centre that was a church: a lectern, a piano and a screen before rows of chairs, coffee, a table to play at, and what
+    the painting class made."""
+    hall = spaces['shop']
+    shops.lights(hall, 'spot')
+    rows, aisle, step = (4 if hall.room.deep > 10 and hall.room.wide > 10 else 3), 1.3, 0.98
+    chairs = [[P + 'chair_fold_01a', x + rng.uniform(-0.03, 0.03), 3.5 + step * row + rng.uniform(-0.04, 0.04), 0, rng.uniform(-6, 6)]
+              for row in range(rows) for x in (*(0.45 + 0.76 * k for k in range(4)), *(2.73 + aisle + 0.76 * (k + 1) for k in range(4)))]
+    stage = piece([[M + 'rug_08a', 3.8, 2.1, 0.022, 0], [P + 'lectern_01a', 1.15, 1.55, 0, 180], [M + 'projector_screen_01a', 3.75, 0.36, 2.42, 180], [P + 'speaker_stage_02a', 0.4, 0.4, 0, 180], [P + 'speaker_stage_02a', 7.1, 0.4, 0, 180],
+                   [P + 'piano_01a', 5.9, 1.35, 0, 90], [P + 'flag_leonida_state_seal_02a', 0.35, 0.04, 1.95, 90], [P + 'music_stand_01a', 3.0, 1.5, 0, 270], [P + 'guitar_acoustic_01a', 2.4, 0.2, 0.02, 180], *chairs], 7.5, 3.5 + step * rows, 2.65)
+    if along(shops, hall, [stage], rng):
+        hall.lacks['a stage'] = 60
+    coffee = piece([[P + 'table_plastic_04a', 0.95, 0.52, 0, 0], [P + 'table_plastic_04a', 2.7, 0.52, 0, 0], [P + 'kettle_urn_01a', 0.4, 0.4, 0.76, 180], [P + 'kettle_urn_01a', 0.85, 0.4, 0.755, 180], [P + 'cup_paper_stack_pw_01a', 1.25, 0.4, 0.755, 0],
+                    [P + 'food_box_donut_rb_01a', 2.1, 0.5, 0.755, 175], [P + 'food_box_donut_rb_01a', 2.52, 0.45, 0.755, 190], [P + 'cake_stand_01a', 2.95, 0.5, 0.755, 0], [P + 'juice_jug_tuckers_01a', 3.3, 0.42, 0.76, 180],
+                    [P + 'wall_board_bulletin_01a', 1.8, 0.02, 1.65, 180]], 3.65, 1.05, 2.2)
+    paint = piece([[P + 'painting_easel_02a', 0.5, 0.5, 0, 170], [P + 'painting_easel_02a', 1.45, 0.45, 0, 185], [P + 'table_drawing_01a', 2.7, 0.5, 0, 180], [P + 'chair_plastic_04a', 2.65, 1.25, 0, 0], [P + 'wall_board_cork_01a', 2.7, 0.02, 0.3, 180]], 3.6, 1.6, 2.4)
+    games = piece([[P + 'table_plastic_02a', 0.8, 0.95, 0, 0], [P + 'chess_01a', 0.8, 0.95, 0.755, 90], [P + 'chair_fold_01a', 0.8, 1.72, 0, 5], [P + 'chair_fold_01a', 0.8, 0.22, 0, 180], [P + 'dartboard_01a', 2.0, 0.02, 1.73, 180]], 2.5, 2.2, 2.0)
+    along(shops, hall, [coffee, paint], rng)
+    if not free_middle(hall, [[P + 'table_tennis_01a', 0, 0, 0, 0]], 2.9, 4.2):
+        free_middle(hall, [[P + 'table_tennis_01a', 0, 0, 0, 90]], 4.2, 2.9)
+    along(shops, hall, [games, *[piece([['veg_pot_corn_int_02', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9) for _ in range(2)], piece([[P + 'wall_board_cork_01a', 1.0, 0.02, 0.3, 180]], 2.0, 0.1, 2.4),
+                        piece([[P + 'bench_pew_01a', 1.05, 0.4, 0, 180], [P + 'wall_board_bulletin_01a', 1.05, 0.02, 1.7, 180]], 2.1, 0.85, 2.3), piece([[P + 'bench_pew_01a', 1.05, 0.4, 0, 180]], 2.1, 0.85, 1.2)], rng)
+
+
 SMALL = (('prop_am_medical_gauze_box_01a', 0.16), ('prop_am_medical_ralladol_box_01a', 0.13), ('prop_am_medical_mollis_box_01a', 0.13), ('prop_am_gloves_latex_01a', 0.2))
 LARGE = (('prop_am_box_cardboard_medical_04a', 0.47), ('prop_am_gloves_latex_01b', 0.21), ('prop_am_box_cardboard_medical_02a', 0.48), ('prop_am_gloves_latex_01a', 0.21))
 
@@ -196,6 +220,7 @@ plans.BACK_DOOR['yoga'] = 0
 KINDS = {
     'psychic': {'name': 'fortune teller', 'from': ('clt',), 'floors': ('cherry',), 'paints': (33,), 'back': ('cnv',), 'made': psychic, 'lamp': None, 'rooms': ('shop', 'yoga', 'store', 'bath'),
                 'papers': {'yoga': 28}, 'more_floors': {'yoga': 'wood'}},
+    'community': {'name': 'community centre', 'from': ('off',), 'floors': ('wood',), 'paints': (43,), 'back': ('cnv', 'off'), 'made': community, 'lamp': None, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'renu': {'name': 'cosmetic clinic', 'from': ('hsp',), 'floors': ('tiles',), 'paints': (0,), 'back': ('hsp', 'cnv'), 'made': renu, 'lamp': None, 'rooms': ('shop', 'hall', 'treat', 'treat2', 'surgery', 'office', 'bath'),
              'papers': {'hall': 0, 'treat': 36, 'treat2': 25, 'surgery': 1}, 'more_floors': {'hall': 'tiles', 'treat': 'ceramic', 'treat2': 'ceramic', 'surgery': 'tiles'}},
 }

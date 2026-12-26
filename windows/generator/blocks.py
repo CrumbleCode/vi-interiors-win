@@ -142,7 +142,7 @@ def turned(thing):
 
 
 # What can hang on a wall by itself. All else has to stand on something.
-HANGS = re.compile(r'poster|defibrillator|sink_surgeon|mask_decor|dream_catcher|beads_wall|sign|sticker|frame|picture|painting|photo|certificate|canvas|wall|mirror|clock|calendar|light_(?!table)|neon|aircon|fuse|exting|hatch|switch|hand_towel|towel_|soap|sanit|hook|toiletroll|'
+HANGS = re.compile(r'poster|projector_screen|defibrillator|sink_surgeon|mask_decor|dream_catcher|beads_wall|sign|sticker|frame|picture|painting|photo|certificate|canvas|wall|mirror|clock|calendar|light_(?!table)|neon|aircon|fuse|exting|hatch|switch|hand_towel|towel_|soap|sanit|hook|toiletroll|'
                    r'bedhead|firstaid|(?<!card)board|trophy|pinup|post_its|crazy_pass|2d_|slats|sconce|vent_|plaque|flag|banner|rug_|curtain|blind|shelf_box|kitchen_unit|cabinet_wood_02|cables|camera|speaker|alarm|thermostat|'
                    r'tool_magnet|pegboard|tv_|phone_wall|organizer|files_wall|key_rack|guitar|surfboard|paddle|rod_display|_rail_wall|hood|boiler|mask_disp|drip|tap_|plug|scoreboard|dartboard|menu_board|vest_fishing|bird_paint|lightswitch|cable_')
 STANDS = 0.55, 0.3          # as high and as wide as what stands on the floor: a cabinet, a water cooler

@@ -254,7 +254,7 @@ EAT_POSTERS = ['mint_poster_' + n for n in ('conv_01a', 'conv_02a', 'conv_03a', 
                                            'independent_01b', 'independent_01c', 'hispmid_01a', 'hispmid_01b', 'hispmid_01c', 'sport_01a', 'sport_01b')]
 
 
-TABLELESS, TABLE = 'mint_ffl_tables_05a', 'mint_table_diner_01a'            # the one bench that comes without its table
+TABLELESS, TABLE = ('mint_ffl_tables_04a', 'mint_ffl_tables_05a'), 'mint_table_diner_01a'            # the benches that come without their table
 
 
 def booths(rng, count, bench=None):
@@ -263,7 +263,7 @@ def booths(rng, count, bench=None):
     out = []
     for k in range(count):
         parts = [[bench, 1.08, 0.80, 0, 0, 0, *((1, 0) if bench.endswith('04a') else (0, 1))]]           # that one has a screen, for the wall side
-        parts += [[TABLE, 1.08, 0.80, 0, 0, 0, 0, 1]] if bench == TABLELESS else []
+        parts += [[TABLE, 1.08, 0.80, 0, 0, 0, 0, 1]] if bench in TABLELESS else []
         parts += [[posters[(2 * k + i) % len(posters)], x, 0.03, 1.72, 0, 0, 1, 0] for i, x in enumerate((0.62, 1.5))]
         parts += [[m, round(1.08 + x, 3), round(0.8 + y, 3), 0.755, 0, 0, 0, 1] for m, (x, y) in zip(rng.sample(ALWAYS, 2) + rng.sample(SERVED, 2), ((-0.04, -0.52), (0.08, -0.45), (-0.2, 0.1), (0.2, -0.05)))]
         out.append(blocks.Piece([(0.0, 2.16, parts)], 1.58, 2.2, 'booth %d' % k))
@@ -277,7 +277,7 @@ def booth_rows(rng, booth, long):
         for back in (0, 1):
             x, y, turn = 1.08 + 2.16 * k, 0.78 + 1.56 * back, bool(back) == bench.endswith('04a')
             out.append([bench, x, y, 0, 0, 0, *((1, 0) if turn else (0, 1))])
-            out += [[TABLE, x, y, 0, 0, 0, 0, 1]] if bench == TABLELESS else []
+            out += [[TABLE, x, y, 0, 0, 0, 0, 1]] if bench in TABLELESS else []
             for m, (a, b) in zip(rng.sample(ALWAYS, 2) + rng.sample(SERVED, 2 if rng.random() < 0.6 else 0), ((-0.04, 0.5), (0.08, 0.43), (-0.2, -0.1), (0.2, 0.05))):
                 out.append([m, round(x + a, 3), round(y + (b if back == 0 else -b), 3), 0.755, 0, 0, 0, 1])
     return blocks.Piece([(0.0, 2.16 * long, out)], 3.12, 1.1, 'made')

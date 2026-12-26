@@ -1,6 +1,6 @@
 # Key Lento: 51 more buildings for VI Interiors
 
-Fifteen shops and offices and 36 homes in Key Lento to walk into, with 196 people in them, for
+Fifteen shops and offices and 36 homes in Key Lento to walk into, with 197 people in them, for
 [VI Interiors for Windows](https://github.com/CrumbleCode/vi-interiors-win) 0.7.1-win.7 or newer. That mod has to be in your build already; this zip
 has no program in it. It goes with or without the extensions homes-2 and homes-3.
 

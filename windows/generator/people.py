@@ -535,7 +535,12 @@ def customers(shapes, layout, name, rng):
                 top = float(np.median(top[np.isfinite(top)])) - at[2] if np.isfinite(top).any() else usual
                 up = top if abs(top - usual) < 0.2 else usual
             return (x, y, at[2] + up), turned(a + math.pi)
+        talk = places_of(r'lectern_')                    # somebody speaks, and the others listen
+        for item, at in talk:
+            (x, y, _), front = on(item, at, 0.0, -0.62)
+            spots.append(('stand_read_magazine', (x, y, at[2]), front, (200, 600), STAFF[0]))
         for pattern, usual, forward, does, share, most in (
+                (r'chair_(fold|plastic)_\d', 0.45, 0.05, ('sit_chair_bored', 'sit_chair_drink', 'sit_chair_cellphone', 'sit_chair_noback') if talk else ('sit_chair_bored', 'sit_chair_drink'), 0.4, 10 if talk else 3),
                 (r'chair_office_', 0.46, 0.0, ('sit_officechair_atdesk_computer', 'sit_officechair_atdesk_laptop', 'sit_officechair_atdesk_cellphone'), 0.7, 3),
                 (r'chair_(barber|hair)_\d', 0.55, 0.05, ('sit_chair_read_magazine', 'sit_chair_cellphone', 'sit_chair_bored'), 0.6, 3),
                 (r'chair_(waiting|metal|modern|dining|wood)_\d', 0.45, 0.05, ('sit_chair_cellphone', 'sit_chair_read_magazine', 'sit_chair_bored', 'sit_chair_drink'), 0.3, 3)):
