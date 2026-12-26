@@ -30,7 +30,7 @@ Places are written as if the building were not turned: the mod turns all of it r
 doors in the game and tell you what we see. Your name goes with it.
 
 **2. You do all of it.** Then you also need Python with NumPy, Rust, [OpenVI](https://github.com/PhialsBasement/OpenVI), and copies of files of
-your own game in one folder: `copies`, `tables`, `release` and `lists` ([New recipes](README.md#new-recipes)). Never give those out. After that it is
+your own game in one folder: `copies`, `tables`, `release` and `lists` ([New recipes](README.md#new-recipes)). Never give those out. Set the environment variable `OPENVI` to the folder of OpenVI. After that it is
 
     python windows/extension.py WORK NAME ID...
 

@@ -4,6 +4,7 @@
 
 WORK   the folder with what was copied from your own game (MODDERS.md tells how): copies, tables, release, lists. It is never given out.
 NAME   of the extension; its recipes go in windows/more/NAME, and the zip is windows/out/vi-interiors-NAME.zip
+OPENVI, an environment variable, is the folder of OpenVI: https://github.com/PhialsBasement/OpenVI
 ID     of every building: its layout is windows/interiors/ID.json, written by hand or by generator/generate.py
 
 For every building it finds out who is in there (kept when windows/people has them already), what opens the building, makes the pack and from that
@@ -24,7 +25,9 @@ INPUTS = ('copies', 'tables', 'release', 'lists')
 
 def missing(work, ids, here=HERE):
     """What is not there yet, in words."""
-    out = [f'{work / name}: not there' for name in INPUTS if not (work / name).is_dir()]
+    openvi = os.environ.get('OPENVI')
+    out = [] if openvi and Path(openvi).is_dir() else ['OPENVI: set this environment variable to the folder where OpenVI is']
+    out += [f'{work / name}: not there' for name in INPUTS if not (work / name).is_dir()]
     return out + [f'{here / "interiors" / one}.json: no such layout' for one in ids if not (here / 'interiors' / f'{one}.json').is_file()]
 
 
