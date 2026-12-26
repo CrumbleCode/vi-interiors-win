@@ -5,7 +5,7 @@
   {"name": "a_m_x_aa_genpop_casual_mixed_mid_00", "model": "0x6f4a92e77592f563", "does": [
    {"name": "stand_counter_shopkeeper", "scenario": "0x42f05c9b", "at": [-2191.268, -5665.227, 4.111], "heading": 2.5834, "seconds": [60, 180], "hours": [0, 0], "stand": 0}]},
   {"name": "a_m_x_aa_localdaywear_casual_mixed_mid_00", "model": "0x3b629271b16a085e", "does": [
-   {"name": "sit_chair_cellphone", "scenario": "0x96ad9101", "at": [-2199.515, -5659.032, 4.627], "heading": -1.0039, "seconds": [120, 400], "hours": [0, 0], "stand": 1}]},
+   {"name": "sit_chair_cellphone", "scenario": "0x96ad9101", "at": [-2199.515, -5659.032, 4.571], "heading": -1.0039, "seconds": [120, 400], "hours": [0, 0], "stand": 1}]},
   {"name": "a_m_x_aa_tourist_mixed_mixed_mid_00", "model": "0x57703b892e19bfb7", "does": [
    {"name": "stand_browse_medshelf", "scenario": "0xd09d982d", "at": [-2197.483, -5661.699, 4.111], "heading": -0.7799, "seconds": [20, 60], "hours": [0, 0], "stand": 2},
    {"name": "stand_counter_browse_glasscase", "scenario": "0x6c65611f", "at": [-2204.641, -5663.509, 4.111], "heading": 2.3079, "seconds": [20, 60], "hours": [0, 0], "stand": 3},

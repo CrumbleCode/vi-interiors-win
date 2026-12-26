@@ -6,10 +6,10 @@ lift, a motel, a church, an asylum and 32 houses, with people in them. You walk 
 The mod and eight of the interiors are by [PhialsBasement](https://github.com/PhialsBasement/vi-interiors), who makes them for Linux. This is
 the same mod, made to run on Windows. The other 28 homes and the people are only in the Windows version.
 
-**Want more buildings?** Extensions add them to this mod. With both there are 192 buildings; step 3 below puts them in.
+**Want more buildings?** Extensions add them to this mod. With both there are 197 buildings; step 3 below puts them in.
 
 - [141 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes/vi-interiors-homes.zip), 17 of them with an upper floor and stairs
-- [Shops](https://github.com/CrumbleCode/vi-interiors-win/releases/download/shops/vi-interiors-shops.zip): 15 shops, bars, cafés, clinics and offices
+- [Shops](https://github.com/CrumbleCode/vi-interiors-win/releases/download/shops/vi-interiors-shops.zip): 20 shops, bars, restaurants, clinics and offices
 
 ## What you need
 

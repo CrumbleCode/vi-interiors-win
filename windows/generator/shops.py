@@ -523,6 +523,7 @@ def furnish(home, plan, style, rng, ceiling):
     spaces = {name: homes.Space(home, room, rng) for name, room in plan.rooms.items()}
     if look.get('made'):
         import sys
+        home.sale, home.main = sale, main                # the real shops that it may take from
         for name, space in spaces.items():
             if name == 'bath':
                 space.lights()
@@ -532,8 +533,11 @@ def furnish(home, plan, style, rng, ceiling):
                 homes.bathing(space, style, tub=False)
         look['made'](sys.modules[__name__], home, spaces, rng, ceiling)
         if 'store' in spaces:
-            stock = [(s.name, w) for s, r in rooms_for(lists, look['back'], STOCK.search) for w in r.walls]
-            fill_walls(spaces['store'], stock, rng, main, ceiling, 0.8, len(home.items) + 60)
+            if look.get('kitchen'):
+                stock = only([(s.name, w) for s, r in rooms_for(lists, ('ffd', 'del'), lambda role: not TOILET.search(role)) for w in r.walls], {'goods': KITCHENWARE, 'never': WASHROOM}, 0.15)
+            else:
+                stock = [(s.name, w) for s, r in rooms_for(lists, look['back'], STOCK.search) for w in r.walls]
+            fill_walls(spaces['store'], stock, rng, main, ceiling, 1.05 if look.get('kitchen') else 0.8, len(home.items) + (90 if look.get('kitchen') else 60))
         if 'office' in spaces:
             office = [(s.name, w) for s, r in rooms_for(lists, look['back'] + ('gas',), OFFICE.search) for w in r.walls]
             fill_walls(spaces['office'], only(office, {'never': SOLD}), rng, main, ceiling, 1.1, len(home.items) + 70)

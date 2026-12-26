@@ -5,15 +5,15 @@
   {"name": "a_m_x_aa_genpop_casual_mixed_mid_00", "model": "0x6f4a92e77592f563", "does": [
    {"name": "stand_counter_shopkeeper", "scenario": "0x42f05c9b", "at": [-2491.742, -5984.789, 3.48], "heading": 2.6731, "seconds": [60, 180], "hours": [0, 0], "stand": 0}]},
   {"name": "a_m_x_aa_genpop_casual_mixed_mid_00", "model": "0x6f4a92e77592f563", "does": [
-   {"name": "sit_chair_drink", "scenario": "0x3780f770", "at": [-2476.041, -6002.21, 3.985], "heading": 1.3385, "seconds": [120, 400], "hours": [0, 0], "stand": 1}]},
+   {"name": "sit_chair_drink", "scenario": "0x3780f770", "at": [-2476.041, -6002.21, 3.937], "heading": 1.3385, "seconds": [120, 400], "hours": [0, 0], "stand": 1}]},
   {"name": "a_m_x_aa_localdaywear_casual_mixed_mid_00", "model": "0x3b629271b16a085e", "does": [
-   {"name": "sit_chair_drink", "scenario": "0x3780f770", "at": [-2474.436, -5999.221, 3.987], "heading": 1.3385, "seconds": [120, 400], "hours": [0, 0], "stand": 2}]},
+   {"name": "sit_chair_drink", "scenario": "0x3780f770", "at": [-2474.436, -5999.221, 3.943], "heading": 1.3385, "seconds": [120, 400], "hours": [0, 0], "stand": 2}]},
   {"name": "a_f_o_ca_touristsnowbird_mixed_mixed_mid_00", "model": "0x18d8bbd5cd2ebeb3", "does": [
-   {"name": "sit_chair_bored", "scenario": "0x037d369f", "at": [-2486.25, -5995.314, 3.958], "heading": 1.7777, "seconds": [120, 400], "hours": [0, 0], "stand": 3}]},
+   {"name": "sit_chair_bored", "scenario": "0x037d369f", "at": [-2486.25, -5995.314, 3.938], "heading": 1.7777, "seconds": [120, 400], "hours": [0, 0], "stand": 3}]},
   {"name": "a_m_x_aa_tourist_mixed_mixed_mid_00", "model": "0x57703b892e19bfb7", "does": [
-   {"name": "sit_chair_drink", "scenario": "0x3780f770", "at": [-2487.088, -5994.871, 3.958], "heading": -2.9432, "seconds": [120, 400], "hours": [0, 0], "stand": 4}]},
+   {"name": "sit_chair_drink", "scenario": "0x3780f770", "at": [-2487.088, -5994.871, 3.938], "heading": -2.9432, "seconds": [120, 400], "hours": [0, 0], "stand": 4}]},
   {"name": "a_m_x_aa_genpop_casual_mixed_mid_00", "model": "0x6f4a92e77592f563", "does": [
-   {"name": "sit_chair_read_magazine", "scenario": "0xf235d2d9", "at": [-2493.229, -5989.836, 3.936], "heading": -2.0589, "seconds": [120, 400], "hours": [0, 0], "stand": 5}]},
+   {"name": "sit_chair_read_magazine", "scenario": "0xf235d2d9", "at": [-2493.229, -5989.836, 3.934], "heading": -2.0589, "seconds": [120, 400], "hours": [0, 0], "stand": 5}]},
   {"name": "a_f_x_aa_touristdaywear_casual_mixed_mid_00", "model": "0x57e4f75d5a2b348a", "does": [
    {"name": "stand_browse_lowshelf", "scenario": "0x7d7d1a98", "at": [-2473.396, -6001.566, 3.48], "heading": 1.1266, "seconds": [20, 60], "hours": [0, 0], "stand": 6},
    {"name": "stand_counter_browse_glasscase", "scenario": "0x6c65611f", "at": [-2482.01, -5996.259, 3.48], "heading": -0.5173, "seconds": [20, 60], "hours": [0, 0], "stand": 7},

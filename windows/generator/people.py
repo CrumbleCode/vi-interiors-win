@@ -538,6 +538,17 @@ def customers(shapes, layout, name, rng):
                 seat = at[0] + 0.72 * side * math.cos(a), at[1] + 0.72 * side * math.sin(a)
                 benches.append((rng.choice(('sit_chair_attable_drink', 'sit_chair_attable_cellphone')), (*seat, at[2] + 0.45), towards(seat, at), (120, 400)))
         spots += rng.sample(benches, min(3, len(benches)))
+        # A restaurant with a bar: they eat at its tables, and somebody at the door knows which is free.
+        tables = [at for _, at in places_of(r'table_dining_')]
+        chairs = [at for _, at in places_of(r'chair_wood_\d')] if tables else []
+        for at in rng.sample(chairs, len(chairs))[:min(11, math.ceil(0.4 * len(chairs)))]:
+            table = min(tables, key=lambda b: math.dist(b[:2], at[:2]))
+            spots.append((rng.choice(('sit_chair_attable_drink', 'sit_chair_attable_drink', 'sit_chair_attable_cellphone')), (at[0], at[1], at[2] + 0.46), towards(at, table), (120, 400)))
+        for item, at in places_of(r'lectern_') if tables else ():
+            q = item['rotation']
+            a = math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] ** 2 + q[2] ** 2))
+            behind = at[0] - 0.62 * math.sin(a), at[1] + 0.62 * math.cos(a)
+            spots.append(('stand_read_magazine', (*behind, 0.0), towards(behind, at), (200, 600), STAFF[1]))
     else:
         # Who works at a desk, who sits in the barber's chair, who waits.
         def on(item, at, usual, forward):
@@ -587,7 +598,7 @@ def customers(shapes, layout, name, rng):
             along = math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] ** 2 + q[2] ** 2))
             spots.append((('sit_ground_yoga', 'sit_ground_meditate')[k % 3 == 2], (at[0], at[1], at[2]), turned(along - math.pi / 2), (120, 400), YOGIS[k % 2]))
     # Before the shelves, as one looks at them.
-    shelves = [(i, t) for i, t in ((i, floor.triangles.get(id(i))) for i in items) if t is not None and re.search(r'shelf|rack|display|fridge|gunstore_wall|counter|table_|slat', i['model'])]
+    shelves = [(i, t) for i, t in ((i, floor.triangles.get(id(i))) for i in items) if t is not None and re.search(r'shelf|rack|display|fridge|chiller|produce_stall|gunstore_wall|counter|table_|slat', i['model'])]
     looks, roomy = [], {cell for cell in region if floor.roomy[cell[1], cell[0]]}
     for item, triangles in shelves:
         low, high = triangles[..., :2].min(axis=(0, 1)), triangles[..., :2].max(axis=(0, 1))

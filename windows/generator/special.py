@@ -19,8 +19,8 @@ def piece(things, wide, deep, high):
     return blocks.Piece([(0.0, wide, [[m, x, y, z, *quarter(turn)] for m, x, y, z, turn in things])], deep, high, 'made')
 
 
-def along(shops, space, pieces, rng, high=2.2):
-    """Puts these, in this order, on the walls with the most room. What does not fit is left out."""
+def along(shops, space, pieces, rng, high=2.2, door=None):
+    """Puts these, in this order, on the walls with the most room; with a door, as near to that as they can be. What does not fit is left out."""
     left = []
     for one in pieces:
         places = []
@@ -32,8 +32,12 @@ def along(shops, space, pieces, rng, high=2.2):
         if not places:
             left.append(one)
             continue
-        _, side, start, end = min(places, key=lambda p: (p[0] > 3, rng.random()))
-        at = start + 0.02 if rng.random() < 0.5 else end - one.wide - 0.02
+        ends = [(room, side, at) for room, side, start, end in places for at in (start + 0.02, end - one.wide - 0.02)]
+        if door:
+            _, side, at = min(ends, key=lambda p: math.dist(plans.spot(space.room, p[1], p[2] + one.wide / 2), door))
+        else:
+            _, side, start, end = min(places, key=lambda p: (p[0] > 3, rng.random()))
+            at = start + 0.02 if rng.random() < 0.5 else end - one.wide - 0.02
         shops.Stand(space, side, at, at + one.wide).put(one.things(0, 0), 0.0)
         space.taken.append(space.strip(side, at, at + one.wide, one.deep))
     return left
@@ -207,6 +211,81 @@ def bodyshop(shops, home, spaces, rng, ceiling):
         hall.lacks['a lift and a bench'] = 40
 
 
+def laid(rng, seats=4):
+    """A table of dark wood with chairs, laid for a meal of fish."""
+    table = [[P + 'table_dining_10a', 0, 0, 0, 0], [P + 'light_glass_candle_lantern_01a', 0.0, 0.0, 0.752, 0], [rng.choice((P + 'bottle_sauce_01a', P + 'menu_table_08a')), 0.16, 0.05, 0.752, 20]]
+    for k in range(seats):
+        turn = 90 * k if seats == 4 else 180 * k
+        a = math.radians(turn)
+        def at(x, y):
+            return x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
+        table.append([P + 'chair_wood_12a', *at(rng.uniform(-0.05, 0.05), 0.72), 0, turn + rng.uniform(-9, 9)])
+        if rng.random() < 0.7:
+            table += [[P + rng.choice(('plate_food_l_01a', 'plate_food_l_02a', 'plate_food_01a', 'plate_food_empty_01a')), *at(0, 0.27), 0.752, turn], [P + 'cutlery_fork_fish_01a', *at(0.17, 0.27), 0.752, turn],
+                      [P + 'cutlery_knife_fish_01a', *at(-0.17, 0.27), 0.752, turn], [P + 'glass_wine_01a', *at(-0.24, 0.12), 0.752, 0]]
+    if rng.random() < 0.5:
+        table.append([P + rng.choice(('wine_chateau_bottle_01a_open', 'wine_costadel_bottle_01a_open')), -0.1, 0.09, 0.752, 0])
+    return table
+
+
+def seafood(shops, home, spaces, rng, ceiling):
+    """The catch of the day: fish and life belts on the walls, a long bar, tables with a candle, and somebody at the door who shows you one."""
+    hall = spaces['shop']
+    shops.lights(hall, 'bowl')
+    outer = next((d for d in hall.room.doors if getattr(d, 'outer', False)), hall.room.doors[0])
+    door = plans.spot(hall.room, outer.side, outer.middle)
+    if not shops.counter(hall, [(home.main, shops.bar(rng, units, ceiling)) for units in (4, 5, 6) if units * 1.2 < 0.62 * max(hall.room.wide, hall.room.deep)], rng, home.main, ceiling):
+        hall.lacks['bar'] = 25
+    welcome = piece([[P + 'menu_stand_bluelobster_01a', 0.4, 0.3, 0, 180], [P + 'lectern_01a', 1.35, 1.0, 0, 180], [P + 'sign_neon_fish_01a', 0.95, 0.02, 1.95, 180]], 1.9, 1.3, 2.2)
+    traps = piece([[P + 'lobstertrap_01a', 0.45, 0.36, 0, 0], [P + 'lobstertrap_01a', 1.28, 0.38, 0, 4], [P + 'lobstertrap_01a', 0.86, 0.36, 0.435, -5], [P + 'barrel_wood_01a', 2.1, 0.4, 0, 0], [P + 'orn_fish_02a', 2.1, 0.4, 0.905, 170],
+                   [P + 'life_ring_01a', 1.0, 0.08, 1.75, 180]], 2.55, 0.8, 2.2)
+    along(shops, hall, [welcome], rng, door=door)
+    along(shops, hall, [traps], rng)
+    # Booths along the walls, each under another fish.
+    fish = [[P + 'trophy_fish_02a', 0.17], [P + 'trophy_fish_07a', 0.02], [P + 'trophy_fish_08a', 0.02], [P + 'shark_jaw_01a', 0.02], [P + 'lifering_02a', 0.02], [P + 'trophy_fish_09a', 0.08], [M + 'art_anchor_01a', 0.02], [P + 'lifering_03a', 0.02],
+            [P + 'trophy_fish_05a', 0.02], [P + 'trophy_fish_04a', 0.02], [P + 'trophy_fish_03a', 0.02]]
+    rng.shuffle(fish)
+    booths = []
+    for k, one in enumerate(shops.booths(rng, 11, 'mint_ffl_tables_04b')):
+        model, off = fish[k]
+        things = [thing for thing in one.parts[0][2] if 'poster' not in thing[0]]
+        booths.append(blocks.Piece([(0.0, one.wide, things + [[model, 1.08, off, 2.05 if 'lifering' in model else 1.75, *quarter(180)]])], one.deep, 2.2, 'made'))
+    along(shops, hall, booths[:max(3, int(hall.room.area / 24))], rng)
+    walls = [piece([[P + 'buoy_decoration_06a', 0.3, 0.02, 2.1, 180], [P + 'oar_01a', 0.75, 0.05, 1.5, 180], [P + 'buoy_decoration_06a', 1.2, 0.02, 2.1, 180]], 1.5, 0.3, 2.2), piece([[M + 'art_anchor_01a', 0.75, 0.02, 1.6, 180]], 1.5, 0.1, 2.2)]
+    along(shops, hall, walls, rng)
+    count = 0
+    for gx, gy in sorted(((x, y) for x in (0.15, 0.32, 0.5, 0.68, 0.85) for y in (0.15, 0.32, 0.5, 0.68, 0.85)), key=lambda p: rng.random()):
+        if count < hall.room.area / 13 and free_middle(hall, laid(rng, rng.choice((2, 4, 4))), 2.5, 2.5, (gx, gy)):
+            count += 1
+    if count < 4:
+        hall.lacks['tables'] = 20
+
+
+def supermarket(shops, home, spaces, rng, ceiling):
+    """A small supermarket: carts at the door, fruit and vegetables on stalls, bread, a wall of open fridges, and aisles of shelves."""
+    hall = spaces['shop']
+    shops.lights(hall, 'tube')
+    if not shops.counter(hall, [(shop.name, one) for shop, room in home.sale for one in room.counters], rng, home.main, ceiling):
+        hall.lacks['counter'] = 25
+    kinds = rng.sample(('watermelon', 'banana', 'avacado', 'pepper', 'potato'), 4)
+    stalls = [[P + 'produce_stall_l_%s_01a' % kind, x, y, 0, 180 if y > 0 else 0] for kind, (x, y) in zip(kinds, ((-0.65, -0.75), (0.65, -0.75), (-0.65, 0.75), (0.65, 0.75)))]
+    stalls += [[P + 'pallet_fruit_box_01a', 2.15, 0.7, 0, 90], [P + 'produce_box_m_%s_pile_01a' % rng.choice(('apple', 'orange')), 1.75, -0.95, 0, 0], [P + 'produce_box_m_pineapple_pile_01a', 2.35, -0.95, 0, 0]]
+    if not (free_middle(hall, stalls, 5.4, 3.0, (0.3, 0.35)) or free_middle(hall, [[m, -y, x, z, t + 90] for m, x, y, z, t in stalls], 3.0, 5.4, (0.3, 0.35)) or free_middle(hall, stalls[:4], 2.7, 3.0)):
+        hall.lacks['fruit'] = 15
+    outer = next((d for d in hall.room.doors if getattr(d, 'outer', False)), hall.room.doors[0])
+    carts = piece([[P + 'cart_shopping_01a', 0.4, 0.15 + 0.27 * k, 0, 180] for k in range(6)] + [[P + 'shopping_basket_01c', 1.05, 0.25, 0, 180], [P + 'shopping_basket_01d', 1.05, 0.65, 0, 180]], 1.35, 2.65, 1.1)
+    tills = piece([[P + 'self_service_till_01a', 0.5, 0.04, 0, 180], [P + 'self_service_till_01a', 1.85, 0.04, 0, 180]], 2.6, 0.85, 1.5)
+    along(shops, hall, [carts, tills], rng, door=plans.spot(hall.room, outer.side, outer.middle))
+    cold = [piece([[P + 'chiller_retail_05a', 1.01 + 2.02 * k, 0.03, 0, 180] for k in range(count)], 2.02 * count + 0.02, 0.8, 2.3) for count in (4, 2)]
+    if cold[0] in along(shops, hall, cold[:1], rng):
+        along(shops, hall, cold[1:], rng)
+    bread = piece([[M + 'counter_deli_08a', 1.29, 0.02, 0, 180], [P + 'bread_shelf_01a', 1.29, 0.12, 0.905, 180], [M + 'menu_bakery_02a', 1.29, 0.04, 2.15, 180], [P + 'bread_rack_01a', 2.95, 0.5, 0, 0]], 3.25, 0.98, 2.7)
+    along(shops, hall, [bread], rng)
+    shelves = shops.only([(shop.name, one) for shop, room in home.sale for one in room.walls], {'never': shops.PRIVY}, 0)
+    shops.fill_walls(hall, shelves, rng, home.main, ceiling, 1.0, len(home.items) + 330)
+    shops.fill_middle(hall, [(shop.name, one) for shop, room in home.sale for one in room.islands], rng, home.main, ceiling, len(home.items) + 520)
+
+
 SMALL = (('prop_am_medical_gauze_box_01a', 0.16), ('prop_am_medical_ralladol_box_01a', 0.13), ('prop_am_medical_mollis_box_01a', 0.13), ('prop_am_gloves_latex_01a', 0.2))
 LARGE = (('prop_am_box_cardboard_medical_04a', 0.47), ('prop_am_gloves_latex_01b', 0.21), ('prop_am_box_cardboard_medical_02a', 0.48), ('prop_am_gloves_latex_01a', 0.21))
 
@@ -254,6 +333,8 @@ plans.BACK_DOOR['yoga'] = 0
 KINDS = {
     'psychic': {'name': 'fortune teller', 'from': ('clt',), 'floors': ('cherry',), 'paints': (33,), 'back': ('cnv',), 'made': psychic, 'lamp': None, 'rooms': ('shop', 'yoga', 'store', 'bath'),
                 'papers': {'yoga': 28}, 'more_floors': {'yoga': 'wood'}},
+    'seafood': {'name': 'fish restaurant', 'from': ('ffd', 'del'), 'floors': ('walnut',), 'paints': (22,), 'back': ('ffd', 'del'), 'made': seafood, 'lamp': None, 'kitchen': True, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
+    'supermarket': {'name': 'supermarket', 'from': ('grc', 'cnv'), 'floors': ('tiles',), 'paints': (14,), 'back': ('cnv', 'gas'), 'made': supermarket, 'lamp': None, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'bodyshop': {'name': 'body shop', 'from': ('off',), 'floors': ('garage',), 'paints': (1,), 'back': ('gas', 'cnv'), 'made': bodyshop, 'lamp': None, 'rooms': ('shop', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'community': {'name': 'community centre', 'from': ('off',), 'floors': ('wood',), 'paints': (43,), 'back': ('cnv', 'off'), 'made': community, 'lamp': None, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'renu': {'name': 'cosmetic clinic', 'from': ('hsp',), 'floors': ('tiles',), 'paints': (0,), 'back': ('hsp', 'cnv'), 'made': renu, 'lamp': None, 'rooms': ('shop', 'hall', 'treat', 'treat2', 'surgery', 'office', 'bath'),

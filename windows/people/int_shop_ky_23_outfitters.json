@@ -5,7 +5,7 @@
   {"name": "a_f_x_aa_genpop_casual_mixed_mid_00", "model": "0x359c45c3dc9c9e9c", "does": [
    {"name": "stand_counter_shopkeeper", "scenario": "0x42f05c9b", "at": [-3195.712, -6571.535, 2.356], "heading": -2.1426, "seconds": [60, 180], "hours": [0, 0], "stand": 0}]},
   {"name": "a_m_o_ca_touristsnowbird_mixed_mixed_mid_00", "model": "0x70831d2253db2ca9", "does": [
-   {"name": "sit_chair_cellphone", "scenario": "0x96ad9101", "at": [-3197.045, -6575.066, 2.859], "heading": -2.7307, "seconds": [120, 400], "hours": [0, 0], "stand": 1}]},
+   {"name": "sit_chair_cellphone", "scenario": "0x96ad9101", "at": [-3197.045, -6575.066, 2.818], "heading": -2.7307, "seconds": [120, 400], "hours": [0, 0], "stand": 1}]},
   {"name": "a_f_x_aa_localdaywear_casual_mixed_mid_00", "model": "0x3d4b2fc9141785f8", "does": [
    {"name": "stand_browse_medshelf", "scenario": "0xd09d982d", "at": [-3194.626, -6569.735, 2.356], "heading": 0.6622, "seconds": [20, 60], "hours": [0, 0], "stand": 2},
    {"name": "stand_browse_medshelf", "scenario": "0xd09d982d", "at": [-3192.108, -6572.264, 2.356], "heading": -1.0023, "seconds": [20, 60], "hours": [0, 0], "stand": 3},

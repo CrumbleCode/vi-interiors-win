@@ -1,0 +1,10 @@
+{"middle": [-2511.534, -6034.64, 5.017],
+ "places": [[-2510.009, -6030.698, 5.017], [-2510.607, -6037.264, 5.017], [-2513.986, -6035.957, 5.017]],
+ "links": [],
+ "people": [
+  {"name": "a_m_x_aa_genpop_casual_mixed_mid_00", "model": "0x6f4a92e77592f563", "does": [
+   {"name": "stand_workbench_clean_carpart", "scenario": "0x87e0781f", "at": [-2509.959, -6030.678, 4.017], "heading": -0.4798, "seconds": [120, 400], "hours": [0, 0], "stand": 0}]},
+  {"name": "a_m_x_aa_genpop_casual_mixed_mid_00", "model": "0x6f4a92e77592f563", "does": [
+   {"name": "stand_inspect", "scenario": "0xa1784d18", "at": [-2510.345, -6038.476, 4.017], "heading": -0.4798, "seconds": [120, 400], "hours": [0, 0], "stand": 1}]},
+  {"name": "a_m_x_aa_genpop_casual_mixed_mid_00", "model": "0x6f4a92e77592f563", "does": [
+   {"name": "stand_clipboard_inventory", "scenario": "0xd5ba327d", "at": [-2514.647, -6035.331, 4.017], "heading": 2.6618, "seconds": [120, 400], "hours": [0, 0], "stand": 2}]}]}

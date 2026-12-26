@@ -27,6 +27,7 @@ import build_room_pack as room_pack  # noqa: E402
 import doorway_panels  # noqa: E402
 import interior_files  # noqa: E402
 import loader_data  # noqa: E402
+import rooms  # noqa: E402
 import rpf9_bounds as bounds  # noqa: E402
 import rpf9_model  # noqa: E402
 import start_interior  # noqa: E402
@@ -395,6 +396,37 @@ def cover_floors(home, plan, look, shapes, box, hole=None):
             break
 
 
+def flatten(interior, shapes, level=0.0):
+    """Pieces of floor that go over each other must not be as high as each other, or they flicker. The builder of rooms lays each a little higher than
+    the one before, which in a large hall comes to 13 cm, and to a step of 9 between two rows. Here each is only as high as those it touches ask for."""
+    base, laid, pieces = interior['origin'][2] + level, [], []
+    for item in interior['items']:
+        if check.is_floor(item['model']) and abs(item['position'][2] - base) < 0.3 and (shape := shapes.placed(item, interior['origin'])) is not None:
+            (x0, y0), (x1, y1) = shape.reshape(-1, 3).min(axis=0)[:2], shape.reshape(-1, 3).max(axis=0)[:2]
+            pieces.append((item, (x0, x1, y0, y1)))
+
+    much = {}
+    for item, (x0, x1, y0, y1) in pieces:
+        much[item['model']] = much.get(item['model'], 0) + (x1 - x0) * (y1 - y0)
+
+    def mends(piece):
+        """Whether it closes a gap in a floor of another kind: it goes under that, so that only the gap shows it."""
+        item, (x0, x1, y0, y1) = piece
+        x, y = np.meshgrid(np.linspace(x0 + 0.05, x1 - 0.05, 12), np.linspace(y0 + 0.05, y1 - 0.05, 12))
+        over = np.zeros_like(x, dtype=bool)
+        for other, (a, b, c, d) in pieces:
+            if much[other['model']] > much[item['model']]:
+                over |= (x > a) & (x < b) & (y > c) & (y < d)
+        return over.mean() > 0.5
+    under = {id(piece[0]) for piece in pieces if mends(piece)}
+    for item, (x0, x1, y0, y1) in sorted(pieces, key=lambda piece: (id(piece[0]) not in under, piece[0]['position'][2])):
+        near = [(number, below) for number, (a, b, c, d), below in laid if x0 < b + 0.02 and a < x1 + 0.02 and y0 < d + 0.02 and c < y1 + 0.02]
+        lowest = 0 if id(item) in under else max((number for number, below in near if below), default=0)
+        number = next(n for n in range(lowest + 1, lowest + len(laid) + 2) if n not in {number for number, _ in near})
+        laid.append((number, (x0, x1, y0, y1), id(item) in under))
+        item['position'][2] = round(base + rooms.FLOOR_LIFT * number, 4)
+
+
 def set_on_floor(interior, shapes, level=0.0):
     """Puts what stands or lies on the floor on top of it, and what stands on that along with it. Pieces of floor that go over each other each lie a
     little higher, up to 6 cm above the room's own height: furniture would stand in the floor, and a rug lie under it."""
@@ -573,6 +605,7 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     colours.colour(home.items, scheme, name)
     shapes.ready({item['model'] for item in home.items})
     for number in range(len(floors)):
+        flatten(home.interior, shapes, number * height)
         set_on_floor(home.interior, shapes, number * height)
     fakes.hide(home.interior, Path(game.members_path).parent)
     if home.interior.get('cutout'):
