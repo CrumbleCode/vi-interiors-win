@@ -297,6 +297,16 @@ def heads(copies):
     return [(Path(copies) / name, head) for (name, _, _), head in found.items()]
 
 
+def unit_turn(item):
+    """The item with a rotation of length 1. Those that the game writes down can be a hair longer; what is loose is then not there at all, for the
+    game takes the arc cosine of the last number, and there is none of 1.000005."""
+    turn = item.get('rotation')
+    if turn is None:
+        return item
+    length = math.sqrt(sum(v * v for v in turn))
+    return {**item, 'rotation': [max(-1.0, min(1.0, v / length)) for v in turn]}
+
+
 class Game:
     """Stands in for the tools' Browser."""
 
@@ -450,7 +460,7 @@ class Game:
 
     def build(self, new, layout_path, out):
         layout = room_pack.read_room_layout(layout_path)
-        layout['items'] = with_colours(layout['items'])
+        layout['items'] = with_colours([unit_turn(item) for item in layout['items']])
         wanted = {item['model'] for item in layout['items']} | {layout[k]['model'] for k in ('cutout',) if k in layout}
         models = layout_pack.read_models(self.models_path, wanted)
         pack.write_pack(new, room_pack.build(self, new, layout, models, self.members_path), out)

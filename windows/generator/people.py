@@ -32,8 +32,11 @@ WHO = {
                'a_f_x_aa_genpop_casual_mixed_mid_00', 'a_m_x_aa_genpop_casual_mixed_mid_00'],
     'guests': ['a_f_x_aa_tourist_mixed_mixed_mid_00', 'a_m_x_aa_tourist_mixed_mixed_mid_00', 'a_f_o_ca_touristsnowbird_mixed_mixed_mid_00',
                'a_m_o_ca_touristsnowbird_mixed_mixed_mid_00', 'a_f_x_aa_touristdaywear_casual_mixed_mid_00', 'a_m_x_aa_genpop_casual_mixed_mid_00'],
+    'seekers': ['a_m_x_aa_newager_mixed_mixed_mid_00', 'a_f_x_aa_entrepreneurbohemian_casual_mixed_mid_00', 'a_f_x_aa_ruralhippie_casual_mixed_low_00', 'a_m_x_aa_entrepreneurbohemian_casual_mixed_mid_00'],
     'squatters': ['a_m_x_aa_homelesseccentric_mixed_mixed_low_00', 'a_f_x_aa_vagrant_mixed_mixed_low_00'],
 }
+PATIENTS = 'a_f_x_aa_hospitalpatients_mixed_mixed_mid_00', 'a_m_x_aa_hospitalpatients_mixed_mixed_mid_00'
+YOGIS, TELLER = ('a_f_x_aa_yoga_sport_mixed_mid_00', 'a_m_x_aa_yoga_sport_mixed_mid_00'), 'a_f_x_aa_newager_mixed_mixed_mid_00'
 STAFF = 'a_f_x_aa_genpop_casual_mixed_mid_00', 'a_m_x_aa_genpop_casual_mixed_mid_00'       # who stands at a desk
 # Upstream's buildings that are no homes: who is there, how many in all, and at most in one part that one can walk through.
 PUBLIC = {'hotel': ('guests', 41, 5), 'motel': ('guests', 9, 1), 'church': ('farm', 6, 6), 'asylum': ('squatters', 2, 2)}
@@ -496,7 +499,7 @@ def customers(shapes, layout, name, rng):
                 steps[other] = steps[cell] + 1
                 todo.append(other)
     is_bar, staff = bool(places_of(r'mint_bar_01')), None
-    tills = places_of(r'_till_\d') or places_of(r'counter_(retail|conv|drinks|barber)|gun_counter')
+    tills = places_of(r'_till_\d') or places_of(r'counter_(retail|conv|drinks|barber)|gun_counter|reception_desk')
     if tills:
         _, at = min(tills, key=lambda one: steps.get(floor.nearest(*one[1][:2], most=1.5), 9e9))
         i, k = floor.cell(*at[:2])
@@ -539,6 +542,25 @@ def customers(shapes, layout, name, rng):
             some = [(item, at) for item, at in places_of(pattern) if at[2] < 0.15]
             for item, at in rng.sample(some, len(some))[:min(most, math.ceil(share * len(some)))]:
                 spots.append((rng.choice(does), *on(item, at, usual, forward), (120, 400)))
+        # Forms to fill in before one is treated; a patient on every bed but that of the surgeon, and somebody who treats them.
+        beds = places_of(r'table_massage|bed_medical_01b')
+        if beds:
+            spots = [('sit_chair_clipboard_fillout', *one[1:]) if k % 2 else one for k, one in enumerate(spots)]
+        for k, (item, at) in enumerate(beds):
+            (x, y, up), front = on(item, at, 0.86, 0.0)
+            spots.append(('lying_ground_sleep_pillow', (x, y, up), front, (300, 900), PATIENTS[k % 2]))
+            beside = floor.nearest(x + 0.95 * math.cos(front), y + 0.95 * math.sin(front), most=0.8, within=region)
+            if beside:
+                spots.append(('stand_clipboard_inventory', (*floor.middle(beside), 0.0), towards(floor.middle(beside), (x, y)), (120, 400), STAFF[k % 2]))
+        # A fortune teller at the table with cards, and a class on its mats.
+        for item, at in places_of(r'chair_arm_12a'):
+            if places_of(r'table_spiritual'):
+                spots.append(('sit_chair_attable_drink', *on(item, at, 0.46, 0.05), (200, 500), TELLER))
+        mats = places_of(r'yogamat_unrolled')
+        for k, (item, at) in enumerate(rng.sample(mats, len(mats))[:max(0, len(mats) - 2)]):
+            q = item['rotation']
+            along = math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] ** 2 + q[2] ** 2))
+            spots.append((('sit_ground_yoga', 'sit_ground_meditate')[k % 3 == 2], (at[0], at[1], at[2]), turned(along - math.pi / 2), (120, 400), YOGIS[k % 2]))
     # Before the shelves, as one looks at them.
     shelves = [(i, t) for i, t in ((i, floor.triangles.get(id(i))) for i in items) if t is not None and re.search(r'shelf|rack|display|fridge|gunstore_wall|counter|table_|slat', i['model'])]
     looks = []
@@ -556,12 +578,13 @@ def customers(shapes, layout, name, rng):
     for one in looks:
         if all(math.dist(one[0], other[0]) * CELL > 1.3 for other in apart):
             apart.append(one)
-    models, area = WHO['guests'] + WHO['suburb'], len(region) * CELL * CELL
+    models, area = WHO['seekers'] if places_of(r'table_spiritual') else WHO['guests'] + WHO['suburb'], len(region) * CELL * CELL
+    models = list(models)
     rng.shuffle(models)
-    for scenario, place, front, seconds in spots:            # these stay where they are
+    for scenario, place, front, seconds, *who in spots:      # these stay where they are
         cell = floor.nearest(*place[:2], within=region)
         if cell:
-            model = models[len(people) % len(models)]
+            model = who[0] if who else models[len(people) % len(models)]
             people.append({'name': model, 'model': f'0x{model_key(model):016x}', 'does': [act(scenario, place, front, seconds, place_of(cell))]})
     count = min(1 if is_bar else 4, max(1, int(area / 11)), len(apart) // 3)
     walked = apart[:count * 4 if count else 0]

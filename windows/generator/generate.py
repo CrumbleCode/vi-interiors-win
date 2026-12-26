@@ -32,7 +32,7 @@ import rpf9_model  # noqa: E402
 import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
-from windows.generator import colours, doors as doorways, fakes, furnish, pairs, plans, reveals, shops, storeys, styles  # noqa: E402
+from windows.generator import colours, doors as doorways, fakes, furnish, pairs, plans, reveals, settle, shops, storeys, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -209,7 +209,7 @@ def starts_of(building, doors, own_places, shut=(), storey=0):
                     continue
             area = (box[1] - box[0]) * (box[3] - box[2])
             out.append((area, len([o for o in start['openings'] if not o.get('window')]), start, box, float(ceiling), [d.number for d in chosen]))
-    return sorted(out, key=lambda one: (-round(one[0]), -one[1]))
+    return sorted(out, key=lambda one: (-round(math.log(one[0]) / 0.03), -one[1], -one[0]))          # one more door is worth 3 % of the room
 
 
 def start_with_doors(building, doors, own_places, collisions, things=None, storey=0):
@@ -273,7 +273,7 @@ def make(name, model, start, box, ceiling, look, seed, folder):
     if not doors:
         return None
     space = plans.Box(*box, doors, [w for w in windows if w.high < ceiling + 0.05])
-    plan = plans.best_plan(space, rng, shops.program(space.area) if 'shop' in look else None, fits=shops.fits if 'shop' in look else None)
+    plan = plans.best_plan(space, rng, shops.program(space.area, look['shop']) if 'shop' in look else None, fits=shops.fits if 'shop' in look else None)
     if plan is None:
         return None
     interior = interior_of(name, start, describe(plan, look.get('shop')))
@@ -484,8 +484,10 @@ def interior_in(building, name, rooms=None):
     return None
 
 
-def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=None, most=2, shop=None):
-    """shop: one of shops.KINDS, for a shop of one storey in place of a home."""
+def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=None, most=2, shop=None, part=None):
+    """shop: one of shops.KINDS, for a shop of one storey in place of a home.
+    part: ([(x, y)], low, high, deep) of a building with more than one shop: the doors nearest to there, and no more of the building than so far to both sides
+    of them (to the south or west, to the north or east) and behind it."""
     storeys.set_height(storeys.CLIMB)
     styles.extend(start_interior.rooms)
     called, look = styles.look_for(style or styles.style_for(model), name, wanted)
@@ -502,6 +504,9 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     doors = pairs.doors_of(building, model) + survey.doors_of(None, building.archive, building.layout, building.low, building.high)
     if not doors:
         return 'no fake door'
+    doors = pairs.whole(doors)
+    if part:
+        doors = [min(doors, key=lambda one: math.dist(one[0][:2], place)) for place in part[0]]
     height = 0
     for storey in storey_heights(building, doors)[:2] if most > 1 else ():
         chosen = start_with_doors(building, doors, game.own_places, collisions, things_on_map(game), storey)
@@ -512,7 +517,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
                 return made
     storeys.set_height(storeys.CLIMB)
     chosen = None
-    if shop:                                             # customers come in through the large door, if there is one
+    if shop and not part:                                # customers come in through the large door, if there is one
         for front in (*pairs.doors_of(building, model), *pairs.of_glass(doors)):
             one = start_with_doors(building, [front], game.own_places, collisions, things_on_map(game))
             if not isinstance(one, str) and (chosen is None or one[0][0] > chosen[0][0]):
@@ -523,6 +528,11 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     chosen = chosen or start_with_doors(building, doors, game.own_places, collisions, things_on_map(game))
     if isinstance(chosen, str):
         return chosen
+    if part:
+        chosen = only_part(chosen, *part[1:])
+        start = chosen[0][2]                             # the first door is that of the shop itself
+        turn = lambda o: 9e9 if o.get('window') else math.dist(room_pack.turned(start, [(a + b) / 2 for a, b in zip(o['low'], o['high'])])[:2], part[0][0])
+        start['openings'].sort(key=turn)
     return build(game, name, model, building, chosen, 0, look, scheme, called, seed, tries, quiet) or 'no plan for %.0f m2' % chosen[0][0]
 
 
@@ -557,6 +567,9 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     doorways.sills(home.interior)
     pairs.cover(home.interior)
     home.interior['items'] = home.items
+    if 'shop' in look:
+        settle.settle(home.interior, shapes)
+        home.items[:] = home.interior['items']
     colours.colour(home.items, scheme, name)
     shapes.ready({item['model'] for item in home.items})
     for number in range(len(floors)):
@@ -573,6 +586,22 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     return called + ': cost %.1f, %.0f m2%s, ceiling %.2f, %d doors, %d windows, %s%s' % (
         cost, area, ' twice, %.2f m high' % height if height else '', ceiling, len(floors[0][1].doors), sum(len(around.windows) for _, around, _ in floors), ' / '.join(' '.join(one.rooms) for one, _, _ in floors),
         ', NOT REACHED: ' + ' '.join(shut) if shut else '') + (', LACKS: ' + ', '.join(lacks) if lacks else '') + ''.join(', door %d stays shut: %s' % one for one in why.items())
+
+
+
+def only_part(chosen, low, high, deep):
+    """The start with a smaller box: so far to both sides of its doors, and so deep."""
+    (_, count, start, box, *rest), why = chosen
+    outer, box = [o for o in start['openings'] if not o.get('window')], list(box)
+    side = outer[0]['side']
+    across, first = (0, 2) if side in ('north', 'south') else (1, 0)         # the axis along the wall with the doors, and where the other one is in the box
+    middles = [(o['low'][across] + o['high'][across]) / 2 - start['origin'][across] for o in outer if o['side'] == side]
+    box[2 * across], box[2 * across + 1] = max(box[2 * across], min(middles) - low), min(box[2 * across + 1], max(middles) + high)
+    if side in ('south', 'west'):
+        box[first + 1] = min(box[first + 1], box[first] + deep)
+    else:
+        box[first] = max(box[first], box[first + 1] - deep)
+    return ((box[1] - box[0]) * (box[3] - box[2]), count, start, tuple(box), *rest), why
 
 
 def things_on_map(game):

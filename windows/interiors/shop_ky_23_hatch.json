@@ -195,7 +195,6 @@
   {"model": "prop_am_clutter_workshop_10e", "position": [-3314.9102, -6641.9121, 2.7907], "rotation": [0.000297, -9.9e-05, -0.6754, 0.737498]},
   {"model": "prop_am_sign_neon_fish_01a", "position": [-3314.3582, -6641.3661, 3.2257], "rotation": [0.0, 0.0, -0.7071, 0.7071]},
   {"model": "prop_am_guitar_electric_02a", "position": [-3314.5292, -6641.1841, 2.3507], "rotation": [-0.072203, 0.062402, -0.714298, 0.693297]},
-  {"model": "prop_am_kitchroll_multi_01a", "position": [-3319.7962, -6636.5897, 4.1387], "rotation": [0.0, -0.0, -0.754978, 0.6557]},
   {"model": "mint_soap_disp_01a", "position": [-3320.0292, -6636.7137, 1.8767], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
   {"model": "mint_counter_coffee_01a", "position": [-3314.4262, -6640.4081, 1.8947], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
   {"model": "prop_am_cup_paper_stack_01b", "position": [-3314.6342, -6640.8951, 2.7937], "rotation": [0.0, 0.0, -0.707107, 0.707107]},

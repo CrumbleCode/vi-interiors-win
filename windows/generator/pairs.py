@@ -57,6 +57,25 @@ def of_glass(doors):
     return out
 
 
+
+FRAMED = 1.11, 2.27, 0.17                                # a glass door with the frame round its glass: how wide, how high, and how far the glass is above its foot
+
+
+def whole(doors):
+    """The doors of a building, with the whole door for each of which only the glass was found: that of a small shop, by itself in its frame."""
+    out = []
+    for at, size in doors:
+        axis = int(size[1] > size[0])
+        beside = [other for other, its in doors if 0.5 < abs(other[axis] - at[axis]) < APART[1] + 0.05 and abs(other[1 - axis] - at[1 - axis]) < 0.08 and abs(other[2] - at[2]) < 0.3]
+        if GLASS[0] < max(size[:2]) < GLASS[1] and 1.75 < size[2] < 2.1 and not beside:
+            across = [0.08, 0.08]
+            across[axis] = FRAMED[0]
+            out.append((np.array(at, float) + (0, 0, FRAMED[1] / 2 - size[2] / 2 - FRAMED[2]), np.array([*across, FRAMED[1]])))
+        else:
+            out.append((at, size))
+    return out
+
+
 def frame_of(opening):
     """The one of FRAMES for a doorway of two leaves, or None when it has no frame."""
     if not opening.get('pair'):

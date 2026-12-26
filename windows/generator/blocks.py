@@ -141,15 +141,46 @@ def turned(thing):
     return (math.degrees(2 * math.atan2(thing.turn[2], thing.turn[3])) + 180) % 360 - 180
 
 
+# What can hang on a wall by itself. All else has to stand on something.
+HANGS = re.compile(r'poster|defibrillator|sink_surgeon|mask_decor|dream_catcher|beads_wall|sign|sticker|frame|picture|painting|photo|certificate|canvas|wall|mirror|clock|calendar|light_(?!table)|neon|aircon|fuse|exting|hatch|switch|hand_towel|towel_|soap|sanit|hook|toiletroll|'
+                   r'bedhead|firstaid|(?<!card)board|trophy|pinup|post_its|crazy_pass|2d_|slats|sconce|vent_|plaque|flag|banner|rug_|curtain|blind|shelf_box|kitchen_unit|cabinet_wood_02|cables|camera|speaker|alarm|thermostat|'
+                   r'tool_magnet|pegboard|tv_|phone_wall|organizer|files_wall|key_rack|guitar|surfboard|paddle|rod_display|_rail_wall|hood|boiler|mask_disp|drip|tap_|plug|scoreboard|dartboard|menu_board|vest_fishing|bird_paint|lightswitch|cable_')
+STANDS = 0.55, 0.3          # as high and as wide as what stands on the floor: a cabinet, a water cooler
+
+
 def rests(things):
-    """The things without those that stand on nothing: what stood on something that is not here."""
+    """The things without those that stand on nothing: what stood on something that is not here. What stood on a step of the floor comes down to it."""
     good, left = [], sorted(things, key=lambda t: t.low[2])
-    for one in left:
+
+    def under(one):
         wide = min(one.high[0] - one.low[0], one.high[1] - one.low[1])
-        if one.low[2] < 0.12 or one.low[1] < 0.12 or any(
-                o.low[0] - 0.04 < one.at[0] < o.high[0] + 0.04 and o.low[1] - 0.04 < one.at[1] < o.high[1] + 0.04 and o.low[2] - 0.05 < one.low[2] < o.high[2] + 0.12 for o in good) or (
-                wide > 0.3 and any(o.low[0] < one.high[0] and o.high[0] > one.low[0] and o.low[1] < one.high[1] and o.high[1] > one.low[1] and abs(one.low[2] - o.high[2]) < 0.06 for o in good)):
+        return [o for o in good if o.low[0] - 0.04 < one.at[0] < o.high[0] + 0.04 and o.low[1] - 0.04 < one.at[1] < o.high[1] + 0.04 and o.low[2] - 0.05 < one.low[2] < o.high[2] + 0.12 or (
+            wide > 0.3 and o.low[0] < one.high[0] and o.high[0] > one.low[0] and o.low[1] < one.high[1] and o.high[1] > one.low[1] and abs(one.low[2] - o.high[2]) < 0.06)]
+
+    down = {}                                                # how far what stands on these comes down with them
+    for one in left:
+        tall = one.high[2] - one.low[2] > STANDS[0] and min(one.high[0] - one.low[0], one.high[1] - one.low[1]) > STANDS[1]
+        below = [o for o in under(one) if not HANGS.search(o.model) or re.search('shelf|cabinet|unit|slats|_rail_', o.model) or HANGS.search(one.model)]
+        if tall:                                             # beside something is not on it
+            below = [o for o in below if abs(o.high[2] - one.low[2]) < 0.13]
+        if one.low[2] < (0.05 if tall else 0.12) or one.low[1] < 0.12 and HANGS.search(one.model):
             good.append(one)
+            continue
+        step = 0.0
+        if below:
+            step = max(down.get(id(o), 0.0) for o in below)
+        elif one.low[2] < 0.7 and tall and not HANGS.search(one.model):
+            step = one.low[2] - 0.004
+        else:
+            continue
+        if step:
+            down[id(one)] = step
+        good.append(one)
+    for one in good:
+        step = down.get(id(one), 0.0)
+        if step:
+            one.at = (one.at[0], one.at[1], one.at[2] - step)
+            one.low[2], one.high[2] = one.low[2] - step, one.high[2] - step
     return good
 
 

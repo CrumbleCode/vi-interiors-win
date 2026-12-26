@@ -1,0 +1,201 @@
+"""Shops that are like no other: each is made by hand for one building, with the furniture that belongs to it.
+
+    KINDS[kind]['made'](home, spaces, rng, ceiling)      furnishes all its rooms
+
+shops.py asks this for a kind that is here. A thing is [model, x, y, z, turn], x and y from the south-west corner of its room or along a wall.
+"""
+import math
+
+from . import blocks, furnish as homes, plans
+
+
+def quarter(turn):
+    half = math.radians(turn) / 2
+    return [0, 0, round(math.sin(half), 6), round(math.cos(half), 6)]
+
+
+def piece(things, wide, deep, high):
+    """A blocks.Piece of [model, x, y, z, turn]: x along the wall, y into the room."""
+    return blocks.Piece([(0.0, wide, [[m, x, y, z, *quarter(turn)] for m, x, y, z, turn in things])], deep, high, 'made')
+
+
+def along(shops, space, pieces, rng, high=2.2):
+    """Puts these, in this order, on the walls with the most room. What does not fit is left out."""
+    left = []
+    for one in pieces:
+        places = []
+        for side in ('north', 'south', 'east', 'west'):
+            for start, end in shops.free_parts(space, side, one.deep):
+                room = end - start - one.wide
+                if room >= 0.04 and shops.under_windows(space, side, start, start + one.wide, one, one.high):
+                    places.append((room, side, start, end))
+        if not places:
+            left.append(one)
+            continue
+        _, side, start, end = min(places, key=lambda p: (p[0] > 3, rng.random()))
+        at = start + 0.02 if rng.random() < 0.5 else end - one.wide - 0.02
+        shops.Stand(space, side, at, at + one.wide).put(one.things(0, 0), 0.0)
+        space.taken.append(space.strip(side, at, at + one.wide, one.deep))
+    return left
+
+
+def middle(space, things, wide, deep, at=None):
+    """Things round the middle of a room, or round a place in it; x and y from there."""
+    room = space.room
+    x, y = at or ((room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2)
+    for model, dx, dy, z, turn in things:
+        space.home.add(model, x + dx, y + dy, z, quarter(turn))
+    space.taken.append((x - wide / 2, x + wide / 2, y - deep / 2, y + deep / 2))
+
+
+P, M = 'prop_am_', 'mint_'
+
+
+def psychic(shops, home, spaces, rng, ceiling):
+    """Readings, tarot, tea leaves: a table with a cloth and a crystal ball under a low lamp, candles, curtains, skulls and crystals."""
+    space = spaces['shop']
+    cards = [[P + 'card_tarot_single_01' + c, -0.22 + 0.11 * k, -0.27, 0.757, rng.uniform(-8, 8)] for k, c in enumerate('abcd')]
+    middle(space, [
+        [M + 'rug_18a', 0, 0, 0.022, 0], [P + 'table_spiritual_01a', 0, 0, 0, 0], [P + 'orn_crystal_ball_01b', 0, 0.02, 0.755, 0], *cards, [P + 'card_tarot_deck_01a', 0.31, -0.2, 0.755, 15],
+        [P + 'candle_voodoo_01a', -0.36, 0.28, 0.755, 0], [P + 'candle_voodoo_01c', 0.38, 0.24, 0.755, 0], [P + 'candle_voodoo_01e', -0.28, 0.37, 0.755, 0],
+        [P + 'chair_arm_12a', 0, 1.05, 0, 0], [P + 'chair_wood_09b', -0.35, -0.98, 0, 170], [P + 'chair_wood_09b', 0.45, -0.95, 0, 195],
+        [P + 'light_glass_candle_lantern_01a', 0.12, 0.42, 0.755, 0]], 2.4, 2.9)
+    altar = piece([[P + 'table_console_05a', 0.9, 0.32, 0, 180], [P + 'candle_ritual_row_01a', 0.9, 0.3, 0.8, 0], [P + 'orn_skull_01a', 0.35, 0.3, 0.8, 170], [P + 'orn_cat_01a', 1.5, 0.3, 0.8, 190],
+                   [P + 'candlestick_02a', 0.18, 0.3, 0.8, 0], [P + 'candlestick_02a', 1.66, 0.3, 0.8, 0], [P + 'jar_specimen_01b', 1.27, 0.38, 0.8, 0], [P + 'orn_spiritual_01a', 0.62, 0.45, 0.8, 180], [P + 'orn_spiritual_incence_01a', 1.05, 0.52, 0.8, 90],
+                   [P + 'mask_decor_joh_01a', 0.9, 0.06, 1.75, 180], [P + 'dream_catcher_01a', 0.2, 0.12, 2.45, 180], [P + 'dream_catcher_01a', 1.62, 0.12, 2.35, 180],
+                   [P + 'candlestick_worn_01a', 2.05, 0.3, 0, 0], [P + 'candlestick_worn_01c', 2.3, 0.38, 0, 0]], 2.45, 0.75, 2.5)
+    shelf = piece([[P + 'shelf_book_01a', 0.55, 0.02, 0, 180], [P + 'shelf_book_01a', 1.6, 0.02, 0, 180], [P + 'orn_crystal_02c', 0.35, 0.22, 0.92, 0], [P + 'orn_crystal_02a', 0.8, 0.22, 0.92, 30],
+                   [P + 'orn_spiritual_crystal_grid_01a', 1.24, 0.2, 0.92, 180], [P + 'orn_skull_02a', 1.6, 0.22, 0.92, 175], [P + 'orn_crystal_02b', 1.9, 0.2, 0.92, 80],
+                   [M + 'shelf_wall_01b', 1.05, 0.02, 1.75, 180], [P + 'jar_herb_01a', 0.55, 0.2, 1.76, 0], [P + 'jar_specimen_01c', 0.8, 0.2, 1.76, 0], [P + 'jar_herb_03a', 1.05, 0.2, 1.76, 0],
+                   [P + 'jar_specimen_01a', 1.28, 0.2, 1.76, 0], [P + 'jar_herb_02a', 1.48, 0.2, 1.76, 0]], 2.15, 0.5, 2.2)
+    seat = piece([[P + 'sofa_32a_2s', 1.0, 0.55, 0, 180], [P + 'table_side_15a', 2.25, 0.4, 0, 0], [P + 'candles_01a', 2.25, 0.4, 0.62, 0], [P + 'books_spiritual_01a', 2.08, 0.55, 0.62, 25],
+                  [P + 'books_spiritual_01b', 2.42, 0.56, 0.62, -20], [P + 'sign_neon_psychic_01a', 1.0, 0.03, 2.5, 180]], 2.6, 1.1, 2.2)
+    candles = piece([[P + 'table_console_08a', 0.65, 0.02, 0, 180], [P + 'candles_03a', 0.3, 0.2, 0.755, 0], [P + 'candles_05a', 0.68, 0.2, 0.755, 0], [P + 'orn_spiritual_02a', 1.0, 0.2, 0.755, 180],
+                     [P + 'orn_spiritual_03a', 0.48, 0.26, 0.755, 180], [P + 'mask_decor_ecl_01a', 1.15, 0.03, 1.7, 180]], 2.3, 0.55, 2.2)
+    beads = [piece([[M + 'beads_wall_01a', 1.3, 0.16, 1.24, 180]], 2.62, 0.32, 2.5) for _ in range(2)]
+    drape = [piece([[P + 'curtain_ky27b_bar_01a', 0.65, 0.14, 0, 180]], 1.3, 0.28, 2.2) for _ in range(6)]
+    counter = piece([[P + 'cabinet_kitchen_01a', 0.7, 0.4, 0, 180], [P + 'till_01b', 0.6, 0.48, 0.905, 180], [P + 'candle_memorial_01a', 0.95, 0.3, 0.905, 0],
+                     [P + 'tips_jar_01a', 0.92, 0.55, 0.905, 0]], 1.4, 0.8, 1.4)
+    along(shops, space, [altar, seat, shelf, *beads[:1], candles, counter, *drape], rng)
+    room = space.room
+    for x, y in ((room.x0 + 0.3 * room.wide, room.y0 + 0.3 * room.deep), (room.x0 + 0.7 * room.wide, room.y0 + 0.7 * room.deep)):
+        home.put(P + 'light_chandelier_semiflush_13a', x, y, ceiling, 0)
+    if 'yoga' in spaces:                                 # the studio next door, in the same building
+        shops.lights(spaces['yoga'], 'spot')
+        yoga(shops, home, spaces['yoga'], rng, ceiling)
+
+
+def yoga(shops, home, space, rng, ceiling):
+    """Mats in rows before a wall of mirrors, plants, a shelf with rolled mats, a gong corner with candles, and a desk to sign in."""
+    room = space.room
+    wide, deep = room.wide, room.deep
+    rows, each = max(1, int((deep - 1.7) / 2.2)), max(2, int((wide - 1.6) / 1.05))
+    if wide < deep:
+        rows, each = max(1, int((wide - 1.7) / 2.2)), max(2, int((deep - 1.6) / 1.05))
+    for i in range(rows):
+        for k in range(each):
+            a, b = (k - (each - 1) / 2) * 1.05, (i - (rows - 1) / 2) * 2.2
+            x, y = (b, a) if wide < deep else (a, b)
+            home.add(M + 'yogamat_unrolled_01a', (room.x0 + room.x1) / 2 + x, (room.y0 + room.y1) / 2 + y, 0.02, quarter((0 if wide < deep else 90) + rng.uniform(-2, 2)))
+    space.taken.append(((room.x0 + room.x1) / 2 - 1.2 * (rows if wide < deep else each * 0.45), (room.x0 + room.x1) / 2 + 1.2 * (rows if wide < deep else each * 0.45),
+                        (room.y0 + room.y1) / 2 - 1.2 * (each * 0.45 if wide < deep else rows), (room.y0 + room.y1) / 2 + 1.2 * (each * 0.45 if wide < deep else rows)))
+    mirrors = [piece([[M + 'mirror_wall_l_07a', 1.62, 0.03, 1.3, 180]], 3.25, 0.1, 2.52) for _ in range(2)]
+    mats = piece([[P + 'shelf_book_01a', 0.55, 0.02, 0, 180], *[[P + 'yogamat_01a', 0.25 + 0.2 * k, 0.35, 0.92, 90] for k in range(4)], [P + 'orn_spiritual_bowl_singing_01a', 1.35, 0.3, 0.02, 0], ['veg_pot_bamboo_int_02', 1.7, 0.4, 0, 0]], 2.0, 0.6, 2.2)
+    desk = piece([[P + 'table_console_05a', 0.85, 0.35, 0, 180], [P + 'laptop_01a', 0.65, 0.35, 0.8, 180], [P + 'candles_03a', 1.3, 0.3, 0.8, 0], [P + 'orn_cat_01a', 0.2, 0.3, 0.8, 180], [M + 'poster_office_01a', 0.85, 0.03, 1.7, 180]], 1.7, 0.75, 2.2)
+    balls = piece([[P + 'gym_mat_01a', 1.26, 0.64, 0.02, 0], ['veg_pot_corn_int_02', 2.8, 0.4, 0, 0]], 3.1, 1.0, 1.9)
+    along(shops, space, [*mirrors, mats, desk, balls], rng)
+
+
+def renu(shops, home, spaces, rng, ceiling):
+    """Dermatology and cosmetic surgery: a cool front with design chairs and creams for sale, rooms to be treated in, and one to be operated in."""
+    front = spaces['shop']
+    desk = piece([[M + 'reception_desk_03a', 1.62, 1.35, 0, 0], [P + 'monitor_lcd_01a', 1.15, 1.3, 0.9, 0], [P + 'pc_keyboard_01a', 1.15, 1.02, 0.9, 0], [P + 'phone_desk_01a', 1.9, 1.05, 0.9, 0],
+                  [P + 'vase_18a', 0.45, 1.68, 1.05, 0], [P + 'leaflet_medical_02a', 2.1, 1.68, 1.05, 180], [P + 'chair_office_03a', 1.4, 0.55, 0, 0], [M + 'wall_art_l_01h', 1.62, 0.02, 0.6, 180]], 3.3, 2.0, 2.65)
+    along(shops, front, [desk], rng)
+    group = [[M + 'rug_08a', 0, 0, 0.022, 0], [P + 'table_coffee_12a', 0, 0, 0, 0], [P + 'vase_18d', 0.08, 0.1, 0.45, 0], [P + 'magazine_fashion_01b', -0.25, -0.2, 0.45, 20],
+             [P + 'chair_modern_14b', 0, 1.25, 0, 0], [P + 'chair_modern_14b', 0, -1.25, 0, 180], [P + 'chair_modern_14a', -1.55, 0.15, 0, 90], [P + 'chair_modern_14a', 1.55, -0.15, 0, 270]]
+    if not free_middle(front, group, 4.4, 3.6):
+        free_middle(front, group[1:7], 2.6, 3.4)
+    row = piece([[P + 'chair_modern_14b', 0.85, 0.5, 0, 180], [P + 'table_side_15a', 1.95, 0.4, 0, 0], [P + 'vase_18b', 1.95, 0.4, 0.61, 0], [P + 'chair_modern_14b', 3.05, 0.5, 0, 180],
+                 [M + '2d_poster_hair_beauty_03a', 0.85, 0.02, 1.7, 180], [M + '2d_poster_hair_beauty_04c', 3.05, 0.02, 1.7, 180]], 3.9, 1.0, 2.1)
+    creams = piece([[M + 'shelf_medical_02a', 1.05, 0.02, 0, 180], *[[P + 'lotion_body_pharaoh_01a', 0.25 + 0.13 * k, 0.22, z, 180] for z in (0.62, 1.02) for k in range(12)]], 2.1, 0.5, 2.15)
+    stand = [piece([[P + 'sun_lotion_display_01a', 0.35, 0.03, 0, 180]], 0.7, 0.4, 1.6), piece([['veg_pot_bamboo_int_02', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9), piece([['veg_pot_corn_int_02', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9)]
+    mirrors = [piece([[M + 'mirror_wall_l_07a', 1.65, 0.05, 1.3, 180]], 3.25, 0.12, 2.55)]
+    along(shops, front, [creams, row, *mirrors, *stand, piece([[P + 'vase_06a', 0.3, 0.3, 0, 0]], 0.6, 0.6, 1.1)], rng)
+    shops.lights(front, 'spot')
+    for name, space in spaces.items():
+        if name.startswith('treat'):
+            shops.lights(space, 'panel')
+            bed = [P + 'table_massage_01a', 0, 0, 0, 0] if name == 'treat' else [P + 'bed_medical_01b', 0, 0, 0, 0]
+            cart = [P + 'cart_medical_02a', -0.92, 0.85, 0, 90]
+            across = space.room.wide > space.room.deep
+            around = [bed, cart, [P + 'surgical_tray_01a', -0.92, 0.85, 1.035, 90]]
+            free_middle(space, [[m, -y, x, z, t + 90] for m, x, y, z, t in around] if across else around, 2.5, 2.5)
+            along(shops, space, [piece([[M + 'sink_unit_medical_01a', 1.14, 0.02, 0, 180]], 1.7, 0.7, 2.25), piece([[M + 'storage_medical_01a', 0.57, 0.3, 0, 180]], 1.15, 0.6, 2.1),
+                                 piece([*([[P + 'chair_waiting_01a', 0.4, 0.4, 0, 180]] if name == 'treat' else []), [M + 'wall_poster_medical_01' + ('a' if name == 'treat' else 'b'), 0.4, 0.02, 1.65, 180]], 0.8, 0.75, 2.0),
+                                 piece([[M + '2d_poster_hair_beauty_0' + ('6a' if name == 'treat' else '7a'), 0.3, 0.02, 1.6, 180]], 0.6, 0.1, 2.0), piece([[P + 'bin_medical_01a', 0.3, 0.3, 0, 0]], 0.6, 0.6, 0.6)], rng)
+        elif name == 'surgery':
+            shops.lights(space, 'panel')
+            across = space.room.wide > space.room.deep
+            around = [[P + 'bed_medical_01a', 0, 0, 0, 0], [P + 'lamp_surgery_01a', 0.95, 0.35, 0, 0], [P + 'stand_iv_01a', -0.95, 0.85, 0, 0], [P + 'cart_medical_03b', 1.35, -0.7, 0, 270],
+                      [P + 'cart_medical_02a', -1.2, -0.3, 0, 90], [P + 'medical_ecg_01a', -1.2, -0.3, 1.035, 90], [P + 'chair_stool_08a', -0.2, -1.55, 0, 0]]
+            free_middle(space, [[m, -y, x, z, t + 90] for m, x, y, z, t in around] if across else around, 3.3 if across else 3.4, 3.4 if across else 3.3)
+            along(shops, space, [piece([[M + 'shelf_medical_01a', 1.0, 0.02, 0, 180], *supplies(0.1, 1.9, 0.3, (0.4, 0.59, 0.78, 0.98, 1.17, 1.36, 1.55), SMALL, rng)], 2.0, 0.6, 2.35), piece([[M + 'sink_surgeon_01a', 0.4, 0.05, 0, 180]], 0.8, 0.65, 1.4), piece([[P + 'defibrillator_02a', 0.3, 0.02, 0.9, 180]], 0.6, 0.3, 1.9),
+                                 piece([[P + 'cart_medical_01a', 0.6, 0.35, 0, 180]], 1.15, 0.7, 1.1), piece([[M + 'bin_medical_01a', 0.3, 0.38, 0, 180]], 0.6, 0.75, 1.0), piece([[M + 'shelf_medical_02a', 1.05, 0.02, 0, 180], *supplies(0.12, 1.98, 0.24, (0.38, 0.67, 0.96, 1.25, 1.54), LARGE, rng)], 2.1, 0.5, 2.15),
+                                 piece([[M + 'wall_poster_medical_01c', 0.3, 0.02, 1.65, 180]], 0.6, 0.1, 2.0)], rng)
+        elif name == 'hall':
+            shops.lights(space, 'spot')
+            along(shops, space, [piece([[M + 'wall_art_m_01a', 0.75, 0.02, 0.8, 180]], 1.5, 0.1, 2.3), piece([[M + 'wall_art_l_01a', 1.1, 0.02, 0.4, 180]], 2.2, 0.1, 2.6), piece([[M + 'wall_art_l_01h', 0.8, 0.02, 0.6, 180]], 1.6, 0.1, 2.6),
+                                 *[piece([[M + 'wall_poster_medical_01' + one, 0.3, 0.02, 1.65, 180]], 0.6, 0.1, 2.0) for one in 'abc'], piece([[P + 'vase_06a', 0.25, 0.25, 0, 0]], 0.5, 0.5, 1.1)], rng)
+
+
+SMALL = (('prop_am_medical_gauze_box_01a', 0.16), ('prop_am_medical_ralladol_box_01a', 0.13), ('prop_am_medical_mollis_box_01a', 0.13), ('prop_am_gloves_latex_01a', 0.2))
+LARGE = (('prop_am_box_cardboard_medical_04a', 0.47), ('prop_am_gloves_latex_01b', 0.21), ('prop_am_box_cardboard_medical_02a', 0.48), ('prop_am_gloves_latex_01a', 0.21))
+
+
+def supplies(start, end, deep, levels, kinds, rng):
+    """What stands on the shelves of a cabinet: at every height some rows of one thing, with gaps."""
+    out = []
+    for level in levels:
+        x = start + 0.12 * rng.random()
+        while x < end - 0.2:
+            model, wide = rng.choice(kinds)
+            for _ in range(rng.randrange(1, 4 if wide > 0.3 else 6)):
+                if x + wide > end:
+                    break
+                out.append([model, x + wide / 2, deep, level, 180])
+                x += wide
+            x += 0.05 + 0.25 * rng.random()
+    return out
+
+
+def free_middle(space, things, wide, deep):
+    """Puts things in the middle of a room, or as near to that as nothing is in their way. Whether there was room."""
+    room, best = space.room, None
+    for i in range(41):
+        for k in range(41):
+            x, y = room.x0 + room.wide * i / 40, room.y0 + room.deep * k / 40
+            rect = (x - wide / 2, x + wide / 2, y - deep / 2, y + deep / 2)
+            if rect[0] < room.x0 + 0.05 or rect[1] > room.x1 - 0.05 or rect[2] < room.y0 + 0.05 or rect[3] > room.y1 - 0.05 or any(homes.meets(rect, other) for other in (*space.taken, *space.clear)):
+                continue
+            off = math.hypot(x - (room.x0 + room.x1) / 2, y - (room.y0 + room.y1) / 2)
+            if best is None or off < best[0]:
+                best = off, x, y
+    if best:
+        middle(space, things, wide, deep, best[1:])
+    return bool(best)
+
+
+# Rooms that no other shop has, as plans.KINDS and plans.LINKS.
+ROOMS = {'yoga': plans.Kind(0.50, 30, 4.4, 2.2, 0, False), 'treat': plans.Kind(0.10, 11, 3.1, 1.7), 'treat2': plans.Kind(0.10, 11, 3.1, 1.7), 'surgery': plans.Kind(0.15, 18, 4.0, 1.6)}
+LINKS = {('shop', 'hall'): 0, ('hall', 'treat'): 0, ('hall', 'treat2'): 0, ('hall', 'surgery'): 0, ('hall', 'office'): 0, ('shop', 'treat'): 0.8, ('shop', 'treat2'): 0.8, ('shop', 'surgery'): 9, ('shop', 'yoga'): 0, ('yoga', 'bath'): 0, ('yoga', 'store'): 0.5}
+plans.KINDS.update(ROOMS)
+plans.LINKS.update(LINKS)
+plans.BACK_DOOR['yoga'] = 0
+# rooms: those of its plan. lamp: how the shop is lit, None when it has its own. papers, floors: of the rooms that only this one has.
+KINDS = {
+    'psychic': {'name': 'fortune teller', 'from': ('clt',), 'floors': ('cherry',), 'paints': (33,), 'back': ('cnv',), 'made': psychic, 'lamp': None, 'rooms': ('shop', 'yoga', 'store', 'bath'),
+                'papers': {'yoga': 28}, 'more_floors': {'yoga': 'wood'}},
+    'renu': {'name': 'cosmetic clinic', 'from': ('hsp',), 'floors': ('tiles',), 'paints': (0,), 'back': ('hsp', 'cnv'), 'made': renu, 'lamp': None, 'rooms': ('shop', 'hall', 'treat', 'treat2', 'surgery', 'office', 'bath'),
+             'papers': {'hall': 0, 'treat': 36, 'treat2': 25, 'surgery': 1}, 'more_floors': {'hall': 'tiles', 'treat': 'ceramic', 'treat2': 'ceramic', 'surgery': 'tiles'}},
+}
