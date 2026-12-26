@@ -78,13 +78,15 @@ From version **0.7.1-win.9** on, `addon-packs.asi` has functions that other mods
 
 ### Locked doors
 
-You can lock **every building**, a shop or the church too, and not only homes. Only the asylum and the hotel cannot be locked: the mod does not know their
-doors. By itself the mod locks about 80 of every hundred ordinary homes (`locked_homes` in the player's `settings.ini`) and nothing else.
+You can lock **every building**, a shop, the church or the hotel too, and not only homes. By itself the mod locks about 80 of every hundred ordinary homes (`locked_homes` in the player's `settings.ini`) and nothing else.
 
 The lock is the game's own. Its doors get the marks that the game gives the shut doors of its own houses, so the game shows "Break open" at the door and lets
 the player run it down. You have nothing to make for that. To see that somebody broke in, ask `ViInteriorLocked` now and then: it goes from 1 to 0, within
 about a second. The whole building is open then, by all of its doors, until the game stops or you lock it again. `ViPlayerInterior` tells when the player is
 inside, and `ViInteriorPeople` who is at home.
+
+A snap gun opens these doors too, with the game's own way of doing that. With kind 2 of `ViInteriorLockAs` it is the only way in: running at the door does
+nothing, and the game offers only the snap gun, to a player who has one. Kind 2 needs Api 3, so look at `ViInteriorsApi()` before you count on it.
 
 A door is locked when it is in the world, so from some tens of metres away; `ViInteriorLock` can be called at any time before that.
 In an extension the doors come along by themselves: `extension.py` writes them as `doors` in `int_NAME.people.json`. Name an ordinary home `home_...`, and

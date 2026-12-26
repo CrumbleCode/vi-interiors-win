@@ -10,20 +10,23 @@ HERE = Path(__file__).resolve().parent
 
 
 def outer_doors(one):
-    """The middle of every doorway to the outside of a building, on the floor, from its layout; none without a layout."""
+    """The middle of every doorway to the outside of a building, on the floor; the hinges of the doors where the layout does not have the doorways."""
     path = HERE / 'interiors' / f'{one}.json'
+    if not path.exists():
+        path = HERE.parent / 'interiors' / f'{one}.json'
     if not path.exists():
         return []
     layout = json.loads(path.read_text('utf-8'))
     origin, turn = layout['origin'], math.radians(layout.get('heading', 0))
-    doors = []
-    for opening in layout['openings']:
-        if opening.get('window') or 'to' in opening:
-            continue
-        x, y = ((low + high) / 2 - zero for low, high, zero in zip(opening['low'][:2], opening['high'][:2], origin[:2]))
-        doors.append([round(value, 2) for value in (origin[0] + x * math.cos(turn) - y * math.sin(turn),
-                                                    origin[1] + x * math.sin(turn) + y * math.cos(turn), opening['low'][2])])
-    return doors
+
+    def placed(x, y, z):
+        x, y = x - origin[0], y - origin[1]
+        return [round(value, 2) for value in (origin[0] + x * math.cos(turn) - y * math.sin(turn), origin[1] + x * math.sin(turn) + y * math.cos(turn), z)]
+
+    if 'openings' in layout:
+        ways = [way for way in layout['openings'] if not way.get('window') and 'to' not in way]
+        return [placed((way['low'][0] + way['high'][0]) / 2, (way['low'][1] + way['high'][1]) / 2, way['low'][2]) for way in ways]
+    return [placed(*item['position']) for item in layout['items'] if item.get('door') and item.get('outside')]
 
 
 def main():
