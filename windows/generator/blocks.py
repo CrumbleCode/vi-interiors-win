@@ -41,6 +41,16 @@ class Thing:
         self.high = [at[a] + max(c[a] for c in corners) for a in range(3)]
 
 
+def before_wall(things):
+    """What hangs flat on the wall, or is for a good part in it, comes out: our walls are straight, those of the game often lie a little behind."""
+    for t in things:
+        inside, deep = 0.004 - t.low[1], t.high[1] - t.low[1]
+        if inside > 0 and (deep < 0.12 or inside > 0.3 * deep):
+            t.at = (t.at[0], t.at[1] + inside, t.at[2])
+            t.low[1], t.high[1] = t.low[1] + inside, t.high[1] + inside
+    return things
+
+
 class Piece:
     """Things that belong together. parts: [(where it can begin, where it can end, the things)] from left to right; things as [model, x, y, z, qx, qy, qz, qw]."""
 
@@ -184,7 +194,7 @@ def cut_room(shell, things, boxes, source):
             at_wall += [t for t in seen if id(t) not in have and t.high[1] < 1.35 and any(
                 o.low[0] - SEAM < t.at[0] < o.high[0] + SEAM and o.low[1] - SEAM < t.at[1] < o.high[1] + SEAM and o.low[2] - 0.02 <= t.low[2] <= o.high[2] + 0.1 for o in at_wall)]
         front = [t for t in seen if FACES.search(t.model) and 0.3 < t.low[1] and t.high[1] < 2.75 and abs(turned(t)) < 35 and any(o.low[0] < t.at[0] < o.high[0] for o in at_wall)]
-        at_wall = rests([*at_wall, *(t for t in front if all(t is not o for o in at_wall))])
+        at_wall = before_wall(rests([*at_wall, *(t for t in front if all(t is not o for o in at_wall))]))
         parts = [p for p in parts_of(at_wall) if p[0] > -0.05 and p[1] < wide + 0.05]
         runs = []
         for part in parts:

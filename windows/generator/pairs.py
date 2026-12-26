@@ -1,6 +1,8 @@
-"""Doors of two leaves. The survey finds single doors by the size of their collision; the ones here are measured by hand, in the axes of the building's
-model and from its zero, as a large front door is often one shape with the wall round it."""
+"""Doors of two leaves. The survey finds single doors by the size of their collision; the ones here are measured, in the axes of the building's model and
+from its zero, as a large front door is often one shape with the wall round it: a few by hand, those of shops by find_pairs.py, from the building's shape."""
+import json
 import math
+from pathlib import Path
 
 import numpy as np
 
@@ -17,10 +19,52 @@ MEASURED = {
 }
 
 
+FOUND = Path(__file__).with_name('pairs.json')           # the same, by find_pairs.py
+# The frames that the game has for two leaves, the widest first: half of it, from its middle to a hinge as the game itself hangs them, frame, leaves.
+FRAMES = ((1.36, 1.3, 'mint_doorframe_2m6_01a', 'prop_am_door_res_12b'), (1.06, 1.0, 'mint_doorframe_2m_01a', 'prop_am_door_res_08a'),
+          (0.89, 0.83, 'mint_doorframe_1m65_01a', 'prop_am_door_res_13a'))
+FRAME_FITS, FRAME_HIGH = 0.05, 2.66                      # metres that a frame can be wider than the old doorway; a higher one has leaves without a frame
+
+
 def doors_of(building, model):
     """[(middle, size)] as the survey gives them."""
     origin = np.array(building.layout['origin'])
-    return [(origin + foot + [0, 0, high / 2], np.array([*across, high])) for foot, across, high in MEASURED.get(model, ())]
+    found = json.loads(FOUND.read_text(encoding='utf-8')) if FOUND.exists() else {}
+    return [(origin + foot + [0, 0, high / 2], np.array([*across, high])) for foot, across, high in (*MEASURED.get(model, ()), *found.get(model, ()))]
+
+
+GLASS, APART = (0.79, 0.865), (0.96, 1.04)              # how wide the survey finds each leaf of a glass shop door, and metres between their middles
+
+HIGH = 2.3                                               # metres: only the glass is found, not the frame round it and over it
+SINGLE = 0.97                                            # the glass door of a small shop is no wider
+
+
+def of_glass(doors):
+    """[(middle, size)] of the glass double doors of shops. The survey takes each leaf for a door of its own; the two are next to each other, without a
+    post between them. Those of a home that slide are wider."""
+    out = []
+    for i, (at, size) in enumerate(doors):
+        for other, its in doors[i + 1:]:
+            axis = int(size[1] > size[0])
+            if axis != int(its[1] > its[0]) or not all(GLASS[0] < max(one[:2]) < GLASS[1] for one in (size, its)):
+                continue
+            step = np.abs(np.subtract(other, at))
+            if APART[0] < step[axis] < APART[1] and step[1 - axis] < 0.05 and step[2] < 0.06:
+                across = [0.08, 0.08]
+                across[axis] = 2.12
+                foot = (np.array(at, float) + other) / 2 - (0, 0, size[2] / 2)
+                out.append((foot + (0, 0, HIGH / 2), np.array([*across, HIGH])))
+    return out
+
+
+def frame_of(opening):
+    """The one of FRAMES for a doorway of two leaves, or None when it has no frame."""
+    if not opening.get('pair'):
+        return None
+    wide = max(opening['high'][k] - opening['low'][k] for k in (0, 1))
+    if opening['high'][2] - opening['low'][2] > FRAME_HIGH:
+        return None
+    return next((one for one in FRAMES if 2 * one[0] < wide + FRAME_FITS), None)
 
 
 class Door(survey.Door):
@@ -68,6 +112,14 @@ def items(opening, floor):
             item['position'][2] = round(floor + rooms.SILL, 4)
         return items
     middle, low = (np.array(opening['low']) + opening['high']) / 2, opening['low'][2]
+    framed = frame_of(opening)
+    if framed:
+        _, hinge, frame, model = framed
+        facing = rooms.WALL_TURN[opening['side']]
+        way, z = np.array([math.cos(math.radians(facing)), math.sin(math.radians(facing))]), floor + rooms.SILL
+        return [{'model': frame, 'position': survey.rounded([*middle[:2], z]), 'rotation': rooms.upright(facing)}] + [
+            {'model': model + leaf, 'position': survey.rounded([*(middle[:2] + way * sign * hinge), z]), 'rotation': rooms.upright(facing), 'outside': True, 'door': True}
+            for leaf, sign in (('_l', -1), ('_r', 1))]
     axis = 0 if opening['side'] in ('north', 'south') else 1
     high = opening['high'][2] - low
     model = LEAVES[min(LEAVES, key=lambda one: abs(one - high))]

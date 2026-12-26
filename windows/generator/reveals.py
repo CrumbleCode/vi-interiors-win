@@ -11,7 +11,7 @@ import rooms as walls
 
 from . import pairs, styles
 
-HALF, HIGH = walls.DOOR_WIDE / 2, walls.DOOR_HIGH
+HIGH = walls.DOOR_HIGH
 BOARD = 0.02                                             # metres that a board is thick
 SHOWS = 0.005                                            # it comes so far out of the end of our own wall, not to flicker with it
 FRAME_TOP, FRAME_DEEP = walls.SILL + 2.261, 0.033        # of the frame: its top, and half its depth
@@ -49,13 +49,14 @@ def close(home):
         inner = {'west': x0, 'east': x1, 'south': y0, 'north': y1}[side]
         out = 1 if side in ('north', 'east') else -1
         glass, middle, sideways = low[1 - axis], (low[axis] + high[axis]) / 2, walls.UNIT[along]
-        # A pair of leaves fills its doorway: there is no frame, and the wall is open a little further.
-        pair = opening.get('pair')
+        # A pair of leaves without a frame fills its doorway, and the wall is open a little further.
+        framed = pairs.frame_of({**opening, 'low': low, 'high': high})
+        pair, HALF, model = opening.get('pair') and not framed, framed[0] if framed else walls.DOOR_WIDE / 2, framed[2] if framed else walls.FRAME
         x, y = (middle, glass) if along == 'x' else (glass, middle)
-        frame = min((item for item in home.items if item['model'] == walls.FRAME), key=lambda item: math.dist(item['position'][:2], home.place(x, y, 0)[:2]), default=None)
+        frame = min((item for item in home.items if item['model'] == model), key=lambda item: math.dist(item['position'][:2], home.place(x, y, 0)[:2]), default=None)
         if not pair and (frame is None or math.dist(frame['position'][:2], home.place(x, y, 0)[:2]) > NEAR):
             continue                                     # a door of another kind, with a frame of its own
-        wide_half, tall = ((high[axis] - low[axis]) / 2 + walls.BESIDE_LEAF, high[2]) if pair else (HALF, HIGH)
+        wide_half, tall = ((high[axis] - low[axis]) / 2 + walls.BESIDE_LEAF, high[2]) if opening.get('pair') else (HALF, HIGH)
         head = high[2] if pair else FRAME_TOP
         depth = (glass - inner) * out - FRAME_DEEP + 0.004
         beside = inner - out * walls.BESIDE
@@ -75,8 +76,8 @@ def close(home):
             near = [min(way * (first[axis] - middle), way * (last[axis] - middle)) for other, (first, last) in openings if other is not opening and other['side'] == side and first[2] < HIGH]
             # Also where the old door was no wider than the frame: the hole in the wall can be, and daylight then falls on the frame.
             end = min([max(half, wide_half) + BEYOND, *(one for one in near if one > 0)])
-            start = (high[axis] - low[axis]) / 2 - pairs.BESIDE - JAMB if pair else wide_half - UNDER
-            end = wide_half + BEYOND if pair else end
+            start = (high[axis] - low[axis]) / 2 - pairs.BESIDE - JAMB if pair else HALF - UNDER
+            end = wide_half + BEYOND if opening.get('pair') else end
             if end - start > LEAST:
                 board(home, along, middle + way * (start + end) / 2, strip, 0, up, walls.UNIT['y' if along == 'x' else 'x'], max(top, head) + BEYOND, end - start, BOARD, PLASTER, True)
         if top > head - UNDER:

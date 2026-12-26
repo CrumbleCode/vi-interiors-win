@@ -496,7 +496,7 @@ def customers(shapes, layout, name, rng):
                 steps[other] = steps[cell] + 1
                 todo.append(other)
     is_bar, staff = bool(places_of(r'mint_bar_01')), None
-    tills = places_of(r'_till_\d') or places_of(r'counter_(retail|conv)|gun_counter')
+    tills = places_of(r'_till_\d') or places_of(r'counter_(retail|conv|drinks|barber)|gun_counter')
     if tills:
         _, at = min(tills, key=lambda one: steps.get(floor.nearest(*one[1][:2], most=1.5), 9e9))
         i, k = floor.cell(*at[:2])

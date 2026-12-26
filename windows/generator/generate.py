@@ -2,7 +2,7 @@
 """Makes a home in a building of the game: finds its doors, windows and empty space, plans rooms that a home of that size has, and furnishes them.
 
 usage, from the repo's folder:
-  python -m windows.generator.generate COPIES TABLES RELEASE LISTS ID MODEL [--style farm|poor|suburb] [--seed N] [--try N]
+  python -m windows.generator.generate COPIES TABLES RELEASE LISTS ID MODEL [--style farm|poor|suburb] [--shop KIND] [--seed N] [--try N]
 
 Writes windows/interiors/ID.json. COPIES needs the building's model and the collision files of its region, as c<name>.bin.
 The first four are as in copied_game.py. MODEL has to be on the map once.
@@ -32,7 +32,7 @@ import rpf9_model  # noqa: E402
 import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
-from windows.generator import colours, doors as doorways, furnish, pairs, plans, reveals, shops, storeys, styles  # noqa: E402
+from windows.generator import colours, doors as doorways, fakes, furnish, pairs, plans, reveals, shops, storeys, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -45,7 +45,7 @@ SEEN_SHUT = {
     'tr_abi_02_house5a': {1: 'a generator stands before it'},
 }
 LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a home on one floor
-MOST_SHOP = 300
+MOST_SHOP = 380
 DEEPEST_WINDOW = 0.9
 TWO_DOORS = 2.6                                          # metres between the middles of two outer doors in one wall, at least
 
@@ -273,7 +273,7 @@ def make(name, model, start, box, ceiling, look, seed, folder):
     if not doors:
         return None
     space = plans.Box(*box, doors, [w for w in windows if w.high < ceiling + 0.05])
-    plan = plans.best_plan(space, rng, shops.program(space.area) if 'shop' in look else None)
+    plan = plans.best_plan(space, rng, shops.program(space.area) if 'shop' in look else None, fits=shops.fits if 'shop' in look else None)
     if plan is None:
         return None
     interior = interior_of(name, start, describe(plan, look.get('shop')))
@@ -509,7 +509,16 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
             if made:
                 return made
     storeys.set_height(storeys.CLIMB)
-    chosen = start_with_doors(building, doors, game.own_places, collisions, things_on_map(game))
+    chosen = None
+    if shop:                                             # customers come in through the large door, if there is one
+        for front in (*pairs.doors_of(building, model), *pairs.of_glass(doors)):
+            one = start_with_doors(building, [front], game.own_places, collisions, things_on_map(game))
+            if not isinstance(one, str) and (chosen is None or one[0][0] > chosen[0][0]):
+                chosen = one
+        if chosen is None and (glass := [one for one in doors if max(one[1][:2]) < pairs.SINGLE]):        # not the one for those who work there
+            chosen = start_with_doors(building, glass, game.own_places, collisions, things_on_map(game))
+            chosen = None if isinstance(chosen, str) else chosen
+    chosen = chosen or start_with_doors(building, doors, game.own_places, collisions, things_on_map(game))
     if isinstance(chosen, str):
         return chosen
     return build(game, name, model, building, chosen, 0, look, scheme, called, seed, tries, quiet) or 'no plan for %.0f m2' % chosen[0][0]
@@ -550,6 +559,7 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     shapes.ready({item['model'] for item in home.items})
     for number in range(len(floors)):
         set_on_floor(home.interior, shapes, number * height)
+    fakes.hide(home.interior, Path(game.members_path).parent)
     home.save()
     rooms = {('up_' if number else '') + n: [round(v, 3) for v in (r.x0, r.x1, r.y0, r.y1)] + [number * height] * bool(number) for number, (one, _, _) in enumerate(floors) for n, r in one.rooms.items()}
     (folder / (name + '.plan.json')).write_text(json.dumps(rooms))
@@ -632,5 +642,6 @@ if __name__ == '__main__':
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--try', type=int, default=6, dest='tries')
     parser.add_argument('--look', help='one of the looks of the style, in styles.py')
+    parser.add_argument('--shop', choices=sorted(shops.KINDS), help='a shop of this kind in place of a home')
     given = parser.parse_args()
-    print(main(game_of(given.copies, given.tables, given.release, given.lists), given.id, given.model, given.style, given.seed, given.tries, wanted=given.look))
+    print(main(game_of(given.copies, given.tables, given.release, given.lists), given.id, given.model, given.style, given.seed, given.tries, wanted=given.look, shop=given.shop))

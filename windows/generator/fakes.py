@@ -1,0 +1,102 @@
+"""What the map already has in the space of our rooms: the fake rooms behind the windows of shops and trailers, and what stands in a shop
+window. It would show through our own rooms, so the layout names it under "hidden", as upstream does for the lobby of its hotel.
+
+    fakes.py LISTS LAYOUT.json...        puts "hidden" into these layouts, and tells what was found
+"""
+import csv, functools, json, math, re, sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+import interior_files  # noqa: E402
+
+KEPT = Path(__file__).resolve().parent.parent / 'work' / 'standing.npz'
+LOOSE = ('prop_am_', 'mint_', 'gmt_', 'prefab_')
+FAKE = 'fakeint'
+NEAR, ALIKE = 0.6, 0.35                 # metres between a fake room and its double without a name, and how much their sizes differ
+INSIDE = 0.12                           # metres: what reaches less far into a room belongs to the front of the building
+FRONT = re.compile(r'window|walllight|awning|canopy|shade_|shutter|fence|aircon|_vent|cable|gutter|pipe|satellite|electric|meter_|cctv|alarm|sign_')          # hangs outside, though its middle can be past the wall
+
+
+@functools.lru_cache(maxsize=None)
+def standing(lists):
+    """All that stands on the map and could be in a room: names, places, turns, and the lowest and highest corner of each model."""
+    if not KEPT.exists():
+        KEPT.parent.mkdir(exist_ok=True)
+        KEPT.with_suffix('.part.npz').unlink(missing_ok=True)
+        names, places, nameless, fakes = [], [], [], {}
+        with open(Path(lists) / 'levels.placements.tsv', encoding='utf-8') as source:
+            for row in csv.DictReader(source, delimiter='\t'):
+                name, at = row['name'], [float(row[k]) for k in ('x', 'y', 'z', 'qz', 'qw')]
+                if name == '?':
+                    nameless.append(('#' + row['hash'], at))
+                elif FAKE in name or name.startswith(LOOSE):
+                    names.append(name), places.append(at)
+                    if FAKE in name:
+                        fakes.setdefault((round(at[0]), round(at[1])), []).append((name, at))
+        doubles = []
+        for name, at in nameless:
+            around = [one for i in (-1, 0, 1) for k in (-1, 0, 1) for one in fakes.get((round(at[0]) + i, round(at[1]) + k), ()) if math.dist(one[1][:3], at[:3]) < NEAR]
+            if around:
+                doubles.append((name, at, around))
+        wanted, sizes = {n.lstrip('#') for n in names} | {name[1:] for name, _, _ in doubles}, {}
+        with open(Path(lists) / 'levels.models.tsv', encoding='utf-8') as source:
+            for line in source:
+                f = line.split('\t')
+                for key in (f[0], f[1]):
+                    if key in wanted and key not in sizes:
+                        sizes[key] = [float(v) for v in f[5:11]]
+        for name, at, around in doubles:
+            size = np.array(sizes.get(name[1:], [math.nan] * 6))
+            if any(np.abs((size[3:] - size[:3]) - np.subtract(sizes[one][3:], sizes[one][:3])).max() < ALIKE for one, _ in around if one in sizes):
+                names.append(name), places.append(at)
+        known = [i for i, n in enumerate(names) if n.lstrip('#') in sizes]
+        np.savez(KEPT.with_suffix('.part.npz'), names=np.array([names[i] for i in known]), places=np.array([places[i] for i in known]),
+                 sizes=np.array([sizes[names[i].lstrip('#')] for i in known]))
+        KEPT.with_suffix('.part.npz').replace(KEPT)
+    with np.load(KEPT) as kept:
+        return kept['names'], kept['places'], kept['sizes']
+
+
+def rooms_of(layout):
+    return [(np.array(room['low']) + (INSIDE, INSIDE, 0), np.array(room['high']) - INSIDE) for room in layout['rooms']]
+
+
+def found(layout, lists):
+    """[{"model", "position"}] of what the map has in the rooms of a layout."""
+    names, places, sizes = standing(str(lists))
+    origin, turn = np.array(layout['origin']), math.radians(layout['heading'])
+    rooms, out = rooms_of(layout), []
+    for i in np.flatnonzero((np.abs(places[:, :3] - origin) < (45, 45, 12)).all(axis=1)):
+        x, y, z, qz, qw = places[i]
+        low, high, own = sizes[i][:3], sizes[i][3:], 2 * math.atan2(qz, qw)
+        fake = FAKE in names[i] or names[i][0] == '#'
+        steps = [np.linspace(a, b, max(3, int((b - a) / 0.4) + 1)) if fake else np.array([(a + b) / 2]) for a, b in zip(low, high)]
+        points = np.stack(np.meshgrid(*steps, indexing='ij'), -1).reshape(-1, 3)
+        points = np.stack([points[:, 0] * math.cos(own) - points[:, 1] * math.sin(own) + x,
+                           points[:, 0] * math.sin(own) + points[:, 1] * math.cos(own) + y, points[:, 2] + z], -1) - origin
+        points = np.stack([points[:, 0] * math.cos(turn) + points[:, 1] * math.sin(turn),
+                           points[:, 1] * math.cos(turn) - points[:, 0] * math.sin(turn), points[:, 2]], -1) + origin
+        if not fake and FRONT.search(str(names[i])):
+            continue
+        if any(((points > a) & (points < b)).all(axis=1).any() for a, b in rooms):
+            out.append({'model': str(names[i]), 'position': [float(v) for v in places[i][:3]]})
+    return out
+
+
+def hide(layout, lists):
+    """Puts them into the layout, and gives how many."""
+    layout.pop('hidden', None)
+    if things := found(layout, lists):
+        layout['hidden'] = things
+    return len(things)
+
+
+if __name__ == '__main__':
+    for path in sys.argv[2:]:
+        layout = json.loads(Path(path).read_text(encoding='utf-8'))
+        before = layout.get('hidden')
+        print(Path(path).stem, hide(layout, sys.argv[1]), sorted({t['model'] for t in layout.get('hidden', [])})[:8])
+        if layout.get('hidden') != before:
+            Path(path).write_text(interior_files.text_of(layout), encoding='utf-8', newline='\n')

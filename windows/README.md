@@ -56,6 +56,7 @@ Three of upstream's houses were bare; `homes/*.py` furnish them by hand. The gen
 has not opened:
 
     python -m windows.generator.generate COPIES TABLES RELEASE LISTS ID MODEL    rooms, walls, windows and furniture: interiors/ID.json
+    python -m windows.generator.generate ... ID MODEL --shop KIND                 a shop, a bar, a clinic or an office in place of a home
     python -m windows.generator.people COPIES TABLES RELEASE LISTS ID...         who lives there: people/int_ID.json
     python -m windows.generator.open_building ... ID LAYOUT OUT                  what the mod changes in the building, to open it
     python windows/copied_game.py COPIES TABLES RELEASE LISTS ID LAYOUT OUT      the pack, made by upstream's builder
@@ -95,6 +96,16 @@ fails stays as the game has it, and the home is made with the others; of two doo
 the other. Its last line says which doors stay shut and why. On the 133 homes that were walked into it refuses no door. It does not know everything:
 of a porch that is closed off with lattice, and of a letter box in a doorway, the copies of the files say nothing. So every door still has to be
 walked through in the game.
+
+**Shops** (`shops.py`, `--shop KIND`). The game has some 500 shops, bars, clinics and offices of its own that one can walk into. `blocks.py` cuts them
+into pieces: stretches of wall with all that stands and hangs there, counters with what is behind them, stands. A shop of ours is put together from
+the pieces of its own kind, so what is on a shelf belongs on that shelf, and two shops of a kind still differ. Behind the shop are a store room or a
+kitchen, an office and a toilet; the windows are for the customers. What kind a building is comes from its name on the map and from what is painted on
+its front: look at a photo first. The room that the game fakes behind the shop window (`prefab_am_fakeint_cafe_5m`) tells it too.
+- *Front doors* are of glass and often have two leaves. The survey finds each leaf as a door of its own, 0.83 m wide and 1.00 m apart
+  (`pairs.of_glass`), or none at all when they are one piece with the wall (`find_pairs.py`). Such a door comes before the one for those who work there.
+- *What the map has in our rooms* (`fakes.py`): the fake room behind the glass, which there often is twice, once without a name and a few
+  centimetres off, and what stands in the shop window. All of it goes into `"hidden"`. This holds for homes as well.
 
 **Colours.** Most furniture, doors and door frames of the game come in several colours, and so do the walls of its own homes: the number of the colour is
 with each thing that is placed. An item of a layout can have it as `"tint"` (`copied_game.py`); 0 is the plain one. Upstream's walls ignore it, so a

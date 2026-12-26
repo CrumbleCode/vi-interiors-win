@@ -13,36 +13,53 @@ import random
 import re
 from pathlib import Path
 
+import rooms as walls
+
 from . import blocks, colours, furnish as homes, plans
 
 AISLE, BEFORE = 1.05, 0.95                               # metres between what stands free, and before a wall
 MOST_THINGS = 420                                        # in a shop of 100 m2; a larger one has more, but not as many for each metre
 # What a kind takes its pieces from, what its rooms look like, and which rooms it has besides the shop.
 KINDS = {
-    'gun': {'name': 'gun shop', 'from': ('gun',), 'floors': ('grey', 'ceramic', 'wood'), 'paints': (9, 5, 49, 13, 3), 'back': ('gun', 'cnv')},
+    'gun': {'name': 'gun shop', 'from': ('gun',), 'floors': ('tiles', 'ceramic', 'wood'), 'paints': (9, 5, 49, 13, 3), 'back': ('gun', 'cnv')},
     'corner': {'name': 'corner shop', 'from': ('cnv', 'gas', 'grc'), 'floors': ('ceramic', 'diamond', 'tiles'), 'paints': (14, 0, 37, 48, 24), 'back': ('cnv', 'gas')},
-    'liquor': {'name': 'liquor store', 'from': ('lqr',), 'floors': ('ceramic', 'grey', 'wood'), 'paints': (9, 7, 38, 22, 6), 'back': ('lqr', 'cnv')},
+    'liquor': {'name': 'liquor store', 'from': ('lqr',), 'floors': ('ceramic', 'tiles', 'wood'), 'paints': (9, 7, 38, 22, 6), 'back': ('lqr', 'cnv')},
     'clothes': {'name': 'clothes shop', 'from': ('clt',), 'floors': ('wood', 'grey', 'walnut'), 'paints': (23, 25, 28, 39, 6), 'back': ('clt', 'cnv')},
     'jeweller': {'name': 'jeweller', 'from': ('jwl',), 'floors': ('grey', 'wood'), 'paints': (6, 36, 7, 34), 'back': ('jwl',)},
-    'electronics': {'name': 'electronics shop', 'from': ('elc',), 'floors': ('grey', 'ceramic'), 'paints': (0, 36, 41, 1), 'back': ('elc', 'cnv')},
-    'pawn': {'name': 'pawn shop', 'from': ('pwn',), 'floors': ('grey', 'ceramic', 'wood'), 'paints': (8, 56, 18, 49), 'back': ('pwn', 'cnv')},
+    'electronics': {'name': 'electronics shop', 'from': ('elc',), 'floors': ('tiles', 'ceramic'), 'paints': (0, 36, 41, 1), 'back': ('elc', 'cnv')},
+    'pawn': {'name': 'pawn shop', 'from': ('pwn',), 'floors': ('tiles', 'ceramic', 'wood'), 'paints': (8, 56, 18, 49), 'back': ('pwn', 'cnv')},
     'food': {'name': 'fast food', 'from': ('ffd',), 'floors': ('diamond', 'tiles', 'ceramic'), 'paints': (14, 17, 11, 39), 'back': ('ffd', 'cnv')},
-    'tattoo': {'name': 'tattoo parlour', 'from': ('tat',), 'floors': ('diamond', 'grey'), 'paints': (5, 21, 0, 50), 'back': ('tat',)},
+    'tattoo': {'name': 'tattoo parlour', 'from': ('tat',), 'floors': ('diamond', 'tiles'), 'paints': (5, 21, 0, 50), 'back': ('tat',)},
 }
-KINDS['bar'] = {'name': 'bar', 'from': ('bar',), 'floors': ('wood', 'cherry', 'walnut'), 'paints': (11, 13, 22, 26, 42, 50, 10), 'back': ('lqr', 'cnv')}
+KINDS['bar'] = {'name': 'bar', 'from': ('bar',), 'floors': ('wood', 'cherry', 'walnut'), 'paints': (11, 13, 22, 46, 42, 50, 10), 'back': ('lqr', 'cnv')}
+# What only a shop with food and drinks has, in front or at the back.
+SOLD = re.compile(r'fridge_com|chiller|freezer|water_raine|soda|drinks_disp|ecola|sprunk|beer|liquor|wine_|spirits|pisswasser|247|alien|grocery|crisps|candy|sweet_|lottery|stock_|cigar')
 # Shops that sell only a part of what others have. goods: what a piece should have; never: what it may not have.
 KINDS.update({
-    'gifts': {'name': 'gift shop', 'from': ('clt',), 'floors': ('wood', 'ceramic', 'tiles'), 'paints': (30, 23, 28, 39, 14), 'back': ('clt', 'cnv'),
+    'gifts': {'name': 'gift shop', 'from': ('clt',), 'floors': ('wood', 'ceramic', 'tiles'), 'paints': (44, 23, 28, 39, 14, 52), 'back': ('clt', 'cnv'),
               'goods': re.compile(r'towel_beach|surfboard|inflatable|postcard|summer_hat|leaflets_tourism|tshirt|tank_casual|sunglass|snorkel|ornament|_orn_|hat_')},
-    'tackle': {'name': 'tackle shop', 'from': ('gun',), 'floors': ('wood', 'grey', 'ceramic'), 'paints': (33, 28, 14, 48, 9), 'back': ('cnv', 'gas'),
+    'tackle': {'name': 'tackle shop', 'from': ('gun',), 'floors': ('wood', 'tiles', 'ceramic'), 'paints': (39, 44, 14, 48, 46, 37), 'back': ('cnv', 'gas'),
                'goods': re.compile(r'bait|tackle|rod_|fish|cooler|trophy|crate_ice|gmt_|hat_|boots?_'), 'never': re.compile(r'gun|ammo|bullet|target|rifle|pistol|holster|weapon|shell_box|silencer|scope_|knife|crossbow|bow_')},
     'salon': {'name': 'hair salon', 'from': ('har',), 'floors': ('diamond', 'tiles', 'ceramic', 'wood'), 'paints': (17, 30, 25, 36, 6), 'back': ('har', 'cnv')},
-    'cafe': {'name': 'cafe', 'from': ('del',), 'floors': ('diamond', 'tiles', 'wood'), 'paints': (30, 25, 17, 28, 14), 'back': ('del', 'cnv')},
-    'clinic': {'name': 'clinic', 'from': ('hsp',), 'floors': ('grey', 'ceramic'), 'paints': (0, 1, 36, 6), 'back': ('hsp', 'cnv')},
-    'agency': {'name': 'office', 'from': ('off',), 'floors': ('grey', 'wood', 'walnut'), 'paints': (6, 36, 7, 47), 'back': ('off', 'cnv')},
+    'cafe': {'name': 'cafe', 'from': ('del',), 'floors': ('diamond', 'tiles', 'wood'), 'paints': (39, 25, 17, 28, 14, 52), 'back': ('del', 'cnv')},
+    'clinic': {'name': 'clinic', 'from': ('hsp',), 'floors': ('grey', 'ceramic'), 'paints': (0, 1, 36, 6, 43), 'back': ('hsp', 'cnv'), 'never': SOLD},
+    'agency': {'name': 'office', 'from': ('off',), 'floors': ('grey', 'wood', 'walnut'), 'paints': (6, 36, 7, 47), 'back': ('off', 'cnv'), 'never': SOLD},
 })
-COUNTERS = {'cafe': ('cnv', 'ffd')}         # where a kind gets its counter from
-MORE = {'gifts': ('cnv', 'gas'), 'tackle': ('gas', 'cnv')}
+KINDS['outdoor'] = {**KINDS['tackle'], 'name': 'outfitter', 'back': ('cnv', 'clt')}         # boats and tents to hire, and what one wears there
+KITCHENWARE = re.compile(r'grill|fryer|sink|fridge_com|prep_|oven|hood|flattop|dough|kitchen|cooker|stove|tray_rack|rack_tray|mop|broom|bucket|dish|knife|chopping|dispenser_soap|dispenser_towel|flyer|food_box|bin_|storage_shelf|mat_rubber|box_cardboard|gate_retail')
+for _kind in ('food', 'cafe'):
+    KINDS[_kind]['never'] = KITCHENWARE
+# What stands about in the back rooms of the game too, and is no good in the middle of a shop.
+TOILET, WASHROOM = re.compile(r'(^|_)(to|toilets?|wc|bath|bathroom|restroom)(_|\d|$)'), re.compile(r'mirror|basin|toilet|urinal|dryer|vanity|sink_wall|sink_bath|sink_ceramic|wall_sink')
+MOTOR = re.compile(r'motor_oil|oil_container|car_|tyre|antifreeze|wiper')
+LOOSE = re.compile(r'extinguisher|bucket|mop|broom|ladder|cooler_water|water_cooler|watercooler|water_disp|_bin_|trash|wet_floor|sack_truck|hand_truck|dolly|fan_|box_card|vacuum')
+# How a kind is lit: the lamp, metres between them, metres below the ceiling.
+LAMPS = {'panel': ('prop_am_light_panel_fluoro_01b', 3.0, 0.012), 'tube': ('prop_am_light_utility_fluoro_02g', 3.0, 0.0), 'spot': ('prop_am_light_ceiling_recessed_02a', 1.9, 0.004),
+         'bowl': (walls.LIGHT, 2.6, 0.01)}
+LIT = {'gifts': 'tube', 'tackle': 'tube', 'outdoor': 'tube', 'pawn': 'tube', 'clothes': 'spot', 'jeweller': 'spot', 'cafe': 'spot', 'bar': 'bowl', 'salon': 'tube', 'tattoo': 'tube'}
+COUNTERS = {'cafe': ('ffd',)}         # where a kind gets its counter from
+MORE = {'gifts': ('cnv', 'gas'), 'tackle': ('gas', 'cnv'), 'outdoor': ('clt',)}
+MORE_GOODS = {'outdoor': KINDS['gifts']['goods']}    # and what of theirs only
 STOCK = re.compile(r'(^|_)(sr|st|store|storage|store_room|storeroom|stock|wh|back_area)(_|\d|$)')
 OFFICE = re.compile(r'(^|_)(of|off|office)(_|\d|$)')
 NOT_SALE = re.compile(r'(^|_)(sr|st|store_room|storeroom|storage|of|off|office|to|toilet|wc|cd|cor|corridor|corridor1|sv|service|stairs?|elevator|lift|kt|ktn|kitchen|garage|workshop|cw|roofaccess|back_area|employee|wh|bn|freezer|'
@@ -229,6 +246,39 @@ def table(rng):
     return blocks.Piece([(0.0, 1.9, out)], 1.9, 1.2, 'made')
 
 
+SERVED = ['prop_am_plate_food_01a', 'prop_am_plate_food_l_01a', 'prop_am_plate_food_l_02a', 'prop_am_plate_food_empty_01a', 'prop_am_cup_coffee_01a', 'prop_am_cup_coffee_01b', 'prop_am_plate_cake_01a',
+          'prop_am_cup_paper_01b', 'prop_am_cup_paper_ecola_01a', 'prop_am_food_burger_01a']
+ALWAYS = ['prop_am_napkin_disp_01a', 'prop_am_bottle_sauce_01a', 'prop_am_menu_table_08a', 'prop_am_menu_table_10a', 'prop_am_menu_table_11a', 'prop_am_napkin_disp_02a']
+EAT_POSTERS = ['mint_poster_' + n for n in ('conv_01a', 'conv_02a', 'conv_03a', 'conv_04a', 'map_01a', 'map_02a', 'marine_02a', 'marine_02b', 'shorefront_01a', 'shorefront_01b', 'independent_01a',
+                                           'independent_01b', 'independent_01c', 'hispmid_01a', 'hispmid_01b', 'hispmid_01c', 'sport_01a', 'sport_01b')]
+
+
+def booths(rng, count):
+    """The same for who sells food: benches with a table, each with other pictures over it."""
+    posters, bench = rng.sample(EAT_POSTERS, len(EAT_POSTERS)), rng.choice(('mint_ffl_tables_04b', 'mint_ffl_tables_04a', 'mint_ffl_tables_05a'))
+    out = []
+    for k in range(count):
+        parts = [[bench, 1.08, 0.80, 0, 0, 0, *((1, 0) if bench.endswith('04a') else (0, 1))]]           # that one has a screen, for the wall side
+        parts += [[posters[(2 * k + i) % len(posters)], x, 0.03, 1.72, 0, 0, 1, 0] for i, x in enumerate((0.62, 1.5))]
+        parts += [[m, round(1.08 + x, 3), round(0.8 + y, 3), 0.755, 0, 0, 0, 1] for m, (x, y) in zip(rng.sample(ALWAYS, 2) + rng.sample(SERVED, 2), ((-0.04, -0.52), (0.08, -0.45), (-0.2, 0.1), (0.2, -0.05)))]
+        out.append(blocks.Piece([(0.0, 2.16, parts)], 1.58, 2.2, 'booth %d' % k))
+    return out
+
+
+def dining(rng):
+    """A table with chairs, laid or left."""
+    seats, turn, chair = rng.choice((2, 4, 4)), rng.choice((0, 45)), rng.choice(('prop_am_chair_metal_03a', 'prop_am_chair_wood_09b', 'prop_am_chair_metal_16a'))
+    out = [['prop_am_table_05b', 1.0, 1.0, 0, 0, 0, math.sin(math.radians(turn / 2)), math.cos(math.radians(turn / 2))]]
+    for k in range(seats):
+        a = math.radians(turn + 360 / seats * k)
+        t = a + 1.5 * math.pi + math.radians(rng.uniform(-10, 10))
+        out.append([chair, round(1.0 + 0.72 * math.cos(a), 3), round(1.0 + 0.72 * math.sin(a), 3), 0, 0, 0, round(math.sin(t / 2), 5), round(math.cos(t / 2), 5)])
+        if rng.random() < 0.6:
+            out.append([rng.choice(SERVED), round(1.0 + 0.3 * math.cos(a), 3), round(1.0 + 0.3 * math.sin(a), 3), 0.755, 0, 0, 0, 1])
+    out += [[m, round(1.0 + x, 3), 1.0, 0.755, 0, 0, 0, 1] for m, x in zip(rng.sample(ALWAYS, 2), (-0.07, 0.07))]
+    return blocks.Piece([(0.0, 2.0, out)], 2.0, 1.1, 'made')
+
+
 def desk(piece, rng, away=0.0, visitors=2):
     """A real desk so far from the wall behind it, with chairs before it for who comes in."""
     things = [[model, x, y + away, *rest] for model, x, y, *rest in piece.parts[0][2]]
@@ -386,18 +436,30 @@ def gap(a, b):
     return math.hypot(max(a[0] - b[1], b[0] - a[1], 0), max(a[2] - b[3], b[2] - a[3], 0))
 
 
-def lights(space):
-    """A shop is lit evenly: a lamp for every 2.4 m."""
-    room = space.room
-    across, along = max(1, round(room.wide / 2.6)), max(1, round(room.deep / 2.6))
+def lights(space, kind='panel'):
+    """A shop is lit evenly, with the lamps that shops of the game have."""
+    room, (model, apart, below) = space.room, LAMPS[kind]
+    across, along = max(1, round(room.wide / apart)), max(1, round(room.deep / apart))
     for i in range(across):
         for k in range(along):
-            space.home.light(room.x0 + room.wide * (i + 0.5) / across, room.y0 + room.deep * (k + 0.5) / along)
+            space.home.put(model, room.x0 + room.wide * (i + 0.5) / across, room.y0 + room.deep * (k + 0.5) / along, space.home.ceiling - below, 0 if room.wide >= room.deep else 90)
 
 
 def program(area):
     """The rooms of a shop so large."""
     return ('shop',) if area < 30 else ('shop', 'bath') if area < 45 else ('shop', 'store', 'bath') if area < 110 else ('shop', 'store', 'office', 'bath')
+
+
+def fits(rooms):
+    """What a plan costs besides: the windows are for the customers, and nobody wants to be seen on the toilet."""
+    cost = 0
+    for name, room in rooms.items():
+        for window in room.windows if name != 'shop' else ():
+            cost += (window.end - window.start) * (9 if name == 'bath' else 2 if name == 'office' else 4) * (1 if window.low < 1.3 else 0.15)
+        cost += 30 * len(room.doors) * (name in ('bath', 'office'))
+        if name == 'bath':                               # one toilet and a basin: no hall
+            cost += 2.5 * max(0, room.area - 4.5)
+    return cost
 
 
 def look(kind, name, rooms):
@@ -408,18 +470,23 @@ def look(kind, name, rooms):
     for room, number in (('shop', paint), ('store', plain), ('office', rng.choice((7, 36, 47, 6)))):
         papers[room] = 'paint %d' % number
         rooms.WALLPAPERS[papers[room]] = '%s%s%d' % (colours.PLASTER, colours.SIGN, number)
-    return {'papers': {**papers, 'bath': 'white_tiles'}, 'floors': {'shop': floor, 'store': 'grey', 'office': 'grey', 'bath': 'diamond'}}
+    return {'papers': {**papers, 'bath': 'white_tiles'}, 'floors': {'shop': floor, 'store': 'ceramic', 'office': 'grey' if kind in ('agency', 'clinic', 'jeweller') else 'ceramic', 'bath': 'diamond'}}
 
 
 DOORS = ['prop_am_door_com_' + n for n in ('03f_l', '06c_l', '05a_l', '09a_l', '09c_l', '25a_l')]          # as wide as that of a home, and hung on the same side
 
 
+# The same for the leaves of a pair, by the ones of a home that hang there first.
+LEAVES = {'prop_am_door_res_08a': ('03b', '06d', '09b', '01a', '18a'), 'prop_am_door_res_13a': ('06a_nrrw', '19a_nrrw'), 'prop_am_door_res_10a': ('13a_tall', '23a')}
+
+
 def shop_door(items, rng):
     """Hangs a door as shops have in place of that of a home."""
-    model = rng.choice(DOORS)
+    model, leaf = rng.choice(DOORS), {old: rng.choice(new) for old, new in LEAVES.items()}
     for item in items:
-        if item.get('door') and '_door_res_10a' not in item['model'] and '_door_res_08a' not in item['model']:
-            item['model'] = model
+        if item.get('door'):
+            old, side = item['model'][:-2], item['model'][-2:]
+            item['model'] = 'prop_am_door_com_' + leaf[old] + side if old in leaf else model
 
 
 def furnish(home, plan, style, rng, ceiling):
@@ -432,8 +499,9 @@ def furnish(home, plan, style, rng, ceiling):
     main = rng.choice(rich)[0].name
     shop_door(home.items, rng)
     spaces = {name: homes.Space(home, room, rng) for name, room in plan.rooms.items()}
+    behind = SOLD if style['shop'] in ('agency', 'clinic') else MOTOR if style['shop'] in ('food', 'cafe') else look['never'] if look.get('goods') else None
     for name, space in spaces.items():
-        lights(space) if name == 'shop' else space.lights()
+        lights(space, LIT.get(style['shop'], 'panel') if name == 'shop' else 'tube' if name == 'store' else 'panel') if name != 'bath' else space.lights()
         if name == 'shop':
             counters, stands = [(s.name, c) for s, r in sale for c in r.counters], [(s.name, i) for s, r in sale for i in r.islands]
             if style['shop'] == 'bar':
@@ -446,10 +514,12 @@ def furnish(home, plan, style, rng, ceiling):
                     stands = [one for one in stands if not re.search('trolley|turnstile|server|bin_|crate|cleaner', str(one[1].parts))] + [(main, desk(one, rng)) for one in real[6:6 + int(space.room.area / 14)]]
             if not counters:                             # its rooms have none that stands by itself
                 counters = [(shop.name, c) for shop, r in rooms_for(lists, COUNTERS.get(style['shop'], ('clt', 'har')), is_sale) for c in r.counters]
-            stands = only(stands, look)
+            stands = only([one for one in stands if not all(LOOSE.search(thing[0]) for part in one[1].parts for thing in part[2])], look)
+            if style['shop'] in ('food', 'cafe'):         # somewhere to sit
+                stands = [one for one in stands if re.search('table_|booth|tables', str(one[1].parts)) and 'broom' not in str(one[1].parts)] + [(main, dining(rng)) for _ in range(int(space.room.area / 11))]
             if look.get('goods'):
-                stands += only([(s.name, i) for s, r in rooms_for(lists, MORE[style['shop']], is_sale) for i in r.islands], {'never': look.get('never')})
-            counters = only(counters, look, 0) or counters
+                stands += only([(s.name, i) for s, r in rooms_for(lists, MORE[style['shop']], is_sale) for i in r.islands], {'never': look.get('never'), 'goods': MORE_GOODS.get(style['shop'])})
+            counters = only(counters, {'never': look.get('never')}, 0) or only([(shop.name, c) for shop, r in rooms_for(lists, ('clt', 'har', 'elc'), is_sale) for c in r.counters], {'never': look.get('never')}, 0)
             if not counter(space, counters, rng, main, ceiling):
                 space.lacks['counter'] = 25
             if style['shop'] == 'bar':                   # more of them than one real bar has
@@ -457,20 +527,26 @@ def furnish(home, plan, style, rng, ceiling):
             else:
                 shelves = [(s.name, w) for s, r in sale for w in r.walls]
                 deepest = 2.8 if style['shop'] == 'salon' else 1.0
+                if style['shop'] in ('food', 'cafe'):
+                    fill_walls(space, [('made', one) for one in booths(rng, int((space.room.wide + space.room.deep) * 0.9 / 2.6))], rng, 'made', ceiling, 1.6, 0.4 * most_things(space.room))
                 filled = fill_walls(space, only(shelves, look), rng, main, ceiling, deepest, 0.75 * most_things(space.room), 2 if look.get('goods') else 9)
                 if look.get('goods'):                    # what others sell too, where there is room left
                     more = [(s.name, w) for s, r in rooms_for(lists, MORE[style['shop']], is_sale) for w in r.walls]
-                    filled += fill_walls(space, only(more, {'never': look.get('never')}), rng, main, ceiling, 1.0, 0.85 * most_things(space.room), 2)
+                    filled += fill_walls(space, only(more, {'never': look.get('never'), 'goods': MORE_GOODS.get(style['shop'])}), rng, main, ceiling, 1.0, 0.85 * most_things(space.room), 2)
             free = sum(b - a for a, b in ((r[0], r[1]) for r in ())) or 2 * (space.room.wide + space.room.deep)
             if filled < 0.35 * free:
                 space.lacks['things at the walls'] = 12 * (0.35 - filled / free) / 0.35
             fill_middle(space, stands, rng, main, ceiling, most_things(space.room))
         elif name == 'store':
-            stock = rooms_for(lists, look['back'], STOCK.search)
-            fill_walls(space, [(s.name, w) for s, r in stock for w in r.walls], rng, main, ceiling, 0.8, len(home.items) + 90)
+            if style['shop'] in ('food', 'cafe'):        # where they cook
+                stock = only([(s.name, w) for s, r in rooms_for(lists, ('ffd', 'del'), lambda role: not TOILET.search(role)) for w in r.walls], {'goods': KITCHENWARE, 'never': WASHROOM}, 0.15)
+            else:
+                stock = [(s.name, w) for s, r in rooms_for(lists, look['back'], STOCK.search) for w in r.walls]
+            stock = only(stock, {'never': behind})
+            fill_walls(space, stock, rng, main, ceiling, 1.05 if style['shop'] in ('food', 'cafe') else 0.8, len(home.items) + 90)
         elif name == 'office':
             office = rooms_for(lists, look['back'] + ('gas',), OFFICE.search)
-            fill_walls(space, [(s.name, w) for s, r in office for w in r.walls], rng, main, ceiling, 1.1, len(home.items) + 70)
+            fill_walls(space, only([(s.name, w) for s, r in office for w in r.walls], {'never': behind}), rng, main, ceiling, 1.1, len(home.items) + 70)
         elif name == 'bath':
             homes.bathing(space, style, tub=False)
     return spaces
