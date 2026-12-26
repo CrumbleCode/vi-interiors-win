@@ -26,6 +26,7 @@ mod people;
 mod recipe;
 pub mod runtime;
 mod settings;
+mod share;
 mod vicehook;
 
 pub use hooks::{Hooks, Natives};

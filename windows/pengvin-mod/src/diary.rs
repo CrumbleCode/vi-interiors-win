@@ -18,9 +18,9 @@ const GET_INTERIOR_AT_COORDS: u64 = 0xA3B9_6F8F_322C_9361;
 const FRAMES_BETWEEN_LOOKS: u32 = 15;
 const SECONDS_BETWEEN_SIGNS: f64 = 60.0;
 
-struct Room {
-    name: String,
-    inside: [f32; 3],
+pub struct Room {
+    pub name: String,
+    pub inside: [f32; 3],
 }
 
 struct Diary {
@@ -44,6 +44,12 @@ pub fn prepare(mod_dir: &Path) {
     };
     let rooms = files.filter(|path| path.extension().is_some_and(|kind| kind == "json")).filter_map(room).collect();
     DIARY.lock().unwrap_or_else(|broken| broken.into_inner()).rooms = rooms;
+}
+
+/// What is known of the interiors, and the name of the one that the player is in.
+pub fn with<T>(ask: impl FnOnce(&[Room], Option<&str>) -> T) -> T {
+    let diary = DIARY.lock().unwrap_or_else(|broken| broken.into_inner());
+    ask(&diary.rooms, diary.now.1.as_deref())
 }
 
 /// The program and the libraries that came from the build's own folders, which is where other mods are.

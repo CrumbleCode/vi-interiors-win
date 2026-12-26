@@ -29,7 +29,7 @@ This is a fork of [PhialsBasement/vi-interiors](https://github.com/PhialsBasemen
 (PengVIn). It goes its own way now: ordinary buildings of Leonida, furnished to fit what they are, with people in them. Repairs of upstream are taken in where they help.
 
 - **Play:** the downloads are at the top; [these are the instructions](../windows/PLAYERS.md). [Upstream's interiors](../interiors/README.md).
-- **Make an interior:** a building of your own can become an extension of this mod, and its recipe holds nothing of the game: [windows/README.md](../windows/README.md). A guide is on its way.
+- **Make an interior, or use them in your own mod:** [for modders](../windows/MODDERS.md).
 - **How the Windows version works, and how to build it:** [windows/README.md](../windows/README.md).
 - **Something wrong on Windows?** [Tell it here](../../issues), with `mods\addon-packs\addon-packs.log`.
 

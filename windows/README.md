@@ -48,6 +48,7 @@ PengVIn's crate, the build stops at the name that is missing here.
 - **A log to find faults with** (`log.rs`, `diary.rs`): the build and its other mods, which interior the player goes into and leaves, and
   what the parts above did. With `log = full` in `settings.ini` also a line every minute with the place, the frame rate and the memory. The
   log of the start before is kept.
+- **Functions for other mods** (`share.rs`, `sdk/vi_interiors.h`): which interior the player is in, and who is there. [For modders](MODDERS.md).
 - **ViceHook's reload key** loads the mod again without harm: the first copy stays, as the game's code leads to it.
 
 ## Homes of our own

@@ -135,6 +135,15 @@ struct Town {
     shot: bool,
 }
 
+/// Who is where, for other mods. A list of its own: making somebody takes a few frames, in which other scripts run, and the town is locked all that time.
+static THERE: Mutex<Vec<(String, Vec<[u64; 2]>)>> = Mutex::new(Vec::new());
+
+/// Who is in an interior now.
+pub fn there(name: &str) -> Vec<[u64; 2]> {
+    let there = THERE.lock().unwrap_or_else(|broken| broken.into_inner());
+    there.iter().find(|(known, _)| known == name).map(|(_, peds)| peds.clone()).unwrap_or_default()
+}
+
 static TOWN: Mutex<Town> = Mutex::new(Town { households: Vec::new(), seconds: 0.0, random: 0x9E37_79B9_7F4A_7C15, shot: false });
 
 fn number(value: &Value) -> Option<f32> {
@@ -483,6 +492,11 @@ pub unsafe fn keep(player: [u64; 2], seconds: f64) {
             unsafe { household.live((player, you, shot), hour, passed, random) };
         }
     }
+    let there = |household: &Household| {
+        let peds: Vec<[u64; 2]> = household.people.iter().map(|person| person.ped).filter(|ped| *ped != [0; 2]).collect();
+        (!peds.is_empty()).then(|| (household.name.clone(), peds))
+    };
+    *THERE.lock().unwrap_or_else(|broken| broken.into_inner()) = town.households.iter().filter_map(there).collect();
 }
 
 /// The player is another one, as after loading a save: the people are gone with the world they were in, or go now.

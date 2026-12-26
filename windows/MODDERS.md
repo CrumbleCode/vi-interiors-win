@@ -1,0 +1,79 @@
+# For modders
+
+VI Interiors is open: you can add buildings of your own, and your mod can use the interiors that are there.
+
+- [Add a building](#add-a-building): you write what is in it, and it becomes an extension that anybody can put in.
+- [Use the interiors in your own mod](#use-the-interiors-in-your-own-mod): which building the player is in, and who is there.
+
+## Add a building
+
+A building is one text file, `windows/interiors/ID.json`: where its door is, its rooms, and what stands in them. All that stands there is made of
+pieces that the game has itself, so nobody needs a 3D program. Look at a small one first, such as
+[`shop_ky_42_supply.json`](interiors/shop_ky_42_supply.json).
+
+| In the file | What it is |
+|---|---|
+| `name`, `author`, `description` | `name` is the same as the name of the file, in small letters |
+| `origin`, `heading` | a corner of the building on the map, and how many degrees it is turned |
+| `openings` | the holes in the walls: doors, and windows (`"window": true`) |
+| `rooms` | boxes, each from `low` to `high`, with the materials of floor, walls and ceiling |
+| `items` | everything in it: the `model`, its `position` and `rotation`, and if you like the number of a colour (`tint`) |
+| `cutout`, `doorways` | the building itself, and where the player walks in |
+| `hidden` | things of the map that would stand in your rooms |
+
+Places are written as if the building were not turned: the mod turns all of it round `origin` by `heading`.
+
+**There are two ways.**
+
+**1. You make the file, we do the rest.** Write one, or change one that is there, and send it in a pull request or an
+[issue](https://github.com/CrumbleCode/vi-interiors-win/issues), with a picture of the front of the building. We make the pack, walk through its
+doors in the game and tell you what we see. Your name goes with it.
+
+**2. You do all of it.** Then you also need Python with NumPy, Rust, [OpenVI](https://github.com/PhialsBasement/OpenVI), and copies of files of
+your own game in one folder: `copies`, `tables`, `release` and `lists` ([New recipes](README.md#new-recipes)). Never give those out. After that it is
+
+    python windows/extension.py WORK NAME ID...
+
+This finds out who is in the building, what opens it, makes the pack and the recipe, and puts them in `windows/out/vi-interiors-NAME.zip`. The
+recipe says which bytes of the player's own game go where, so the zip holds nothing of the game.
+
+The generator can give you a first version of a home or a shop, to go on with by hand:
+
+    python -m windows.generator.generate COPIES TABLES RELEASE LISTS ID MODEL [--shop KIND]
+
+**Before you give it out**, try it in the game: walk in and out through every outer door, look into every room, and see whether everybody has a floor
+under their feet. What went wrong for us most often:
+
+- The building has a room of the game itself already, or somebody else's interior. Two in one place are both seen at once.
+- The door is higher above the street than a step, or something stands before it.
+- Something of the map stands in your room: put it in `hidden`.
+- A thing hangs a few centimetres in the air. `python windows/check.py` finds those.
+
+## Use the interiors in your own mod
+
+From version **0.7.1-win.9** on, `addon-packs.asi` has functions that other mods may call. In C and C++, take
+[`sdk/vi_interiors.h`](sdk/vi_interiors.h), which you may use in any mod, whatever its licence:
+
+    ViInteriors vi;
+    if (ViInteriorsFind(&vi)) {
+        int now = vi.PlayerInterior();              // -1: outside, or in one of the game's own
+        char name[64];
+        if (now >= 0 && vi.Name(now, name, sizeof name) >= 0) { /* "int_church" */ }
+    }
+
+| Function | What it gives |
+|---|---|
+| `ViInteriorsApi()` | 1; a higher number when there are more functions |
+| `ViInteriorCount()` | how many interiors there are, with the extensions that the player has |
+| `ViInteriorName(index, out, size)` | its name. That stays the same between versions; the number may differ after a new start |
+| `ViInteriorPlace(index, out)` | a place on its floor, a step inside the door |
+| `ViPlayerInterior()` | the number of the interior that the player is in, or -1 |
+| `ViInteriorPeople(index, out, most)` | who of our people is there now, as handles that the game's own calls take |
+
+[`sdk/example.rs`](sdk/example.rs) is a whole small mod that uses them, in Rust, with nothing else needed to build it.
+
+The functions only tell, they change nothing, and any thread may call them. Ask for them when you need them and not while your mod is loaded, as the order in
+which mods load is not certain. Do not delete our people: the mod does that itself when the player is far away. When you give one of them something else to
+do, the mod may give them their own thing to do again after a while.
+
+Is something missing that your mod needs? [Ask for it](https://github.com/CrumbleCode/vi-interiors-win/issues).
