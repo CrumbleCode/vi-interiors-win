@@ -173,6 +173,40 @@ def community(shops, home, spaces, rng, ceiling):
                         piece([[P + 'bench_pew_01a', 1.05, 0.4, 0, 180], [P + 'wall_board_bulletin_01a', 1.05, 0.02, 1.7, 180]], 2.1, 0.85, 2.3), piece([[P + 'bench_pew_01a', 1.05, 0.4, 0, 180]], 2.1, 0.85, 1.2)], rng)
 
 
+def bodyshop(shops, home, spaces, rng, ceiling):
+    """Where dents are taken out and cars are painted: one on the lift, one without its bonnet and with its engine on the hoist, tyres, tools, paint."""
+    hall = spaces['shop']
+    shops.lights(hall, 'tube')
+    lift, car = [[M + 'car_lift_alignment_01a', 0, 0, 0, 0]], [[P + 'wreck_muscle_vamos_01a', 0, 0.45, 0.03, 0], [P + 'engine_hoist_01a', 0.1, -2.75, 0, 180], [P + 'scrap_car_engine_v8_01a', 1.5, -1.9, 0, 20], [P + 'car_creeper_01a', 1.45, 0.6, 0, 10]]
+    # Each needs 7.7 m of length with the bench or a way past it, and together 9 m beside each other with a way round both.
+    along_wide = hall.room.wide > hall.room.deep and not (hall.room.deep >= 7.7 and hall.room.wide >= 9)
+    ways = [(0.5, 0.2, 0.5, 0.8), (0.5, 0.8, 0.5, 0.2)] if along_wide else [(0.25, 0.5, 0.75, 0.5), (0.75, 0.5, 0.25, 0.5)]
+    one = rng.choice(ways)
+    if max(one[:2]) > 0.5:                               # what lies beside the car is on the side of the middle, not before a door in the wall
+        car = [[m, -x, y, z, -t] for m, x, y, z, t in car]
+    turned = [[m, -y, x, z, t + 90] for m, x, y, z, t in car]
+    if along_wide:                                       # side by side, both along the room
+        free_middle(hall, turned, 6.1, 3.3, one[:2]) or free_middle(hall, [[P + 'wreck_muscle_vamos_01a', 0, 0, 0.03, 90]], 5.0, 2.1, one[:2])
+        free_middle(hall, lift, 6.4, 2.75, one[2:])
+    else:
+        free_middle(hall, car, 3.3, 6.1, one[:2]) or free_middle(hall, car[:1], 2.1, 5.3, one[:2])
+        free_middle(hall, [[m, -y, x, z, t + 90] for m, x, y, z, t in lift], 2.75, 6.4, one[2:])
+    bench = piece([[P + 'workbench_metal_01a', 0.95, 0.42, 0, 180], [P + 'workbench_metal_01a', 2.75, 0.42, 0, 180], [P + 'cs_tool_wall_01a', 2.0, 0.04, 1.75, 180], [P + 'tool_bench_vice_01a', 0.3, 0.45, 0.9, 180],
+                   [P + 'clutter_workshop_03b', 1.2, 0.2, 0.9, 180], [P + 'clutter_workshop_06b', 2.7, 0.4, 0.9, 180], [P + 'auto_oil_greasenation_01a', 3.4, 0.35, 0.9, 180]], 4.2, 0.85, 2.55)
+    trolleys = piece([[P + 'tool_trolley_stickered_01a', 0.75, 0.05, 0, 180], [P + 'tool_trolley_01a', 2.15, 0.05, 0, 180], [M + 'licenceplates_wall_01a', 1.45, 0.02, 1.75, 180]], 2.9, 0.55, 2.4)
+    tyres = piece([[P + 'shelf_tyres_01a', 1.3, 0.45, 0, 180]], 2.6, 0.95, 2.75) if ceiling > 2.74 else piece([[P + 'shelf_tyres_02a', 0.95, 0.12, 0, 180]], 1.9, 0.95, 2.1)
+    paint = piece([[P + 'display_car_parts_01b', 1.0, 0.02, 1.5, 180], *[[M + 'car_paint_sample_%s_01a' % kind, 2.2 + 0.24 * k, 0.02, 1.9, 180] for k, kind in enumerate(('glossy', 'matte', 'metallic', 'pearlescent'))],
+                   [P + 'barrel_metal_01a', 0.4, 0.4, 0, 0], [P + 'barrel_metal_01a', 1.05, 0.38, 0, 40], [P + 'clutter_paint_01a', 2.5, 0.45, 0, 90]], 3.3, 0.85, 2.2)
+    rest = [piece([[P + 'tyre_changer_01a', 0.95, 0.85, 0, 180]], 1.4, 1.5, 2.2) if ceiling < 2.9 else piece([[P + 'tyre_changer_01a', 0.95, 0.85, 0, 180]], 1.4, 1.5, 2.9), piece([[P + 'compressor_01a', 0.95, 0.36, 0, 180]], 1.85, 0.7, 1.3),
+            piece([[P + 'tyre_new_01b', 0.45, 0.45, 0, 0], [P + 'tyre_new_01c', 1.35, 0.45, 0, 0]], 1.8, 0.9, 2.2), piece([[P + 'welder_trolley_01a', 0.55, 0.32, 0, 180], [P + 'tank_welder_oxy_01a', 1.5, 0.35, 0, 180]], 1.95, 0.7, 1.4),
+            piece([[P + 'scrap_car_door_01a', 0.7, 0.2, 0, 180], [P + 'scrap_car_door_01a', 2.0, 0.22, 0, 176]], 2.7, 0.5, 1.2), piece([[M + '2d_calendar_vehicle_01a', 0.3, 0.02, 1.9, 180]], 0.6, 0.1, 2.0)]
+    if ceiling < 2.9:                                    # it is as high as the room
+        rest = rest[1:]
+    missing = along(shops, hall, [bench, tyres, trolleys, paint, *rest], rng)
+    if bench in missing or not any('lift' in item['model'] for item in home.items):
+        hall.lacks['a lift and a bench'] = 40
+
+
 SMALL = (('prop_am_medical_gauze_box_01a', 0.16), ('prop_am_medical_ralladol_box_01a', 0.13), ('prop_am_medical_mollis_box_01a', 0.13), ('prop_am_gloves_latex_01a', 0.2))
 LARGE = (('prop_am_box_cardboard_medical_04a', 0.47), ('prop_am_gloves_latex_01b', 0.21), ('prop_am_box_cardboard_medical_02a', 0.48), ('prop_am_gloves_latex_01a', 0.21))
 
@@ -193,8 +227,8 @@ def supplies(start, end, deep, levels, kinds, rng):
     return out
 
 
-def free_middle(space, things, wide, deep):
-    """Puts things in the middle of a room, or as near to that as nothing is in their way. Whether there was room."""
+def free_middle(space, things, wide, deep, near=(0.5, 0.5)):
+    """Puts things in the middle of a room, or near another part of it, as near to that as nothing is in their way. Whether there was room."""
     room, best = space.room, None
     for i in range(41):
         for k in range(41):
@@ -202,7 +236,7 @@ def free_middle(space, things, wide, deep):
             rect = (x - wide / 2, x + wide / 2, y - deep / 2, y + deep / 2)
             if rect[0] < room.x0 + 0.05 or rect[1] > room.x1 - 0.05 or rect[2] < room.y0 + 0.05 or rect[3] > room.y1 - 0.05 or any(homes.meets(rect, other) for other in (*space.taken, *space.clear)):
                 continue
-            off = math.hypot(x - (room.x0 + room.x1) / 2, y - (room.y0 + room.y1) / 2)
+            off = math.hypot(x - room.x0 - near[0] * room.wide, y - room.y0 - near[1] * room.deep)
             if best is None or off < best[0]:
                 best = off, x, y
     if best:
@@ -220,6 +254,7 @@ plans.BACK_DOOR['yoga'] = 0
 KINDS = {
     'psychic': {'name': 'fortune teller', 'from': ('clt',), 'floors': ('cherry',), 'paints': (33,), 'back': ('cnv',), 'made': psychic, 'lamp': None, 'rooms': ('shop', 'yoga', 'store', 'bath'),
                 'papers': {'yoga': 28}, 'more_floors': {'yoga': 'wood'}},
+    'bodyshop': {'name': 'body shop', 'from': ('off',), 'floors': ('garage',), 'paints': (1,), 'back': ('gas', 'cnv'), 'made': bodyshop, 'lamp': None, 'rooms': ('shop', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'community': {'name': 'community centre', 'from': ('off',), 'floors': ('wood',), 'paints': (43,), 'back': ('cnv', 'off'), 'made': community, 'lamp': None, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'renu': {'name': 'cosmetic clinic', 'from': ('hsp',), 'floors': ('tiles',), 'paints': (0,), 'back': ('hsp', 'cnv'), 'made': renu, 'lamp': None, 'rooms': ('shop', 'hall', 'treat', 'treat2', 'surgery', 'office', 'bath'),
              'papers': {'hall': 0, 'treat': 36, 'treat2': 25, 'surgery': 1}, 'more_floors': {'hall': 'tiles', 'treat': 'ceramic', 'treat2': 'ceramic', 'surgery': 'tiles'}},

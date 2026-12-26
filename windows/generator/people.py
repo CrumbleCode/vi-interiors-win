@@ -20,6 +20,7 @@ check = generate.check
 HERE = Path(__file__).resolve().parents[1]
 CELL, WALKER = 0.1, 0.23
 LOW, HIGH = 0.12, 1.8                       # what somebody who walks would bump into
+HEAD, BEFORE = 1.95, 0.38                   # and what somebody who stands would have their face in
 ANY, NIGHT, DAY, EVENING = (0, 0), (23, 8), (8, 23), (17, 24)
 MASK = 0xFFFFFFFFFFFFFFFF
 # Who lives in which kind of home: people of the game's own streets there.
@@ -91,23 +92,28 @@ class Floor:
         self.size = tuple(np.ceil((high - self.low) / CELL).astype(int))
         self.triangles = {id(i): t for i, t in placed}
         wide, long = self.size
-        stands, ground = np.zeros((long, wide), bool), np.zeros((long, wide), bool)
+        stands, ground, tall = np.zeros((long, wide), bool), np.zeros((long, wide), bool), np.zeros((long, wide), bool)
         for item, triangles in placed:
             if check.is_floor(item['model']) or lies_flat(item['model'], triangles):
                 ground |= check.heights(triangles, self.low, self.size, CELL) > -0.2
                 continue
             points = points_over(triangles)
-            x, y = ((points[(points[:, 2] > LOW) & (points[:, 2] < HIGH), :2] - self.low) / CELL).astype(int).T
-            good = (x >= 0) & (x < wide) & (y >= 0) & (y < long)
-            stands[y[good], x[good]] = True
+            for raster, high in (stands, HIGH), (tall, HEAD):
+                x, y = ((points[(points[:, 2] > LOW) & (points[:, 2] < high), :2] - self.low) / CELL).astype(int).T
+                good = (x >= 0) & (x < wide) & (y >= 0) & (y < long)
+                raster[y[good], x[good]] = True
         self.stands = stands
-        reach = int(math.ceil(WALKER / CELL))
-        near = np.zeros_like(stands)
+        self.free = ground & ~self.around(stands, WALKER)
+        self.roomy = self.free & ~self.around(tall, BEFORE)      # where one can stand for a while, also with what hangs on the walls
+
+    @staticmethod
+    def around(raster, far):
+        reach, near = int(math.ceil(far / CELL)), np.zeros_like(raster)
         for dy in range(-reach, reach + 1):
             for dx in range(-reach, reach + 1):
-                if math.hypot(dx, dy) * CELL <= WALKER + 0.03:
-                    near |= shifted(stands, dx, dy)
-        self.free = ground & ~near
+                if math.hypot(dx, dy) * CELL <= far + 0.03:
+                    near |= shifted(raster, dx, dy)
+        return near
 
     def cell(self, x, y):
         return int((x - self.low[0]) / CELL), int((y - self.low[1]) / CELL)
@@ -178,7 +184,15 @@ def lies_flat(model, triangles):
 
 def points_over(triangles):
     """Points over the triangles that somebody could bump into, close enough that no cell between two of them is missed."""
-    triangles = triangles[(triangles[..., 2].max(axis=1) > LOW) & (triangles[..., 2].min(axis=1) < HIGH)]
+    if len(triangles) == 4 and len(np.unique(triangles[..., 2].round(3))) == 2:       # only its box is known, and of that the top and the bottom: it has sides too
+        low, high = triangles[..., 2].min(), triangles[..., 2].max()
+        levels = [z for z in np.arange(low, high + 0.3, 0.3).clip(low, high) if LOW < z < HEAD]
+        return np.concatenate([np.zeros((0, 3))] + [spread(np.concatenate((triangles[..., :2], np.full((4, 3, 1), z)), axis=-1)) for z in levels])
+    return spread(triangles)
+
+
+def spread(triangles):
+    triangles = triangles[(triangles[..., 2].max(axis=1) > LOW) & (triangles[..., 2].min(axis=1) < HEAD)]
     a, b, c = triangles[:, 0], triangles[:, 1], triangles[:, 2]
     counts = (np.max([np.abs(b - a).max(axis=1), np.abs(c - a).max(axis=1), np.abs(c - b).max(axis=1)], axis=0) / (CELL * 0.6)).astype(int) + 2
     out = [np.zeros((0, 3))]
@@ -561,6 +575,12 @@ def customers(shapes, layout, name, rng):
         for item, at in places_of(r'chair_arm_12a'):
             if places_of(r'table_spiritual'):
                 spots.append(('sit_chair_attable_drink', *on(item, at, 0.46, 0.05), (200, 500), TELLER))
+        # In a garage: at the bench, at the engine that hangs beside its car, and under the lift.
+        if places_of(r'car_lift_'):
+            for pattern, does, forward, most in ((r'workbench_metal', 'stand_workbench_clean_carpart', 0.68, 1), (r'engine_hoist', 'stand_inspect', -1.25, 1), (r'tool_trolley_01a', 'stand_clipboard_inventory', 0.95, 1)):
+                for k, (item, at) in enumerate(places_of(pattern)[:most]):
+                    (x, y, _), front = on(item, at, 0.0, forward)
+                    spots.append((does, (x, y, 0.0), towards((x, y), at), (120, 400), STAFF[1 - k % 2]))
         mats = places_of(r'yogamat_unrolled')
         for k, (item, at) in enumerate(rng.sample(mats, len(mats))[:max(0, len(mats) - 2)]):
             q = item['rotation']
@@ -568,11 +588,11 @@ def customers(shapes, layout, name, rng):
             spots.append((('sit_ground_yoga', 'sit_ground_meditate')[k % 3 == 2], (at[0], at[1], at[2]), turned(along - math.pi / 2), (120, 400), YOGIS[k % 2]))
     # Before the shelves, as one looks at them.
     shelves = [(i, t) for i, t in ((i, floor.triangles.get(id(i))) for i in items) if t is not None and re.search(r'shelf|rack|display|fridge|gunstore_wall|counter|table_|slat', i['model'])]
-    looks = []
+    looks, roomy = [], {cell for cell in region if floor.roomy[cell[1], cell[0]]}
     for item, triangles in shelves:
         low, high = triangles[..., :2].min(axis=(0, 1)), triangles[..., :2].max(axis=(0, 1))
         middle = (low + high) / 2
-        cell = floor.nearest(*middle, most=1.2, within=region)
+        cell = floor.nearest(*middle, most=1.3, within=roomy)
         if cell and max(high - low) > 0.5:
             place = floor.middle(cell)
             # Straight before it, not past its corner.
