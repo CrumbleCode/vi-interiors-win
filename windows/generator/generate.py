@@ -32,14 +32,20 @@ import rpf9_model  # noqa: E402
 import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
-from windows.generator import colours, doors as doorways, furnish, pairs, plans, reveals, storeys, styles  # noqa: E402
+from windows.generator import colours, doors as doorways, furnish, pairs, plans, reveals, shops, storeys, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
 
 THICK = plans.THICK
-SEEN_SHUT = {'ss_20_house_08': {0: 'somebody who walks in stops at the threshold'}}     # {model: {number of a door: what was seen in the game}}
+# {model: {number of a door: what was seen in the game}}
+SEEN_SHUT = {
+    'ss_20_house_08': {0: 'somebody who walks in stops at the threshold'},
+    'ky_36_house_02': {4: 'a hose stands before it'},
+    'tr_abi_02_house5a': {1: 'a generator stands before it'},
+}
 LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a home on one floor
+MOST_SHOP = 300
 DEEPEST_WINDOW = 0.9
 TWO_DOORS = 2.6                                          # metres between the middles of two outer doors in one wall, at least
 
@@ -267,10 +273,10 @@ def make(name, model, start, box, ceiling, look, seed, folder):
     if not doors:
         return None
     space = plans.Box(*box, doors, [w for w in windows if w.high < ceiling + 0.05])
-    plan = plans.best_plan(space, rng)
+    plan = plans.best_plan(space, rng, shops.program(space.area) if 'shop' in look else None)
     if plan is None:
         return None
-    interior = interior_of(name, start, describe(plan))
+    interior = interior_of(name, start, describe(plan, look.get('shop')))
     home = home_of(interior, name, folder)
     x0, x1, y0, y1 = box
     for room in plan.rooms.values():
@@ -278,7 +284,7 @@ def make(name, model, start, box, ceiling, look, seed, folder):
     home.shell(x0, x1, y0, y1, ceiling)
     reveals.close(home)
     walls_and_floors(home, plan, look, box)
-    spaces = furnish.furnish(home, plan, look, rng)
+    spaces = shops.furnish(home, plan, look, rng, ceiling) if 'shop' in look else furnish.furnish(home, plan, look, rng)
     shut = furnish.cannot_reach(plan, spaces, inside_of(plan, doors[0]))
     lacks = sorted({what for s in spaces.values() for what in s.lacks})
     return price_of(plan, spaces, shut), home, plan, shut, space, lacks
@@ -439,7 +445,9 @@ def rooms_of(plan):
     return ', '.join(parts)
 
 
-def describe(plan):
+def describe(plan, shop=None):
+    if shop:
+        return 'A shop, made by the generator: %s.' % shops.KINDS[shop]['name']
     return 'A home, made by the generator: %s.' % rooms_of(plan)
 
 
@@ -474,11 +482,15 @@ def interior_in(building, name, rooms=None):
     return None
 
 
-def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=None, most=2):
+def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=None, most=2, shop=None):
+    """shop: one of shops.KINDS, for a shop of one storey in place of a home."""
     storeys.set_height(storeys.CLIMB)
     styles.extend(start_interior.rooms)
     called, look = styles.look_for(style or styles.style_for(model), name, wanted)
     look, scheme = colours.paint(look, called, name, start_interior.rooms)
+    if shop:
+        called, most = shop, 1
+        look = {**look, **shops.look(shop, name, start_interior.rooms), 'shop': shop, 'lists': str(Path(game.members_path).parent)}
     collisions = Collisions(game)
     survey.solid_pieces = collisions.pieces
     building = survey.find_building(None, model, str(Path(game.members_path).parent))
@@ -510,7 +522,9 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     taken = interior_in(building, name, (start, {'low': [x + box[0], y + box[2], z], 'high': [x + box[1], y + box[3], z + height + ceiling]}))
     if taken:
         return 'has an interior already: ' + taken
-    if area > MOST_AREA:
+    if has_own_room(game, start, box, height + ceiling):
+        return 'has an interior already: one of the game itself'
+    if area > (MOST_SHOP if 'shop' in look else MOST_AREA):
         return 'too large: %.0f m2' % area
     folder, best = HERE / 'work' / 'starts', None
     folder.mkdir(parents=True, exist_ok=True)
@@ -562,6 +576,42 @@ def things_on_map(game):
         np.savez(kept, names=names, which=which.astype(np.int32), places=np.array(places, dtype=np.float32))
     found = np.load(kept)
     return found['names'], found['which'], found['places']
+
+
+def own_rooms(game):
+    """[(x, y, z, turn, box)] of every room that the game itself has on the map. They have no name in the list, but their floor is 2 cm below their
+    origin, they are as high as a room and one bit of their flags is set."""
+    kept = Path(game.copies) / 'own_rooms.json'
+    if not kept.exists():
+        boxes, out, lists = {}, [], Path(game.members_path).parent
+        with open(lists / 'levels.models.tsv', encoding='utf-8') as lines:
+            for line in lines:
+                if line[0] == '?':
+                    f = line.split('\t', 11)
+                    if f[3] == '1' and f[7] in ('-0.019', '-0.020', '-0.021') and 2.2 < float(f[10]) < 30:
+                        boxes[f[1]] = [float(v) for v in f[5:11]]
+        with open(lists / 'levels.placements.tsv', encoding='utf-8') as lines:
+            for line in lines:
+                f = line.rstrip('\n').split('\t')
+                if line[0] == '?' and f[1] in boxes and int(f[11], 16) & 0x40:
+                    x, y, z, _, _, turn, w = map(float, f[2:9])
+                    out.append((x, y, z, -2 * math.atan2(turn, w), boxes[f[1]]))
+        kept.write_text(json.dumps(out))
+    return json.loads(kept.read_text())
+
+
+def has_own_room(game, start, box, height):
+    """Whether the game has a room of its own in the space of a start."""
+    around = {**start, 'rooms': []}
+    for x, y, z, turn, (x0, y0, _, x1, y1, top) in own_rooms(game):
+        if abs(x - start['origin'][0]) > 60 or abs(y - start['origin'][1]) > 60 or not -2 < z - start['origin'][2] < height:
+            continue
+        across, along = (np.linspace(a + 0.4, b - 0.4, 6) if b - a > 1.2 else np.array([(a + b) / 2]) for a, b in ((x0, x1), (y0, y1)))
+        points = np.array([[x + a * math.cos(turn) - b * math.sin(turn), y + a * math.sin(turn) + b * math.cos(turn), z] for a in across for b in along])
+        place = room_pack.in_layout(around, points) - start['origin']
+        if ((place[:, 0] > box[0]) & (place[:, 0] < box[1]) & (place[:, 1] > box[2]) & (place[:, 1] < box[3])).any():
+            return True
+    return False
 
 
 def game_of(copies, tables, release, lists):

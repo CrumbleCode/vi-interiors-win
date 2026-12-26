@@ -70,7 +70,7 @@ It works from the building itself:
    door that does not open into a bedroom.
 3. **The furniture** (`furnish.py`), by the distances designers keep: 42 in before a worktop, 36 in to walk, 24 in beside a bed, 18 in
    from sofa to table, 21 in before a toilet. What it is depends on the building: a trailer has other things than a house in a suburb
-   (`styles.py`), and each style has three or four looks (`LOOKS`): which wallpaper, floors and kitchen go together. A home always gets the same
+   (`styles.py`), and each style has several looks (`LOOKS`): which wallpaper, floors and kitchen go together. A home always gets the same
    look, by its name; `--look` asks for another. A bathroom is tried in several ways until a toilet, a basin and a bath fit; what a room lacks
    counts against the plan. At the end somebody has to be able to walk from the front door into every room.
    Everything is then put on the real top of the floor (`set_on_floor`): pieces of floor lie over each other, up to 6 cm above the room's own
@@ -92,7 +92,7 @@ says `MEASURE THE GROUND at door N`, and somebody has to be put outside that doo
 Before it plans anything, the generator tries all that on every fake door of the building (`refused`), and also whether one can walk away from the door
 to the outside (`way_up`: a fence or a wall may shut it off) and whether the map has a bin or a box standing right before it (`in_front`). A door that
 fails stays as the game has it, and the home is made with the others; of two doors side by side it takes one, as the old leaf of the one is moved into
-the other. Its last line says which doors stay shut and why. On the 74 homes that were walked into it refuses no door. It does not know everything:
+the other. Its last line says which doors stay shut and why. On the 133 homes that were walked into it refuses no door. It does not know everything:
 of a porch that is closed off with lattice, and of a letter box in a doorway, the copies of the files say nothing. So every door still has to be
 walked through in the game.
 

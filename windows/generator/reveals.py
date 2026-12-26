@@ -73,10 +73,11 @@ def close(home):
         half, top, strip = (high[axis] - low[axis]) / 2, high[2], glass - out * BEHIND
         for way in (-1, 1):
             near = [min(way * (first[axis] - middle), way * (last[axis] - middle)) for other, (first, last) in openings if other is not opening and other['side'] == side and first[2] < HIGH]
-            end = min([half + BEYOND, *(one for one in near if one > 0)])
+            # Also where the old door was no wider than the frame: the hole in the wall can be, and daylight then falls on the frame.
+            end = min([max(half, wide_half) + BEYOND, *(one for one in near if one > 0)])
             start = (high[axis] - low[axis]) / 2 - pairs.BESIDE - JAMB if pair else wide_half - UNDER
             end = wide_half + BEYOND if pair else end
-            if (pair or half > start) and end - start > LEAST:
+            if end - start > LEAST:
                 board(home, along, middle + way * (start + end) / 2, strip, 0, up, walls.UNIT['y' if along == 'x' else 'x'], max(top, head) + BEYOND, end - start, BOARD, PLASTER, True)
         if top > head - UNDER:
             wide = max(half, wide_half) + BEYOND

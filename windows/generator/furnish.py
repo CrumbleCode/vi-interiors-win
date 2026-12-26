@@ -420,11 +420,12 @@ def sleeping(space, style, name):
     """A bed with tables, then what else there is room for."""
     home, room, rng = space.home, space.room, space.rng
     children = name != 'bed' and rng.random() < 0.55
-    beds = pick(space, style, 'bed_child' if children else 'bed')
+    small = name == 'studio' and room.area < 20          # a narrow bed, and nothing more, or there is no room for a kitchen
+    beds = () if small else pick(space, style, 'bed_child' if children else 'bed')
     best = None
     for order, bed in enumerate((*beds, *pick(space, style, 'bed_child'))):
         (wide, deep, high), table = space.size(bed), pick(space, style, 'bedside')[0]
-        for tables in (2, 1, 0):
+        for tables in (1, 0) if small else (2, 1, 0):
             for side, middle in space.places(wide, deep, min(high, 1.0), 0.6):
                 extra = space.size(table)[0] + 0.05
                 sides = [way for way in (-1, 1) if space.is_free(space.strip(side, *sorted((middle + way * (wide / 2 + 0.02), middle + way * (wide / 2 + extra))), 0.6, OFF))
@@ -451,6 +452,8 @@ def sleeping(space, style, name):
         one.on(lamp, 0, -0.06)
         if way == sides[0]:
             one.on(rng.choice(style['bedside_thing']), 0.17, 0.13, rng.choice((0, 10, -10)))
+    if small:
+        return True
     for way in (-1, 1):
         space.clear.append(space.strip(side, *sorted((middle + way * wide / 2, middle + way * (wide / 2 + 0.55))), space.size(bed)[1] - 0.7, 0.7))
     if children:
@@ -491,28 +494,29 @@ def working(space, style):
     return True
 
 
-def bathing(space, style):
-    """A bath, a toilet and a basin. A small room has only a few ways to hold all three, so several are tried."""
+def bathing(space, style, tub=True):
+    """A bath, a toilet and a basin; without the first where nobody lives. A small room has only a few ways to hold all three, so several are tried."""
     home, best = space.home, None
     before = len(home.items), list(space.taken), list(space.clear), list(space.on_wall)
     for bath_first, freedom in ((True, 0), (True, 1), (True, 2), (False, 0), (True, 3), (False, 1), (False, 2), (False, 3)):
-        found = fixtures(space, style, bath_first, freedom)
-        worth = 4 * bool(found['toilet']) + 3 * bool(found['basin']) + 2 * bool(found['bath'])
+        found = fixtures(space, style, bath_first, freedom, tub)
+        worth = 4 * bool(found['toilet']) + 3 * bool(found['basin']) + 2 * bool(found.get('bath'))
         if best is None or worth > best[0]:
             best = worth, found, home.items[before[0]:], space.taken, space.clear, space.on_wall
         del home.items[before[0]:]
         space.taken, space.clear, space.on_wall = (list(part) for part in before[1:])
-        if worth == 9:
+        if worth == (9 if tub else 7):
             break
     _, found, items, space.taken, space.clear, space.on_wall = best
     home.items.extend(items)
     space.lacks.update({what: 10 for what in ('toilet', 'basin') if not found[what]})
-    space.lacks.update({} if found['bath'] else {'bath': 4})
-    space.add(style['laundry_basket'], 0)
+    if tub:
+        space.lacks.update({} if found['bath'] else {'bath': 4})
+        space.add(style['laundry_basket'], 0)
     return bool(found['toilet'] and found['basin'])
 
 
-def fixtures(space, style, bath_first, freedom):
+def fixtures(space, style, bath_first, freedom, tub=True):
     """One way to put them. freedom: how far from its best place each may be."""
     rng, found = space.rng, {}
     free = lambda: freedom * 0.6 * rng.random()
@@ -520,7 +524,7 @@ def fixtures(space, style, bath_first, freedom):
     def bath():
         found['bath'] = space.add(pick(space, style, 'bath'), BY_FIXTURE, lambda s, m, w: space.corner(s, m, w) + 0.3 * bool(space.windows(s, m - w / 2, m + w / 2)) + free()) or space.add(style['shower'], BY_FIXTURE)
 
-    if bath_first:
+    if bath_first and tub:
         bath()
     toilet = found['toilet'] = space.add(pick(space, style, 'toilet'), BY_FIXTURE, lambda s, m, w: abs(space.corner(s, m, w) - 0.25) + free(), beside=0.18)
     if toilet:
@@ -529,9 +533,9 @@ def fixtures(space, style, bath_first, freedom):
     basin = found['basin'] = space.add(pick(space, style, 'basin'), BY_FIXTURE, lambda s, m, w: 2.0 * bool(space.windows(s, m - w / 2, m + w / 2)) + 0.3 * abs(space.corner(s, m, w) - 0.3) + free(), beside=0.1)
     if basin:
         space.hang(pick(space, style, 'bath_mirror'), basin[1], basin[2], 1.62)
-    if not bath_first:
+    if tub and not bath_first:
         bath()
-    if found['bath']:
+    if found.get('bath'):
         _, side, middle = found['bath']
         x, y = at_side(space.room, side, space.size('mint_bath_01a')[1] + 0.42, middle)
         turn = BACK_TO[side]
@@ -594,10 +598,11 @@ def furnish(home, plan, style, rng, stairs=None):
         for door in space.room.doors:
             if getattr(door, 'outer', False):
                 entrance(space, style, door)
-        if name in ('great', 'kitchen', 'studio'):
-            cooking(space, style)
+        if name == 'studio' and not sleeping(space, style, name):      # first: it is the largest thing
+            space.lacks['bed'] = 25
+        if name in ('great', 'kitchen', 'studio') and cooking(space, style) is False:
+            space.lacks['kitchen'] = 25
         if name == 'studio':
-            sleeping(space, style, 'bed')
             eating(space, style)
         if name == 'great':
             lounge(space, style)

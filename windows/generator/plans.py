@@ -44,6 +44,10 @@ KINDS = {
     'laundry': Kind(0.04, 2.6, 1.5, 2.6, 0),
     'study': Kind(0.09, 6.5, 2.3, 2.0, 3),
     'hall': Kind(0.05, 1.6, 1.2, 9, 0, False),
+    # Of a shop: where its customers come, and what is behind it.
+    'shop': Kind(0.70, 24, 4.0, 2.6, 3, False),
+    'store': Kind(0.17, 5, 1.9, 2.8, 0, False),
+    'office': Kind(0.09, 5.5, 2.1, 2.0, 0),
 }
 # Square metres from which a home has these rooms.
 PROGRAMS = [
@@ -66,10 +70,11 @@ LINKS = {
     ('hall', 'bed'): 0, ('hall', 'bed2'): 0, ('hall', 'bed3'): 0, ('hall', 'bath'): 0, ('hall', 'bath2'): 1.5, ('hall', 'laundry'): 0.3, ('hall', 'study'): 0,
     ('hall', 'kitchen'): 0.8, ('hall', 'living'): 0, ('hall', 'great'): 0,
     ('bed', 'bath2'): 0, ('studio', 'bath'): 0,
+    ('shop', 'store'): 0, ('store', 'bath'): 0, ('store', 'office'): 0, ('shop', 'bath'): 1.5, ('shop', 'office'): 1, ('store', 'shop'): 0,
 }
-ENTRY = {'living': 0, 'great': 0, 'studio': 0, 'hall': 0.5, 'kitchen': 3}         # what an outer door costs in a room; else BAD_ENTRY
+ENTRY = {'shop': 0, 'living': 0, 'great': 0, 'studio': 0, 'hall': 0.5, 'kitchen': 3}         # what an outer door costs in a room; else BAD_ENTRY
 GRAND = {'kitchen': 25, 'laundry': 25, 'great': 5}         # as ENTRY, but with doors of two leaves
-BACK_DOOR = {'kitchen': 0, 'laundry': 0, 'great': 0, 'living': 1, 'hall': 0, 'studio': 0}
+BACK_DOOR = {'shop': 0, 'store': 0, 'kitchen': 0, 'laundry': 0, 'great': 0, 'living': 1, 'hall': 0, 'studio': 0}
 BAD_ENTRY = 60
 
 

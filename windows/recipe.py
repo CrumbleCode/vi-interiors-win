@@ -97,9 +97,14 @@ class Copier:
         self.used = {}
 
     def common(self, content, at, index, start):
-        length = min(len(content) - at, len(self.arrays[index]) - start)
-        other = np.flatnonzero(content[at:at + length] != self.arrays[index][start:start + length])
-        return int(other[0]) if len(other) else length
+        length, done, step, source = min(len(content) - at, len(self.arrays[index]) - start), 0, 64, self.arrays[index]
+        while done < length:                                # in pieces that grow: most of what is the same is short, and the files are large
+            end = min(done + step, length)
+            other = content[at + done:at + end] != source[start + done:start + end]
+            if other.any():
+                return done + int(other.argmax())
+            done, step = end, step * 8
+        return length
 
     def commands(self, data):
         """The commands that make data."""
@@ -274,7 +279,7 @@ def write(packs, game_files, out):
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob('*.recipe'):
         old.unlink()
-    with ProcessPoolExecutor(max_workers=4) as pool:
+    with ProcessPoolExecutor(max_workers=int(os.environ.get('WORKERS', 4))) as pool:
         for job in [pool.submit(one, *packs[name], game_files) for name in sorted(packs)]:
             name, made, size, used = job.result()
             (out / (name + '.recipe')).write_bytes(made)

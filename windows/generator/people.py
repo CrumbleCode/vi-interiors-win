@@ -455,6 +455,134 @@ def visitors(shapes, layout, name, rng):
     return {'middle': middle, 'places': places, 'links': sorted(map(list, links)), 'people': people}
 
 
+BROWSE = [('stand_browse_medshelf', ANY), ('stand_browse_lowshelf', ANY), ('stand_browse_armscrossed', ANY), ('stand_browse_medshelf', ANY)]
+AT_BAR = ['sit_barstool_atbar_drink', 'sit_barstool_atbar_interested_left_drink', 'sit_barstool_atbar_cellphone', 'sit_barstool_atbar_interested_right_drink', 'sit_barstool_atbar_waiting']
+
+
+def customers(shapes, layout, name, rng):
+    """The same for a shop: somebody at the till, and people who look at what there is, or drink at the bar."""
+    items, origin = layout['items'], np.array(layout['origin'], dtype=float)
+    turn, floor = math.radians(layout.get('heading', 0)), Floor(shapes, layout['items'], np.array(layout['origin'], dtype=float))
+
+    def world(x, y, z):
+        return [round(float(v), 3) for v in (origin[0] + x * math.cos(turn) - y * math.sin(turn), origin[1] + x * math.sin(turn) + y * math.cos(turn), origin[2] + z)]
+
+    def towards(a, b):
+        return math.atan2(-(b[0] - a[0]), b[1] - a[1])
+
+    def act(scenario, place, front, seconds, stand, hours=ANY):
+        return {'name': scenario, 'scenario': f'0x{joaat(scenario):08x}', 'at': world(*place), 'heading': round(turned(front + turn), 4), 'seconds': list(seconds), 'hours': [h % 24 for h in hours], 'stand': stand}
+
+    def places_of(pattern):
+        return [(item, [a - b for a, b in zip(item['position'], origin)]) for item in items if re.search(pattern, item['model'])]
+    door = next(o for o in layout['openings'] if not o.get('window'))
+    way_in = [(a + b) / 2 - c for a, b, c in zip(door['low'], door['high'], origin)]
+    start = floor.nearest(*way_in[:2], most=1.8)
+    if start is None:
+        return None
+    region = floor.region(start)
+    number, places, links, people = {}, [], set(), []
+
+    def place_of(cell):
+        if cell not in number:
+            number[cell] = len(places)
+            places.append(world(*floor.middle(cell), 1.0))
+        return number[cell]
+    # Behind the till: the free floor near it that is furthest to walk to from the door, or cannot be walked to at all.
+    steps, todo = {start: 0}, [start]
+    for cell in todo:
+        for other in ((cell[0] + 1, cell[1]), (cell[0] - 1, cell[1]), (cell[0], cell[1] + 1), (cell[0], cell[1] - 1)):
+            if other in region and other not in steps:
+                steps[other] = steps[cell] + 1
+                todo.append(other)
+    is_bar, staff = bool(places_of(r'mint_bar_01')), None
+    tills = places_of(r'_till_\d') or places_of(r'counter_(retail|conv)|gun_counter')
+    if tills:
+        _, at = min(tills, key=lambda one: steps.get(floor.nearest(*one[1][:2], most=1.5), 9e9))
+        i, k = floor.cell(*at[:2])
+        near = [(a, b) for a in range(i - 13, i + 14) for b in range(k - 13, k + 14) if floor.is_free((a, b)) and math.dist((a, b), (i, k)) < 13]
+        if near:
+            staff = max(near, key=lambda c: (steps.get(c, 9e3) - 9 * math.dist(c, (i, k)) / 2, c))
+            x, y = floor.middle(staff)
+            does = ['stand_clean_glass', 'stand_clean_bar', 'stand_counter_shopkeeper'] if is_bar else ['stand_counter_shopkeeper']
+            model = STAFF[rng.randrange(2)]
+            people.append({'name': model, 'model': f'0x{model_key(model):016x}', 'does': [act(one, (x, y, 0.0), towards((x, y), at), (60, 180), place_of(staff)) for one in does]})
+    spots = []
+    if is_bar:
+        bars = [at for _, at in places_of(r'mint_bar_01')]
+        for item, at in places_of(r'chair_stool_(04|06)a'):
+            spots.append((rng.choice(AT_BAR).replace('barstool_', 'barstool_withback_'), (at[0], at[1], at[2] + 0.77), towards(at, min(bars, key=lambda b: math.dist(b[:2], at[:2]))), (120, 400)))
+        spots = rng.sample(spots, len(spots))[:max(2, len(spots) // 2)]
+        benches = []
+        for item, at in places_of(r'ffl_tables_04'):
+            q = item['rotation']
+            a = math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] ** 2 + q[2] ** 2))
+            for side in (-1, 1):
+                seat = at[0] + 0.72 * side * math.cos(a), at[1] + 0.72 * side * math.sin(a)
+                benches.append((rng.choice(('sit_chair_attable_drink', 'sit_chair_attable_cellphone')), (*seat, at[2] + 0.45), towards(seat, at), (120, 400)))
+        spots += rng.sample(benches, min(3, len(benches)))
+    else:
+        # Who works at a desk, who sits in the barber's chair, who waits.
+        def on(item, at, usual, forward):
+            q, triangles = item['rotation'], floor.triangles.get(id(item))
+            a = math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] ** 2 + q[2] ** 2))
+            x, y, up = at[0] + forward * math.sin(a), at[1] - forward * math.cos(a), usual
+            if triangles is not None and len(triangles) > 4:
+                top = check.heights(triangles, np.array([x, y]) - 0.1, (4, 4), 0.05)
+                top = float(np.median(top[np.isfinite(top)])) - at[2] if np.isfinite(top).any() else usual
+                up = top if abs(top - usual) < 0.2 else usual
+            return (x, y, at[2] + up), turned(a + math.pi)
+        for pattern, usual, forward, does, share, most in (
+                (r'chair_office_', 0.46, 0.0, ('sit_officechair_atdesk_computer', 'sit_officechair_atdesk_laptop', 'sit_officechair_atdesk_cellphone'), 0.7, 3),
+                (r'chair_(barber|hair)_\d', 0.55, 0.05, ('sit_chair_read_magazine', 'sit_chair_cellphone', 'sit_chair_bored'), 0.6, 3),
+                (r'chair_(waiting|metal|modern|dining|wood)_\d', 0.45, 0.05, ('sit_chair_cellphone', 'sit_chair_read_magazine', 'sit_chair_bored', 'sit_chair_drink'), 0.3, 3)):
+            some = [(item, at) for item, at in places_of(pattern) if at[2] < 0.15]
+            for item, at in rng.sample(some, len(some))[:min(most, math.ceil(share * len(some)))]:
+                spots.append((rng.choice(does), *on(item, at, usual, forward), (120, 400)))
+    # Before the shelves, as one looks at them.
+    shelves = [(i, t) for i, t in ((i, floor.triangles.get(id(i))) for i in items) if t is not None and re.search(r'shelf|rack|display|fridge|gunstore_wall|counter|table_|slat', i['model'])]
+    looks = []
+    for item, triangles in shelves:
+        low, high = triangles[..., :2].min(axis=(0, 1)), triangles[..., :2].max(axis=(0, 1))
+        middle = (low + high) / 2
+        cell = floor.nearest(*middle, most=1.2, within=region)
+        if cell and max(high - low) > 0.5:
+            place = floor.middle(cell)
+            # Straight before it, not past its corner.
+            if (low[0] - 0.05 < place[0] < high[0] + 0.05 or low[1] - 0.05 < place[1] < high[1] + 0.05) and math.dist(place, way_in[:2]) > 1.4 and (staff is None or math.dist(cell, staff) * CELL > 1.5):
+                looks.append((cell, towards(place, middle), triangles[..., 2].max()))
+    rng.shuffle(looks)
+    apart = []
+    for one in looks:
+        if all(math.dist(one[0], other[0]) * CELL > 1.3 for other in apart):
+            apart.append(one)
+    models, area = WHO['guests'] + WHO['suburb'], len(region) * CELL * CELL
+    rng.shuffle(models)
+    for scenario, place, front, seconds in spots:            # these stay where they are
+        cell = floor.nearest(*place[:2], within=region)
+        if cell:
+            model = models[len(people) % len(models)]
+            people.append({'name': model, 'model': f'0x{model_key(model):016x}', 'does': [act(scenario, place, front, seconds, place_of(cell))]})
+    count = min(1 if is_bar else 4, max(1, int(area / 11)), len(apart) // 3)
+    walked = apart[:count * 4 if count else 0]
+    for who in range(count):
+        does = []
+        for cell, front, high in walked[who::count] + walked[:0]:
+            scenario = 'stand_browse_armscrossed' if is_bar else 'stand_counter_browse_glasscase' if high < 1.25 and rng.random() < 0.5 else rng.choice(BROWSE)[0]
+            does.append(act(scenario, (*floor.middle(cell), 0.0), front, (20, 60), place_of(cell)))
+        if does:
+            model = models[len(people) % len(models)]
+            people.append({'name': model, 'model': f'0x{model_key(model):016x}', 'does': does})
+    stands = [one[0] for one in walked]
+    for a, one in enumerate(stands):
+        for other in stands[a + 1:]:
+            way = floor.way(one, other)
+            links |= {tuple(sorted((place_of(p), place_of(q)))) for p, q in zip(way or [], (way or [])[1:])}
+    if not people:
+        return None
+    return {'middle': [round(float(v), 3) for v in np.mean(places, axis=0)], 'places': places, 'links': sorted(map(list, links)), 'people': people}
+
+
 def text_of(made):
     """The file, with a line for each thing that somebody does."""
     people = ',\n'.join('  {"name": %s, "model": %s, "does": [\n%s]}' % (
@@ -468,7 +596,9 @@ def main(copies, tables, release, lists, *names):
     for name in names:
         ours = HERE / 'interiors' / (name + '.json')
         layout = json.loads((ours if ours.exists() else HERE.parent / 'interiors' / ours.name).read_text(encoding='utf-8'))
-        if PUBLIC.get(name):
+        if layout.get('description', '').startswith('A shop'):
+            made = customers(shapes, layout, name, random.Random(name))
+        elif PUBLIC.get(name):
             made = visitors(shapes, layout, name, random.Random(name))
         else:
             look = {'farmhouse': 'farm', 'orchard_house': 'farm', 'bayou_house': 'poor'}.get(name) or styles.style_for(layout['cutout']['model'])
