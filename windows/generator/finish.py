@@ -32,13 +32,18 @@ LOOKS = {
     'faded': {'paints': (*CREAMS, *GREYS), 'floor': (0.07, 0.012), 'round': (0.05, 0.012), 'before': ('broken', 'roller', None)},
     'worn': {'paints': (*CREAMS, *GREYS, *BROWNS), 'floor': (0.07, 0.012), 'round': (0.05, 0.012), 'before': ('broken', None)},
 }
-# model: (its width, its height, how far its top is above its origin, how far it comes from the wall)
+# model: (its width, its height, how far its top is above its origin, how far it comes from the wall, whether it takes a size). Most do not: the game shows
+# those as large as they are, whatever a recipe says, so they only go where they fit.
 BEFORE = {
-    'lamellae': (('mint_blind_vertical_1m1_1m2_01a', 1.12, 1.271, 0.079, 0.102), ('mint_blind_vertical_1m9_1m2_01a', 1.93, 1.281, -0.002, 0.065)),
-    'roller': (('mint_ky35_hse1b_rollerblind_down_01a', 1.674, 1.377, 0.604, 0.052),),
-    'broken': (('mint_blind_venetian_low_1m1_01a', 1.094, 1.059, 0.0, 0.041),),
-    'curtain': (('mint_blind_horizontal_2m4_1m4_01b', 2.362, 0.671, 0.0, 0.023),),       # half down, of cloth
+    'lamellae': (('mint_blind_vertical_1m1_1m2_01a', 1.12, 1.271, 0.079, 0.102, False), ('mint_blind_vertical_1m9_1m2_01a', 1.93, 1.281, -0.002, 0.065, False)),
+    'roller': (('mint_ky35_hse1b_rollerblind_down_01a', 1.674, 1.377, 0.604, 0.052, True),),
+    'broken': (('mint_blind_venetian_low_1m1_01a', 1.094, 1.059, 0.0, 0.041, False),),
+    'curtain': (('int_con_2_gfa_kitchen_curtain_02', 0.79, 1.22, 0.61, 0.077, True), ('int_con_1_gfa_living_curtain_05', 1.36, 1.09, 0.55, 0.042, True),
+                ('int_con_1_gfa_bed_curtain_04', 2.0, 1.65, 0.83, 0.053, True)),
 }
+WIDER, NARROWER, LONGER = 0.2, 0.06, 0.35                 # metres that one of its own size can be wider or narrower than the window with its frame, and go on below it
+MOST = 2 / 3                                             # of the windows that a kind has to fit for a home to have it
+LINING = 0.012                                           # metres that the boards in the window's opening are thick
 
 
 def style(called):
@@ -186,19 +191,46 @@ def sashes(home, side, first, last, low, high, glass, kind):
         home.items[-1]['scale'] = [round(wide * share / SASH_WIDE, 5), round(tall * height / SASH_HIGH, 5)]
 
 
+def that_fits(kind, wide, tall):
+    """The one of a kind for a window of that size, or None."""
+    ones = [one for one in BEFORE.get(kind, ()) if one[5] or -NARROWER <= one[1] - wide <= WIDER and -0.02 <= one[2] - tall <= LONGER]
+    return min(ones, key=lambda one: abs(math.log(wide / one[1])), default=None)
+
+
+def kind_for(sizes, kinds, rng):
+    """What hangs before the windows of a home: one of the kinds that its look has, and that most of its windows can have."""
+    return rng.choice([kind for kind in kinds if kind is None or sum(that_fits(kind, *size) is not None for size in sizes) >= MOST * len(sizes)] or ['roller'])
+
+
 def before(home, side, first, last, low, high, kind):
     wide, tall = last - first + 0.1, high - low + 0.08
-    model, own_wide, own_tall, top, off = min(BEFORE[kind], key=lambda one: abs(math.log(wide / one[1])))
-    down = min(0.5 * tall, own_tall) if kind == 'curtain' else tall
-    factors = wide / own_wide, down / own_tall
+    one = that_fits(kind, wide, tall) or (that_fits('roller', wide, tall) if kind != 'broken' else None)
+    if one is None:
+        return
+    model, own_wide, own_tall, top, off, sized = one
+    factors = (wide / own_wide, tall / own_tall) if sized else (1.0, 1.0)
     home.add(model, *side.place((first + last) / 2, off * factors[0] + 0.022), high + 0.04 - top * factors[1], walls.upright(side.turned))
-    home.items[-1]['scale'] = [round(factors[0], 5), round(factors[1], 5)]
+    if sized:
+        home.items[-1]['scale'] = [round(factors[0], 5), round(factors[1], 5)]
+
+
+def lining(home, side, first, last, low, high, glass, paint):
+    """Boards against the four sides of the opening in the wall, as the paper of the room does not go round its corner there."""
+    deep = round(abs(side.at - glass) - SASH_IN - SASH_APART, 2)
+    if deep < 0.02:
+        return
+    ends = [tuple(way * one for one in side.way) for way in (1, -1)]
+    for x, facing in zip((first + LINING / 2, last - LINING / 2), ends):
+        board(home, *side.place(x, -deep / 2), low, UP, facing, high - low, deep, LINING, paint)
+    for z, facing in ((low + LINING / 2, UP), (high - LINING / 2, (0, 0, -1))):
+        board(home, *side.place(first, -deep / 2), z, side.way, facing, last - first, deep, LINING, paint)
 
 
 def windows(home, how, rng):
     paint, (wide, thick) = how['paint'], how['round']
     for _, side, first, last, low, high, glass in windows_of(home):
         sashes(home, side, first, last, low, high, glass, how['sashes'])
+        lining(home, side, first, last, low, high, glass, paint)
         off = thick / 2
         for x in (first - wide / 2, last + wide / 2):
             board(home, *side.place(x, off), low - wide, UP, side.facing, high - low + 2 * wide, wide, thick, paint)
@@ -248,7 +280,8 @@ def finish(home, plan, called, name):
     """Everything of the storey that things go into now; after its furniture."""
     how, rng = style(called), random.Random(f'finish {name} {home.base}')
     how['paint'] = random.Random('boards ' + name).choice(how['paints'])
-    how['closed'] = random.Random('windows ' + name).choice(how['before'])       # one home has one kind
+    sizes = [(max(o['high'][0] - o['low'][0], o['high'][1] - o['low'][1]) + 0.1, o['high'][2] - o['low'][2] + 0.08) for o in home.interior['openings'] if o.get('window')]
+    how['closed'] = kind_for(sizes, how['before'], random.Random('windows ' + name))       # one home has one kind
     round_doors(home, plan, how)
     along_the_floor(home, plan, how)
     windows(home, how, rng)
