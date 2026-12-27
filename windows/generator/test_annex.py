@@ -52,6 +52,9 @@ class ShopFront(unittest.TestCase):
     def test_not_through_a_porch(self):
         self.assertEqual(generate.with_shop_front([2.6, 1.0, 3.0, 2.9], self.STARTS.get)[0][0], 226)
 
+    def test_not_what_can_be_no_shop(self):
+        self.assertEqual(generate.with_shop_front([2.6, 1.0, 3.0, 2.9], self.STARTS.get, lambda found: found[0][0] < 100)[0][0], 21)
+
     def test_none_when_no_door_like_a_front_opens(self):
         self.assertIsNone(generate.with_shop_front([0.4, 0.2, 3.0, 2.9], self.STARTS.get))
 

@@ -39,7 +39,7 @@ plans.LINKS.update({
     ('shop', 'gents'): 3, ('shop', 'ladies'): 3,
 })
 plans.LINKS.update({(one, room): price for room in ('exam', 'exam2', 'kennel', 'desks', 'desks2', 'meeting') for one, price in (('hall', 0), ('shop', 0.6), ('store', 1.5))})
-plans.BACK_DOOR.update({'cook': 0, 'party': 1, 'nook': 2, 'games': 2, 'bench': 0})
+plans.BACK_DOOR.update({'cook': 0, 'party': 1, 'nook': 2, 'games': 2, 'bench': 0, 'kennel': 0, 'desks': 1, 'desks2': 1, 'meeting': 1, 'exam': 12, 'exam2': 12})
 
 # For each kind: from how many square metres it has which parts.
 PARTS = {

@@ -56,7 +56,7 @@ FRONT_LEAST = 0.6                                        # of the largest rooms 
 MORE_TRIES = 5                                           # times as many plans are tried while the best one still lacks something
 LEAST_DEEP = 6.0                                         # metres that is left of a space that was too large
 SHOP_HIGH = 3.05                                         # metres: a wall of fridges is 2.9, and a hall with a low ceiling looks like a cellar
-MOST_SHOP = 380
+MOST_SHOP = 480
 DEEPEST_WINDOW = 0.9
 TWO_DOORS, PARTED = 2.6, 1.9                             # metres between the middles of two outer doors in one wall, at least; and when their old leaves go away from each other
 
@@ -423,20 +423,18 @@ def in_order(found, seconds):
 SHOP_LEAST, ALIKE = 0.4, 1.0                             # of the largest rooms, those behind the door of a shop; how much less than the best a door may look like its front
 
 
-def with_shop_front(points, start):
+def with_shop_front(points, start, usable=lambda found: True):
     """The start of a shop through the door that looks most like where customers come in and has the shop behind it, not a porch or the office next door;
-    None when no such door opens. start: gives a start with that door among those that open, or why there is none; with None the largest."""
+    None when no such door opens. start: gives a start with that door among those that open, or why there is none; with None the largest. usable: whether a
+    start can become a shop, as one that is far too large or has a room of the game in it cannot."""
     if not points:
         return None
-    largest = start(None)
-    if isinstance(largest, str):
-        return None
-    for door in sorted(range(len(points)), key=lambda one: -points[one]):
-        if points[door] < max(points) - ALIKE:
-            break
-        found = largest if door in largest[0][5] else start(door)
-        if not isinstance(found, str) and found[0][0] >= SHOP_LEAST * largest[0][0]:
-            return found
+    every = {door: start(door) for door in [None] + [door for door in range(len(points)) if points[door] >= max(points) - ALIKE]}
+    every = {door: found for door, found in every.items() if not isinstance(found, str) and usable(found)}
+    largest = max((found[0][0] for found in every.values()), default=0)
+    for door in sorted((door for door in every if door is not None), key=lambda one: -points[one]):
+        if every[door][0][0] >= SHOP_LEAST * largest:
+            return every[door] if None not in every or door not in every[None][0][5] else every[None]
     return None
 
 
@@ -935,7 +933,8 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     if shop:
         start_interior.HIGHEST = SHOP_HIGH
     if shop and not part:
-        chosen = with_shop_front(points, lambda must: start_with_doors(building, doors, game.own_places, collisions, things_on_map(game), must=must))
+        chosen = with_shop_front(points, lambda must: start_with_doors(building, doors, game.own_places, collisions, things_on_map(game), must=must),
+                                 lambda found: found[0][0] <= MOST_SHOP and not has_own_room(game, found[0][2], found[0][3], found[0][4]))
     if shop and not part and chosen is None:             # customers come in through the large door, if there is one
         for wide in (*pairs.doors_of(building, model), *pairs.of_glass(doors)):
             one = start_with_doors(building, [wide], game.own_places, collisions, things_on_map(game))
@@ -954,6 +953,8 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         return chosen
     if shop and not part:
         chosen = by_front(chosen, points)
+        if shops.KINDS[shop].get('plan'):
+            chosen = street_doors(chosen)
     if part:
         chosen = only_part(chosen, *part[1:])
         start = chosen[0][2]                             # the first door is that of the shop itself
@@ -1053,6 +1054,17 @@ def ready(game, name, home, plan, space, look, scheme, box, height):
         flatten(home.interior, shapes, number * height)
         set_on_floor(home.interior, shapes, number * height)
     return shapes, floors
+
+
+def street_doors(chosen):
+    """A row of small shops has the doors on the street side only, one for each."""
+    (area, _, start, box, ceiling, numbers), why = chosen
+    sides = [o['side'] for o in start['openings'] if not o.get('window')]
+    street = max(sides, key=sides.count)
+    for number in reversed(range(len(sides))):
+        if sides[number] != street:
+            start, numbers = without_door(start, number), [*numbers[:number], *numbers[number + 1:]]
+    return (area, len(numbers), start, box, ceiling, numbers), why
 
 
 PRIVATE = ('bath', 'bath2', 'closet', 'gents', 'ladies')

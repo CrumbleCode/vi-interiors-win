@@ -11,13 +11,19 @@ from .water import islands, outer_door, turned
 
 def built(shops, home, hall, rng, ceiling, things, wide, deep, high=2.3):
     """A counter that is made here, with what hangs behind it."""
-    if not shops.counter(hall, [(home.main, blocks.Piece([(0.0, wide, piece(things, wide, deep, high).parts[0][2])], deep, high, 'made'))], rng, home.main, ceiling):
+    one = [(home.main, blocks.Piece([(0.0, wide, piece(things, wide, deep, high).parts[0][2])], deep, high, 'made'))]
+    if shops.counter(hall, one, rng, home.main, ceiling):
+        return
+    kept, hall.clear = hall.clear, [rect for rect in hall.clear if rect not in getattr(hall, 'lanes', ())]          # one walks round it rather than straight on
+    done = shops.counter(hall, one, rng, home.main, ceiling)
+    hall.clear = kept + hall.clear[len(hall.clear) - bool(done):] if done and len(hall.clear) > 0 else kept
+    if not done:
         hall.lacks['counter'] = 25
 
 
 def lanes(hall, wide=1.1):
     """Keeps the floor free from the door on the street to the doors of the rooms behind, once round one corner."""
-    room = hall.room
+    room, before = hall.room, len(hall.clear)
     first = next((d for d in room.doors if getattr(d, 'outer', False)), room.doors[0])
     x, y = plans.spot(room, first.side, first.middle)
     for door in room.doors:
@@ -27,6 +33,7 @@ def lanes(hall, wide=1.1):
         turn = (x, b) if first.side in ('north', 'south') else (a, y)
         for (p, q), (r, t) in (((x, y), turn), (turn, (a, b))):
             hall.clear.append((min(p, r) - wide / 2, max(p, r) + wide / 2, min(q, t) - wide / 2, max(q, t) + wide / 2))
+    hall.lanes = hall.clear[before:]
 
 
 def decorate(space, rng, names, apart=1.7, high=1.65):
@@ -394,7 +401,7 @@ def gym(shops, home, spaces, rng, ceiling):
     built(shops, home, hall, rng, ceiling, desk, 2.7, 2.3, 2.3)
     lockers = piece([[P + 'locker_changing_01' + 'ab'[k % 2], 0.36 + 0.71 * k, 0.03, 0, 180] for k in range(5)], 3.6, 0.6, 2.0)
     heart = piece([[P + 'gym_treadmill_01a', 0.55, 1.15, 0, 180], [P + 'gym_treadmill_01a', 1.65, 1.15, 0, 180], [P + 'exercise_bike_01a', 2.6, 0.75, 0, 180], [P + 'exercise_bike_01a', 3.4, 0.75, 0, 180]], 3.85, 2.3, 1.5)
-    weights = piece([[P + 'weight_rack_01a', 0.85, 0.4, 0, 180], [P + 'weight_rack_01a', 2.55, 0.4, 0, 180], [M + '2d_poster_fitness_01c', 0.85, 0.02, 1.75, 180], [M + '2d_poster_fitness_02a', 2.55, 0.02, 1.75, 180]], 3.4, 0.8, 2.4)
+    weights = piece([[P + 'weight_rack_01a', 0.85, 0.4, 0, 180], [P + 'weight_rack_01a', 2.55, 0.4, 0, 180], [M + 'am_mirror_wall_01b', 0.88, 0.02, 1.75, 180], [M + 'am_mirror_wall_01b', 2.52, 0.02, 1.75, 180]], 3.4, 0.8, 2.4)
     cable = piece([[P + 'gym_cable_machine_01a', 2.3, 0.55, 0, 180]], 4.6, 1.1, 2.45)
     snacks = piece([[P + 'gym_vending_machine_01a', 0.62, 0.5, 0, 180]], 1.25, 1.0, 2.0)
     bags = piece([[P + 'punching_bag_01a', 0.7 + 1.5 * k, 0.03, 0, 0] for k in range(2)] + [[P + 'boxing_speedball_01a', 3.6, 0.02, 1.95, 180]], 4.2, 1.3, 2.35)
@@ -405,6 +412,14 @@ def gym(shops, home, spaces, rng, ceiling):
     slope = [[P + 'incline_weight_bench_01a', 0, 0, 0, 0]]
     floor = [[P + 'gym_mat_01a', 0, 0, 0.0, 0], [P + 'barbell_deadlift_castiron_01a', 0, 0.1, 0.05, 0]]
     curls = [[P + 'weight_bench_01b', -0.6, 0, 0, 0], [P + 'weight_bench_01d', 0.6, 0, 0, 0], *[[P + 'dumbbell_01' + c, -0.6 + 0.4 * k, 0.95, 0, 90] for k, c in enumerate('hjln')]]
+    in_row = lambda things, apart, count: [[m, x + apart * (k - (count - 1) / 2), y, z, turn] for k in range(count) for m, x, y, z, turn in things]
+    if hall.room.area > 110:                             # a hall full of iron is in rows, each of one kind
+        runners = in_row([[P + 'gym_treadmill_01a', 0, 0, 0, 0]], 1.2, 5)
+        bikes = in_row([[P + 'exercise_bike_01a', 0, 0, 0, 0]], 0.95, 5)
+        machines = in_row([[P + 'gym_fly_machine_01a', 0, 0, 0, 0]], 2.1, 3)
+        presses = in_row(press, 2.5, 3) + [[P + 'weight_platetree_01a', x, 0.9, 0, 0] for x in (-1.25, 1.25)]
+        for one in ((in_row(power, 2.7, 3), 8.6, 3.4), (presses, 8.0, 3.0), (runners, 6.6, 3.0), (bikes, 5.3, 2.2), (machines, 6.7, 2.4), (in_row(slope, 2.6, 2), 5.7, 3.0)):
+            islands(hall, rng, [one], 1)                 # what does not fit is left out
     islands(hall, rng, [(power, 2.8, 3.0), (press, 2.7, 2.6), (curls, 2.3, 2.6), (slope, 2.6, 2.6), (floor, 2.9, 1.9)], 8)
     decorate(hall, rng, ['2d_poster_fitness_01b', '2d_poster_fitness_01d', '2d_poster_fitness_02b', '2d_poster_sport_01a', '2d_poster_sport_02a', '2d_poster_sport_04a'], 2.0)
     ring = spaces.get('repair')
