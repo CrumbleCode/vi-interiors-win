@@ -99,6 +99,12 @@ class Home(Rooms):
         if not only_sill:
             self.papered_linings += [(self.base, item) for item in self.items[before:]]
 
+    def frame_of_way(self, lengthwise, hole, face, near):
+        """As the builder's; these linings stay when the home is finished."""
+        before = len(self.papered_linings)
+        super().frame_of_way(lengthwise, hole, face, near)
+        del self.papered_linings[before:]
+
     def wall(self, *where, **how):
         """An inner wall, as thin as in an American house: boards on both sides of a stud. The builder makes them as thick as the outer ones."""
         self.thinner = INNER_WALL / WALL_THICK

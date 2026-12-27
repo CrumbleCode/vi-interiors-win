@@ -106,6 +106,7 @@ def doorways(home, plan, side):
     for along, _, _, at, middles in plan.walls:
         if along == side.along and abs(abs(at - side.at) - plans.THICK / 2) < 0.02:
             out += [(m - half, m + half, True) for m in middles if side.first - half < m < side.last + half]
+    out += [(first, last, False) for along, at, first, last in plan.passages if along == side.along and abs(at - side.at) < 0.02]
     out += [(first, last, False) for along, at, first, last in plan.open if along == side.along and abs(abs(at - side.at) - plans.THICK / 2) < 0.02]
     origin, axis = home.interior['origin'], 0 if side.along == 'x' else 1
     for opening in home.interior['openings']:
@@ -192,8 +193,9 @@ def ledges(home, how):
 def windows_of(home):
     """[(opening, side of the room, first, last, low, high, where the glass is)] of the storey that everything goes into now."""
     origin, out = home.interior['origin'], []
-    x0, x1, y0, y1 = home.space
     for opening in home.interior['openings']:
+        room = home.interior['rooms'][opening.get('room', 0)]
+        (x0, y0, _), (x1, y1, _) = ([v - o for v, o in zip(room[end], origin)] for end in ('low', 'high'))
         low, high = ([v - o for v, o in zip(opening[end], origin)] for end in ('low', 'high'))
         if not opening.get('window') or opening.get('glass') or 'way' in opening or not home.base < low[2] < home.base + home.ceiling:
             continue

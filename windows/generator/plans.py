@@ -50,6 +50,7 @@ KINDS = {
     'closet': Kind(0.03, 2.2, 1.35, 2.2, 0, True, 6),    # to walk into, from the large bedroom
     'garage': Kind(0.24, 15, 3.0, 2.8, 0, False, 48),
     'hall': Kind(0.05, 1.6, 1.05, 9, 0, False),
+    'annex': Kind(0.0, 3, 1.5, 9, 0, False),             # what sticks out of a house (annex.py); no plan is searched with it
     # Of a shop: where its customers come, and what is behind it.
     'shop': Kind(0.70, 24, 4.0, 2.6, 3, False),
     'store': Kind(0.17, 5, 1.9, 2.8, 0, False),
@@ -161,6 +162,7 @@ class Plan:
     walls: list
     cost: float
     links: list                                          # (room, the one further in)
+    passages: list = field(default_factory=list)         # (the way of the wall, its face, from, to) at both ends of the way to the part that sticks out
     open: list = field(default_factory=list)             # (which way, where, from, to) of what is gone of the walls between rooms that are one to a guest
 
 

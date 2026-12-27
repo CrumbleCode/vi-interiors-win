@@ -409,7 +409,7 @@ def life(shapes, layout, look, rng, most=3):
         return places.setdefault((level, cell), (len(places), world(*floor.middle(cell), level + 1.0)))[0]
 
     before = None
-    apart = [(np.array(room['low']) - origin - 0.2, np.array(room['high']) - origin + 0.2) for room in layout['rooms'][1:]]           # a garage has no way in
+    apart = [(np.array(room['low']) - origin - 0.2, np.array(room['high']) - origin + 0.2) for room in layout['rooms'][1:] if not joined(layout, room)]           # a garage has no way in
     items = [i for i in items if not any((low <= at).all() and (at <= high).all() for low, high in apart for at in [np.array(i['position']) - origin])]
     layout = {**layout, 'items': items}
     for level in levels(items, origin):
@@ -763,11 +763,16 @@ def in_a_row(shapes, layout, name, rng):
 INSIDE, OUTSIDE = 0.75, 1.5                              # metres from the middle of an outer door
 
 
+def joined(layout, room):
+    """Whether one walks into a room from another one, as into the part that sticks out of a house; not a garage with a door of its own."""
+    return any('to' in opening and layout['rooms'][opening['to']] is room for opening in layout['openings'])
+
+
 def ways_out(made, shapes, layout):
     """Adds for each outer door of the ground floor where one runs to when something happens: [the place inside before it, a point outside]. The game does not
     know our rooms: who flees on its own runs straight on, against a wall."""
     origin, turn = np.array(layout['origin'], dtype=float), math.radians(layout.get('heading', 0))
-    apart = [(np.array(room['low']) - origin - 0.2, np.array(room['high']) - origin + 0.2) for room in layout['rooms'][1:] if 'low' in room]
+    apart = [(np.array(room['low']) - origin - 0.2, np.array(room['high']) - origin + 0.2) for room in layout['rooms'][1:] if 'low' in room and not joined(layout, room)]
     items = [i for i in layout['items'] if not i.get('outside') and not any((low <= at).all() and (at <= high).all() for low, high in apart for at in [np.array(i['position']) - origin])]
     floor = Floor(shapes, items, origin)
     back = lambda place: ((place[0] - origin[0]) * math.cos(turn) + (place[1] - origin[1]) * math.sin(turn), (place[1] - origin[1]) * math.cos(turn) - (place[0] - origin[0]) * math.sin(turn))

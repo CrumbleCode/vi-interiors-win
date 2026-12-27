@@ -627,6 +627,18 @@ def passing(space, style):
     space.bare_wall(style['painting_small'], 1.65, count=2, least=1.3)
 
 
+def sitting_out(space, style):
+    """The part that sticks out, where one comes in: hooks and a cabinet, and if it is large enough somewhere to sit at its windows."""
+    board(space, style)
+    if space.room.area > 7:
+        space.add(pick(space, style, 'armchair'), 0.6)
+    if space.room.area > 14:
+        space.add(pick(space, style, 'armchair'), 0.6)
+        space.add(pick(space, style, 'bookcase'), 0.6)
+    space.add(pick(space, style, 'plant'), 0)
+    space.bare_wall(style['painting_small'], 1.65, count=2, least=1.3)
+
+
 def board(space, style):
     found = space.add(pick(space, style, 'console'), WAY, lambda s, m, w: 0.2 * space.corner(s, m, w))
     if found:
@@ -739,6 +751,8 @@ def furnish(home, plan, style, rng, stairs=None):
             closet(space, style)
         if name == 'hall':
             passing(space, style)
+        if name == 'annex':
+            sitting_out(space, style)
         if name in ('living', 'great', 'study'):
             shelf = space.add(pick(space, style, 'bookcase'), 0.6)
             if shelf:
@@ -809,6 +823,9 @@ def cannot_reach(plan, spaces, start, goal=None):
         for middle in middles:
             across, half = plans.THICK / 2 + WALKER + 0.05, 0.61 - WALKER
             ways.append((middle - half, middle + half, at - across, at + across) if along == 'x' else (at - across, at + across, middle - half, middle + half))
+    for (along, near, first, last), (_, far, _, _) in zip(plan.passages[::2], plan.passages[1::2]):          # to the part that sticks out
+        across = min(near, far) - WALKER - 0.05, max(near, far) + WALKER + 0.05
+        ways.append((first + WALKER, last - WALKER, *across) if along == 'x' else (*across, first + WALKER, last - WALKER))
     for k in range(long):
         for i in range(wide):
             x, y = x0 + (i + 0.5) * cell, y0 + (k + 0.5) * cell
