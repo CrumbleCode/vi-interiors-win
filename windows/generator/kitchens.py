@@ -47,6 +47,8 @@ CELL, COUNTER = 0.1, 1.2                                 # metres: of the grid t
 WALKER, TRIES = 0.3, 12                                  # half the width of somebody who walks; places to look at
 FRONT, MOST, OFF = 0.85, 9, 0.02                         # metres before a cooker or a fridge; things on the worktop; metres off the wall
 FLUE = {'wood': 2.32}                                    # what is higher is a pipe through the roof
+THROUGH = 0.3                                            # square metres of units inside a cooker or a fridge: it does not belong there
+SPREAD = np.array([[a, b, 11 - a - b] for a in range(12) for b in range(12 - a)]) / 11      # points all over a triangle
 TURNED = {'north': 'west', 'west': 'south', 'south': 'east', 'east': 'north'}            # a quarter to the left
 
 Kitchen = namedtuple('Kitchen', 'items base upper fronts walls box high has')
@@ -54,7 +56,7 @@ Kitchen = namedtuple('Kitchen', 'items base upper fronts walls box high has')
 
 def read(lists, shapes):
     """{name: Kitchen}; one that the lists do not have, or whose models cannot be read, is left out."""
-    kept = HERE / 'work' / 'kitchens_of_the_game.json'
+    kept = HERE / 'work' / 'kitchens_of_the_game_2.json'
     if not kept.exists():
         kept.parent.mkdir(parents=True, exist_ok=True)
         kept.write_text(json.dumps(made(lists, shapes)))
@@ -113,6 +115,9 @@ def arranged(model, more, walls, all_of, main, shapes):
                     if kind == 'fridge' and any(max(a[n], low[n]) - min(b[n], high[n]) > 0.6 for n in (0, 1)):
                         continue                         # it stands somewhere else in the room
                     has[kind] = t, (a, b)
+    for kind in [kind for kind, (_, box) in has.items() if through(all_, box) > THROUGH]:             # one that a mission puts there, or that belongs to another row
+        gone = has.pop(kind)[1]
+        has = {other: (t, box) for other, (t, box) in has.items() if not (abs(box[0][2] - gone[1][2]) < 0.05 and overlap((gone[0], (*gone[1][:2], gone[1][2] + 0.1)), box))}
     floor = has['cooker'][1][0][2] if 'cooker' in has else float(low[2])
     items += [(re.sub('_ky35_.*', '', t[0]), *t[1:]) for t, _ in has.values()]                # the same one, for one mission
     solid = [*triangles, *(corners(box) for kind, (_, box) in has.items() if kind != 'microwave')]
@@ -149,6 +154,14 @@ def arranged(model, more, walls, all_of, main, shapes):
     flat = all_[..., :2]
     return Kitchen(items, rectangles(base, low), rectangles(upper, low), [[round(float(v), 3) for v in f] for f in fronts], list(walls),
                    [round(float(v), 3) for v in (flat[..., 0].min(), flat[..., 0].max(), flat[..., 1].min(), flat[..., 1].max())], round(float(all_[..., 2].max()), 3), sorted(has))
+
+
+def through(triangles, box):
+    """Square metres of the units that are inside an appliance."""
+    low, high = np.array(box[0]) + 0.06, np.array(box[1]) - 0.06
+    sizes = np.linalg.norm(np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]), axis=1) / 2
+    points = np.einsum('ks,nsx->nkx', SPREAD, triangles)
+    return float((((points > low) & (points < high)).all(axis=2).mean(axis=1) * sizes).sum())
 
 
 def placed(shapes, thing):
