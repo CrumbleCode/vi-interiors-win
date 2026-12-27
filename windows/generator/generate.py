@@ -540,7 +540,7 @@ def shop_plan(space, kind, rng):
     if not shops.zones.program(kind, space.area):
         return plans.best_plan(space, rng, names, fits=shops.fits)
     with shops.zones.sized(kind, names):
-        plan = plans.best_plan(space, rng, names, fits=lambda rooms: shops.fits(rooms) + shops.zones.cost(kind, rooms))
+        plan = plans.best_plan(space, rng, names, fits=lambda rooms: shops.fits(rooms) + shops.zones.cost(kind, rooms) + shops.zones.entrance(rooms, space.doors[0]))
     if plan:
         shops.zones.open_up(plan, kind)
     return plan

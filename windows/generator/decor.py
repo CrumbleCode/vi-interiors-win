@@ -1,0 +1,79 @@
+"""Gifts and exotic things for the home, as the Red Lotus sells: shelves of bamboo and dark wood with on each board one kind of thing, as a shop lays them out,
+tables on a rug with vases, wind chimes and lanterns over them, and a corner with what stands on the floor."""
+from . import plans
+from .corner import outer
+from .special import M, P, along, free_middle, piece
+from .taproom import under_ceiling
+
+# On which heights something can stand: measured on the game's own pieces. (model, turn, its middle from the wall, half its length, boards)
+BAMBOO = P + 'shelf_bamboo_02a', 90, 0.0, 0.30, (0.05, 0.37, 0.69, 1.01, 1.34), 0.20
+DARK = M + 'shelf_wood_03a', 90, 0.24, 0.36, (0.07, 0.34, 0.84, 1.33), 0.24
+CLOTH, CLOTH_HIGH = P + 'table_display_cloth_01a', 0.75
+# Kinds of things: (its models, metres that one takes along a board, how high the tallest is)
+SMALL = [(['orn_spiritual_01a', 'orn_elephant_01a'], 0.26, 0.24), (['lamp_salt_01a', 'lamp_salt_01b'], 0.20, 0.28), (['candle_dandee_01a', 'candle_dandee_01b', 'candle_dandee_01c', 'candle_dandee_01d'], 0.12, 0.20),
+         (['orn_crystal_02a', 'orn_crystal_02b'], 0.30, 0.17), (['orn_spiritual_bowl_singing_01a'], 0.22, 0.11), (['candle_voodoo_01a', 'candle_voodoo_01b', 'candle_voodoo_01c', 'candle_voodoo_01d', 'candle_voodoo_01e'], 0.10, 0.20),
+         (['orn_cat_01a'], 0.17, 0.18), (['light_glass_candle_lantern_01a', 'light_glass_candle_lantern_01b'], 0.15, 0.21), (['orn_crystal_ball_01a'], 0.20, 0.17), (['orn_glasspot_01a', 'orn_jars_01a'], 0.30, 0.27),
+         (['orn_figure_01a', 'orn_girl_01a'], 0.17, 0.25), (['orn_skull_02a'], 0.19, 0.18), (['books_spiritual_01a', 'books_spiritual_01b'], 0.17, 0.04), (['orn_pyramid_01a'], 0.22, 0.15), (['orn_shell_02a'], 0.13, 0.09)]
+TALL = [(['vase_02b', 'vase_04a'], 0.28, 0.42), (['orn_figurine_01a', 'orn_figurine_02a'], 0.22, 0.46), (['vase_12a', 'vase_08a', 'vase_11a'], 0.20, 0.37), (['orn_obelisk_01a'], 0.16, 0.45), (['candlestick_01b', 'candlestick_02c'], 0.24, 0.48),
+        (['vase_18c', 'vase_19b', 'vase_19c'], 0.31, 0.43), (['orn_horse_01b'], 0.33, 0.30)]
+ON_TABLE = [['vase_02a', 'vase_17a', 'vase_04a', 'vase_10a'], ['orn_flamingo_01a', 'orn_figurine_03a', 'orn_figurine_04a', 'orn_dancer_01a'], ['orn_bowl_02a', 'orn_bowl_01a', 'art_vase_01a', 'vase_16a'], ['lamp_candle_02a', 'candles_01a', 'candlestick_01a', 'candles_03a']]
+ON_FLOOR = [('vase_06a', 0.5), ('vase_bamboo_01a', 0.4), ('basket_wicker_02a', 0.56), ('art_vase_01a', 0.42), ('lamp_candle_01a', 0.45)]
+RUGS = [M + 'rug_12a', M + 'rug_11a', M + 'rug_14a']
+CHIMES = [P + 'wind_chimes_%s' % one for one in ('01a', '02a', '04a', '05a')]
+LANTERN, LAMP = P + 'light_chinese_lantern_01a', P + 'light_pendant_bowl_01a'
+
+
+def shelf(rng, kinds, tall):
+    """A shelf with one kind of thing on each board, a few of each, turned a little."""
+    model, turn, off, half, boards, deep = kinds
+    things, small = [[model, half + 0.08, off, 0, turn]], rng.sample(SMALL, len(SMALL))
+    for number, z in enumerate(boards):
+        above = (boards[number + 1] - z if number + 1 < len(boards) else 0.5) - 0.05
+        choice = next((one for one in ([rng.choice(tall)] if above > 0.44 else []) + small if one[2] < above), None)
+        if choice is None:
+            continue
+        if choice in small:
+            small.remove(choice)
+        models, wide, _ = choice
+        count = min(6, int(2 * half / wide))
+        things += [[P + models[k % len(models)], 0.08 + 2 * half * (k + 0.5) / count, deep, z, 180 + rng.uniform(-14, 14)] for k in range(count)]
+    return piece(things, 2 * half + 0.16, 0.48, 2.0)
+
+
+def table(rng, number, rug):
+    """A table with a cloth and one kind of large thing on it, in the middle of a rug."""
+    models = ON_TABLE[number % len(ON_TABLE)]
+    out = [[CLOTH, 0, 0.05, 0.03 if rug else 0, 0]] + ([[rug, 0, 0, 0.004, 0]] if rug else [])
+    return out + [[P + models[(k + row) % len(models)], -0.62 + 0.415 * k, 0.22 - 0.4 * row, CLOTH_HIGH + (0.03 if rug else 0), rng.uniform(0, 360)] for k in range(4) for row in range(2)]
+
+
+def decor(shops, home, spaces, rng, ceiling):
+    hall = spaces['shop']
+    room, door = hall.room, outer(hall.room)
+    counters = [(shop.name, one) for shop, own in home.sale for one in own.counters]
+    counters = shops.only(counters, {'never': shops.PRIVY}, 0)
+    if not shops.counter(hall, counters, rng, home.main, ceiling):
+        hall.lacks['counter'] = 25
+    round_it, tables = 2 * (room.wide + room.deep), []
+    for number in range(max(1, int(room.area / 17))):    # as many tables as leave room to walk
+        things = table(rng, number, RUGS[number % len(RUGS)] if number % 2 == 0 else None)
+        before = len(home.items)
+        across = [[m, -y, x, z, turn + 90] for m, x, y, z, turn in things]
+        if free_middle(hall, things, 2.6, 1.9, near=(rng.random(), rng.random())) or free_middle(hall, across, 1.9, 2.6, near=(rng.random(), rng.random())):
+            tables += [item for item in home.items[before:] if item['model'] == CLOTH]
+    shelves = [shelf(rng, DARK if k % 3 == 2 else BAMBOO, TALL) for k in range(int(round_it / 1.5))]
+    floor = [piece([[P + name, wide / 2 + 0.05, wide / 2 + 0.03, 0, rng.uniform(0, 360)]], wide + 0.1, wide + 0.1, 1.9) for name, wide in ON_FLOOR]
+    along(shops, hall, floor[:3], rng, door=plans.spot(room, door.side, door.middle))
+    along(shops, hall, shelves + floor[3:], rng)
+    origin = home.interior['origin']
+    for number, one in enumerate(tables):                # over the tables, out of the way of heads
+        x, y = one['position'][0] - origin[0], one['position'][1] - origin[1]
+        if number % 2:
+            under_ceiling(home, LANTERN, x, y)
+        else:
+            for k in range(3):
+                under_ceiling(home, CHIMES[(number + k) % len(CHIMES)], x + 0.45 * (k - 1), y + 0.1 * (k % 2))
+    shops.lights(hall, 'spot')
+
+
+KINDS = {'decor': {'name': 'gift shop', 'from': ('clt', 'har'), 'floors': ('cherry', 'walnut', 'wood'), 'paints': (33, 22, 25), 'back': ('cnv',), 'made': decor, 'lamp': None}}

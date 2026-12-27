@@ -15,7 +15,7 @@ from pathlib import Path
 
 import rooms as walls
 
-from . import areas, blocks, colours, corner, furnish as homes, plans, reception, row, special, taproom, trades, water, zones
+from . import areas, blocks, colours, corner, furnish as homes, decor, plans, reception, row, special, taproom, trades, water, zones
 
 AISLE, BEFORE = 1.05, 0.95                               # metres between what stands free, and before a wall
 MOST_THINGS = 420                                        # in a shop of 100 m2; a larger one has more, but not as many for each metre
@@ -458,7 +458,7 @@ def decent(items):
     return [item for item in items if not NOT_HERE.search(item['model'])]
 
 
-KINDS.update({**special.KINDS, **row.KINDS, **water.KINDS, **trades.KINDS, **corner.KINDS, **taproom.KINDS, **reception.KINDS})
+KINDS.update({**special.KINDS, **row.KINDS, **water.KINDS, **trades.KINDS, **corner.KINDS, **taproom.KINDS, **reception.KINDS, **decor.KINDS})
 
 
 def gap(a, b):
@@ -561,7 +561,7 @@ def furnish(home, plan, style, rng, ceiling):
     import sys
     areas.furnish(sys.modules[__name__], home, spaces, style, rng, ceiling)
     areas.doors_of_toilets(home, plan)
-    behind = SOLD if style['shop'] in ('agency', 'clinic', 'vet') else MOTOR if style['shop'] in ('food', 'cafe') else look['never'] if look.get('goods') else None
+    behind = SOLD if style['shop'] in ('agency', 'clinic', 'vet') else MOTOR if style['shop'] in ('food', 'cafe') else look.get('never') if look.get('goods') else None
     for name, space in spaces.items():
         if name in zones.OTHERS_OF:
             continue

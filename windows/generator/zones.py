@@ -58,18 +58,19 @@ PARTS['food'] = PARTS['pizzeria']
 PARTS['seafood'] = [(0, ('shop', 'cook', 'bath')), (120, ('shop', 'cook', 'store', 'hall', 'gents', 'ladies')), (190, ('shop', 'party', 'cook', 'store', 'office', 'hall', 'gents', 'ladies'))]
 # Who sells things: what is not sold yet, or waits to be mended, is behind the shop.
 PARTS.update({kind: [(0, ('shop',)), (45, ('shop', 'store')), (75, ('shop', 'store', 'bath')), (115, ('shop', 'store', 'office', 'bath')), (190, ('shop', 'store', 'bench', 'office', 'bath', 'hall'))]
-              for kind in ('tackle', 'outdoor', 'gifts', 'clothes', 'electronics', 'chandler', 'baitmart', 'paddler', 'liquor', 'gun')})
+              for kind in ('tackle', 'outdoor', 'gifts', 'clothes', 'electronics', 'chandler', 'baitmart', 'paddler', 'liquor', 'gun', 'decor')})
 PARTS.update({kind: [(0, ('shop', 'repair')), (90, ('shop', 'repair', 'bath')), (140, ('shop', 'repair', 'store', 'office', 'bath'))] for kind in ('engines', 'hook')})
 PARTS['clinic'] = [(0, ('shop', 'bath')), (55, ('shop', 'exam', 'bath')), (95, ('shop', 'exam', 'exam2', 'hall', 'bath')), (150, ('shop', 'exam', 'exam2', 'store', 'office', 'hall', 'bath'))]
 PARTS['vet'] = [(0, ('shop', 'exam')), (70, ('shop', 'exam', 'store', 'bath')), (115, ('shop', 'exam', 'exam2', 'kennel', 'hall', 'bath')), (170, ('shop', 'exam', 'exam2', 'kennel', 'store', 'office', 'hall', 'bath'))]
 PARTS['agency'] = [(0, ('shop', 'bath')), (60, ('shop', 'desks', 'bath')), (110, ('shop', 'desks', 'office', 'hall', 'bath')),
-                   (160, ('shop', 'desks', 'desks2', 'meeting', 'office', 'hall', 'bath')), (230, ('shop', 'desks', 'desks2', 'meeting', 'office', 'store', 'hall', 'gents', 'ladies'))]
+                   (160, ('shop', 'desks', 'desks2', 'meeting', 'office', 'hall', 'bath')), (190, ('shop', 'desks', 'desks2', 'meeting', 'office', 'store', 'hall', 'gents', 'ladies'))]
 SIZES = {'shop': (35, 110), 'store': (6, 60), 'office': (6, 14), 'bath': (3.4, 7), 'gents': (3.4, 7), 'ladies': (3.4, 7), 'cook': (12, 42), 'nook': (12, 30), 'games': (16, 34),
          'party': (20, 46), 'bench': (10, 24), 'hall': (2, 9), 'repair': (24, 85), 'exam': (9, 18), 'exam2': (9, 18), 'kennel': (10, 26), 'desks': (16, 42), 'desks2': (14, 38), 'meeting': (14, 30)}
-OWN = {**{kind: {'shop': (45, 125), 'store': (10, 95)} for kind in ('tackle', 'outdoor', 'gifts', 'clothes', 'chandler', 'baitmart', 'paddler')}, 'pawnbroker': {'shop': (45, 95), 'store': (12, 75)}, 'corner': {'shop': (45, 130)}, 'coffee': {'shop': (45, 95)}, **{kind: {'shop': (18, 62)} for kind in ('clinic', 'vet', 'agency')}}
+OWN = {**{kind: {'shop': (45, 125), 'store': (10, 95)} for kind in ('tackle', 'outdoor', 'gifts', 'clothes', 'chandler', 'baitmart', 'paddler', 'decor')}, 'pawnbroker': {'shop': (45, 95), 'store': (12, 75)}, 'corner': {'shop': (45, 130)}, 'coffee': {'shop': (45, 95)}, **{kind: {'shop': (18, 62)} for kind in ('clinic', 'vet', 'agency')}}
 OUT_OF_SIZE = {'shop': 60}                              # what twice too large or too small costs, about; the others OTHERS
 OTHERS = 16
-OF_KIND = {'clinic': 0.6, 'vet': 0.6, 'agency': 0.6}      # they have many small rooms: a waiting room can be somewhat large
+ELSEWHERE = 60
+OF_KIND = {'clinic': 0.8, 'vet': 0.8, 'agency': 0.8}      # they have many small rooms: a waiting room can be somewhat large
 # Between these there is no wall to speak of.
 OPEN = {('shop', 'nook'), ('shop', 'games'), ('shop', 'party')}
 OTHERS_OF = ('exam', 'exam2', 'kennel', 'desks', 'desks2', 'meeting', 'nook', 'games', 'party', 'cook', 'bench', 'hall', 'gents', 'ladies')       # furnished by areas.py
@@ -105,11 +106,16 @@ def cost(kind, rooms):
     for name, room in rooms.items():
         low, high = sizes.get(name, (room.area, room.area))
         out += OUT_OF_SIZE.get(name, OTHERS) * OF_KIND.get(kind, 1) * (max(0.0, math.log(low / room.area)) + max(0.0, math.log(room.area / high)))
-        if name not in GUESTS and name != 'hall':        # their light is wasted, and one looks in at the boxes
+        if name not in GUESTS:        # their light is wasted, and one looks in at the boxes
             out += sum((window.end - window.start) * (3 if window.low < 1.3 else 0.2) for window in room.windows)
     if 'games' in rooms and 'shop' in rooms and not plans.shared(rooms['shop'], rooms['games']):
         out += 6
     return out
+
+
+def entrance(rooms, door):
+    """What it costs when customers do not come in where they are helped: a clinic had its store behind the front door, and its desk two rooms on."""
+    return 0.0 if 'shop' not in rooms or door in rooms['shop'].doors else ELSEWHERE
 
 
 def open_up(plan, kind):

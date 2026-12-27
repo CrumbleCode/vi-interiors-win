@@ -162,12 +162,13 @@ def kennel(shops, space, kind, rng):
 
 
 def desks(shops, space, kind, rng, style, most):
-    """Real desks of the game's offices, one behind the other, and cabinets."""
+    """Real desks of the game's offices, along the walls and in what is left of the middle, and cabinets."""
     shops.lights(space, 'panel')
     real = rng.sample(blocks.desks(style['lists']), 16)
+    along(shops, space, [shops.desk(real.pop(), rng, 0.4, 0) for _ in range(max(2, int(space.room.area / 9)))], rng)       # their backs to the wall
     shops.fill_middle(space, [('made', shops.desk(one, rng, visitors=0)) for one in real], rng, 'made', space.home.ceiling, len(space.home.items) + most)
     cabinet = piece([[P + 'cabinet_filing_01a', 0.3, 0.03, 0, 180], [P + 'cabinet_filing_03b', 0.85, 0.03, 0, 180]], 1.15, 0.7, 1.5)
-    along(shops, space, [cabinet, piece([['veg_pot_parlourpalm_int_02', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9)], rng)
+    along(shops, space, [cabinet, piece([['veg_pot_snakeplant_int_01', 0.35, 0.35, 0, 0]], 0.7, 0.7, 1.9)], rng)
 
 
 def meeting(shops, space, kind, rng):
@@ -176,7 +177,7 @@ def meeting(shops, space, kind, rng):
     long += [[P + 'cup_coffee_01a', 0.5, 0.2, 0.752, 40], [P + 'clutter_paper_01a', -0.6, -0.1, 0.752, 12]]
     turned = [[m, -y, x, z, turn + 90] for m, x, y, z, turn in long]
     free_middle(space, long, 3.4, 2.9) or free_middle(space, turned, 2.9, 3.4)
-    along(shops, space, [piece([[P + 'whiteboard_01a', 1.05, 0.02, 0, 180]], 2.1, 0.2, 2.2), piece([['veg_pot_snakeplant_int_01', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9)], rng)
+    along(shops, space, [piece([[P + 'whiteboard_01a', 1.05, 0.02, 0, 180]], 2.1, 0.2, 2.2), piece([['veg_pot_snakeplant_int_01', 0.35, 0.35, 0, 0]], 0.7, 0.7, 1.9)], rng)
 
 
 def furnish(shops, home, spaces, style, rng, ceiling):

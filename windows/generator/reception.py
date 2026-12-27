@@ -1,5 +1,7 @@
 """Where one waits: the front of a clinic, a vet and an office. A desk with somebody behind it that one sees from the door, rows of chairs along the walls with
 what hangs over them, something to read and to drink. The real hospitals of the game are wards, so nothing of their walls belongs here."""
+import re
+
 from . import plans
 from .corner import outer
 from .special import M, P, along, free_middle, piece
@@ -48,7 +50,7 @@ def waiting(shops, home, spaces, rng, ceiling):
     small = [piece([[P + 'watercooler_01a', 0.3, 0.02, 0, 180]], 0.6, 0.45, 1.6), piece([[P + 'magazine_rack_02a', 0.4, 0.2, 0, 180]], 0.8, 0.4, 1.05), piece([['veg_pot_snakeplant_int_01', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9)]
     own = {'vet': [pet_food(rng), piece([[P + 'wall_board_cork_01a', 0.95, 0.02, 0, 180]], 1.9, 0.1, 2.1)],
            'clinic': [piece([[M + 'shelf_medical_02a', 1.05, 0.02, 0, 180]] + [[P + 'box_cardboard_medical_%s' % one, 0.35 + 0.45 * k, 0.24, 0.67, 180] for k, one in enumerate(('01a', '03a', '04a', '01a'))], 2.1, 0.5, 2.15)],
-           'agency': [piece([[P + 'wall_board_cork_01a', 0.95, 0.02, 0, 180]], 1.9, 0.1, 2.1), piece([['veg_pot_parlourpalm_int_02', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9)]}[kind]
+           'agency': [piece([[P + 'wall_board_cork_01a', 0.95, 0.02, 0, 180]], 1.9, 0.1, 2.1), piece([['veg_pot_croton_int_01', 0.48, 0.48, 0, 0]], 0.96, 0.96, 1.4)]}[kind]
     along(shops, hall, own + small, rng)
     if room.area > 38:                                   # a second row in the middle, back to back
         model, wide = BENCH
@@ -57,6 +59,9 @@ def waiting(shops, home, spaces, rng, ceiling):
     shops.lights(hall, 'panel')
 
 
-KINDS = {'clinic': {'name': 'clinic', 'from': ('hsp',), 'floors': ('ceramic', 'tiles'), 'paints': (0, 14, 39), 'back': ('hsp', 'cnv'), 'made': waiting, 'lamp': None},
-         'vet': {'name': 'animal clinic', 'from': ('hsp',), 'floors': ('ceramic', 'tiles'), 'paints': (14, 25, 39), 'back': ('cnv',), 'made': waiting, 'lamp': None},
-         'agency': {'name': 'office', 'from': ('off',), 'floors': ('wood', 'tiles'), 'paints': (0, 14, 17), 'back': ('off', 'cnv'), 'made': waiting, 'lamp': None}}
+# What a store of a petrol station holds and these do not.
+NOT_OURS = re.compile(r'beer|wine|liquor|vodka|whiske?y|rum_|coctel|snack|grocery|protein|cigar|food|soda|candy|chips|jerky|produce|cereal|truck|tyre|oil_|cage|can_stock')
+
+KINDS = {'clinic': {'name': 'clinic', 'from': ('hsp',), 'floors': ('ceramic', 'tiles'), 'paints': (0, 14, 39), 'back': ('hsp', 'cnv'), 'made': waiting, 'lamp': None, 'no_stock': NOT_OURS},
+         'vet': {'name': 'animal clinic', 'from': ('hsp',), 'floors': ('ceramic', 'tiles'), 'paints': (14, 25, 39), 'back': ('cnv',), 'made': waiting, 'lamp': None, 'no_stock': NOT_OURS},
+         'agency': {'name': 'office', 'from': ('off',), 'floors': ('wood', 'tiles'), 'paints': (0, 14, 17), 'back': ('off', 'cnv'), 'made': waiting, 'lamp': None, 'no_stock': NOT_OURS}}
