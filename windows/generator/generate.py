@@ -420,6 +420,26 @@ def in_order(found, seconds):
     return area, count, start, box, ceiling, [numbers[n] for n in order]
 
 
+SHOP_LEAST, ALIKE = 0.4, 1.0                             # of the largest rooms, those behind the door of a shop; how much less than the best a door may look like its front
+
+
+def with_shop_front(points, start):
+    """The start of a shop through the door that looks most like where customers come in and has the shop behind it, not a porch or the office next door;
+    None when no such door opens. start: gives a start with that door among those that open, or why there is none; with None the largest."""
+    if not points:
+        return None
+    largest = start(None)
+    if isinstance(largest, str):
+        return None
+    for door in sorted(range(len(points)), key=lambda one: -points[one]):
+        if points[door] < max(points) - ALIKE:
+            break
+        found = largest if door in largest[0][5] else start(door)
+        if not isinstance(found, str) and found[0][0] >= SHOP_LEAST * largest[0][0]:
+            return found
+    return None
+
+
 def by_front(chosen, points):
     """A start with the door that looks most like the front door first: the counter, and all that a customer sees, goes by that one. points: of every door of the building."""
     (area, count, start, box, ceiling, numbers), why = chosen
@@ -848,13 +868,13 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     building = survey.find_building(None, model, lists)
     plans.CHOOSER.clear()
     tale, style = None, style or styles.style_for(model)
+    building.painted = building.painted + building.glass     # the front of a shop is mostly of plain glass too
     if not shop:
         corners = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)) - building.layout['origin']
         yard = story.round_house(lists, building.layout['origin'], building.layout['heading'], corners.min(axis=0), corners.max(axis=0))
         signs = story.beside(yard) | story.quarter(lists, *building.layout['origin'][:2])
         tale = story.of(name, model, style, signs)
         tale.yard = tuple(yard)
-        building.painted = building.painted + building.glass
         gates = [(room_pack.turned(building.layout, middle), size) for middle, size in facade.gates_of(building)]
         plans.CHOOSER.append(tale.rooms)
         if tale.household.looks and not wanted:
@@ -910,8 +930,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     if shop:
         start_interior.HIGHEST = SHOP_HIGH
     if shop and not part:
-        one = start_with_doors(building, doors, game.own_places, collisions, things_on_map(game), must=front_door)
-        chosen = None if isinstance(one, str) else one
+        chosen = with_shop_front(points, lambda must: start_with_doors(building, doors, game.own_places, collisions, things_on_map(game), must=must))
     if shop and not part and chosen is None:             # customers come in through the large door, if there is one
         for wide in (*pairs.doors_of(building, model), *pairs.of_glass(doors)):
             one = start_with_doors(building, [wide], game.own_places, collisions, things_on_map(game))

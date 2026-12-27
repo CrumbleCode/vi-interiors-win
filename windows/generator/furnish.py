@@ -823,6 +823,9 @@ def cannot_reach(plan, spaces, start, goal=None):
         for middle in middles:
             across, half = plans.THICK / 2 + WALKER + 0.05, 0.61 - WALKER
             ways.append((middle - half, middle + half, at - across, at + across) if along == 'x' else (at - across, at + across, middle - half, middle + half))
+    for along, at, first, last in plan.open:             # between parts of a shop without a door
+        across = at - plans.THICK / 2 - WALKER - 0.05, at + plans.THICK / 2 + WALKER + 0.05
+        ways.append((first + WALKER, last - WALKER, *across) if along == 'x' else (*across, first + WALKER, last - WALKER))
     for (along, near, first, last), (_, far, _, _) in zip(plan.passages[::2], plan.passages[1::2]):          # to the part that sticks out
         across = min(near, far) - WALKER - 0.05, max(near, far) + WALKER + 0.05
         ways.append((first + WALKER, last - WALKER, *across) if along == 'x' else (*across, first + WALKER, last - WALKER))

@@ -46,5 +46,15 @@ class Doors(unittest.TestCase):
         self.assertEqual(generate.without_door(start, 1)['doorways'], ['a'])
 
 
+class ShopFront(unittest.TestCase):
+    STARTS = {None: ((226, 2, None, None, 3, [0, 1]), {}), 0: ((226, 2, None, None, 3, [0, 1]), {}), 1: ((226, 2, None, None, 3, [0, 1]), {}), 2: ((21, 1, None, None, 3, [2]), {}), 3: 'shut'}
+
+    def test_not_through_a_porch(self):
+        self.assertEqual(generate.with_shop_front([2.6, 1.0, 3.0, 2.9], self.STARTS.get)[0][0], 226)
+
+    def test_none_when_no_door_like_a_front_opens(self):
+        self.assertIsNone(generate.with_shop_front([0.4, 0.2, 3.0, 2.9], self.STARTS.get))
+
+
 if __name__ == '__main__':
     unittest.main()

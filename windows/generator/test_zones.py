@@ -26,6 +26,12 @@ class Parts(unittest.TestCase):
         for along, first, last, at, middles in plan.walls:           # no doorway is left in what is gone
             self.assertTrue(all(first < middle < last for middle in middles))
 
+    def test_one_walks_through_an_opening_without_a_door(self):
+        from windows.generator import furnish
+        plan, opened = planned('bar', 14.2, 11.3, [('south', 3, 4.2)])
+        spaces = {name: type('Empty', (), {'room': room, 'taken': []}) for name, room in plan.rooms.items()}
+        self.assertEqual(furnish.cannot_reach(plan, spaces, (3.6, 0.8)), [])
+
     def test_sharing_the_floor_leaves_the_homes_as_they_were(self):
         before = dict(plans.KINDS)
         with zones.sized('bar', ('shop', 'store')):
