@@ -15,7 +15,7 @@ from pathlib import Path
 
 import rooms as walls
 
-from . import areas, blocks, colours, corner, furnish as homes, decor, plans, reception, row, special, taproom, trades, water, zones
+from . import areas, blocks, colours, corner, furnish as homes, decor, icecream, plans, reception, row, special, taproom, trades, water, zones
 
 AISLE, BEFORE = 1.05, 0.95                               # metres between what stands free, and before a wall
 MOST_THINGS = 420                                        # in a shop of 100 m2; a larger one has more, but not as many for each metre
@@ -458,7 +458,7 @@ def decent(items):
     return [item for item in items if not NOT_HERE.search(item['model'])]
 
 
-KINDS.update({**special.KINDS, **row.KINDS, **water.KINDS, **trades.KINDS, **corner.KINDS, **taproom.KINDS, **reception.KINDS, **decor.KINDS})
+KINDS.update({**special.KINDS, **row.KINDS, **water.KINDS, **trades.KINDS, **corner.KINDS, **taproom.KINDS, **reception.KINDS, **decor.KINDS, **icecream.KINDS})
 
 
 def gap(a, b):
@@ -556,7 +556,7 @@ def furnish(home, plan, style, rng, ceiling):
                 areas.racks(sys.modules[__name__], spaces['store'], stock, rng, ceiling)
         if 'office' in spaces:
             office = [(s.name, w) for s, r in rooms_for(lists, look['back'] + ('gas',), OFFICE.search) for w in r.walls]
-            fill_walls(spaces['office'], only(office, {'never': SOLD}), rng, main, ceiling, 1.1, len(home.items) + 70)
+            fill_walls(spaces['office'], only(office, {'never': SOLD}), rng, main, ceiling, 1.1 if min(spaces['office'].room.wide, spaces['office'].room.deep) > 3.2 else 0.55, len(home.items) + 70)
         return spaces
     import sys
     areas.furnish(sys.modules[__name__], home, spaces, style, rng, ceiling)

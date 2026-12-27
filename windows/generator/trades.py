@@ -162,7 +162,11 @@ def pizzeria(shops, home, spaces, rng, ceiling):
     kitchen = [[M + 'oven_com_01a', 0.5, 0.04, 0, 180], [M + 'oven_com_01a', 1.42, 0.04, 0, 180], [M + 'counter_deli_06a', 2.55, 0.04, 0, 180], [M + 'counter_deli_06a', 3.75, 0.04, 0, 180], [P + 'flour_pack_01a', 2.2, 0.3, top, 175], [P + 'flour_pack_01a', 2.6, 0.28, top, 190],
                [P + 'flour_poco_01a', 2.9, 0.3, top, 180], *[[P + 'food_box_pizza_01a', 3.8, 0.33, top + 0.052 * k, 180 + rng.uniform(-4, 4)] for k in range(9)], [P + 'plate_stack_01a', 3.35, 0.3, top, 0], [P + 'pizza_paddle_01a', 2.15, 0.04, 1.75, 180], [P + 'pizza_paddle_01a', 2.7, 0.04, 1.75, 180],
                [M + 'menu_wall_04a', 3.75, 0.02, 1.85, 180], *[[M + 'counter_deli_06a', 0.62 + 1.2 * k, front - 0.33, 0, 180] for k in range(3)], *boxes, [P + 'till_01a', 2.1, front, top, 0], [P + 'tips_jar_01a', 2.6, front + 0.1, top, 0], [P + 'menu_table_08a', 2.85, front + 0.1, top, 180]]
-    built(shops, home, hall, rng, ceiling, kitchen, 4.4, 2.8, 2.62)
+    if hall.room.wide < 6.6 or hall.room.deep < 6.6:     # a narrow hall: the ovens and two metres of counter
+        kitchen = [one for one in kitchen if one[1] < 2.2 or 'till' in one[0]]
+        built(shops, home, hall, rng, ceiling, kitchen, 2.5, 2.8, 2.62)
+    else:
+        built(shops, home, hall, rng, ceiling, kitchen, 4.4, 2.8, 2.62)
     welcome = piece([[P + 'menu_stand_cousincarlos_01a', 0.35, 0.35, 0, 180]], 0.7, 0.7, 1.3)
     games = piece([[P + 'arcade_game_01a', 0.4, 0.05, 0, 180], [P + 'arcade_game_02a', 1.2, 0.05, 0, 180], [P + 'arcade_game_03a', 2.0, 0.05, 0, 180], [P + 'jukebox_01a', 3.0, 0.42, 0, 180]], 3.55, 1.5, 1.9)
     drinks = piece([[P + 'drink_dispenser_bigchug_01a', 0.4, 0.04, 0, 180], [P + 'drink_dispenser_slushsquatch_01a', 1.12, 0.04, 0, 180]], 1.5, 1.1, 1.9)

@@ -60,13 +60,15 @@ PARTS['seafood'] = [(0, ('shop', 'cook', 'bath')), (120, ('shop', 'cook', 'store
 PARTS.update({kind: [(0, ('shop',)), (45, ('shop', 'store')), (75, ('shop', 'store', 'bath')), (115, ('shop', 'store', 'office', 'bath')), (190, ('shop', 'store', 'bench', 'office', 'bath', 'hall'))]
               for kind in ('tackle', 'outdoor', 'gifts', 'clothes', 'electronics', 'chandler', 'baitmart', 'paddler', 'liquor', 'gun', 'decor')})
 PARTS.update({kind: [(0, ('shop', 'repair')), (90, ('shop', 'repair', 'bath')), (140, ('shop', 'repair', 'store', 'office', 'bath'))] for kind in ('engines', 'hook')})
+PARTS['icecream'] = [(0, ('shop', 'cook')), (60, ('shop', 'cook', 'bath')), (120, ('shop', 'party', 'cook', 'store', 'bath')), (190, ('shop', 'party', 'games', 'cook', 'store', 'office', 'hall', 'gents', 'ladies'))]
+PARTS['contractor'] = [(0, ('shop', 'repair')), (90, ('shop', 'repair', 'office', 'bath')), (230, ('shop', 'repair', 'store', 'office', 'hall', 'bath'))]
 PARTS['clinic'] = [(0, ('shop', 'bath')), (55, ('shop', 'exam', 'bath')), (95, ('shop', 'exam', 'exam2', 'hall', 'bath')), (150, ('shop', 'exam', 'exam2', 'store', 'office', 'hall', 'bath'))]
 PARTS['vet'] = [(0, ('shop', 'exam')), (70, ('shop', 'exam', 'store', 'bath')), (115, ('shop', 'exam', 'exam2', 'kennel', 'hall', 'bath')), (170, ('shop', 'exam', 'exam2', 'kennel', 'store', 'office', 'hall', 'bath'))]
 PARTS['agency'] = [(0, ('shop', 'bath')), (60, ('shop', 'desks', 'bath')), (110, ('shop', 'desks', 'office', 'hall', 'bath')),
                    (160, ('shop', 'desks', 'desks2', 'meeting', 'office', 'hall', 'bath')), (190, ('shop', 'desks', 'desks2', 'meeting', 'office', 'store', 'hall', 'gents', 'ladies'))]
 SIZES = {'shop': (35, 110), 'store': (6, 60), 'office': (6, 14), 'bath': (3.4, 7), 'gents': (3.4, 7), 'ladies': (3.4, 7), 'cook': (12, 42), 'nook': (12, 30), 'games': (16, 34),
          'party': (20, 46), 'bench': (10, 24), 'hall': (2, 9), 'repair': (24, 85), 'exam': (9, 18), 'exam2': (9, 18), 'kennel': (10, 26), 'desks': (16, 42), 'desks2': (14, 38), 'meeting': (14, 30)}
-OWN = {**{kind: {'shop': (45, 125), 'store': (10, 95)} for kind in ('tackle', 'outdoor', 'gifts', 'clothes', 'chandler', 'baitmart', 'paddler', 'decor')}, 'pawnbroker': {'shop': (45, 95), 'store': (12, 75)}, 'corner': {'shop': (45, 130)}, 'coffee': {'shop': (45, 95)}, **{kind: {'shop': (18, 62)} for kind in ('clinic', 'vet', 'agency')}}
+OWN = {'contractor': {'shop': (50, 115), 'repair': (40, 130), 'store': (12, 60)}, 'icecream': {'shop': (45, 110)}, **{kind: {'shop': (45, 125), 'store': (10, 95)} for kind in ('tackle', 'outdoor', 'gifts', 'clothes', 'chandler', 'baitmart', 'paddler', 'decor')}, 'pawnbroker': {'shop': (45, 95), 'store': (12, 75)}, 'corner': {'shop': (45, 130)}, 'coffee': {'shop': (45, 95)}, **{kind: {'shop': (18, 62)} for kind in ('clinic', 'vet', 'agency')}}
 OUT_OF_SIZE = {'shop': 60}                              # what twice too large or too small costs, about; the others OTHERS
 OTHERS = 16
 ELSEWHERE = 60

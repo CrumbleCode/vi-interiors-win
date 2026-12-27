@@ -420,6 +420,7 @@ def in_order(found, seconds):
     return area, count, start, box, ceiling, [numbers[n] for n in order]
 
 
+LEAST_PART, MOST_PART = 60, 300                          # square metres of a shop in a part of a building
 SHOP_LEAST, ALIKE = 0.4, 1.0                             # of the largest rooms, those behind the door of a shop; how much less than the best a door may look like its front
 
 
@@ -436,6 +437,42 @@ def with_shop_front(points, start, usable=lambda found: True):
         if every[door][0][0] >= SHOP_LEAST * largest:
             return every[door] if None not in every or door not in every[None][0][5] else every[None]
     return None
+
+
+def beside_own_rooms(game, chosen, door):
+    """The largest part of a start, with this door in one of its walls, where the game has no room of its own, not larger than a shop is; or None."""
+    (_, _, start, box, ceiling, numbers), why = chosen
+    points = [place for place in places_in_own_rooms(game, start, ceiling)]
+    points = np.concatenate(points)[:, :2] if points else np.zeros((0, 2))
+    points = points[(points[:, 0] > box[0] - 0.5) & (points[:, 0] < box[1] + 0.5) & (points[:, 1] > box[2] - 0.5) & (points[:, 1] < box[3] + 0.5)]
+    outer, origin = [o for o in start['openings'] if not o.get('window')], np.array(start['origin'])
+    if door not in numbers or len(numbers) != len(outer):
+        return None
+    own, parts = outer[numbers.index(door)], [tuple(box)]
+    if len(points):
+        (a, b), (c, d) = points.min(axis=0) - 0.6, points.max(axis=0) + 0.6
+        parts = [(box[0], a, box[2], box[3]), (c, box[1], box[2], box[3]), (box[0], box[1], box[2], b), (box[0], box[1], d, box[3])]
+    best = None
+    for part in parts:
+        if min(part[1] - part[0], part[3] - part[2]) < LEAST_DEEP or on_edge(own, part, origin) is None:
+            continue
+        axis = 0 if own['side'] in ('west', 'east') else 1
+        most = MOST_PART / (part[3 - 2 * axis] - part[2 - 2 * axis])                  # what is too deep ends nearer to the door
+        low, high = part[2 * axis], part[2 * axis + 1]
+        low, high = (low, min(high, low + most)) if own['side'] in ('west', 'south') else (max(low, high - most), high)
+        part = (low, high, *part[2:]) if axis == 0 else (*part[:2], low, high)
+        area = (part[1] - part[0]) * (part[3] - part[2])
+        if best is None or area > best[0]:
+            best = area, part
+    if best is None:
+        return None
+    area, part = best
+    stay = [n for n, o in enumerate(outer) if on_edge(o, part, origin)]
+    for number in reversed(range(len(outer))):
+        if number not in stay:
+            start = without_door(start, number)
+    start = {**start, 'openings': [o for o in start['openings'] if not o.get('window') or on_edge(o, part, origin)]}
+    return (area, len(stay), start, part, ceiling, [numbers[n] for n in stay]), why
 
 
 def by_front(chosen, points):
@@ -602,7 +639,7 @@ def annex_with(building, chosen, doors, front_door, collisions, things):
     middle, wide = ((low + high) / 2)[:2], float(max((high - low)[:2]))
     walls_ = walls_there(building, start, ceiling, middle)
     found = annex.find(walls_, box, (middle, door.opening['side'], wide), largest) if walls_ is not None else None
-    if found is None:
+    if found is None or area + found.area > MOST_SHOP:
         return chosen, None
     outer = [o for o in start['openings'] if not o.get('window')]
     x0, x1, y0, y1 = found.box(box)
@@ -870,7 +907,8 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     building = survey.find_building(None, model, lists)
     plans.CHOOSER.clear()
     tale, style = None, style or styles.style_for(model)
-    building.painted = building.painted + building.glass     # the front of a shop is mostly of plain glass too
+    if not shop or not shops.KINDS[shop].get('plan'):    # the front of a shop is mostly of plain glass too; in a row the walls between the units come against it
+        building.painted = building.painted + building.glass
     if not shop:
         corners = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)) - building.layout['origin']
         yard = story.round_house(lists, building.layout['origin'], building.layout['heading'], corners.min(axis=0), corners.max(axis=0))
@@ -933,8 +971,16 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     if shop:
         start_interior.HIGHEST = SHOP_HIGH
     if shop and not part:
-        chosen = with_shop_front(points, lambda must: start_with_doors(building, doors, game.own_places, collisions, things_on_map(game), must=must),
-                                 lambda found: found[0][0] <= MOST_SHOP and not has_own_room(game, found[0][2], found[0][3], found[0][4]))
+        usable = lambda found: found[0][0] <= MOST_SHOP and not has_own_room(game, found[0][2], found[0][3], found[0][4])
+        at_door = lambda must: start_with_doors(building, doors, game.own_places, collisions, things_on_map(game), must=must)
+        chosen = with_shop_front(points, at_door, usable)
+        if chosen is None:                               # a part of a large building, beside what the game has in it
+            for door in sorted(range(len(points)), key=lambda one: -points[one]):       # the best one can be the door of the game's own shop
+                found = at_door(door)
+                found = None if isinstance(found, str) else beside_own_rooms(game, found, door)
+                if found and found[0][0] >= LEAST_PART:
+                    chosen = found
+                    break
     if shop and not part and chosen is None:             # customers come in through the large door, if there is one
         for wide in (*pairs.doors_of(building, model), *pairs.of_glass(doors)):
             one = start_with_doors(building, [wide], game.own_places, collisions, things_on_map(game))
@@ -982,8 +1028,9 @@ def garage_below(game, name, model, building, doors, collisions, look, scheme, s
         if isinstance(chosen, str):
             said.append('no garage: ' + chosen)
             continue
+        chosen, shut_ = with_shut_doors(building, chosen, level)
         (area, _, start, box, ceiling, _), _ = chosen
-        its = {**look, 'gates': [(place, size)], 'only garage': True, 'annex': None, 'shut_doors': []}
+        its = {**look, 'gates': [(place, size)], 'only garage': True, 'annex': None, 'shut_doors': shut_}
         if not gates_of(its, start, box) or not garage.fits(None, None, box) or area > garage.LARGEST:
             said.append('no garage: %.0f m2 behind its side door, %s' % (area, 'too large' if area > garage.LARGEST else 'the garage door is elsewhere'))
             continue
