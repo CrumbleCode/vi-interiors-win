@@ -2,7 +2,7 @@
 import random
 import unittest
 
-from .dressing import Dressing
+from .dressing import Dressing, to_the_chair
 
 FLAT = [0, 0, 0, 1]
 
@@ -33,6 +33,13 @@ class On(unittest.TestCase):
 
     def test_a_piece_of_the_same_size_lends_its_things_at_its_own_height(self):
         self.assertEqual(self.lies(('cup', (0, -0.2, 0.6)), model='prop_am_table_side_02a'), {'cup': (0, -0.2, 0.65)})
+
+    def test_a_laptop_looks_at_the_chair(self):
+        box = [-0.2, -0.1, 0, 0.2, 0.2, 0.25]
+        at, turned = to_the_chair(box, (0.1, -0.3, 0.75), (0, 0, 1, 0))
+        self.assertAlmostEqual(abs(turned[3]), 1)
+        self.assertAlmostEqual(at[1], -0.4)                  # its middle stays where it was
+        self.assertEqual(to_the_chair(box, (0.1, -0.3, 0.75), (0, 0, 0, 1)), ((0.1, -0.3, 0.75), (0, 0, 0, 1)))
 
 
 if __name__ == '__main__':

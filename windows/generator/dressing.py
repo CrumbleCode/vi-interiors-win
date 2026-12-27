@@ -87,6 +87,9 @@ OURS = re.compile(r'cushion|pillow|magazine|cup_mug|tv_remote|orn_|bowl_|books?_
 FEW = {'sofa': 4, 'chair_arm': 1, 'armchair': 1, 'table_coffee': 6, 'drawers': 5, 'table_side': 3, 'console': 5, 'desk': 6, 'garage_shelf': 4, 'shelf_metal': 7, 'workbench': 7}
 
 
+SCREEN = re.compile(r'laptop|monitor_lcd|com_monitor')
+
+
 def leans(thing):
     return abs(thing[4]) + abs(thing[5]) > 0.05
 
@@ -152,6 +155,15 @@ class Dressing:
         return flat[len(flat) // 2] if flat else None
 
 
+def to_the_chair(box, at, q):
+    """The place and turn of a screen on a desk so that who sits before it sees the screen: the back of all furniture is at y = 0. In the game some desks are
+    sat at from behind, as in an office with a counter, and from there our things come."""
+    if spun(q, (0, 1, 0))[1] >= 0:
+        return at, q
+    middle, turned = [(box[n] + box[3 + n]) / 2 for n in (0, 1)] + [0], times((0, 0, 1, 0), q)
+    return tuple(a + b - c for a, b, c in zip(at, spun(q, middle), spun(turned, middle))), turned
+
+
 def dress(items, lists, rng):
     """Lays the game's own things on the furniture of a home, for those that the generator puts at one fixed place. How many went and how many came."""
     own, went, came = Dressing(lists), 0, 0
@@ -178,6 +190,8 @@ def dress(items, lists, rng):
             items[:] = [other for other in items if other is not item]
         went, came = went + len(old), came + len(new)
         for name, at, q in new:
+            if 'desk' in model and SCREEN.search(name):
+                at, q = to_the_chair(own.boxes[name], at, q)
             x, y, z = spun(turn, at)
             items.append({'model': name, 'position': [round(a + b, 4) for a, b in zip(base['position'], (x, y, z))], 'rotation': [round(v, 6) for v in times(turn, q)]})
     return went, came
