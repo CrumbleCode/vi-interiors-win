@@ -14,7 +14,7 @@ The figures are of American homes:
 import math
 from dataclasses import dataclass, field
 
-THICK = 0.212                                            # of an inner wall
+THICK = 0.12                                             # of an inner wall: home.INNER_WALL
 DOOR, BESIDE_DOOR = 1.22, 0.14                           # a doorway with its frame, and the least wall beside it
 OFF_WINDOW = 0.18                                        # metres an inner wall ends beside a window
 HALL_WIDTH = 1.25, 1.55

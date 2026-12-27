@@ -34,6 +34,7 @@ DIRT, NO_BLUE = 3, 2                                     # which bytes of the co
 TURN_AT, HALF_TURN = 20, 512       # bits of a normal: which way the texture's u goes round it
 MOST_TILES = 32767 / TEXCOORD_ONE * 2                    # the numbers reach this far, from one side of 0 to the other
 LEAST_EDGE = 0.1                                         # metres; the size cannot be told well from a shorter one
+BEFORE = 0.0005                                          # metres that a painted hole is before the plaster, at least
 THICKNESS = 1                                            # the axis a wall is thin along
 UP = np.array([0.0, 0.0, 1.0])
 
@@ -69,6 +70,13 @@ def plaster_of(data, system_size):
         name = pointer(data, reference + NAME_AT, system_size) if reference else None
         textures.append(name + HASH_AT if name else None)
     return Material(settings, textures), uses
+
+
+def whole(data, system_size):
+    """The wall without the holes that are painted on it: loose pieces that lie just before its plaster."""
+    import building_cut                                  # which needs this file itself
+    face = max(np.abs(np.asarray(rpf9_model.geometry_mesh(resource, geometry).positions)[:, THICKNESS]).max() for resource, geometry in plaster_geometries(data, system_size))
+    return building_cut.without_box(data, system_size, lambda points: np.abs(points[:, THICKNESS]) > face + BEFORE)[0]
 
 
 def plaster_geometries(data, system_size):

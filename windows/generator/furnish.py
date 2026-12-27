@@ -10,6 +10,7 @@ import math
 
 from windows.homes.home import BACK_TO, RUG
 
+from . import plans
 from .plans import OPPOSITE
 
 INCH = 0.0254
@@ -657,7 +658,7 @@ def cannot_reach(plan, spaces, start, goal=None):
     ways = []
     for along, _, _, at, middles in plan.walls:
         for middle in middles:
-            across, half = 0.106 + WALKER + 0.05, 0.61 - WALKER
+            across, half = plans.THICK / 2 + WALKER + 0.05, 0.61 - WALKER
             ways.append((middle - half, middle + half, at - across, at + across) if along == 'x' else (at - across, at + across, middle - half, middle + half))
     for k in range(long):
         for i in range(wide):

@@ -19,11 +19,12 @@ for name in ('OPENVI', 'RPF9_GAME', 'RPF9_EXE', 'RPF9_KEYBANK', 'RPF9_CRYPT_CFG'
 sys.path.insert(0, str(HERE))
 import copied_game  # noqa: E402, F401: does without what only upstream's tools need
 import interior_files  # noqa: E402
-from rooms import BACK_TO, FLOOR_LIFT, FLOORS, OFF_WALL, STOREY, Rooms, around, upright  # noqa: E402
+from rooms import BACK_TO, FLOOR_LIFT, FLOORS, OFF_WALL, STOREY, WALL_THICK, Rooms, around, upright  # noqa: E402
 import floor_pattern  # noqa: E402
 
 NORTH, EAST, SOUTH, WEST = 180, 90, 0, 270
-HALF_WALL = 0.106
+INNER_WALL = 0.12                                        # metres: boards on both sides of a stud
+HALF_WALL = INNER_WALL / 2
 RUG = 0.03
 
 
@@ -54,6 +55,7 @@ class Home(Rooms):
     def __init__(self, name):
         super().__init__(name)
         self.path = str(HERE / 'interiors' / (name + '.json'))
+        self.thinner = 1
 
     def paper_of(self, storey, name, *part):
         """As paper, for a storey that is not there yet: the shell already wants to know."""
@@ -68,6 +70,15 @@ class Home(Rooms):
             self.fit(kind, a - over * (a != hole[1]), b + over * (b != hole[0]), c - over * (c != hole[3]), d + over * (d != hole[2]))
         for a, b, c, d in ((x0, hole[0], y0, y1), (hole[1], x1, y0, y1)):
             self.fit(kind, a - over * (a == x0), b + over * (b == x1), c - over, d + over)
+
+    def wall(self, *where, **how):
+        """An inner wall, as thin as in an American house: boards on both sides of a stud. The builder makes them as thick as the outer ones."""
+        self.thinner = INNER_WALL / WALL_THICK
+        super().wall(*where, **how)
+        self.thinner = 1
+
+    def panel(self, along, start, end, at, low, high, hanging=False, thin=1):
+        super().panel(along, start, end, at, low, high, hanging, thin * self.thinner)
 
     def cover(self, kind, x0, x1, y0, y1):
         """One floor from wall to wall, whose tiles or planks keep their size. In place of the builder's, which lays pieces of a fixed size over each other: there

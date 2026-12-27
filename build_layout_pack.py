@@ -76,7 +76,7 @@ def checked_items(layout):
 
 
 # paper: the model whose look a wall gets, or None; place and rotation: where a papered one stands, as far as its paper shows it
-Copy = namedtuple('Copy', 'model stretch paper place rotation', defaults=(None, None, None))
+Copy = namedtuple('Copy', 'model stretch paper place rotation holes', defaults=(None, None, None, False))
 Model = namedtuple('Model', 'low high regional masters definition source')
 
 
@@ -144,7 +144,7 @@ def copy_for(item):
     if 'paper' not in item:
         return Copy(item['model'], tuple(item['stretch']))
     place = tuple(round(v % wall_paper.FLAT_TILE, 3) for v in item.get('paper_at', item['position']))
-    return Copy(item['model'], tuple(item['stretch']), item['paper'], place, tuple(item['rotation']))
+    return Copy(item['model'], tuple(item['stretch']), item['paper'], place, tuple(item['rotation']), bool(item.get('holes')))
 
 
 def copies_of(new, layout):
@@ -189,6 +189,8 @@ def model_archives(browser, copies, paths):
 
 def sized(data, system_size, copy):
     """A model at a copy's size; with its pattern at its own size when the copy says where it lies, and has no paper."""
+    if copy.paper and not copy.holes:
+        data = wall_paper.whole(data, system_size)
     made = solid_copy.stretched(data, system_size, copy.stretch)
     return floor_pattern.lay(data, made, system_size, copy.place, [rotated(copy.rotation, axis) for axis in AXES]) if copy.place and not copy.paper else made
 
