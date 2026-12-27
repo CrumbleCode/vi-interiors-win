@@ -173,7 +173,24 @@ def to_the_chair(box, at, q):
     return tuple(a + b - c for a, b, c in zip(at, spun(q, middle), spun(turned, middle))), turned
 
 
-def dress(items, lists, rng):
+# What not everybody has lying about: the game's own rooms are mostly those of criminals.
+DRUGS = re.compile(r'syringe|weed|bong|cocaine|_coke_(?!can|bottle)|meth_|crack_|drug|joint_|crystals')
+GROWN_UP = re.compile(r'beer|wine|liquor|tequila|champagne|rum_|vodka|whisk|gin_|cigar|ashtray|lighter|pills|razor|erotic|pistol|revolver|knife|ammo')
+LOOSE_LIVING = {'friends', 'drinker', 'squatters', 'biker', 'mechanic'}
+
+
+def fits_them(called=None, state=0, childs=()):
+    """wanted(name, base): whether these people have such a thing on that piece of furniture. childs: (low x, high x, low y, high y, low z, high z) of the rooms
+    of their children, in the frame of the items."""
+    def wanted(name, base):
+        if DRUGS.search(name) and state < 2 and called not in LOOSE_LIVING:
+            return False
+        x, y, z = base['position']
+        return not (GROWN_UP.search(name) and any(a <= x <= b and c <= y <= d and e <= z <= f for a, b, c, d, e, f in childs))
+    return wanted
+
+
+def dress(items, lists, rng, theirs=lambda name, base: True):
     """Lays the game's own things on the furniture of a home, for those that the generator puts at one fixed place. How many went and how many came."""
     own, went, came = Dressing(lists), 0, 0
     for base in [item for item in items if FURNITURE.search(item['model']) and not NOT_FURNITURE.search(item['model'])]:
@@ -189,7 +206,8 @@ def dress(items, lists, rng):
                     lying.append((item, (item['model'], x, y, z, *times(back, item['rotation']))))
         most = next((n for kind, n in FEW.items() if kind in model), 3)
         low = own.seat(model) or 0.36
-        new = own.on(model, rng, most, (lambda name: ON_SOFT.search(name)) if soft else on_bench if re.search('workbench|garage_shelf', model) else lambda name: not re.search('light_|cushion|pillow', name))
+        kind = (lambda name: ON_SOFT.search(name)) if soft else on_bench if re.search('workbench|garage_shelf', model) else lambda name: not re.search('light_|cushion|pillow', name)
+        new = own.on(model, rng, most, lambda name: kind(name) and theirs(name, base))
         stays = [around(own.boxes[t[0]], t) for item, t in lying if not OURS.search(item['model'])]
         new = [t for t in new if not (soft and around(own.boxes[t[0]], (t[0], *t[1], *t[2]))[0][2] < low - 0.08) and not any(meets(around(own.boxes[t[0]], (t[0], *t[1], *t[2])), other) for other in stays)]
         old = [item for item, t in lying if OURS.search(item['model'])]

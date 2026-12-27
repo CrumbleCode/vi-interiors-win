@@ -2,7 +2,7 @@
 import random
 import unittest
 
-from .dressing import Dressing, to_the_chair
+from .dressing import Dressing, fits_them, on_bench, to_the_chair
 
 FLAT = [0, 0, 0, 1]
 
@@ -40,6 +40,23 @@ class On(unittest.TestCase):
         self.assertAlmostEqual(abs(turned[3]), 1)
         self.assertAlmostEqual(at[1], -0.4)                  # its middle stays where it was
         self.assertEqual(to_the_chair(box, (0.1, -0.3, 0.75), (0, 0, 0, 1)), ((0.1, -0.3, 0.75), (0, 0, 0, 1)))
+
+
+class Theirs(unittest.TestCase):
+    def test_a_family_has_no_syringe_and_a_squat_can(self):
+        table = {'position': [1, 1, 0]}
+        self.assertFalse(fits_them('family')('prop_am_syringe_01a', table))
+        self.assertTrue(fits_them('squatters', 3)('prop_am_syringe_01a', table))
+
+    def test_no_beer_with_the_children_but_in_the_living_room(self):
+        wanted = fits_them('family', 0, [(0, 3, 0, 3, -0.2, 2.4)])
+        self.assertFalse(wanted('prop_am_beer_can_01a', {'position': [1, 1, 0]}))
+        self.assertTrue(wanted('prop_am_beer_can_01a', {'position': [5, 1, 0]}))
+        self.assertTrue(wanted('prop_am_toy_teddy_01a', {'position': [1, 1, 0]}))
+
+    def test_only_what_belongs_there_lies_on_a_workbench(self):
+        self.assertTrue(on_bench('prop_am_tool_hammer_01a'))
+        self.assertFalse(on_bench('prop_am_microphone_01a'))
 
 
 if __name__ == '__main__':
