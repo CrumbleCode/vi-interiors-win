@@ -544,6 +544,8 @@ def make(name, model, start, box, ceiling, look, seed, folder, names=None):
     plan = fixed(space, rng) if fixed else shop_plan(space, look['shop'], rng) if 'shop' in look else plans.best_plan(space, rng, names)
     if plan is None:
         return None
+    if 'shop' in look:
+        start = without_shop_windows(start, plan)
     interior = interior_of(name, start, describe(plan, look.get('shop')), last=front_part)
     home = home_of(interior, name, folder)
     x0, x1, y0, y1 = box
@@ -564,6 +566,7 @@ def make(name, model, start, box, ceiling, look, seed, folder, names=None):
     if 'shop' in look:
         finish.shop(home, plan, look['shop'], name)
         shut_doors.hang(home, plan, name)
+        inner_doors.hang(home, plan, spaces, 'shop', 0, name, inner_doors.AT_WORK)
     else:
         finish.finish(home, plan, look.get('called'), name)
         garage.doors(home, plan, name)
@@ -572,6 +575,7 @@ def make(name, model, start, box, ceiling, look, seed, folder, names=None):
     shut = furnish.cannot_reach(plan, spaces, begin or inside_of(plan, doors[0]))
     if fixed:                                            # units that one walks into from the street, each through its own door
         shut = [n for n in shut if all(n in furnish.cannot_reach(plan, spaces, inside_of(plan, door)) for door in doors[1:])]
+    half_baths(spaces)
     lacks = sorted({what for s in spaces.values() for what in s.lacks})
     return price_of(plan, spaces, shut), home, plan, shut, space, lacks
 
@@ -776,6 +780,28 @@ def sheet(home, kind, x0, x1, y0, y1):
 def inside_of(plan, door):
     """Where one stands who has come in through an outer door."""
     return furnish.at_side(plan.rooms[next(n for n, r in plan.rooms.items() if door in r.doors)], door.side, 0.6, door.middle)
+
+
+def without_shop_windows(start, plan):
+    """Nobody sits on a toilet behind a shop window: there the wall goes on, and only a small window high up stays."""
+    origin, gone = start['origin'], []
+    for name in ('gents', 'ladies', 'bath', 'bath2'):
+        room = plan.rooms.get(name)
+        for window in list(room.windows) if room else ():
+            if window.end - window.start > 1.0 or window.low < 1.2 and window.end - window.start > 0.5:
+                axis = 0 if window.side in ('north', 'south') else 1
+                gone += [id(o) for o in start['openings'] if o.get('window') and o['side'] == window.side
+                         and abs((o['low'][axis] + o['high'][axis]) / 2 - origin[axis] - (window.start + window.end) / 2) < 0.1]
+                room.windows.remove(window)
+    return {**start, 'openings': [o for o in start['openings'] if id(o) not in gone]} if gone else start
+
+
+def half_baths(*storeys_):
+    """A second bathroom with only a toilet and a basin is what many American homes have: no fault, when there is a bath or a shower in another."""
+    wet = [space for spaces in storeys_ for name, space in spaces.items() if name in ('bath', 'bath2')]
+    if any('bath' not in space.lacks for space in wet):
+        for space in wet:
+            space.lacks.pop('bath', None)
 
 
 def price_of(plan, spaces, shut):
@@ -1003,7 +1029,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         if tale.household.looks and not wanted:
             style, wanted = styles.with_looks(style, tale.household.looks, random.Random('look ' + name))
     called, look = styles.look_for(style, name, wanted)
-    look, scheme = colours.paint({**look, 'called': called, 'story': tale, 'plain': bool(not shop and building.glass), 'gates': [] if shop else gates}, called, name, start_interior.rooms)
+    look, scheme = colours.paint({**look, 'called': called, 'story': tale, 'plain': bool((not shop or not shops.KINDS[shop].get('plan')) and building.glass), 'gates': [] if shop else gates}, called, name, start_interior.rooms)
     if shop:
         called, most = shop, 1
         look = {**look, **shops.look(shop, name, start_interior.rooms), 'shop': shop, 'lists': str(Path(game.members_path).parent)}

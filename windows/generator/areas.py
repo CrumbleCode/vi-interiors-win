@@ -59,18 +59,25 @@ def pool(space, things, wide, deep):
 
 def games(shops, space, kind, rng):
     room = space.room
-    lamps(space, HANGS['games'], 3.2)
-    drink = kind == 'bar'
+    lamps(space, HANGS['games'], 2.3)
+    drink, played = kind == 'bar', False
     if drink and min(room.wide, room.deep) >= 3.6:       # a cue needs room to be drawn back
         flat = room.wide >= room.deep
         table = POOL if not flat else [[m, -y, x, z, turn + 90] for m, x, y, z, turn in POOL]
-        pool(space, table, *((2.95, 1.65) if flat else (1.65, 2.95)))
+        played = pool(space, table, *((2.95, 1.65) if flat else (1.65, 2.95)))
     machines = ['arcade_game_hunting_01a'] if drink else ['arcade_game_01a', 'arcade_game_02a', 'arcade_game_03a', 'arcade_game_04a']
     back = [space.home.box_of(P + model)[1][1] for model in machines]                  # they do not all have it at 0
     row = piece([[P + model, 0.42 + 0.82 * k, 0.05 + max(0.0, back[k]), 0, 180] for k, model in enumerate(machines)], 0.05 + 0.82 * len(machines), 1.4 if not drink else 1.1, 1.9)
     music = piece([[P + 'jukebox_01a', 0.5, 0.42, 0, 180]], 1.0, 1.0, 1.7)
     darts = piece([[P + 'dartboard_01a', 0.6, 0.02, 1.73, 180]], 1.2, 0.3, 2.0)
     along(shops, space, [row, music] + [darts] * drink, rng, high=2.1)
+    if drink:
+        smokes = piece([[P + 'vending_cigarettes_01a', 0.3, 0.05, 0, 180]], 0.6, 0.6, 1.65)
+        stand = lambda: piece([[P + 'table_16a', 0.95, 0.62, 0, rng.uniform(-20, 20)], [P + 'chair_stool_16a', 0.24, 0.55, 0, 90 + rng.uniform(-15, 15)], [P + 'chair_stool_16a', 1.66, 0.6, 0, 270 + rng.uniform(-15, 15)],
+                               [P + rng.choice(('beer_patriot_bottle_01a_open', 'beer_logger_can_01a_open')), 0.8, 0.5, 1.052, 0], [P + 'ashtray_01a', 1.05, 0.7, 1.052, 40]], 1.9, 1.15, 1.2)
+        along(shops, space, [smokes] + [stand() for _ in range(1 if played else 1 + (room.area > 14))], rng, high=1.7)
+        for sign in rng.sample(('sign_neon_pool_01a', 'sign_neon_logger_01a', 'sign_neon_barracho_02a', 'sign_neon_patriotbeer_01a'), 2):
+            space.bare_wall([P + sign], 1.75, least=1.2)
 
 
 def nook(shops, space, kind, rng):
@@ -92,7 +99,22 @@ def bench(shops, space, kind, rng):
     shops.lights(space, 'tube')
     along(shops, space, [piece([[P + 'workbench_wood_02a', 0.95, 0.42, 0, 180], [P + 'tool_pegboard_01a', 0.95, 0.03, 1.55, 180], [P + 'tool_bench_vice_01a', 0.4, 0.45, 0.9, 180]], 1.9, 0.95, 2.3),
                          piece([[M + 'bike_parts_shelf_01b', 0.52, 0.3, 0, 180]], 1.05, 0.6, 2.1)], rng)
+    if space.room.area > 14:                             # a real one, and not a hall with one bench
+        machines = piece([[P + 'tool_drillpress_01a', 0.4, 0.45, 0, 180], [P + 'tool_drawer_01a', 1.35, 0.42, 0, 180]], 2.0, 0.95, 1.9)
+        air = piece([[P + 'compressor_01a', 0.95, 0.36, 0, 180]], 1.85, 0.75, 1.35)
+        stock = piece([[P + 'shelf_storage_01a', 0.75, 0.36, 0, 180], [P + 'box_cardboard_05a', 1.85, 0.4, 0, 8], [P + 'jerrycan_01a', 2.4, 0.3, 0, 30]], 2.7, 0.8, 2.3)
+        lockers = piece([[M + 'locker_01a', 0.95, 0.03, 0, 180]], 1.9, 0.6, 2.0)
+        second = piece([[P + 'workbench_wood_02a', 0.95, 0.42, 0, 180], [P + 'tool_bench_grinder_01a', 0.35, 0.42, 0.9, 180], [P + 'toolbox_02a', 1.35, 0.45, 0.9, 170], [P + 'tool_pegboard_01a', 0.95, 0.03, 1.55, 180]], 1.9, 0.95, 2.3)
+        parts = piece([[M + 'bike_parts_shelf_01a', 1.0, 0.42, 0, 180]], 2.0, 0.8, 2.35)
+        along(shops, space, [second, machines, stock, air, parts, lockers][:2 + int(space.room.area / 8)], rng)
+        for model, height in ((M + 'poster_map_02a', 1.6), (P + 'clock_wall_01a', 2.0)):
+            try:
+                space.bare_wall([model], height, least=1.2)
+            except (KeyError, ValueError):               # of a game without it
+                pass
     free_middle(space, [[P + 'tool_trolley_01a', 0, 0, 0, 180]], 0.9, 0.8, (0.8, 0.2))
+    if space.room.area > 22:
+        free_middle(space, [[P + 'table_metal_01a', 0, 0.38, 0, 0], [P + 'tool_drill_01a', 0.2, 0.1, 0.861, 40], [P + 'toolbox_02a', -0.45, 0.05, 0.861, 12]], 1.6, 1.0, (0.5, 0.6))
 
 
 STANDS = re.compile(r'shelf_(metal|plastic|com|storage|book)|storage_shelf|rack_')

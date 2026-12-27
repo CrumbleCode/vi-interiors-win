@@ -57,15 +57,24 @@ def taproom(shops, home, spaces, rng, ceiling):
     along(shops, hall, benches[:max(2, int(room.area / 16))], rng)
     x, y = plans.spot(room, door.side, door.middle)
     along(shops, hall, rest[:3], rng, door=(x, y))
-    tables = [(home.main, shops.table(rng)) for _ in range(max(2, int(room.area / 15)))]
-    if shops.fill_middle(hall, tables, rng, home.main, ceiling, len(home.items) + 140) < 2:
+    along(shops, hall, [high_table(rng) for _ in range(int(room.area / 26))], rng)
+    tables = [(home.main, shops.table(rng)) for _ in range(max(2, int(room.area / 11)))]
+    if shops.fill_middle(hall, tables, rng, home.main, ceiling, len(home.items) + 190) < 2:
         hall.lacks['tables'] = 12
+    shops.fill_middle(hall, [(home.main, shops.table(rng)) for _ in range(int(room.area / 18))], rng, home.main, ceiling, len(home.items) + 90, aisle=0.62)       # a bar is close
     lamps = [(room.x0 + room.wide * (i + 0.5) / max(1, round(room.wide / 3.6)), room.y0 + room.deep * (k + 0.5) / max(1, round(room.deep / 3.6)))
              for i in range(max(1, round(room.wide / 3.6))) for k in range(max(1, round(room.deep / 3.6)))]
     for x, y in lamps:
         if not any(a - 0.4 < x < b + 0.4 and c - 0.4 < y < d + 0.4 for a, b, c, d in behind):
             under_ceiling(home, OVER_ROOM, x, y)
     sconces(hall)
+
+
+def high_table(rng):
+    """To stand or sit at along a wall or under a window."""
+    return piece([[P + 'table_16a', 0.95, 0.56, 0, rng.uniform(-9, 9)], [P + 'chair_stool_16a', 0.22, 0.56, 0, 90 + rng.uniform(-15, 15)], [P + 'chair_stool_16a', 1.68, 0.56, 0, 270 + rng.uniform(-15, 15)],
+                  [P + 'chair_stool_16a', 0.95, 1.32, 0, rng.uniform(-15, 15)], [P + rng.choice(('beer_patriot_bottle_01a_open', 'beer_logger_can_01a_open', 'beer_stronzo_bottle_01a_open')), 0.76, 0.5, 1.052, 0],
+                  [P + 'napkin_disp_03a', 0.95, 0.35, 1.052, 0], [P + 'ashtray_01a', 1.15, 0.62, 1.052, 40]], 1.9, 1.6, 1.25)
 
 
 KINDS = {'bar': {'name': 'bar', 'from': ('bar',), 'floors': ('wood', 'cherry', 'walnut'), 'paints': (11, 13, 22, 46, 42, 50, 10), 'back': ('lqr', 'cnv'), 'made': taproom, 'lamp': None}}

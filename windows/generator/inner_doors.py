@@ -11,18 +11,20 @@ LEAF_WIDE, LEAF_THICK = 1.1, 0.12
 BEFORE_WINDOW = 0.6                                      # metres: an open door so near a wall stands before the window in it
 SHUT = {'bed': 0.25, 'bed2': 0.35, 'bed3': 0.35, 'bath': 0.3, 'bath2': 0.45, 'laundry': 0.5, 'closet': 0.5, 'garage': 0.85, 'study': 0.3, 'den': 0.15}     # how often
 AJAR = 0.2
+# Of a business: who works there leaves the doors open, those of the toilets fall shut.
+AT_WORK = {'gents': 0.9, 'ladies': 0.9, 'bath': 0.9, 'bath2': 0.9, 'office': 0.35, 'store': 0.3, 'archive': 0.4, 'workshop': 0.3, 'bench': 0.3, 'meeting': 0.3, 'exam': 0.3, 'exam2': 0.4, 'kennel': 0.6, 'closet': 0.8}
 OPEN, HALF = (82, 98), (25, 60)                          # degrees
 DOORS = {name: ['mint_door_%s_1m1_xx_b' % one for one in kinds.split()] for name, kinds in {
     'havana': '28a 31a', 'modern': '42a 41a 15a', 'patio': '27a 31a', 'family': '26a 31a', 'lodge': '17a 16a 37a', 'cottage': '39a 28a', 'grandma': '26a 28a',
-    'riviera': '30a 41a', 'gallery': '41a 42a', 'panelled': '30a 44a', 'faded': '44a 26a', 'worn': '25a 44a'}.items()}               # as one saw them in the game: of wood, with panels, plain, worn
+    'shop': '41a 44a 15a', 'riviera': '30a 41a', 'gallery': '41a 42a', 'panelled': '30a 44a', 'faded': '44a 26a', 'worn': '25a 44a'}.items()}               # as one saw them in the game: of wood, with panels, plain, worn
 MISSING = 0.45                                           # of the doors of a squat
 
 
-def private(name):
-    return name in SHUT
+def private(name, often=SHUT):
+    return name in often
 
 
-def hang(home, plan, spaces, called, state, name):
+def hang(home, plan, spaces, called, state, name, often=SHUT):
     """After the furniture: a door that would hit some swings the other way, or stays shut."""
     rng = random.Random(f'inner doors {name} {home.base}')
     model = random.Random('inner doors ' + name).choice(DOORS.get(called, (walls.LEAF,)))
@@ -38,11 +40,11 @@ def hang(home, plan, spaces, called, state, name):
                     for side, face in ((1, near), (-1, far)):
                         if abs(face - at) < plans.THICK:
                             beside[side] = room_name
-            wanted = [side for side in beside if private(beside[side])]
+            wanted = [side for side in beside if private(beside[side], often)]
             if len(beside) < 2 or not wanted or (state == 3 and rng.random() < MISSING):
                 continue
-            inner = max(wanted, key=lambda side: SHUT[beside[side]])
-            shut = rng.random() < SHUT[beside[inner]]
+            inner = max(wanted, key=lambda side: often[beside[side]])
+            shut = rng.random() < often[beside[inner]]
             ways = [(side, end) for side in (inner, -inner) for end in rng.sample((-1, 1), 2)]
             angle = 0.0
             side, end = ways[0]

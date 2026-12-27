@@ -665,12 +665,12 @@ def side_room(space, style):
     """The part that sticks out, without a door outside: a corner that is open to the living room, with something to do in it."""
     if space.room.area > 8 and style.get('story') and dens.furnish(space, style, pick, without=('guests', 'store')):
         space.bare_wall(style['painting_small'], 1.65)
-        return
-    space.add(pick(space, style, 'bookcase'), 0.6)
-    space.add(pick(space, style, 'armchair'), 0.6)
-    space.add(pick(space, style, 'floor_lamp'), 0)
-    space.add(pick(space, style, 'plant'), 0)
-    space.bare_wall(style['painting_small'], 1.65, count=2)
+    else:
+        space.add(pick(space, style, 'bookcase'), 0.6)
+        space.add(pick(space, style, 'armchair'), 0.6)
+        space.add(pick(space, style, 'floor_lamp'), 0)
+        space.bare_wall(style['painting_small'], 1.65, count=2)
+    fill(space, style, 'side', SMALL_SIDE)
 
 
 def board(space, style):
@@ -814,6 +814,8 @@ EMPTY, LARGE = 0.68, 13.0                                # what part of a floor 
 MORE = {'living': 'armchair bookcase drawers plant armchair bookcase', 'den': 'armchair bookcase plant', 'study': 'bookcase armchair drawers plant bookcase',
         'dining': 'drawers plant bookcase', 'hall': 'drawers plant', 'kitchen': 'plant drawers'}
 MORE['great'] = MORE['living']
+MORE['side'] = 'plant armchair bookcase armchair plant drawers'
+SMALL_SIDE = 5.0                                         # square metres of a part that sticks out
 MORE.update(dict.fromkeys(('bed', 'bed2', 'bed3'), 'armchair drawers bookcase plant'))
 
 
@@ -827,9 +829,9 @@ def bare(space):
     return free.mean()
 
 
-def fill(space, style, name):
+def fill(space, style, name, least=LARGE):
     """More along the walls of a large room that looks empty, one thing after another, for as long as there is a way left."""
-    if space.room.area < LARGE:
+    if space.room.area < least:
         return
     for kind in MORE[name].split():
         if bare(space) < EMPTY:

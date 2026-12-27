@@ -416,7 +416,7 @@ def over(one, other):
     return one[3] == other[3] and abs(one[2] - other[2]) < 1.5
 
 
-def fill_middle(space, options, rng, main, ceiling, most=MOST_THINGS):
+def fill_middle(space, options, rng, main, ceiling, most=MOST_THINGS, aisle=None):
     """Rows of what stands free, along the longest way of what is left of the floor. Gives how many."""
     room, count, used = space.room, 0, set()
     along_x = room.wide >= room.deep
@@ -432,7 +432,7 @@ def fill_middle(space, options, rng, main, ceiling, most=MOST_THINGS):
                 for k in range(int((room.deep - deep - 1.2) / 0.2) + 1):
                     x, y = room.x0 + 0.6 + 0.2 * i, room.y0 + 0.6 + 0.2 * k
                     rect = x, x + wide, y, y + deep
-                    grown = homes.shrunk(rect, -AISLE)
+                    grown = homes.shrunk(rect, -(AISLE if aisle is None else aisle))
                     if any(homes.meets(grown, other) for other in space.taken) or any(homes.meets(rect, other) for other in space.clear):
                         continue
                     # Close to what is there already: rows, not things here and there.

@@ -26,6 +26,7 @@ KINDS = {
     'gallery': ('flush_box_01a flush_circle_01a', 'fan_08a fan_07a', 'pendant_drum_07a chandelier_semiflush_06a', 'chandelier_semiflush_06a chandelier_semiflush_05a', 'vanity_07a vanity_03a'),
     'worn': ('flush_bowl_02a flush_bowl_02b', 'fan_09a fan_01a', 'pendant_shade_08a pendant_shade_20a', 'pendant_bowl_01a', 'vanity_01a'),
 }
+GLOOMY = 'flush_bowl_01a', 'flush_bowl_03b'            # these light the walls near the ceiling: a small room without a window stays black under them
 NARROW = 1.9                                             # metres
 LOW_FANS = 'fan_09a', 'fan_07a', 'fan_08a'              # right under the ceiling, for rooms that are not high
 WITH_FAN = {'living', 'great', 'studio', 'bed', 'bed2', 'bed3', 'den'}
@@ -68,6 +69,8 @@ def hang(space, style, name, state=0):
     across = max(1, min(count, round(math.sqrt(count * room.wide / room.deep))))
     along = max(1, round(count / across))
     flat = kind(space, style, 0)[0]
+    if not room.windows and flat.endswith(GLOOMY):
+        flat = L + 'flush_bowl_02a'
     middle, at, over = flat, ((room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2), raised.highest(home, room)
     if name in WITH_FAN:
         fan = next((m for m in [*kind(space, style, 1), *(L + low for low in LOW_FANS)] if under(home, m, over) >= UNDER_FAN and clears_slope(home, m, *at, over) and radius(home, m) + BY_WALL < min(room.wide, room.deep) / 2), None)

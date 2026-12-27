@@ -3,6 +3,7 @@ import re
 
 P = 'prop_am_'
 STANDS = re.compile(r'^prop_am_(orn_(?!bowl|plate)|gnome_)')
+HANGS = re.compile(r'orn_\w*(?:fish|gecko|lizard|turtle|sun)_')      # flat, of a wall or a fence: these do not stand on a floor
 SIGNS = re.compile(r'^prop_am_sign_election_')
 FLAGS = re.compile(r'^prop_am_flag_\w+_(fix_\d|02a)')
 DOG = [P + 'dog_bed_01a', P + 'dog_bowl_01a']
@@ -26,6 +27,12 @@ def bring_in(spaces, yard, signs, rng):
 
     for name, there in rng.sample(list(kinds.get('ornament', {}).items()), min(3, len(kinds.get('ornament', {})))):
         for _ in range(min(MOST, len(there))):
+            if HANGS.search(name):
+                room = next((spaces[one] for one in rng.sample(LIVING + BY_DOOR[:1], len(LIVING) + 1) if one in spaces), None)
+                if room:
+                    room.bare_wall([name], 1.7, least=1.1)
+                    out += [name] * bool(room.home.items and room.home.items[-1]['model'] == name)
+                continue
             put([name], LIVING if rng.random() < 0.7 else BY_DOOR, 0.2)
     for name in list(kinds.get('sign', {}))[:MOST]:
         put([name], BY_DOOR, 0.2)
