@@ -64,13 +64,14 @@ From version **0.7.1-win.9** on, `addon-packs.asi` has functions that other mods
 
 | Function | What it gives |
 |---|---|
-| `ViInteriorsApi()` | 4; 3 in win.11 and win.12, which do not have `ViInteriorPeopleAway`; 2 in win.10, which does not have `ViInteriorLockAs` either; 1 in win.9, which has none of the four for locks |
+| `ViInteriorsApi()` | 5; 4 in win.13, which does not have `ViInteriorPeopleYours`; 3 in win.11 and win.12, which do not have `ViInteriorPeopleAway`; 2 in win.10, which does not have `ViInteriorLockAs` either; 1 in win.9, which has none of the four for locks |
 | `ViInteriorCount()` | how many interiors there are, with the extensions that the player has |
 | `ViInteriorName(index, out, size)` | its name. That stays the same between versions; the number may differ after a new start |
 | `ViInteriorPlace(index, out)` | a place on its floor, a step inside the door |
 | `ViPlayerInterior()` | the number of the interior that the player is in, or -1 |
 | `ViInteriorPeople(index, out, most)` | who of our people is there now, as handles that the game's own calls take |
 | `ViInteriorPeopleAway(index, away)` | with 1 nobody is at home, with 0 they are again: 1, or 0 when there is no such interior |
+| `ViInteriorPeopleYours(index, yours)` | with 1 your mod says what its people do, with 0 this one does again: 1, or 0 when there is no such interior |
 | `ViInteriorLocked(index)` | 1 when the building is locked |
 | `ViInteriorLock(index)` | locks it: 1, or 0 when the mod knows no door of it |
 | `ViInteriorLockAs(index, kind)` | locks it with `kind` 1 as `ViInteriorLock` does, or 2: the player cannot break the door open and needs a snap gun |
@@ -103,6 +104,15 @@ the mod counts it among the homes that can be locked.
 who is there already stays until the player is 90 metres away, and after `ViInteriorPeopleAway(index, 0)` nobody comes in while the player is near. So nobody
 goes or comes before the player's eyes, and you can call it for every home whenever you like, for one as every hour of the game. It needs Api 4.
 
+### What the people do
+
+The game does not know our rooms, so what it lets somebody do in one goes in a straight line, through no wall but against it. This mod has ways of its own through
+every building. Who flees runs over those to the nearest outer door, and is the game's again outside. Who fell goes on with the day after a while. Who fights
+you is the game's, or your mod's, for good.
+
+`ViInteriorPeopleYours(index, 1)` gives the people of a building to your mod: from then on this one gives them nothing to do. They still come and go with the player.
+Call it before you give them something to do yourself, for as long as that takes. It needs Api 5.
+
 ### Which buildings there are
 
 [`catalogue/interiors.json`](catalogue/interiors.json) lists every building of this version, with the extensions; you may put it in your own mod. [`interiors.csv`](catalogue/interiors.csv) is the
@@ -124,7 +134,7 @@ Names stay. Doors, rooms and people of a home can change with a version, so take
 
 ### Good to know
 
-Except for `Lock`, `LockAs`, `Unlock` and `PeopleAway`, the functions only tell and change nothing. Any thread may call them. Ask for them when you need them and not while your mod is loaded, as the order in
+Except for `Lock`, `LockAs`, `Unlock`, `PeopleAway` and `PeopleYours`, the functions only tell and change nothing. Any thread may call them. Ask for them when you need them and not while your mod is loaded, as the order in
 which mods load is not certain. Do not delete our people: the mod does that itself when the player is far away. When you give one of them something else to
 do, the mod may give them their own thing to do again after a while.
 

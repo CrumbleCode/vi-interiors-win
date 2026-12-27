@@ -29,6 +29,8 @@ const TASK_GO_STRAIGHT_TO_COORD: u64 = 0xB0E1_9074_2894_A84B;
 const SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT: u64 = 0xB0D5_2467_5C56_D663;
 const TASK_COWER: u64 = 0x716F_71EA_C14E_0161;
 const TASK_HANDS_UP: u64 = 0x8658_06EF_0D15_4CE6;
+/// So that the game does not think of something else for them to do.
+const SET_BLOCKING_OF_NON_TEMPORARY_EVENTS: u64 = 0x9268_240B_6075_56B2;
 const IS_PED_SHOOTING: u64 = 0x32F8_0E5E_CB9E_97D7;
 const IS_PLAYER_FREE_AIMING_AT_ENTITY: u64 = 0x978E_C2DA_7398_3EE3;
 /// The game's own way to be afraid on a chair: the hash of `cower_chair`.
@@ -72,6 +74,17 @@ const UPRIGHT: f32 = 1.0;
 const ARRIVED: f32 = 0.45;
 const SECONDS_BETWEEN_LOOKS: f64 = 0.25;
 const WALK: f32 = 1.0;
+const RUN: f32 = 2.0;
+/// Who runs is not at the place itself, but past it.
+const RAN_THERE: f32 = 0.7;
+/// Somebody who comes no further than this in so many seconds stands against something.
+const STUCK: (f32, f64) = (0.15, 2.0);
+/// How often another way is looked for, before they stay where they are.
+const LOST: u32 = 5;
+/// From how near a way one gets on it.
+const ON_THE_WAY: f32 = 3.0;
+/// After so many seconds somebody who ran or fell, and is still inside, goes on with the day.
+const OVER_IT: f64 = 15.0;
 
 type Place = [f32; 3];
 
@@ -100,6 +113,12 @@ struct Person {
     refused: u32,
     /// How often this person did not begin with the thing to do.
     restarted: u32,
+    /// How often this person did not get where they went.
+    lost: u32,
+    /// Where they were last seen to move, and for how long they have not.
+    still: (Place, f64),
+    /// They fought: the game, or another mod, has them for good.
+    fought: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -110,8 +129,10 @@ enum Phase {
     Late,
     /// For so many seconds.
     Doing(f64),
-    /// The places still to go to, the next one last.
-    Walking(Vec<usize>),
+    /// The points still to go to, the next one last.
+    Walking(Vec<Place>),
+    /// Out of the building, over our own ways: the game does not know the rooms, and lets who flees run straight on against a wall.
+    Fleeing(Vec<Place>),
     /// Of the player, who shot or aims a weapon at them.
     Afraid,
     /// Something happened: the game has them now. Also for those who could not be made.
@@ -123,6 +144,8 @@ struct Household {
     middle: Place,
     places: Vec<Place>,
     links: Vec<[usize; 2]>,
+    /// The place before each outer door, and a point outside it.
+    exits: Vec<(usize, Place)>,
     people: Vec<Person>,
     /// The player is near.
     here: bool,
@@ -159,6 +182,22 @@ pub fn send_out(name: &str, out: bool) {
     }
 }
 
+/// The interiors whose people another mod has: this one leaves them alone.
+static YOURS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Gives the people of an interior to another mod, or takes them back.
+pub fn give_away(name: &str, yours: bool) {
+    let mut all = YOURS.lock().unwrap_or_else(|broken| broken.into_inner());
+    all.retain(|known| known != name);
+    if yours {
+        all.push(name.to_owned());
+    }
+}
+
+fn are_given_away(name: &str) -> bool {
+    YOURS.lock().unwrap_or_else(|broken| broken.into_inner()).iter().any(|known| known == name)
+}
+
 fn are_out(name: &str) -> bool {
     OUT.lock().unwrap_or_else(|broken| broken.into_inner()).iter().any(|known| known == name)
 }
@@ -187,6 +226,12 @@ fn household(name: &str, file: &Value) -> Option<Household> {
     let places = file.get("places")?.as_array()?.iter().map(place).collect::<Option<Vec<_>>>()?;
     let index = |value: &Value| value.as_u64().map(|at| at as usize).filter(|&at| at < places.len());
     let links = file.get("links")?.as_array()?.iter().map(|link| pair(link, index)).collect::<Option<Vec<_>>>()?;
+    // Files from before version 14 have none: there nobody runs out, but cowers.
+    let exit = |value: &Value| {
+        let [before, outside] = value.as_array()?.as_slice() else { return None };
+        Some((index(before)?, place(outside)?))
+    };
+    let exits = file.get("exits").and_then(Value::as_array).into_iter().flatten().filter_map(exit).collect();
     let act = |value: &Value| {
         Some(Act {
             scenario: code(value.get("scenario")?)? as u32,
@@ -200,10 +245,10 @@ fn household(name: &str, file: &Value) -> Option<Household> {
     let person = |value: &Value| {
         let acts = value.get("does")?.as_array()?.iter().map(act).collect::<Option<Vec<_>>>()?;
         let model = code(value.get("model")?)?;
-        (!acts.is_empty()).then_some(Person { model, acts, phase: Phase::Away, ped: [0; 2], act: 0, seconds: 0.0, refused: 0, restarted: 0 })
+        (!acts.is_empty()).then_some(Person { model, acts, phase: Phase::Away, ped: [0; 2], act: 0, seconds: 0.0, refused: 0, restarted: 0, lost: 0, still: ([0.0; 3], 0.0), fought: false })
     };
     let people = file.get("people")?.as_array()?.iter().map(person).collect::<Option<Vec<_>>>()?;
-    Some(Household { name: name.into(), middle: place(file.get("middle")?)?, places, links, people, here: false, empty: false })
+    Some(Household { name: name.into(), middle: place(file.get("middle")?)?, places, links, exits, people, here: false, empty: false })
 }
 
 /// Reads who lives where, for the interiors that are there.
@@ -257,6 +302,53 @@ fn way(places: &[Place], links: &[[usize; 2]], from: usize, to: usize) -> Option
     }
     steps.reverse();
     Some(steps)
+}
+
+/// The nearest point on one of the ways, on this floor, and which way that is.
+fn nearest_way(places: &[Place], links: &[[usize; 2]], now: Place) -> Option<(Place, [usize; 2])> {
+    let on = |&[a, b]: &[usize; 2]| {
+        let (from, to) = (places[a], places[b]);
+        let (x, y) = (to[0] - from[0], to[1] - from[1]);
+        let part = (((now[0] - from[0]) * x + (now[1] - from[1]) * y) / (x * x + y * y).max(1e-6)).clamp(0.0, 1.0);
+        let point = [from[0] + part * x, from[1] + part * y, from[2] + part * (to[2] - from[2])];
+        ((point[2] - now[2]).abs() < UPRIGHT).then_some((point, [a, b]))
+    };
+    let near = links.iter().filter_map(on).min_by(|a, b| apart(a.0, now).total_cmp(&apart(b.0, now)))?;
+    (apart(near.0, now) < ON_THE_WAY).then_some(near)
+}
+
+/// The points to go to from where somebody is, the next one last: first onto the nearest way, as in between there can be a wall, then over the ways.
+fn route(places: &[Place], links: &[[usize; 2]], now: Place, to: usize) -> Option<Vec<Place>> {
+    let (point, ends) = nearest_way(places, links, now)?;
+    let long = |steps: &[usize]| steps.windows(2).map(|pair| apart(places[pair[0]], places[pair[1]])).sum::<f32>();
+    let steps = ends.iter().filter_map(|&end| way(places, links, end, to)).min_by(|a, b| {
+        let whole = |steps: &[usize]| long(steps) + steps.last().map_or(0.0, |&first| apart(places[first], point));
+        whole(a).total_cmp(&whole(b))
+    })?;
+    let mut points: Vec<Place> = steps.into_iter().map(|step| places[step]).collect();
+    points.push(point);
+    Some(points)
+}
+
+/// The shortest way out of the building, with the point outside the door first, as one comes there last.
+fn way_out(places: &[Place], links: &[[usize; 2]], exits: &[(usize, Place)], now: Place) -> Option<Vec<Place>> {
+    let whole = |points: &[Place]| points.windows(2).map(|pair| apart(pair[0], pair[1])).sum::<f32>();
+    let out = |&(before, outside): &(usize, Place)| {
+        let mut points = vec![outside];
+        points.extend(route(places, links, now, before)?);
+        Some(points)
+    };
+    exits.iter().filter_map(out).min_by(|a, b| whole(a).total_cmp(&whole(b)))
+}
+
+/// Whether somebody who should be on the way has stood still for too long. still: where they last moved, and how long ago.
+fn is_stuck(still: &mut (Place, f64), now: Place, passed: f64) -> bool {
+    if apart(still.0, now) > STUCK.0 {
+        *still = (now, 0.0);
+    } else {
+        still.1 += passed;
+    }
+    still.1 > STUCK.1
 }
 
 fn is_time(hours: [u32; 2], hour: u32) -> bool {
@@ -345,10 +437,26 @@ impl Ped {
     /// # Safety
     /// On the script thread.
     unsafe fn walk_to(&self, place: Place) {
+        // SAFETY: the caller's.
+        unsafe { self.go_to(place, WALK) };
+    }
+
+    /// # Safety
+    /// On the script thread.
+    unsafe fn go_to(&self, place: Place, speed: f32) {
         let [x, y, z] = place.map(f32::to_bits);
         let limit = (LEG * 1000.0) as u32;
         // SAFETY: the caller's; one block of 80 bytes: the place, the speed, for how long, a flag, the direction at the end (none), how near.
-        unsafe { self.call::<1>(TASK_GO_STRAIGHT_TO_COORD, &[two(x, y), u64::from(z), two(WALK.to_bits(), limit), two(0, 40000f32.to_bits()), float(0.25), 0, 0, 0, 0, 0]) };
+        unsafe { self.call::<1>(TASK_GO_STRAIGHT_TO_COORD, &[two(x, y), u64::from(z), two(speed.to_bits(), limit), two(0, 40000f32.to_bits()), float(0.25), 0, 0, 0, 0, 0]) };
+    }
+
+    /// Whether the game may think of something for them to do.
+    ///
+    /// # Safety
+    /// On the script thread.
+    unsafe fn listen(&self, to_us: bool) {
+        // SAFETY: the caller's; the native takes a flag.
+        unsafe { self.call::<1>(SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, &[u64::from(to_us)]) };
     }
 
     /// beside: where one stands next to the thing one does, unless one walks.
@@ -398,7 +506,7 @@ impl Person {
                 ped.delete();
             }
         }
-        (self.ped, self.refused, self.restarted) = ([0; 2], 0, 0);
+        (self.ped, self.refused, self.restarted, self.lost, self.fought) = ([0; 2], 0, 0, 0, false);
         self.to(Phase::Away);
     }
 
@@ -421,6 +529,30 @@ impl Person {
         self.to(Phase::Doing(long));
     }
 
+    /// Out of the building, or on the floor if there is no way.
+    ///
+    /// # Safety
+    /// On the script thread, for one that is there.
+    unsafe fn run(&mut self, places: &[Place], links: &[[usize; 2]], exits: &[(usize, Place)], player: [u64; 2], name: &str, at: usize) {
+        let ped = Ped(self.ped);
+        // SAFETY: the caller's; what the natives take is with their names above.
+        unsafe {
+            let now = ped.at();
+            ped.listen(true);
+            if let Some(steps) = way_out(places, links, exits, now) {
+                log::debug(&format!("{name}: person {at} runs out, in {} steps", steps.len()));
+                ped.call::<1>(CLEAR_PED_TASKS_IMMEDIATELY, &[1, 1]);
+                ped.go_to(*steps.last().unwrap_or(&now), RUN);
+                (self.lost, self.still) = (0, (now, 0.0));
+                self.to(Phase::Fleeing(steps));
+            } else {
+                log::debug(&format!("{name}: person {at} has no way out, and is afraid"));
+                ped.be_afraid(player, &self.acts[self.act], None, false);
+                self.to(Phase::Afraid);
+            }
+        }
+    }
+
     fn not_made(&mut self, name: &str, at: usize, why: &str) {
         self.refused += 1;
         if self.refused < TRIES {
@@ -433,7 +565,7 @@ impl Person {
     }
 
     fn to(&mut self, phase: Phase) {
-        (self.phase, self.seconds) = (phase, 0.0);
+        (self.phase, self.seconds, self.still.1) = (phase, 0.0, 0.0);
     }
 }
 
@@ -564,12 +696,16 @@ impl Household {
     /// # Safety
     /// On the script thread.
     unsafe fn live(&mut self, (player, you, shot): ([u64; 2], Place, bool), hour: u32, passed: f64, random: &mut u64) {
+        let given_away = are_given_away(&self.name);
         for at in 0..self.people.len() {
             let taken: Vec<Place> = self.people.iter().enumerate().filter(|(other, person)| *other != at && person.ped != [0; 2]).map(|(_, person)| person.acts[person.act].at).collect();
             let ours: Vec<[u64; 2]> = self.people.iter().map(|person| person.ped).filter(|ped| *ped != [0; 2]).chain([player]).collect();
-            let (places, links, name) = (&self.places, &self.links, &self.name);
+            let (places, links, exits, name) = (&self.places, &self.links, &self.exits, &self.name);
             let person = &mut self.people[at];
             person.seconds += passed;
+            if given_away && person.ped != [0; 2] {
+                continue;
+            }
             let floors = (places[person.acts[person.act].stand][2] - you[2]).abs();
             if person.phase == Phase::Away && floors < FLOOR_NEAR {
                 person.to(Phase::Loading);
@@ -582,27 +718,90 @@ impl Household {
             // SAFETY: the caller's; what the natives take is with their names above.
             unsafe {
                 if person.ped != [0; 2] && person.phase != Phase::LeftAlone {
-                    let gone = !ped.says(DOES_ENTITY_EXIST, &[]);
-                    if gone || ped.says(IS_ENTITY_DEAD, &[]) || ped.says(IS_PED_FLEEING, &[]) || ped.says(IS_PED_RAGDOLL, &[]) || ped.says(IS_PED_IN_COMBAT, &player) {
+                    let gone = !ped.says(DOES_ENTITY_EXIST, &[]) || ped.says(IS_ENTITY_DEAD, &[]);
+                    let fights = !gone && ped.says(IS_PED_IN_COMBAT, &player);
+                    if gone || fights || ped.says(IS_PED_RAGDOLL, &[]) {
                         log::debug(&format!("{name}: person {at} is left to the game"));
+                        person.fought |= gone || fights;
+                        if !gone {
+                            ped.listen(false);
+                        }
                         person.to(Phase::LeftAlone);
+                    } else if !matches!(person.phase, Phase::Fleeing(_) | Phase::Afraid) && ped.says(IS_PED_FLEEING, &[]) {
+                        person.run(places, links, exits, player, name, at);
                     }
                 }
                 if !matches!(person.phase, Phase::Away | Phase::Loading | Phase::Late | Phase::LeftAlone) {
                     let aimed_at = Natives.call::<1>(IS_PLAYER_FREE_AIMING_AT_ENTITY, &[0, person.ped[0], person.ped[1]]).is_some_and(|[so]| so as u8 != 0);
                     let now = ped.at();
                     if aimed_at || shot && apart(you, now) < EARSHOT {
-                        if person.phase != Phase::Afraid {
+                        let runs = matches!(person.phase, Phase::Fleeing(_));
+                        if runs && !aimed_at {
+                            // Faster than this they cannot.
+                        } else if person.phase != Phase::Afraid {
                             log::debug(&format!("{name}: person {at} is afraid"));
                             let act = &person.acts[person.act];
                             let walks = matches!(person.phase, Phase::Walking(_));
-                            ped.be_afraid(player, act, (!walks).then_some(places[act.stand]), aimed_at);
+                            ped.be_afraid(player, act, (!walks && !runs).then_some(places[act.stand]), aimed_at);
                         }
-                        person.to(Phase::Afraid);
+                        if !runs || aimed_at {
+                            person.to(Phase::Afraid);
+                        }
                     }
                 }
                 match &mut person.phase {
-                    Phase::Away | Phase::LeftAlone => {}
+                    Phase::Away => {}
+                    Phase::LeftAlone => {
+                        // Who fell, or ran and is still inside, does not stand against a wall for the rest of the day.
+                        if person.seconds < OVER_IT || person.ped == [0; 2] || person.fought {
+                            continue;
+                        }
+                        person.seconds = 0.0;
+                        let now = ped.at();
+                        if ped.says(IS_PED_FLEEING, &[]) || nearest_way(places, links, now).is_none_or(|(point, _)| apart(point, now) > ON_THE_WAY / 2.0) {
+                            continue;
+                        }
+                        person.act = next_act(&person.acts, person.act, hour, &taken);
+                        if let Some(steps) = route(places, links, now, person.acts[person.act].stand) {
+                            ped.call::<1>(CLEAR_PED_TASKS_IMMEDIATELY, &[1, 1]);
+                            ped.walk_to(*steps.last().unwrap_or(&now));
+                            log::debug(&format!("{name}: person {at} goes on with the day"));
+                            person.to(Phase::Walking(steps));
+                        }
+                    }
+                    Phase::Fleeing(steps) => {
+                        let Some(&next) = steps.last() else { continue };
+                        let now = ped.at();
+                        let near = apart([now[0], now[1], 0.0], [next[0], next[1], 0.0]) < RAN_THERE;
+                        let stuck = !near && is_stuck(&mut person.still, now, passed);
+                        if near {
+                            steps.pop();
+                            if let Some(&after) = steps.last() {
+                                ped.go_to(after, RUN);
+                                (person.seconds, person.still) = (0.0, (now, 0.0));
+                            } else {
+                                // Outside, where the game knows the way.
+                                log::debug(&format!("{name}: person {at} is out"));
+                                ped.listen(false);
+                                person.to(Phase::LeftAlone);
+                            }
+                        } else if stuck || person.seconds > LEG {
+                            person.lost += 1;
+                            let shut = steps.len() == 1;
+                            log::debug(&format!("{name}: person {at} does not get to {next:.1?}, but is at {now:.1?}"));
+                            match way_out(places, links, exits, now).filter(|_| !shut && person.lost < LOST) {
+                                Some(steps) => {
+                                    ped.go_to(*steps.last().unwrap_or(&now), RUN);
+                                    person.to(Phase::Fleeing(steps));
+                                }
+                                None => {
+                                    let act = &person.acts[person.act];
+                                    ped.be_afraid(player, act, None, false);
+                                    person.to(Phase::Afraid);
+                                }
+                            }
+                        }
+                    }
                     Phase::Loading => {
                         if person.seconds <= passed {
                             Natives.call::<1>(REQUEST_MODEL, &[person.model, 0]);
@@ -636,13 +835,15 @@ impl Household {
                         }
                     }
                     Phase::Afraid if person.seconds >= AFRAID => {
-                        // On with the next thing, from the nearest place.
+                        // On with the next thing, by the nearest way.
                         let now = ped.at();
-                        let near = (0..places.len()).min_by(|&a, &b| apart(places[a], now).total_cmp(&apart(places[b], now))).unwrap_or(0);
+                        ped.listen(false);
                         ped.call::<1>(CLEAR_PED_TASKS_IMMEDIATELY, &[1, 1]);
                         person.act = next_act(&person.acts, person.act, hour, &taken);
-                        let steps = way(places, links, near, person.acts[person.act].stand).unwrap_or_else(|| vec![near]);
-                        ped.walk_to(places[near]);
+                        person.lost = 0;
+                        let to = person.acts[person.act].stand;
+                        let steps = route(places, links, now, to).unwrap_or_else(|| vec![places[to]]);
+                        ped.walk_to(*steps.last().unwrap_or(&now));
                         log::debug(&format!("{name}: person {at} is calm again"));
                         person.to(Phase::Walking(steps));
                     }
@@ -668,9 +869,11 @@ impl Household {
                             continue;
                         };
                         ped.call::<1>(SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT, &[]);
+                        let steps: Vec<Place> = steps.into_iter().map(|step| places[step]).collect();
                         if let Some(&first) = steps.last() {
-                            ped.walk_to(places[first]);
+                            ped.walk_to(first);
                         }
+                        person.lost = 0;
                         log::debug(&format!("{name}: person {at} goes to thing {next}, in {} steps", steps.len()));
                         person.act = next;
                         person.to(Phase::Walking(steps));
@@ -696,25 +899,40 @@ impl Household {
                     Phase::Walking(steps) => {
                         let Some(&next) = steps.last() else { continue };
                         let now = ped.at();
-                        if person.seconds > GETTING_UP && (now[2] - places[next][2]).abs() > OFF_THE_FLOOR {
+                        if person.seconds > GETTING_UP && (now[2] - next[2]).abs() > OFF_THE_FLOOR {
                             // Still on the seat, for the game has no way to get up from there.
                             ped.call::<1>(CLEAR_PED_TASKS_IMMEDIATELY, &[1, 1]);
-                            ped.put(places[next]);
+                            ped.put(next);
                             log::debug(&format!("{name}: person {at} was still at {now:.1?}, and is put beside it"));
                             continue;
                         }
-                        let near = apart([now[0], now[1], 0.0], [places[next][0], places[next][1], 0.0]) < ARRIVED;
-                        if !near && person.seconds < LEG {
+                        let near = apart([now[0], now[1], 0.0], [next[0], next[1], 0.0]) < ARRIVED;
+                        let stuck = !near && person.seconds > GETTING_UP && is_stuck(&mut person.still, now, passed);
+                        if !near && !stuck && person.seconds < LEG {
                             continue;
                         }
                         if !near {
-                            log::debug(&format!("{name}: person {at} did not reach place {next}, but {now:.1?}"));
+                            // Never on with the next point from here: there can be a wall in between.
+                            person.lost += 1;
+                            log::debug(&format!("{name}: person {at} does not get to {next:.1?}, but is at {now:.1?}"));
+                            let to = person.acts[person.act].stand;
+                            ped.call::<1>(CLEAR_PED_TASKS_IMMEDIATELY, &[1, 1]);
+                            if person.lost >= LOST && apart(you, now) > IN_SIGHT && apart(you, places[to]) > IN_SIGHT {
+                                person.lost = 0;
+                                ped.put(places[to]);
+                                person.to(Phase::Walking(vec![places[to]]));
+                            } else {
+                                let steps = route(places, links, now, to).unwrap_or_else(|| vec![places[to]]);
+                                ped.walk_to(*steps.last().unwrap_or(&now));
+                                person.to(Phase::Walking(steps));
+                            }
+                            continue;
                         }
                         steps.pop();
                         match steps.last() {
                             Some(&after) => {
-                                ped.walk_to(places[after]);
-                                person.seconds = 0.0;
+                                ped.walk_to(after);
+                                (person.seconds, person.still) = (GETTING_UP, (now, 0.0));
                             }
                             None => {
                                 let act = &person.acts[person.act];
@@ -769,6 +987,34 @@ mod tests {
         assert_eq!(way(&home.places, &home.links, 0, 3), Some(vec![3, 2, 1, 0]));
         assert_eq!(way(&home.places, &home.links, 2, 2), Some(vec![2]));
         assert_eq!(way(&home.places, &[[0, 1]], 0, 3), None);
+    }
+
+    #[test]
+    fn who_is_beside_a_way_gets_on_it_first() {
+        let home = household("int_test", &serde_json::from_str(FILE).unwrap()).unwrap();
+        // Halfway the first link, and a bit beside it.
+        let steps = route(&home.places, &home.links, [1.5, 0.6, 1.2], 2).unwrap();
+        assert_eq!(steps, [[3.0, 4.0, 1.0], [3.0, 0.0, 1.0], [1.5, 0.0, 1.0]]);
+        // On another floor, or far from every way, there is none.
+        assert_eq!((route(&home.places, &home.links, [1.5, 0.0, 4.0], 2), route(&home.places, &home.links, [1.5, -9.0, 1.0], 2)), (None, None));
+    }
+
+    #[test]
+    fn who_flees_goes_out_by_the_nearest_door() {
+        let mut home = household("int_test", &serde_json::from_str(FILE).unwrap()).unwrap();
+        assert_eq!((home.exits.len(), way_out(&home.places, &home.links, &home.exits, [0.0, 0.0, 1.0])), (0, None));
+        home.exits = vec![(3, [0.0, 6.0, 1.0]), (1, [5.0, 0.0, 1.0])];
+        let steps = way_out(&home.places, &home.links, &home.exits, [1.0, 0.0, 1.0]).unwrap();
+        assert_eq!((steps.first(), steps.last()), (Some(&[5.0, 0.0, 1.0]), Some(&[1.0, 0.0, 1.0])));
+    }
+
+    #[test]
+    fn who_stands_against_a_wall_is_stuck() {
+        let mut still = ([0.0; 3], 0.0);
+        assert!(!is_stuck(&mut still, [1.0, 0.0, 0.0], 0.25));
+        let looks = (0..20).position(|_| is_stuck(&mut still, [1.05, 0.0, 0.0], 0.25));
+        assert_eq!(looks, Some(8));
+        assert!(!is_stuck(&mut still, [1.5, 0.0, 0.0], 0.25));
     }
 
     #[test]

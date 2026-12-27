@@ -760,11 +760,49 @@ def in_a_row(shapes, layout, name, rng):
     return whole
 
 
+INSIDE, OUTSIDE = 0.75, 1.5                              # metres from the middle of an outer door
+
+
+def ways_out(made, shapes, layout):
+    """Adds for each outer door of the ground floor where one runs to when something happens: [the place inside before it, a point outside]. The game does not
+    know our rooms: who flees on its own runs straight on, against a wall."""
+    origin, turn = np.array(layout['origin'], dtype=float), math.radians(layout.get('heading', 0))
+    apart = [(np.array(room['low']) - origin - 0.2, np.array(room['high']) - origin + 0.2) for room in layout['rooms'][1:] if 'low' in room]
+    items = [i for i in layout['items'] if not i.get('outside') and not any((low <= at).all() and (at <= high).all() for low, high in apart for at in [np.array(i['position']) - origin])]
+    floor = Floor(shapes, items, origin)
+    back = lambda place: ((place[0] - origin[0]) * math.cos(turn) + (place[1] - origin[1]) * math.sin(turn), (place[1] - origin[1]) * math.cos(turn) - (place[0] - origin[0]) * math.sin(turn))
+    world = lambda x, y: [round(float(v), 3) for v in (origin[0] + x * math.cos(turn) - y * math.sin(turn), origin[1] + x * math.sin(turn) + y * math.cos(turn), origin[2] + 1.0)]
+    known = {number: cell for number, place in enumerate(made['places']) if abs(place[2] - origin[2] - 1.0) < 0.3 and (cell := floor.nearest(*back(place), most=0.3))}
+    links, numbers, made['exits'] = {tuple(link) for link in made['links']}, {cell: number for number, cell in known.items()}, []
+    for door in layout['openings']:
+        if door.get('window') or 'to' in door or abs(door['low'][2] - origin[2]) > 0.5:
+            continue
+        x, y = ((np.array(door['low']) + door['high']) / 2 - origin)[:2]
+        out = {'west': (-1, 0), 'east': (1, 0), 'south': (0, -1), 'north': (0, 1)}[door['side']]
+        before = floor.nearest(x - out[0] * INSIDE, y - out[1] * INSIDE, most=0.8)
+        if before is None:
+            continue
+        region = floor.region(before)
+        way = min((w for number, cell in sorted(known.items(), key=lambda one: math.dist(one[1], before))[:12] if cell in region and (w := floor.way(cell, before))),
+                  key=lambda w: sum(math.dist(p, q) for p, q in zip(w, w[1:])), default=None)
+        if way is None:
+            continue
+        for cell in way:
+            if cell not in numbers:
+                numbers[cell] = len(made['places'])
+                made['places'].append(world(*floor.middle(cell)))
+        links |= {tuple(sorted((numbers[p], numbers[q]))) for p, q in zip(way, way[1:])}
+        made['exits'].append([numbers[before], world(x + out[0] * OUTSIDE, y + out[1] * OUTSIDE)])
+    made['links'] = sorted(map(list, links))
+    return made
+
+
 def text_of(made):
     """The file, with a line for each thing that somebody does."""
     people = ',\n'.join('  {"name": %s, "model": %s, "does": [\n%s]}' % (
         json.dumps(person['name']), json.dumps(person['model']), ',\n'.join('   ' + json.dumps(act) for act in person['does'])) for person in made['people'])
-    return '{"middle": %s,\n "places": %s,\n "links": %s,\n "people": [\n%s]}\n' % (*(json.dumps(made[key]) for key in ('middle', 'places', 'links')), people)
+    return '{"middle": %s,\n "places": %s,\n "links": %s,\n "exits": %s,\n "people": [\n%s]}\n' % (
+        *(json.dumps(made.get(key, [])) for key in ('middle', 'places', 'links', 'exits')), people)
 
 
 def main(copies, tables, release, lists, *names):
@@ -783,8 +821,9 @@ def main(copies, tables, release, lists, *names):
         if not made:
             print(f'{name}: nothing to do there')
             continue
+        ways_out(made, shapes, layout)
         (HERE / 'people' / f'int_{name}.json').write_text(text_of(made), encoding='utf-8', newline='\n')
-        print(f"{name}: {len(made['people'])} people, {len(made['people'][0]['does'])} things to do, {len(made['places'])} places, {len(made['links'])} links")
+        print(f"{name}: {len(made['people'])} people, {len(made['people'][0]['does'])} things to do, {len(made['places'])} places, {len(made['links'])} links, {len(made['exits'])} ways out")
 
 
 if __name__ == '__main__':

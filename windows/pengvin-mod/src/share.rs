@@ -7,7 +7,7 @@ use std::ffi::{CString, c_char};
 
 use crate::{diary, locked, people};
 
-const API: i32 = 4;
+const API: i32 = 5;
 
 /// Copies a text with its end to where there is room for `size` bytes. Gives how long it is without the end, also when it did not fit.
 ///
@@ -95,6 +95,17 @@ pub extern "system" fn ViInteriorPeopleAway(index: i32, away: i32) -> i32 {
     i32::from(name.is_some())
 }
 
+/// Gives the people of an interior to your mod (1), or back to this one (0): it then gives them nothing to do, and does not take them out of what you let
+/// them do. They still come and go with the player. Holds until the game stops. Gives 1, or 0 when there is no such interior. Since `ViInteriorsApi` 5.
+#[unsafe(no_mangle)]
+pub extern "system" fn ViInteriorPeopleYours(index: i32, yours: i32) -> i32 {
+    let name = diary::with(|rooms, _| rooms.get(index as usize).map(|room| room.name.clone()));
+    if let Some(name) = &name {
+        people::give_away(name, yours != 0);
+    }
+    i32::from(name.is_some())
+}
+
 /// Whether the building is locked: 1 until the player breaks in or a mod unlocks it. Since `ViInteriorsApi` 2.
 #[unsafe(no_mangle)]
 pub extern "system" fn ViInteriorLocked(index: i32) -> i32 {
@@ -152,6 +163,7 @@ mod tests {
             assert_eq!((ViInteriorName(-1, std::ptr::null_mut(), 0), ViInteriorName(9999, std::ptr::null_mut(), 0)), (-1, -1));
             assert_eq!((ViInteriorPlace(9999, std::ptr::null_mut()), ViInteriorPeople(9999, std::ptr::null_mut(), 5)), (0, 0));
             assert_eq!((ViInteriorPeopleAway(9999, 1), ViInteriorPeopleAway(-1, 0)), (0, 0));
+            assert_eq!((ViInteriorPeopleYours(9999, 1), ViInteriorPeopleYours(-1, 0)), (0, 0));
             assert_eq!((ViInteriorLockAs(9999, 2), ViInteriorLockAs(0, 3)), (0, 0));
             assert_eq!((ViInteriorLocked(9999), ViInteriorLock(9999), ViInteriorUnlock(-1)), (0, 0, 0));
         }

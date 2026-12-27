@@ -32,6 +32,8 @@ typedef struct {
     int (WINAPI *LockAs)(int index, int kind);           // 1: as Lock; 2: cannot be broken open, takes a snap gun
     // Null before Api 4.
     int (WINAPI *PeopleAway)(int index, int away);       // 1: nobody is at home, from the next time the player comes near; 0: they are again
+    // Null before Api 5.
+    int (WINAPI *PeopleYours)(int index, int yours);     // 1: this mod gives its people nothing to do any more, that is for yours; 0: it does again
 } ViInteriors;
 
 static inline bool ViInteriorsFind(ViInteriors *vi) {
@@ -48,5 +50,6 @@ static inline bool ViInteriorsFind(ViInteriors *vi) {
     *(FARPROC *)&vi->Unlock = GetProcAddress(mod, "ViInteriorUnlock");
     *(FARPROC *)&vi->LockAs = GetProcAddress(mod, "ViInteriorLockAs");
     *(FARPROC *)&vi->PeopleAway = GetProcAddress(mod, "ViInteriorPeopleAway");
+    *(FARPROC *)&vi->PeopleYours = GetProcAddress(mod, "ViInteriorPeopleYours");
     return vi->Api && vi->Count && vi->Name && vi->Place && vi->PlayerInterior && vi->People;
 }
