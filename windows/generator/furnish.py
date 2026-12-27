@@ -18,6 +18,7 @@ from .plans import OPPOSITE
 INCH = 0.0254
 AISLE, WAY, TABLE_TO_WALL, BY_BED, BY_DOOR, BY_FIXTURE, SOFA_TO_TABLE = (round(n * INCH, 2) for n in (42, 36, 32, 24, 36, 21, 17))
 STEP = 0.05
+BESIDE_TOILET = 0.2                                      # metres of room at each side of it
 OFF = 0.02                                               # metres between furniture and the wall
 CEILING_LIGHT, WITHOUT_WINDOW = 14.0, 7.0                # square metres for each light, and in a room that gets no daylight
 SOFA_TO_SCREEN = 2.2, 3.4
@@ -567,6 +568,8 @@ def fixtures(space, style, bath_first, freedom, tub=True):
     toilet = found['toilet'] = space.add(pick(space, style, 'toilet'), BY_FIXTURE, lambda s, m, w: abs(space.corner(s, m, w) - 0.25) + free(), beside=0.18)
     if toilet:
         _, side, middle = toilet
+        wide, deep, _ = space.size(space.home.items[-1]['model'])
+        space.clear.append(space.strip(side, middle - wide / 2 - BESIDE_TOILET, middle + wide / 2 + BESIDE_TOILET, deep, OFF))        # nobody sits against a wall or a basin
         space.home.set(style['toilet_brush'][0], *at_side(space.room, side, 0.15, middle + 0.33 * rng.choice((-1, 1))), 0.02)
     basin = found['basin'] = space.add(pick(space, style, 'basin'), BY_FIXTURE, lambda s, m, w: 2.0 * bool(space.windows(s, m - w / 2, m + w / 2)) + 0.3 * abs(space.corner(s, m, w) - 0.3) + free(), beside=0.1)
     if basin:

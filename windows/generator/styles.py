@@ -102,6 +102,8 @@ MORE_PAPERS = {
     'panels': TRAILER + 'bed_wall_3', 'terracotta': TRAILER + 'bath_walltiles', 'white_tiles': 'int_hse_4_gfa_bth_1_wall_tile',
 }
 MORE_FLOORS = {
+    # Without the one from the motel, int_pot1b_floor_carpet: a piece of tiled floor is part of that model.
+    'carpet': [('int_con_1_gfa_bed_floor_carpet', (0, 0), (4.05, 2.55))],
     'walnut': [('int_man_7_roomtv_floor_wood_02', (0, 0), (8.28, 3.954))],
     'cherry': [(TRAILER + 'bed_floor_2', (0, 0), (3.62, 5.98))],
     'clay': [('int_brm_2_floor_tile', (0, 0.06), (5.1, 4.46))],
