@@ -23,6 +23,8 @@ LOOKS = 0.25, 0.6, 1.0, 1.3, 1.6, 1.9                    # and at which heights
 WALL = 0.6                                               # of what one sees in a doorway, at least, is of the wall beside it: that is no door
 LEVEL = 0.03                                             # metres: a door of the same stuff as the wall lies deeper than that
 SEEN_HERE = 1.1                                          # metres to a piece of the shape of a door
+PANES, PANE_WIDE, PANE_HIGH, STILE = (0.15, 0.5), (0.48, 1.0), (1.7, 2.75), 0.1          # of a glass door of two leaves: metres between its panes, how wide and high
+                                                        # each is, and how much frame there is beside and over them
 PLAIN = 4                                                # triangles: a pane of glass or a painted board, not a door
 
 
@@ -156,6 +158,34 @@ def with_wide(building, known):
         along = int(size[1] > size[0])
         if not any(abs(middle[along] - at[along]) < its[along] / 2 and abs(middle[1 - along] - at[1 - along]) < 0.35 and abs(middle[2] - at[2]) < 0.6 for at, its in wide):
             out.append((middle, size))
+    return out
+
+
+def french(building, known):
+    """[(middle, size)] of the glass doors of two leaves: the survey takes the panes in them for two narrow windows side by side, that start just over the
+    floor. known: the doors that are found already, that tell how high the floors are."""
+    floors = [float(at[2] - size[2] / 2) for at, size in known]
+    panes, out = survey.windows_of(building, building.layout), []
+    for number, one in enumerate(panes):
+        for other in panes[number + 1:]:
+            if one['side'] != other['side']:
+                continue
+            axis = 0 if one['side'] in ('north', 'south') else 1
+            first, last = sorted((one, other), key=lambda pane: pane['low'][axis])
+            apart = last['low'][axis] - first['high'][axis]
+            if abs(first['low'][1 - axis] - last['low'][1 - axis]) > 0.05 or not PANES[0] < apart < PANES[1] or any(abs(first[end][2] - last[end][2]) > 0.06 for end in ('low', 'high')):
+                continue
+            if any(not PANE_WIDE[0] < pane['high'][axis] - pane['low'][axis] < PANE_WIDE[1] for pane in (one, other)) or not PANE_HIGH[0] < one['high'][2] - one['low'][2] < PANE_HIGH[1]:
+                continue
+            floor = min(floors, key=lambda level: abs(first['low'][2] - level - 0.15), default=None)
+            if floor is None or not 0.03 < first['low'][2] - floor < 0.32:
+                continue
+            middle, size = np.zeros(3), np.full(3, 0.08)
+            middle[axis], middle[1 - axis] = (first['low'][axis] + last['high'][axis]) / 2, first['low'][1 - axis]
+            size[axis], size[2] = last['high'][axis] - first['low'][axis] + 2 * STILE, first['high'][2] - floor + STILE
+            middle[2] = floor + size[2] / 2
+            if all(np.linalg.norm(middle - at) > SAME for at, _ in (*known, *out)):
+                out.append((middle, size))
     return out
 
 

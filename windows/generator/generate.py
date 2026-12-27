@@ -1022,6 +1022,8 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     doors = pairs.doors_of(building, model) + survey.doors_of(None, building.archive, building.layout, building.low, building.high)
     doors = facade.with_wide(building, pairs.whole(doors))
     doors += facade.doors_of(building, doors)            # the front door often has no collision of its own, and only shows
+    if not shop:
+        doors = [one for one in doors if not any(math.dist(one[0], at) < facade.SAME for at, _ in facade.french(building, doors))] + facade.french(building, doors)
     if not doors:
         return 'no fake door'
     doors = pairs.whole(doors)

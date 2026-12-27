@@ -89,7 +89,7 @@ def found(layout, lists):
     rooms, paths, out = rooms_of(layout), paths_of(layout), []
     for i in np.flatnonzero((np.abs(places[:, :3] - origin) < (45, 45, 12)).all(axis=1)):
         x, y, z, qz, qw = places[i]
-        low, high, own = sizes[i][:3], sizes[i][3:], 2 * math.atan2(qz, qw)
+        low, high, own = sizes[i][:3], sizes[i][3:], 2 * math.atan2(-qz, qw)               # the list has turns the wrong way round
         fake = FAKE in names[i] or names[i][0] == '#' or HEAPS.search(str(names[i]))
         steps = [np.linspace(a, b, max(3, int((b - a) / 0.4) + 1)) if fake else a + (b - a) * np.arange(0.1, 1, 0.2) for a, b in zip(low, high)]
         points = np.stack(np.meshgrid(*steps, indexing='ij'), -1).reshape(-1, 3)
@@ -117,14 +117,15 @@ def hide(layout, lists):
 PARTS = re.compile(r'_(dtl|details|detail)(?=(_cln)?$)')      # of a building that is in two models: the walls in the one, what is on them in the other
 
 
-@kept('parts_of_buildings', 'levels.placements.tsv')
+@kept('parts_of_buildings_2', 'levels.placements.tsv')
 def of_buildings(lists):
     """{model: its places} of all that is in two parts or could be."""
     out = {}
     with open(Path(lists) / 'levels.placements.tsv', encoding='utf-8') as source:
         for row in csv.DictReader(source, delimiter='\t'):
             if row['name'][:1].islower() and not row['name'].startswith((*LOOSE, 'veg_', 'rock_')):
-                out.setdefault(row['name'], []).append([float(row[k]) for k in ('x', 'y', 'z', 'qz', 'qw')])
+                x, y, z, qz, qw = (float(row[k]) for k in ('x', 'y', 'z', 'qz', 'qw'))
+                out.setdefault(row['name'], []).append([x, y, z, -qz, qw])                 # the list has turns the wrong way round
     return out
 
 
