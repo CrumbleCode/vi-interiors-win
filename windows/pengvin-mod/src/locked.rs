@@ -16,6 +16,8 @@ use crate::{image, log};
 
 /// `(door, by a script, which marks, how, 0)`.
 const REQUEST_DOOR_FLAGS: u64 = 0x3952_69F1_9E3F_424E;
+/// `(door, how far: from -1 to 1 of a quarter turn, false, 2)`, as the game's own scripts call it. It swings there in a few seconds.
+const SET_DOOR_OPEN_RATIO: u64 = 0xD861_1357_9EC7_9365;
 /// What a shut house has that can be broken into: the lowest is the lock, and those after it stay when it is gone.
 const LOCKED: u32 = 0x1;
 const BREAKABLE: u32 = 0x1FC2;
@@ -40,6 +42,10 @@ const HOME: &str = "int_home_";
 /// Metres between the middle of a doorway and the hinge of a door in it, over the ground and up or down.
 const TO_HINGE: f32 = 0.9;
 const STEP: f32 = 0.6;
+/// Metres between the hinge of a door between rooms and where its file says that it is.
+const AT_HINGE: f32 = 0.15;
+/// After so many frames in which it was not in the world, a door is made anew, and shut.
+const AWAY: u64 = 600;
 /// A round through the list takes about a second.
 const GROUPS_A_FRAME: u32 = 2;
 
@@ -51,8 +57,21 @@ struct Doorway {
     middle: Place,
 }
 
+/// A door between the rooms of a building that stands open. The game lets a door swing as far to each side from where a pack has it, so the packs
+/// have them all shut.
+#[derive(Debug, PartialEq, Clone, Copy)]
+struct Ajar {
+    hinge: Place,
+    /// Of a quarter turn, against the clock.
+    ratio: f32,
+    /// In which frame it was last in the world, if it has been opened.
+    seen: Option<u64>,
+}
+
 #[derive(Default)]
 struct Locks {
+    ajar: Vec<Ajar>,
+    frame: u64,
     doorways: Vec<Doorway>,
     /// The buildings that are to be locked, and with which marks.
     locked: Vec<(String, u32)>,
@@ -70,7 +89,7 @@ struct Door {
     hinge: Place,
 }
 
-static LOCKS: Mutex<Locks> = Mutex::new(Locks { doorways: Vec::new(), locked: Vec::new(), done: Vec::new(), title_base: 0, group: 0 });
+static LOCKS: Mutex<Locks> = Mutex::new(Locks { ajar: Vec::new(), frame: 0, doorways: Vec::new(), locked: Vec::new(), done: Vec::new(), title_base: 0, group: 0 });
 
 fn with<T>(what: impl FnOnce(&mut Locks) -> T) -> T {
     what(&mut LOCKS.lock().unwrap_or_else(|broken| broken.into_inner()))
@@ -119,20 +138,35 @@ fn given(building: &str, file: &Value) -> Vec<Doorway> {
     doors.into_iter().flatten().filter_map(place).map(|middle| Doorway { building: building.into(), middle }).collect()
 }
 
+/// The doors between rooms that an extension has open in a building.
+fn open_ones(file: &Value) -> Vec<Ajar> {
+    let one = |door: &Value| {
+        let [x, y, z, degrees] = door.as_array()?.as_slice() else { return None };
+        let number = |value: &Value| value.as_f64().map(|value| value as f32);
+        Some(Ajar { hinge: [number(x)?, number(y)?, number(z)?], ratio: (number(degrees)? / 90.0).clamp(-1.0, 1.0), seen: None })
+    };
+    file.get("ajar").and_then(Value::as_array).into_iter().flatten().filter_map(one).collect()
+}
+
 /// Finds the doorways of the buildings that are there, and chooses the homes to lock.
 pub fn prepare(title_base: usize, mod_dir: &Path, of_hundred: u32, buildings: &[String]) {
     let mut doorways: Vec<Doorway> = DOORS.lines().filter_map(doorway).filter(|doorway| buildings.contains(&doorway.building)).collect();
+    let people = |building: &str| {
+        let file = std::fs::read(mod_dir.join(format!("recipes/{building}.people.json"))).ok()?;
+        serde_json::from_slice::<Value>(&file).ok()
+    };
+    let ajar: Vec<Ajar> = buildings.iter().filter_map(|building| people(building)).flat_map(|file| open_ones(&file)).collect();
+    log::info(&format!("{} doors between rooms stand open", ajar.len()));
     for building in buildings {
         if !doorways.iter().any(|doorway| doorway.building == *building) {
-            let file = std::fs::read(mod_dir.join(format!("recipes/{building}.people.json"))).ok();
-            doorways.extend(file.and_then(|bytes| serde_json::from_slice(&bytes).ok()).map(|file| given(building, &file)).unwrap_or_default());
+            doorways.extend(people(building).map(|file| given(building, &file)).unwrap_or_default());
         }
     }
     let has_door = |building: &&String| doorways.iter().any(|doorway| doorway.building == **building);
     let chosen = buildings.iter().filter(|building| is_chosen(building, of_hundred)).filter(has_door);
     let locked: Vec<_> = chosen.map(|building| (building.clone(), Kind::Breakable.marks())).collect();
     log::info(&format!("{} homes are locked ({of_hundred} of every hundred; locked_homes in settings.ini)", locked.len()));
-    with(|locks| *locks = Locks { doorways, locked, title_base, ..Locks::default() });
+    with(|locks| *locks = Locks { ajar, doorways, locked, title_base, ..Locks::default() });
 }
 
 pub fn is_locked(building: &str) -> bool {
@@ -196,6 +230,15 @@ impl Locks {
         let apart = |doorway: &Doorway| (x - doorway.middle[0]).hypot(y - doorway.middle[1]);
         let near = self.doorways.iter().filter(|doorway| apart(doorway) < TO_HINGE && (z - doorway.middle[2]).abs() < STEP);
         near.min_by(|a, b| apart(a).total_cmp(&apart(b))).map(|doorway| doorway.building.as_str())
+    }
+
+    /// How far to open a door, when it is one between rooms that has just come into the world.
+    fn open(&mut self, door: Door) -> Option<f32> {
+        let near = |ajar: &&mut Ajar| (0..3).all(|axis| (ajar.hinge[axis] - door.hinge[axis]).abs() < if axis == 2 { STEP } else { AT_HINGE });
+        let frame = self.frame;
+        let ajar = self.ajar.iter_mut().find(near)?;
+        let known = ajar.seen.replace(frame).is_some_and(|seen| frame - seen < AWAY);
+        (!known).then_some(ajar.ratio)
     }
 
     /// What is to be done about a door, and the building when it turns out to be broken into.
@@ -270,15 +313,17 @@ fn door(title_base: usize, number: u64, record: usize) -> Option<Door> {
 /// # Safety
 /// On the script thread, with the player in the world.
 pub unsafe fn keep() {
-    let (asks, broken) = with(|locks| {
-        let (mut asks, mut broken) = (Vec::new(), Vec::new());
-        if locks.locked.is_empty() && locks.done.is_empty() {
-            return (asks, broken);
+    let (asks, opened, broken) = with(|locks| {
+        let (mut asks, mut opened, mut broken) = (Vec::new(), Vec::new(), Vec::new());
+        locks.frame += 1;
+        if locks.locked.is_empty() && locks.done.is_empty() && locks.ajar.is_empty() {
+            return (asks, opened, broken);
         }
         for _ in 0..GROUPS_A_FRAME {
             let Some((doors, groups)) = group(locks.title_base, locks.group) else { break };
             locks.group = (locks.group + 1) % groups;
             for door in doors {
+                opened.extend(locks.open(door).map(|ratio| [door.number, ratio.to_bits().into(), 0, 2]));
                 let (ask, building) = locks.look(door);
                 broken.extend(building);
                 match ask {
@@ -288,8 +333,12 @@ pub unsafe fn keep() {
                 }
             }
         }
-        (asks, broken)
+        (asks, opened, broken)
     });
+    for one in opened {
+        // SAFETY: the caller's; a door of the game's list that has an object, and what the native takes is with its name above.
+        unsafe { Natives.call_void(SET_DOOR_OPEN_RATIO, &one) };
+    }
     for ask in asks {
         // SAFETY: the caller's; a door of the game's list, and what the native takes is with its name above.
         unsafe { Natives.call_void(REQUEST_DOOR_FLAGS, &ask) };
@@ -345,6 +394,18 @@ mod tests {
         assert!(locks.lock("b", Kind::Breakable));
         assert_eq!(locks.look(door(1, 50.0, 0x107_1FC2)), (Ask::Lock(0x1FC3), None), "a number that was another door's");
         assert_eq!(locks.look(door(1, 0.0, 0x107_1FC3)), (Ask::Unlock, None), "and is again");
+    }
+
+    #[test]
+    fn a_door_between_rooms_is_opened_once_each_time_that_it_comes() {
+        let file = serde_json::json!({"ajar": [[1.0, 2.0, 3.0, 45], [4.0, 2.0, 3.0, -98], [1.0]]});
+        let mut locks = Locks { ajar: open_ones(&file), ..Locks::default() };
+        let door = |number, x| Door { number, flags: 0, hinge: [x, 2.05, 3.1] };
+        assert_eq!((locks.open(door(1, 1.0)), locks.open(door(2, 4.0)), locks.open(door(3, 2.0))), (Some(0.5), Some(-1.0), None));
+        locks.frame += AWAY - 1;
+        assert_eq!(locks.open(door(1, 1.0)), None, "the player may have shut it");
+        locks.frame += AWAY - 1;
+        assert_eq!((locks.open(door(1, 1.0)), locks.open(door(2, 4.0))), (None, Some(-1.0)));
     }
 
     #[test]

@@ -8,6 +8,7 @@ import rooms as walls
 from . import plans
 
 LEAF_WIDE, LEAF_THICK = 1.1, 0.12
+BEFORE_WINDOW = 0.6                                      # metres: an open door so near a wall stands before the window in it
 SHUT = {'bed': 0.25, 'bed2': 0.35, 'bed3': 0.35, 'bath': 0.3, 'bath2': 0.45, 'laundry': 0.5, 'closet': 0.5, 'garage': 0.85, 'study': 0.3, 'den': 0.15}     # how often
 AJAR = 0.2
 OPEN, HALF = (82, 98), (25, 60)                          # degrees
@@ -62,20 +63,25 @@ def corner(room, along, middle, end):
 
 
 def free(space, along, at, middle, side, end):
-    """Whether nothing stands where the door opens: a quarter of a circle, taken as its square."""
+    """Whether nothing stands where the door opens: a quarter of a circle, taken as its square. Nor does it open before a window."""
     hinge = middle + end * walls.LEAF_HINGE
     a, b = sorted((hinge + end * LEAF_THICK, hinge - end * 0.55))
     c, d = sorted((at + side * plans.THICK / 2, at + side * (plans.THICK / 2 + LEAF_WIDE)))
     rect = (a, b, c, d) if along == 'x' else (c, d, a, b)
+    room = space.room
+    beside, away = (('east', room.x1 - hinge) if end > 0 else ('west', hinge - room.x0)) if along == 'x' else (('north', room.y1 - hinge) if end > 0 else ('south', hinge - room.y0))
+    if away < BEFORE_WINDOW and space.windows(beside, c, d):
+        return False
     return not any(rect[0] < o[1] and rect[1] > o[0] and rect[2] < o[3] and rect[3] > o[2] for o in space.taken)
 
 
 def put(home, model, along, at, middle, side, end, angle):
-    """end: at which end of the doorway its hinge is; side: which way it opens, so many degrees."""
+    """end: at which end of the doorway its hinge is; side: which way it opens, so many degrees. The game lets a door swing as far to each side from where it is
+    placed, so one placed open goes on into the wall beside it. So it is placed shut, and says how far the mod opens it: degrees, against the clock."""
     hinge = middle + end * walls.LEAF_HINGE
     if along == 'x':                                     # shut it goes from its hinge to the other end
-        facing = (0 if end < 0 else 180) + angle * side * -end
-        home.put(model, hinge, at, 0, facing % 360)
+        home.put(model, hinge, at, 0, 0 if end < 0 else 180)
     else:
-        facing = (90 if end < 0 else 270) + angle * side * end
-        home.put(model, at, hinge, 0, facing % 360)
+        home.put(model, at, hinge, 0, 90 if end < 0 else 270)
+    if angle:
+        home.items[-1]['open'] = round(angle * side * (-end if along == 'x' else end))
