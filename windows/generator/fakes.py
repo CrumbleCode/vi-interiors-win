@@ -12,6 +12,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 import interior_files  # noqa: E402
 from windows.generator.kept import kept  # noqa: E402
+from windows.generator.loose import pieces  # noqa: E402
 
 KEPT = Path(__file__).resolve().parent.parent / 'work' / 'standing.npz'
 LOOSE = ('prop_am_', 'mint_', 'gmt_', 'prefab_')
@@ -174,6 +175,10 @@ WALL_MAY_GO = 0.3                                            # square metres bes
 SMALL = 0.002                                                # square metres that nobody sees
 
 
+HANGS_BESIDE = np.array([1.2, 1.2, 0.5])                 # metres that a loose thing in a doorway may be larger than it, both sides together
+LOOSE_BESIDE = 1.5
+
+
 def left_over(triangles, boxes):
     """(more boxes, what cannot be cut) for what still hangs in the doorways after the cut, as that takes only the triangles that are wholly in a box: a blind
     or a panel that sticks out of it stays. A box that would take the wall beside the door too is not given, but told: (which doorway, square metres)."""
@@ -200,16 +205,28 @@ def left_over(triangles, boxes):
         stays[near[inside * areas[near] > SMALL]] = True
         if not stays.any():
             continue
-        new_low, new_high = triangles[stays].min(axis=(0, 1)), triangles[stays].max(axis=(0, 1))
-        taken = wholly(new_low, new_high) & ~gone
-        points = np.einsum('ks,nsx->nkx', SPREAD, triangles[taken])          # a large triangle can be of the doorway and of the wall
-        beside = ~((points > low - [0.05, 0.05, 1]) & (points < high + [0.05, 0.05, 0.05]))[..., [along, 2]].all(axis=2)
-        wall = float((areas[taken] * beside.mean(axis=1)).sum())
-        if wall > WALL_MAY_GO:
+        spots, wall = np.flatnonzero(stays), 0.0
+        loose = pieces(triangles[around := np.flatnonzero(((triangles.min(axis=1) < high + LOOSE_BESIDE) & (triangles.max(axis=1) > low - LOOSE_BESIDE)).all(axis=1))])
+        piece = np.full(len(triangles), -1)
+        piece[around] = loose
+        for one in np.unique(piece[spots]):              # each loose thing by itself: a blind that is wider than its door hangs before the wall and is not of it
+            whole = piece == one
+            new_low, new_high = triangles[whole].min(axis=(0, 1)), triangles[whole].max(axis=(0, 1))
+            hangs = one >= 0 and (new_high - new_low <= high - low + HANGS_BESIDE).all()
+            if not hangs:
+                new_low, new_high = triangles[stays & whole].min(axis=(0, 1)), triangles[stays & whole].max(axis=(0, 1))
+            taken = wholly(new_low, new_high) & ~gone
+            others = taken & ~whole if hangs else taken
+            points = np.einsum('ks,nsx->nkx', SPREAD, triangles[others])     # a large triangle can be of the doorway and of the wall
+            beside = ~((points > low - [0.05, 0.05, 1]) & (points < high + [0.05, 0.05, 0.05]))[..., [along, 2]].all(axis=2)
+            goes = float((areas[others] * beside.mean(axis=1)).sum()) if others.any() else 0.0
+            if goes > WALL_MAY_GO:
+                wall += goes
+                continue
+            gone |= taken
+            more.append({'low': [round(float(v) - 2e-3, 4) for v in new_low], 'high': [round(float(v) + 2e-3, 4) for v in new_high]})
+        if wall:
             told.append((number, round(wall, 2)))
-            continue
-        gone |= taken
-        more.append({'low': [round(float(v) - 2e-3, 4) for v in new_low], 'high': [round(float(v) + 2e-3, 4) for v in new_high]})
     return more, told
 
 

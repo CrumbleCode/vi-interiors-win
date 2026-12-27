@@ -35,7 +35,7 @@ import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
 from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
-from windows.generator import colours, doors as doorways, dressing, facade, fakes, finish, furnish, garage, inner_doors, kitchens, pairs, plans, reveals, settle, shops, storeys, story, styles  # noqa: E402
+from windows.generator import colours, doors as doorways, dressing, facade, fakes, finish, front, furnish, garage, inner_doors, kitchens, pairs, plans, reveals, settle, shops, storeys, story, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -52,6 +52,7 @@ SEEN_SHUT = {
     'tr_abi_02_house10a': {0: 'a piece of wall beside the front door', 1: 'a piece of wall beside the front door'},
 }
 LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a home on one floor
+FRONT_LEAST = 0.6                                        # of the largest rooms there can be, those behind the front door are at least so large
 MORE_TRIES = 5                                           # times as many plans are tried while the best one still lacks something
 LEAST_DEEP = 6.0                                         # metres that is left of a space that was too large
 MOST_SHOP = 380
@@ -360,12 +361,13 @@ def starts_of(building, doors, own_places, shut=(), storey=0):
     return sorted(out, key=lambda one: (-round(math.log(one[0] * (1 + 0.15 * (one[1] - 1))) / 0.03), -one[1], -one[0]))          # one more door is worth 15 % of the room
 
 
-def start_with_doors(building, doors, own_places, collisions, things=None, storey=0, alone=False):
+def start_with_doors(building, doors, own_places, collisions, things=None, storey=0, alone=False, must=None):
     """(the largest start of which every outer door can be used, {number of a door that stays shut: why}), or why there is none."""
-    shut_by_hand = SEEN_SHUT.get(building.cutout['model'], {})
+    # must: the number of a door that has to be among them
+    shut_by_hand = getattr(building, 'shut_by_hand', {})
     why, problems = {} if alone else dict(shut_by_hand), []
     while True:
-        starts = [one for one in starts_of(building, doors, own_places, set(why), storey) if one[0] >= (storeys.LEAST_FLOOR if storey else LEAST_AREA)]
+        starts = [one for one in starts_of(building, doors, own_places, set(why), storey) if one[0] >= (storeys.LEAST_FLOOR if storey else LEAST_AREA) and (must is None or must in one[5])]
         for found in starts:
             _, _, start, (x0, x1, y0, y1), ceiling, numbers = found
             x, y, z = start['origin']
@@ -383,7 +385,7 @@ def start_with_doors(building, doors, own_places, collisions, things=None, store
             break
         else:
             # A door may be refused for what is in the way of rooms that suit another door too: each by itself, with rooms of its own.
-            found = [] if alone or len(doors) < 2 else [(start_with_doors(building, [door], own_places, collisions, things, storey, True), number)
+            found = [] if alone or must is not None or len(doors) < 2 else [(start_with_doors(building, [door], own_places, collisions, things, storey, True), number)
                                                         for number, door in enumerate(doors) if number not in shut_by_hand]
             found = [(one, number) for one, number in found if not isinstance(one, str)]
             if found:
@@ -391,6 +393,15 @@ def start_with_doors(building, doors, own_places, collisions, things=None, store
                 return (*best[:5], [number]), {other: reason for other, reason in why.items() if other != number}
             reasons = ['door %d: %s' % one for one in why.items()] + list(dict.fromkeys(problems))
             return 'no room behind its %d doors' % len(doors) + (' (%s)' % '; '.join(reasons) if reasons else '')
+
+
+def with_front_door(building, doors, front_door, *rest, least=FRONT_LEAST):
+    """As start_with_doors, but with the front door among those that open, as long as the rooms behind it are not much smaller."""
+    largest = start_with_doors(building, doors, *rest)
+    if isinstance(largest, str) or front_door is None or front_door in largest[0][5]:
+        return largest
+    found = start_with_doors(building, doors, *rest, must=front_door)
+    return largest if isinstance(found, str) or found[0][0] < least * largest[0][0] else found
 
 
 def in_order(found, seconds):
@@ -746,13 +757,17 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         print(name + ': NONE of its doors looks like one from outside')
     elif len(shown) < len(doors) and not quiet:
         print('%s: %d of its %d doors are not to be seen as a door' % (name, len(doors) - len(shown), len(doors)))
-    doors = shown or doors
+    if shown:                                            # the numbers in SEEN_SHUT are of all doors that are known
+        by_hand = {id(doors[number][0]): why for number, why in SEEN_SHUT.get(building.cutout['model'], {}).items() if number < len(doors)}
+        building.shut_by_hand = {number: by_hand[id(door[0])] for number, door in enumerate(shown) if id(door[0]) in by_hand}
+        doors = shown
+    front_door = front.best(building.layout, doors, Path(game.members_path).parent)
     if part:
         doors = [min(doors, key=lambda one: math.dist(one[0][:2], place)) for place in part[0]]
     below = None if shop else lambda home: garage_below(game, name, model, building, doors, collisions, look, scheme, seed, home)
     height = 0
     for storey in storey_heights(building, doors)[:2] if most > 1 else ():
-        chosen = start_with_doors(building, doors, game.own_places, collisions, things_on_map(game), storey)
+        chosen = with_front_door(building, doors, front_door, game.own_places, collisions, things_on_map(game), storey)
         if not isinstance(chosen, str) and chosen[0][0] <= MOST_AREA:
             height = storey
             made = build(game, name, model, building, chosen, height, look, scheme, called, seed, tries, quiet, below)
@@ -760,15 +775,18 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
                 return made
     storeys.set_height(storeys.CLIMB)
     chosen = None
-    if shop and not part:                                # customers come in through the large door, if there is one
-        for front in (*pairs.doors_of(building, model), *pairs.of_glass(doors)):
-            one = start_with_doors(building, [front], game.own_places, collisions, things_on_map(game))
+    if shop and not part:
+        one = start_with_doors(building, doors, game.own_places, collisions, things_on_map(game), must=front_door)
+        chosen = None if isinstance(one, str) else one
+    if shop and not part and chosen is None:             # customers come in through the large door, if there is one
+        for wide in (*pairs.doors_of(building, model), *pairs.of_glass(doors)):
+            one = start_with_doors(building, [wide], game.own_places, collisions, things_on_map(game))
             if not isinstance(one, str) and (chosen is None or one[0][0] > chosen[0][0]):
                 chosen = one
         if chosen is None and (glass := [one for one in doors if max(one[1][:2]) < pairs.SINGLE]):        # not the one for those who work there
             chosen = start_with_doors(building, glass, game.own_places, collisions, things_on_map(game))
             chosen = None if isinstance(chosen, str) else chosen
-    chosen = chosen or start_with_doors(building, doors, game.own_places, collisions, things_on_map(game))
+    chosen = chosen or with_front_door(building, doors, None if part else front_door, game.own_places, collisions, things_on_map(game))
     if isinstance(chosen, str):
         return chosen
     if part:

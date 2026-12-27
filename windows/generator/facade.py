@@ -9,8 +9,8 @@ import build_room_pack as room_pack  # noqa: E402
 import rpf9_model
 import survey_building as survey
 from windows.generator import fakes
+from windows.generator.loose import pieces
 
-JOINED = 0.005                                           # metres: corners this near are one
 DEEPEST = 0.30
 SINGLE, DOUBLE = (0.70, 1.55), (1.55, 2.2)               # how wide, with the frame that is often of one piece with it; the latter also slide, and are of glass
 GATE = (2.7, 6.0), (2.3, 3.3)                            # a garage door: how wide and how high
@@ -24,22 +24,6 @@ WALL = 0.6                                               # of what one sees in a
 LEVEL = 0.03                                             # metres: a door of the same stuff as the wall lies deeper than that
 SEEN_HERE = 1.1                                          # metres to a piece of the shape of a door
 PLAIN = 4                                                # triangles: a pane of glass or a painted board, not a door
-
-
-def pieces(triangles):
-    """The number of the loose piece that each triangle is of."""
-    _, corner = np.unique(np.round(triangles.reshape(-1, 3) / JOINED).astype(np.int64), axis=0, return_inverse=True)
-    corner = corner.reshape(-1, 3)
-    lowest = np.arange(corner.max() + 1)
-    while True:                                          # every corner gets the lowest number that it is joined to
-        found, least = lowest.copy(), lowest[corner].min(axis=1)
-        for i in range(3):
-            np.minimum.at(found, corner[:, i], least)
-        while (found != found[found]).any():
-            found = found[found]
-        if (found == lowest).all():
-            return lowest[corner[:, 0]]
-        lowest = found
 
 
 def seen(triangles, gates=False):

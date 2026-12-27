@@ -22,6 +22,15 @@ class LeftOver(unittest.TestCase):
         self.assertEqual((told, len(more)), ([], 1))
         self.assertTrue(more[0]['low'][0] < -0.68 and more[0]['high'][0] > 0.68 and more[0]['low'][2] > 0.9)
 
+    def test_a_blind_that_hangs_far_over_one_side_goes_too(self):
+        more, told = fakes.left_over(np.array(panel(-0.63, 1.14, 0.13, 0.6, 2.36)), DOOR)
+        self.assertEqual((told, len(more)), ([], 1))
+
+    def test_a_blind_goes_and_the_wall_behind_it_is_told(self):
+        more, told = fakes.left_over(np.array(panel(-0.63, 1.14, 0.13, 0.6, 2.36) + panel(-3.0, 3.0, 0.2, 0.0, 2.6)), DOOR)
+        self.assertEqual((len(told), len(more)), (1, 1))
+        self.assertLess(more[0]['high'][1], 0.2)
+
     def test_a_wall_through_the_doorway_is_told_and_not_taken(self):
         more, told = fakes.left_over(np.array(panel(-3.0, 3.0, 0.1, 0.0, 2.6)), DOOR)
         self.assertEqual((more, told[0][0]), ([], 0))
