@@ -2,6 +2,7 @@
 sockets. What it is of, and in what state, goes with the look of the home."""
 import math
 import random
+import re
 
 import rooms as walls
 
@@ -13,6 +14,7 @@ SASH_ROUND, SASH_IN, SASH_APART = 0.03, 0.035, 0.03      # metres it goes on beh
 LENGTHS = 4.0, 2.0, 1.0, 0.5, 0.25                       # boards are made in these only, and go over each other: few models for many boards
 SHORTEST = 0.06
 BESIDE_HOLE = 0.015                                      # metres of a frame that the boards round it cover
+WET = re.compile(r'mint_(bath|shower)_01')
 SWITCH_HIGH, SOCKET_HIGH, CLEAR = 1.2, 0.35, 0.35          # metres; both have their height in their model
 
 PAINTED = colours.PLASTER                                # what the boards are made of: panel.py makes it at any size, and it takes a paint
@@ -120,12 +122,26 @@ def round_doors(home, plan, how):
                 board(home, *side.place(first + BESIDE_HOLE - wide, off), high + wide / 2, side.way, side.facing, last - first - 2 * BESIDE_HOLE + 2 * wide, wide, thick, paint)
 
 
+def in_shower(home, side):
+    """[(first, last, False)] of the showers that are against a side of a room: no wood there."""
+    axis = 'xy'.index(side.along)
+    return [(*rect[2 * axis:2 * axis + 2], False) for base, rect in getattr(home, 'wet', ())
+            if abs(base - home.base) < 0.1 and min(abs(at - side.at) for at in rect[2 - 2 * axis:4 - 2 * axis]) < 0.05 and rect[2 * axis] < side.last and rect[2 * axis + 1] > side.first]
+
+
+def is_dry(home, x, y):
+    """Whether a socket can be there: the electrical code wants none within reach of a bath or a shower."""
+    place = home.place(x, y, home.base)
+    return all(math.dist(item['position'][:2], place[:2]) > (1.9 if 'bath' in item['model'] else 1.4) for item in home.items
+               if WET.search(item['model']) and abs(item['position'][2] - place[2]) < 1.5)
+
+
 def along_the_floor(home, plan, how):
     paint, (high, thick), beside = how['paint'], how['floor'], how['round'][0]
     for name, room in plan.rooms.items():
         for side in sides_of(room) if name != 'garage' else ():
             at = side.first
-            for first, last, is_inner in [*doorways(home, plan, side), (side.last + beside, side.last + beside, True)]:
+            for first, last, is_inner in [*sorted([*doorways(home, plan, side), *in_shower(home, side)]), (side.last + beside, side.last + beside, True)]:
                 end = min(first + (BESIDE_HOLE - beside if is_inner else 0), side.last)
                 board(home, *side.place(at, thick / 2), high / 2, side.way, side.facing, end - at, high, thick, paint)
                 at = max(at, last - (BESIDE_HOLE - beside if is_inner else 0))
@@ -271,7 +287,7 @@ def switches(home, plan, how, rng):
             glass = glass_in(home, side, SOCKET_HIGH)
             for _ in range(6):
                 x = rng.uniform(side.first + 0.3, side.last - 0.3)
-                if all(x < first - 0.2 or x > last + 0.2 for first, last, _ in doorways(home, plan, side)) and not any(a < x < b for a, b in glass):
+                if all(x < first - 0.2 or x > last + 0.2 for first, last, _ in doorways(home, plan, side)) and not any(a < x < b for a, b in glass) and is_dry(home, *side.place(x)):
                     home.add('mint_socket_wall_01a', *side.place(x, 0.002), 0, walls.upright(side.turned))
                     break
 

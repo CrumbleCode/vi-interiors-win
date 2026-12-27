@@ -3,7 +3,7 @@ import unittest
 from types import SimpleNamespace as Any
 
 from windows.generator import generate                   # noqa: F401  puts the tools on the path
-from windows.generator import bathrooms, kitchens
+from windows.generator import bathrooms, finish, furnish, kitchens
 
 import build_room_pack as room_pack                       # noqa: E402
 import building_cut                                      # noqa: E402
@@ -75,6 +75,35 @@ class Baths(unittest.TestCase):
         things = self.dressed(2.0)
         self.assertFalse([i for i in things if 'shower' in i['model']])
         self.assertGreaterEqual(len([i for i in things if i.get('stretch')]), 2)
+
+
+class Showers(unittest.TestCase):
+    def made(self, seed):
+        home = Any(items=[], base=0.0, place=lambda x, y, z: (x, y, z))
+
+        def add(model, x, y, z, turn, size=None):
+            home.items.append({'model': model, 'position': [x, y, z], 'rotation': list(turn), 'stretch': size})
+        home.add, home.stand = add, lambda side, wall, middle, model: add(model, 0, 0, 0, (0, 0, 0, 1)) or home.items[-1]
+        space = furnish.Space(home, room(), generate.random.Random(seed))
+        return home, bathrooms.shower(space)
+
+    def test_everything_of_it_is_on_its_tray(self):
+        for seed in range(12):
+            home, found = self.made(seed)
+            self.assertIsNotNone(found)
+            (base, rect), = home.wet
+            self.assertEqual(sum(item['model'] == bathrooms.GLASS for item in home.items), 1)
+            for item in home.items[:-1]:
+                x, y, _ = item['position']
+                self.assertTrue(rect[0] - 0.01 < x < rect[1] + 0.01 and rect[2] - 0.01 < y < rect[3] + 0.01, (seed, item, rect))
+
+    def test_no_wood_along_the_floor_in_it_and_no_socket_near_it(self):
+        home, (_, side, _) = self.made(3)
+        (_, rect), = home.wet
+        sides = [finish.Side('y', 0.0, 0.0, 3.0, 1), finish.Side('y', 4.0, 0.0, 3.0, -1), finish.Side('x', 0.0, 0.0, 4.0, 1), finish.Side('x', 3.0, 0.0, 4.0, -1)]
+        self.assertEqual(sum(len(finish.in_shower(home, one)) for one in sides), 2)
+        home.items = [{'model': 'mint_shower_01a', 'position': [0.4, 0.0, 0.0]}]
+        self.assertEqual((finish.is_dry(home, 1.2, 0.0), finish.is_dry(home, 2.4, 0.0)), (False, True))
 
 
 class Panes(unittest.TestCase):

@@ -2,6 +2,8 @@
 a ring with a towel. And a side for a bath that stands free at an end: it is made to be between walls, and is open there."""
 import math
 
+import rooms as walls
+
 from . import finish, kitchens
 from .blocks import spun, times
 
@@ -31,10 +33,13 @@ def beside(space, piece):
 
 SHOWER, SCREEN, TRAY = 0.9, 2.0, 0.05                    # metres: how wide and deep one to stand in is, how high the board beside it, and how thick what one stands on
 OPEN = 0.6                                               # metres of floor before it
+KERB_HIGH, KERB_THICK = 0.09, 0.05                       # metres, of the edge that keeps the water in
+GLASS, GLASS_WIDE, GLASS_HIGH, GLASS_FOOT = 'int_hse_7_gfa_bth_2_shower_screen_01', 1.168, 2.442, 1.239          # takes a size; its foot is so far under its origin
+DRAIN, DRAIN_WIDE = 'mint_decal_drain_cover_01a', 0.32
 
 
 def shower(space):
-    """A shower to walk into, in a corner of a room that has no place for a bath: something white to stand on, a board on the side that is open,
+    """A shower to walk into, in a corner of a room that has no place for a bath: a tray with a kerb and a drain, glass on the side that is open,
     and the shower on the wall. Gives (what, side, middle), as Space.add does, or None."""
     home, room, rng = space.home, space.room, space.rng
     corners = [(side, end) for side in ('west', 'east', 'south', 'north') for end in (0, 1)]
@@ -58,7 +63,22 @@ def shower(space):
         finish.board(home, x, y, TRAY / 2 + 0.005, way, finish.UP, SHOWER, SHOWER, TRAY, WHITE)
         edge = start if end else start + SHOWER
         x, y = (edge, y) if flat else (x, edge)
-        finish.board(home, x, y, 0.005, finish.UP, way, SCREEN, SHOWER, 0.035, WHITE)
+        thick = KERB_THICK / 2 if end else -KERB_THICK / 2         # all of it is over the tray
+        across_it = (0, 1, 0) if flat else (1, 0, 0)
+        near = min((rect[2], rect[3]) if flat else (rect[0], rect[1]))
+        at = (x + thick, near) if flat else (near, y + thick)
+        finish.board(home, *at, KERB_HIGH / 2, across_it, finish.UP, SHOWER, KERB_THICK, KERB_HIGH, WHITE)
+        far = wall + (SHOWER - KERB_THICK / 2) * (1 if side in ('west', 'south') else -1)
+        at = (start, far) if flat else (far, start)
+        finish.board(home, *at, KERB_HIGH / 2, way, finish.UP, SHOWER, KERB_THICK, KERB_HIGH, WHITE)
+        tall = (SCREEN - KERB_HIGH) / GLASS_HIGH
+        x, y = (x + thick, y) if flat else (x, y + thick)
+        home.add(GLASS, x, y, KERB_HIGH + GLASS_FOOT * tall, walls.upright(90 if flat else 0))
+        home.items[-1]['scale'] = [round((SHOWER - 0.02) / GLASS_WIDE, 5), round(tall, 5)]
+        middle = start + SHOWER / 2
+        home.add(DRAIN, *((middle, (rect[2] + rect[3]) / 2) if flat else ((rect[0] + rect[1]) / 2, middle)), TRAY + 0.007, walls.upright(0))
+        home.items[-1]['scale'] = [0.4, 0.4]
+        home.wet = [*getattr(home, 'wet', ()), (home.base, rect)]
         middle = start + SHOWER / 2
         piece = home.stand(side, wall, middle, M + 'shower_01a')
         space.on_wall.append((side, start, start + SHOWER))
