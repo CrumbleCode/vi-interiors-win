@@ -1,5 +1,6 @@
 """What is in a house that nobody looks after: a squat (state 3), and the mess of those who live in an untidy one (state 1 and 2)."""
 import math
+import random
 
 P, R = 'prop_am_', 'prefab_am_rubbish_'
 BEDS = [P + 'homeless_bed_01a', P + 'homeless_bed_02a', P + 'homeless_bed_03a', P + 'rub_mattress_01a', R + 'mattress_single_01', R + 'mattress_b_single_01', R + 'mattress_queen_01']
@@ -15,6 +16,20 @@ BY_BED = [P + 'candles_05a', P + 'candle_04a', P + 'lantern_01a', P + 'candles_0
 CANS = [P + 'beer_patriot_can_01a_open', P + 'beer_logger_can_01a_open', P + 'beer_piswasser_can_02a_open', P + 'beer_steamboat_can_01a_open', P + 'camping_stove_01a']
 GRAFFITI = ['mint_decal_graffiti_03a', 'mint_decal_graffiti_01a', 'mint_decal_graffiti_02a']
 MOST_LITTER = {1: 1, 2: 3, 3: 6}
+HEAPS = [P + 'rub_cardboard_02a', P + 'rub_cardboard_01a', P + 'binbag_01a', P + 'binbag_02a', P + 'binbag_06a', P + 'binbag_07a', P + 'cart_shopping_01a', P + 'crate_plastic_01a', P + 'bucket_02a']
+
+
+def amount(home):
+    """How much lies about in this squat: some are almost bare, some are full. The same in all its rooms."""
+    return random.Random('rubbish %s' % list(home.interior['origin'])).choice((0.5, 1.0, 1.0, 1.8, 2.6))
+
+
+def heaps(space, much):
+    """More of what is large, for a floor that is empty: along the walls, so that one can walk."""
+    rng, models = space.rng, list(HEAPS)
+    rng.shuffle(models)
+    for model in models[:round(max(0, much - 0.7) * space.room.area / 7)]:
+        space.add([model], 0.3, lambda side, middle, wide: rng.random())
 
 
 def meets(a, b):
@@ -48,8 +63,10 @@ def furnish(space, style, name):
 
 def rubbish(space, name):
     for model in LARGE.get(name.rstrip('2'), ()):
-        if space.rng.random() < 0.75:
+        if space.rng.random() < 0.75 * min(1.3, amount(space.home) + 0.2):
             space.add([P + model], 0.0)
+    if name.rstrip('23') in ('living', 'bed'):
+        heaps(space, amount(space.home))
     mess(space, 3)
 
 
@@ -106,7 +123,8 @@ def put(space, model, x, y, turn, solid=False):
 def mess(space, state):
     """What lies about, where nothing stands and not where a door turns."""
     room, rng, lain = space.room, space.rng, []
-    for _ in range(min(MOST_LITTER.get(state, 0), round(room.area / 3))):
+    much = amount(space.home) if state == 3 else 1.0
+    for _ in range(min(round(MOST_LITTER.get(state, 0) * much), round(room.area / 3 * max(1.0, much)))):
         model = rng.choice(LITTER if state == 3 else TIDIER)
         low, high = space.home.box_of(model)
         reach = max(high[0] - low[0], high[1] - low[1]) / 2 + 0.03

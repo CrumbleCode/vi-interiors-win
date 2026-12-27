@@ -70,6 +70,7 @@ class Way:
         self.level, self.low[2], self.high[2] = level, level + LOW, level + HIGH
         self.room = room['low'][self.along], room['high'][self.along]
         counts = [81 if axis == self.across else 13 for axis in range(3)]
+        self.apart = float((self.high - self.low)[self.across]) / (counts[self.across] - 1) / 2 + 1e-9
         self.points = np.stack(np.meshgrid(*(np.linspace(self.low[a], self.high[a], counts[a]) for a in range(3))), -1).reshape(-1, 3)
 
 
@@ -112,7 +113,8 @@ def in_the_way(pieces, way, gone):
         corners = pieces.places[pieces.owned[piece]]
         if pieces.kinds[piece] == BOX:
             middle, sides = axes_of(corners)
-            if not np.all([np.abs((way.points - middle) @ side) <= side @ side + 1e-9 for side in sides], axis=0).any():
+            # Half a step of the points to each side: some blocks are a centimetre thick, and would be between two points.
+            if not np.all([np.abs((way.points - middle) @ side) <= side @ side + way.apart * np.linalg.norm(side) for side in sides], axis=0).any():
                 continue
         elif pieces.kinds[piece] == 0 and not doorway_panels.cuts_box(corners, way.low, way.high):
             continue

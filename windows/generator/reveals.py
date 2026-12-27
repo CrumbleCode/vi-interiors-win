@@ -43,6 +43,9 @@ def close(home):
     for opening, (low, high) in openings:
         if opening.get('window'):
             continue
+        # A balcony door upstairs: everything of it is as far up as its floor.
+        base = walls.STOREY * round(low[2] / walls.STOREY) if low[2] > 1.5 else 0.0
+        low, high = [*low[:2], low[2] - base], [*high[:2], high[2] - base]
         x0, x1, y0, y1 = home.space_of(opening) if hasattr(home, 'space_of') else home.space
         side = opening['side']
         along = 'x' if side in ('north', 'south') else 'y'
@@ -65,25 +68,25 @@ def close(home):
         if depth > LEAST:
             across = inner + out * depth / 2
             for way in (-1, 1):
-                board(home, along, middle + way * (wide_half - SHOWS + BOARD / 2), across, 0, up, sideways, tall + BOARD, depth, BOARD, paper)
+                board(home, along, middle + way * (wide_half - SHOWS + BOARD / 2), across, base, up, sideways, tall + BOARD, depth, BOARD, paper)
             edge = wide_half + BOARD
-            board(home, along, middle - edge, across, tall - 0.003 + BOARD / 2, sideways, up, 2 * edge, depth, BOARD, paper)
-            board(home, along, middle - edge, across, FLOOR_HIGH - BOARD / 2, sideways, up, 2 * edge, depth, BOARD, WOOD)
+            board(home, along, middle - edge, across, base + tall - 0.003 + BOARD / 2, sideways, up, 2 * edge, depth, BOARD, paper)
+            board(home, along, middle - edge, across, base + FLOOR_HIGH - BOARD / 2, sideways, up, 2 * edge, depth, BOARD, WOOD)
         step = min(STEP_LOW, low[2] + STEP_LOW)               # the old door went further down than the new one
-        board(home, along, middle - wide_half, glass, (step + STEP_HIGH) / 2, sideways, up, 2 * wide_half, STEP_DEEP, STEP_HIGH - step, WOOD, True)
+        board(home, along, middle - wide_half, glass, base + (step + STEP_HIGH) / 2, sideways, up, 2 * wide_half, STEP_DEEP, STEP_HIGH - step, WOOD, True)
         # Beside and above the frame, no further than the next window.
         half, top, strip = (high[axis] - low[axis]) / 2, high[2], glass - out * BEHIND
         for way in (-1, 1):
-            near = [min(way * (first[axis] - middle), way * (last[axis] - middle)) for other, (first, last) in openings if other is not opening and other['side'] == side and first[2] < HIGH]
+            near = [min(way * (first[axis] - middle), way * (last[axis] - middle)) for other, (first, last) in openings if other is not opening and other['side'] == side and first[2] - base < HIGH and last[2] > base]
             # Also where the old door was no wider than the frame: the hole in the wall can be, and daylight then falls on the frame.
             end = min([max(half, wide_half) + BEYOND, *(one for one in near if one > 0)])
             start = (high[axis] - low[axis]) / 2 - pairs.BESIDE - JAMB if pair else HALF - BESIDE_LEAF
             end = wide_half + BEYOND if opening.get('pair') else end
             if end - start > LEAST:
-                board(home, along, middle + way * (start + end) / 2, strip, 0, up, walls.UNIT['y' if along == 'x' else 'x'], max(top, head) + BEYOND, end - start, BOARD, PLASTER, True)
+                board(home, along, middle + way * (start + end) / 2, strip, base, up, walls.UNIT['y' if along == 'x' else 'x'], max(top, head) + BEYOND, end - start, BOARD, PLASTER, True)
         if top > head - UNDER:
             wide = max(half, wide_half) + BEYOND
-            board(home, along, middle - wide, strip, (head - UNDER + top + BEYOND) / 2, sideways, walls.UNIT['y' if along == 'x' else 'x'], 2 * wide, top + BEYOND - head + UNDER, BOARD, PLASTER, True)
+            board(home, along, middle - wide, strip, base + (head - UNDER + top + BEYOND) / 2, sideways, walls.UNIT['y' if along == 'x' else 'x'], 2 * wide, top + BEYOND - head + UNDER, BOARD, PLASTER, True)
         made += 1
         if pair:
             continue

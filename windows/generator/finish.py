@@ -13,7 +13,7 @@ SASH_ROUND, SASH_IN, SASH_APART = 0.03, 0.035, 0.03      # metres it goes on beh
 LENGTHS = 4.0, 2.0, 1.0, 0.5, 0.25                       # boards are made in these only, and go over each other: few models for many boards
 SHORTEST = 0.06
 BESIDE_HOLE = 0.015                                      # metres of a frame that the boards round it cover
-SWITCH_HIGH, CLEAR = 1.2, 0.35                             # metres; both have their height in their model
+SWITCH_HIGH, SOCKET_HIGH, CLEAR = 1.2, 0.35, 0.35          # metres; both have their height in their model
 
 PAINTED = colours.PLASTER                                # what the boards are made of: panel.py makes it at any size, and it takes a paint
 WHITES, CREAMS, BROWNS, GREYS = (0, 23, 31), (14, 6, 35), (12, 13, 10), (2, 36, 4)       # of colours.PAINTS
@@ -216,19 +216,27 @@ def is_free(home, x, y, z):
     return all(math.dist(item['position'], place) > CLEAR for item in home.items if item['model'] not in (walls.WALL, SASH, PAINTED))
 
 
+def glass_in(home, side, height):
+    """[(first, last)] of the windows in a side of a room that are at that height, with their frames: nothing is screwed to those."""
+    return [(first - 0.12, last + 0.12) for _, other, first, last, low, high, _ in windows_of(home)
+            if (other.along, other.into) == (side.along, side.into) and abs(other.at - side.at) < 0.1 and low - 0.15 < height < high + 0.15]
+
+
 def switches(home, plan, how, rng):
     for name, room in plan.rooms.items():
         sides = sides_of(room)
         for side in sides:
+            glass = glass_in(home, side, SWITCH_HIGH)
             for first, last, _ in doorways(home, plan, side)[:1]:
                 for x in rng.sample((first - 0.2, last + 0.2), 2):
-                    if side.first + 0.08 < x < side.last - 0.08 and is_free(home, *side.place(x), SWITCH_HIGH):
+                    if side.first + 0.08 < x < side.last - 0.08 and not any(a < x < b for a, b in glass) and is_free(home, *side.place(x), SWITCH_HIGH):
                         home.add(how['switch'], *side.place(x, 0.002), 0, walls.upright(side.turned))
                         break
         for side in rng.sample(sides, 2):
+            glass = glass_in(home, side, SOCKET_HIGH)
             for _ in range(6):
                 x = rng.uniform(side.first + 0.3, side.last - 0.3)
-                if all(x < first - 0.2 or x > last + 0.2 for first, last, _ in doorways(home, plan, side)):
+                if all(x < first - 0.2 or x > last + 0.2 for first, last, _ in doorways(home, plan, side)) and not any(a < x < b for a, b in glass):
                     home.add('mint_socket_wall_01a', *side.place(x, 0.002), 0, walls.upright(side.turned))
                     break
 
