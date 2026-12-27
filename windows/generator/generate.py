@@ -35,7 +35,7 @@ import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
 from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
-from windows.generator import colours, doors as doorways, dressing, facade, fakes, finish, front, furnish, garage, inner_doors, kitchens, pairs, plans, reveals, settle, shops, storeys, story, styles  # noqa: E402
+from windows.generator import colours, doors as doorways, dressing, facade, fakes, finish, front, furnish, garage, inner_doors, kitchens, pairs, plans, reveals, settle, shops, stairway, storeys, story, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -576,6 +576,8 @@ def make_two(name, model, start, box, ceiling, look, seed, folder, height):
         lacks |= {('upstairs ' if number else '') + what for s in spaces.values() for what in s.lacks}
     storeys.without_lights(home, stairs)
     storeys.stretched(home, height)
+    if not stairway.keeps_steel(look.get('called'), look['story'].state, name):
+        stairway.of_wood(home, look.get('called'), name)
     return cost, home, (lower, upper, stairs), shut, (spaces_below, spaces_above), sorted(lacks)
 
 
