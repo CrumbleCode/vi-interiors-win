@@ -161,6 +161,7 @@ class Plan:
     walls: list
     cost: float
     links: list                                          # (room, the one further in)
+    open: list = field(default_factory=list)             # (which way, where, from, to) of what is gone of the walls between rooms that are one to a guest
 
 
 def program(area, rng, programs=None):

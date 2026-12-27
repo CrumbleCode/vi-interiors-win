@@ -495,7 +495,9 @@ def make(name, model, start, box, ceiling, look, seed, folder, names=None):
     reveals.close(home)
     walls_and_floors(home, plan, look, box)
     spaces = shops.furnish(home, plan, look, rng, ceiling) if 'shop' in look else furnish.furnish(home, plan, look, rng)
-    if 'shop' not in look:
+    if 'shop' in look:
+        finish.shop(home, plan, look['shop'], name)
+    else:
         finish.finish(home, plan, look.get('called'), name)
         garage.doors(home, plan, name)
         inner_doors.hang(home, plan, spaces, look.get('called'), look['story'].state, name)

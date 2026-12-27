@@ -49,6 +49,14 @@ TWO_DEEP = 0.12                                          # metres of wall before
 LINING = 0.012                                           # metres that the boards in the window's opening are thick
 
 
+# Shops: plain boards of a colour that shows no dirt, or of wood; nothing before the windows, as people should look in.
+SHOP = {'paints': GREYS, 'floor': (0.1, 0.014), 'round': (0.06, 0.016), 'sashes': None, 'before': (None,)}
+SHOPS = {'bar': {'paints': BROWNS, 'floor': (0.14, 0.02), 'round': (0.09, 0.022)}, 'coffee': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)},
+         'cafe': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)}, 'pizzeria': {'paints': BROWNS}, 'seafood': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)},
+         'jeweller': {'paints': WHITES, 'floor': (0.12, 0.018)}, 'clothes': {'paints': WHITES}, 'psychic': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)},
+         'renu': {'paints': WHITES}, 'lodge': {'paints': BROWNS, 'floor': (0.12, 0.02)}}
+
+
 def style(called):
     return {**PLAIN, **LOOKS.get(called, {})}
 
@@ -98,6 +106,7 @@ def doorways(home, plan, side):
     for along, _, _, at, middles in plan.walls:
         if along == side.along and abs(abs(at - side.at) - plans.THICK / 2) < 0.02:
             out += [(m - half, m + half, True) for m in middles if side.first - half < m < side.last + half]
+    out += [(first, last, False) for along, at, first, last in plan.open if along == side.along and abs(abs(at - side.at) - plans.THICK / 2) < 0.02]
     origin, axis = home.interior['origin'], 0 if side.along == 'x' else 1
     for opening in home.interior['openings']:
         if opening.get('window') or 'to' in opening or abs(opening['low'][2] - origin[2] - home.base) > 1 or (opening['side'] in ('north', 'south')) != (axis == 0):
@@ -248,7 +257,8 @@ def windows(home, how, rng):
     papered = {id(item) for base, item in getattr(home, 'papered_linings', ()) if abs(base - home.base) < 0.1}
     home.items[:] = [item for item in home.items if id(item) not in papered]
     for _, side, first, last, low, high, glass in windows_of(home):
-        sashes(home, side, first, last, low, high, glass, how['sashes'])
+        if how['sashes']:
+            sashes(home, side, first, last, low, high, glass, how['sashes'])
         lining(home, side, first, last, low, high, glass, paint)
         off = thick / 2
         for x in (first - wide / 2, last + wide / 2):
@@ -293,6 +303,26 @@ def switches(home, plan, how, rng):
                 if all(x < first - 0.2 or x > last + 0.2 for first, last, _ in doorways(home, plan, side)) and not any(a < x < b for a, b in glass) and is_dry(home, *side.place(x)):
                     home.add('mint_socket_wall_01a', *side.place(x, 0.002), 0, walls.upright(side.turned))
                     break
+
+
+def wall_ends(home, plan, how):
+    """Boards on the ends of a wall that stops where two parts of a shop are open to each other."""
+    paint, thick = how['paint'], how['round'][1]
+    for along, at, first, last in plan.open:
+        for on, into in ((first, 1), (last, -1)):
+            side = Side('y' if along == 'x' else 'x', on, at, at, into)
+            board(home, *side.place(at, thick / 2), 0, UP, side.facing, home.ceiling - 0.01, plans.THICK + 0.03, thick, paint)
+
+
+def shop(home, plan, kind, name):
+    """The same for a shop."""
+    how, rng = {**PLAIN, **SHOP, **SHOPS.get(kind, {})}, random.Random(f'finish {name}')
+    how['paint'], how['closed'] = random.Random('boards ' + name).choice(how['paints']), None
+    round_doors(home, plan, how)
+    wall_ends(home, plan, how)
+    along_the_floor(home, plan, how)
+    windows(home, how, rng)
+    switches(home, plan, how, rng)
 
 
 def finish(home, plan, called, name):

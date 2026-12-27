@@ -115,6 +115,7 @@ def open_up(plan, kind):
                 for door in room.doors:
                     if door.side == face and not getattr(door, 'outer', False) and start < door.middle < end:
                         door.start, door.end = first, last
+            plan.open.append((along, at, first, last))
             done.append((one, other, round(last - first, 2)))
             break
     return done
