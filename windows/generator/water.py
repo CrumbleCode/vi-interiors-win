@@ -96,7 +96,7 @@ def hook(shops, home, spaces, rng, ceiling):
     # Where motors are taken apart, and fish is cut.
     shed = spaces['repair']
     shops.lights(shed, 'tube')
-    free_middle(shed, [[P + 'outboard_rack_01a', 0, 0.05, 0.44, 0], [P + 'outboard_rack_01a', 0, -0.05, 0.44, 180], [P + 'oil_drain_tank_01a', 1.35, 0.2, 0, 90]], 3.2, 1.5, (0.5, 0.5))
+    free_middle(shed, [[P + 'outboard_rack_04a', 0, 0.15, 0, 0], [P + 'oil_drain_tank_01a', 1.6, 0.2, 0, 90]], 3.7, 1.5, (0.5, 0.5))
     bench = piece([[P + 'workbench_wood_02a', 0.95, 0.42, 0, 180], [P + 'workbench_wood_02a', 2.75, 0.42, 0, 180], [P + 'cs_tool_wall_01a', 2.2, 0.04, 1.75, 180], [P + 'propeller_01a', 0.5, 0.35, 1.13, 180], [P + 'tool_bench_vice_01a', 1.5, 0.45, 0.9, 180],
                    [P + 'clutter_workshop_03b', 2.6, 0.2, 0.9, 180]], 4.4, 0.85, 2.55)
     cut = piece([[P + 'fishing_table_gutting_02a', 0.8, 0.52, 0, 180], [P + 'fishing_bucket_01a', 1.8, 0.3, 0, 0], [P + 'coolbox_04a', 2.25, 0.4, 0, 0]], 2.6, 1.05, 1.7)
@@ -120,7 +120,7 @@ def chandler(shops, home, spaces, rng, ceiling):
     oil = shelf(rng, ('oil_container_01a', 'oil_container_03a', 'oil_container_07a', 'oil_can_01a'), [[P + 'propeller_01a', 0.5, 0.02, 1.6, 180], [P + 'propeller_01a', 1.15, 0.02, 1.6, 180], [P + 'propeller_01a', 1.8, 0.02, 1.6, 180]])
     paddles = piece(PADDLES + [[P + 'fender_dock_03a', 0.4, 0.62, 0.19, 0], [P + 'fender_dock_03a', 0.8, 0.62, 0.19, 0], [P + 'fender_dock_03a', 0.6, 0.62, 0.52, 0], [P + 'lobstertrap_01a', 1.75, 0.35, 0, 180]], 2.4, 1.25, 2.2)
     along(shops, hall, [motors, rope, vests, fenders, paint, oil, paddles], rng)
-    islands(hall, rng, [([[P + 'rope_spool_01a', 0, 0, 0.02, 0]], 1.5, 1.5), KAYAK, ([[P + 'outboard_rack_01a', 0, 0.05, 0.44, 0], [P + 'outboard_rack_01a', 0, -0.05, 0.44, 180]], 2.1, 1.5), CATCH, COOLERS], 5)
+    islands(hall, rng, [([[P + 'rope_spool_01a', 0, 0, 0.02, 0]], 1.5, 1.5), KAYAK, ([[P + 'outboard_rack_04a', 0, 0.15, 0, 0]], 2.5, 1.4), CATCH, COOLERS], 5)
     goods(shops, home, hall, rng, ceiling, 160, 130)
 
 

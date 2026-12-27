@@ -315,7 +315,7 @@ def engines(shops, home, spaces, rng, ceiling):
     saws = piece([[P + 'shelf_book_01a', 0.55, 0.02, 0, 180], [P + 'shelf_book_01a', 1.6, 0.02, 0, 180], [P + 'chainsaw_01a', 0.75, 0.2, 0.92, 180], [P + 'chainsaw_01a', 1.85, 0.2, 0.92, 180], [P + 'propeller_01a', 0.5, 0.02, 1.65, 180], [P + 'propeller_01a', 1.1, 0.02, 1.65, 180], [P + 'propeller_01a', 1.7, 0.02, 1.65, 180]], 2.15, 0.5, 2.1)
     oil = piece([[P + 'shelf_book_01a', 0.55, 0.02, 0, 180], [P + 'shelf_book_01a', 1.6, 0.02, 0, 180], *[[P + rng.choice(('oil_container_01a', 'oil_container_03a', 'oil_container_07a', 'oil_can_01a')), 0.25 + 0.33 * k, 0.22, 0.92, 180] for k in range(6)], [M + '2d_calendar_vehicle_01a', 1.07, 0.02, 1.75, 180]], 2.15, 0.5, 2.1)
     along(shops, hall, [boats, power, grass, saws, oil], rng)
-    islands(hall, rng, [([[P + 'outboard_rack_01a', 0, 0.05, 0.44, 0], [P + 'outboard_rack_01a', 0, -0.05, 0.44, 180]], 2.1, 1.5), ([[P + 'tool_generator_02a', -0.5, 0, 0, 10], [P + 'tool_generator_01a', 0.6, 0, 0, -8]], 2.3, 1.4), ([[P + 'lawnmower_04a', -0.35, 0, 0, 0], [P + 'lawnmower_01a', 0.35, -0.3, 0, 0]], 1.6, 1.8)], 4)
+    islands(hall, rng, [([[P + 'outboard_rack_04a', 0, 0.15, 0, 0]], 2.5, 1.4), ([[P + 'tool_generator_02a', -0.5, 0, 0, 10], [P + 'tool_generator_01a', 0.6, 0, 0, -8]], 2.3, 1.4), ([[P + 'lawnmower_04a', -0.35, 0, 0, 0], [P + 'lawnmower_01a', 0.35, -0.3, 0, 0]], 1.6, 1.8)], 4)
     from_real(shops, home, hall, rng, ceiling, 170, 90, 'guitar|tv_|jewel|gun|music|speaker|amp_|cloth|luggage|game|dvd|rifle|bike', of=('pwn',))
     decorate(hall, rng, PICTURES['motors'])
     shed = spaces.get('repair')
@@ -327,7 +327,7 @@ def engines(shops, home, spaces, rng, ceiling):
             short = piece([[P + 'workbench_wood_02a', 0.95, 0.42, 0, 180], [P + 'propeller_01a', 0.5, 0.35, 1.13, 180], [P + 'tool_bench_vice_01a', 1.5, 0.45, 0.9, 180]], 1.95, 0.85, 1.5)
             if short in along(shops, shed, [short], rng):
                 shed.lacks['a bench'] = 15
-        free_middle(shed, [[P + 'outboard_rack_01a', 0, 0.05, 0.44, 0]], 2.1, 0.9)
+        free_middle(shed, [[P + 'outboard_rack_04a', 0, 0.15, 0, 0]], 2.5, 1.4)
 
 
 # --- rooms to let ------------------------------------------------------------------------------------------------------
