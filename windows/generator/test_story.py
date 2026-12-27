@@ -33,6 +33,14 @@ class Households(unittest.TestCase):
         others = {story.of('home_%d' % n, 'house', 'suburb', {'garden': 3}).called for n in range(200)}
         self.assertFalse([called for called in others if 'cuba' in story.HOUSEHOLDS[called].homes])
 
+    def test_the_yard_tells_how_tidy_it_is_inside(self):
+        junk = {'rubbish': 6, 'cars': 3, 'nowhere': 1}
+        fisher, family = (story.Story(called, story.HOUSEHOLDS[called], junk) for called in ('fisher', 'family'))
+        clean = story.Story('friends', story.HOUSEHOLDS['artist'], {'garden': 4})
+        self.assertGreater(fisher.mess, 1.4)
+        self.assertLess(family.mess, 0.5)
+        self.assertEqual(clean.mess, 0)
+
 
 if __name__ == '__main__':
     unittest.main()

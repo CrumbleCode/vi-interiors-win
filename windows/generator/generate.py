@@ -731,9 +731,10 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     tale, style = None, style or styles.style_for(model)
     if not shop:
         corners = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)) - building.layout['origin']
-        signs = story.beside(lists, building.layout['origin'], building.layout['heading'], corners.min(axis=0), corners.max(axis=0))
-        signs |= story.quarter(lists, *building.layout['origin'][:2])
+        yard = story.round_house(lists, building.layout['origin'], building.layout['heading'], corners.min(axis=0), corners.max(axis=0))
+        signs = story.beside(yard) | story.quarter(lists, *building.layout['origin'][:2])
         tale = story.of(name, model, style, signs)
+        tale.yard = tuple(yard)
         building.painted = building.painted + building.glass
         gates = [(room_pack.turned(building.layout, middle), size) for middle, size in facade.gates_of(building)]
         plans.CHOOSER.append(tale.rooms)

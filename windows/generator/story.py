@@ -102,6 +102,8 @@ HOUSEHOLDS |= {
 }
 QUARTERS = {'cuba': (re.compile(r'flag_nation_cuba|domino_cuban'), 120.0, 9)}           # what tells one, within how many metres, and how many of it at least
 KNOWN = json.loads(Path(__file__).with_name('households.json').read_text())     # those that are decided: they stay, also when the map is read in another way
+JUNK = {'rubbish': 1.0, 'nowhere': 1.0, 'cars': 0.7, 'tools': 0.4, 'drink': 0.7}
+TIDY = {'family', 'retired couple', 'widow', 'well off', 'on holiday', 'cuban grandmother', 'cuban couple', 'cuban family'}
 MOST_OF_ONE = 5                                          # a sign counts so often at most
 
 
@@ -117,9 +119,9 @@ def on_the_map(lists):
     return out
 
 
-def beside(lists, origin, heading, low, high):
-    """{sign: how many kinds of things that tell it} round a house. low, high: its box, from the origin and square to its walls."""
-    turn, kinds = math.radians(heading), {name: set() for name in SIGNS}
+def round_house(lists, origin, heading, low, high):
+    """The names of all loose things round a house. low, high: its box, from the origin and square to its walls."""
+    turn, out = math.radians(heading), []
     reach = max(math.hypot(x, y) for x in (low[0], high[0]) for y in (low[1], high[1])) + ROUND
     blocks = on_the_map(str(lists))
     for a in range(int((origin[0] - reach) // 32), int((origin[0] + reach) // 32) + 1):
@@ -128,9 +130,17 @@ def beside(lists, origin, heading, low, high):
                 dx, dy = x - origin[0], y - origin[1]
                 u, v = dx * math.cos(turn) + dy * math.sin(turn), dy * math.cos(turn) - dx * math.sin(turn)
                 if low[0] - ROUND < u < high[0] + ROUND and low[1] - ROUND < v < high[1] + ROUND and -5 < z - origin[2] < 8:
-                    for sign, words in SIGNS.items():
-                        if words.search(name):
-                            kinds[sign].add(re.sub(r'(_batchlod|_\d+[a-z]?)+$', '', name))
+                    out.append(name)
+    return out
+
+
+def beside(names):
+    """{sign: how many kinds of things that tell it} among those round a house."""
+    kinds = {name: set() for name in SIGNS}
+    for name in names:
+        for sign, words in SIGNS.items():
+            if words.search(name):
+                kinds[sign].add(re.sub(r'(_batchlod|_\d+[a-z]?)+$', '', name))
     return {sign: len(found) for sign, found in kinds.items() if found}
 
 
@@ -150,10 +160,18 @@ class Story:
     called: str
     household: Household
     signs: dict = field(default_factory=dict)
+    yard: tuple = ()                                     # the names of what lies round the house
 
     @property
     def state(self):
         return self.household.state
+
+    @property
+    def mess(self):
+        """How much lies about indoors, from 0 to 2.5: as those who live there are, and as their yard is. Who has a yard full of junk has it inside too, but not
+        all of it is their own, and some clean up indoors whatever the garden looks like."""
+        junk = sum(weight * min(self.signs.get(sign, 0), 7) for sign, weight in JUNK.items())
+        return min(2.5, 0.8 * self.state + junk / 8 * (0.35 if self.called in TIDY else 1.0))
 
     def rooms(self, programs, rng):
         """The one of these sets of rooms that fits those who live there best."""

@@ -1,6 +1,7 @@
 """What is in a house that nobody looks after: a squat (state 3), and the mess of those who live in an untidy one (state 1 and 2)."""
 import math
 import random
+import re
 
 P, R = 'prop_am_', 'prefab_am_rubbish_'
 BEDS = [P + 'homeless_bed_01a', P + 'homeless_bed_02a', P + 'homeless_bed_03a', P + 'rub_mattress_01a', R + 'mattress_single_01', R + 'mattress_b_single_01', R + 'mattress_queen_01']
@@ -15,7 +16,8 @@ TIDIER = [P + 'rub_litter_' + n for n in ('05a', '14a', '19a')] + [P + 'clothpil
 BY_BED = [P + 'candles_05a', P + 'candle_04a', P + 'lantern_01a', P + 'candles_03a']
 CANS = [P + 'beer_patriot_can_01a_open', P + 'beer_logger_can_01a_open', P + 'beer_piswasser_can_02a_open', P + 'beer_steamboat_can_01a_open', P + 'camping_stove_01a']
 GRAFFITI = ['mint_decal_graffiti_03a', 'mint_decal_graffiti_01a', 'mint_decal_graffiti_02a']
-MOST_LITTER = {1: 1, 2: 3, 3: 6}
+MOST_LITTER = 6                                          # in a room of a squat
+SOME = 0.5                                               # of Story.mess: below that a home is tidy
 HEAPS = [P + 'rub_cardboard_02a', P + 'rub_cardboard_01a', P + 'binbag_01a', P + 'binbag_02a', P + 'binbag_06a', P + 'binbag_07a', P + 'cart_shopping_01a', P + 'crate_plastic_01a', P + 'bucket_02a']
 
 
@@ -67,7 +69,7 @@ def rubbish(space, name):
             space.add([P + model], 0.0)
     if name.rstrip('23') in ('living', 'bed'):
         heaps(space, amount(space.home))
-    mess(space, 3)
+    mess(space)
 
 
 def asleep(space):
@@ -120,12 +122,44 @@ def put(space, model, x, y, turn, solid=False):
     return space.home.set(model, x - middle[0] * math.cos(a) + middle[1] * math.sin(a), y - middle[0] * math.sin(a) - middle[1] * math.cos(a), low_of(space, model), turn)
 
 
-def mess(space, state):
+ODD = tuple(P + name for name in '''box_cardboard_01a box_cardboard_03a box_cardboard_07a box_cardboard_13b box_cardboard_16b crate_plastic_01a crate_plastic_06a crate_plastic_03a
+    bucket_02a bucket_05a toolbox_01a toolbox_03a jerrycan_01a oil_can_01a paint_tin_01a chair_plastic_01a chair_plastic_03a coolbox_02a coolbox_05a crate_beer_logger_01a
+    crate_beer_patriot_01a stepladder_06a barrel_plastic_02a bin_int_04a mopbucket_02a'''.split())
+FROM_THE_YARD = re.compile(r'^prop_am_(tyre|jerrycan|fuel_can|oil_can|toolbox|tool_|bucket|crate_|box_cardboard|chair_|coolbox|paint_tin|stepladder|barrel_plastic|cone_|traffic_cone|gas_|'
+                           r'binbag|rub_card|rub_chair|dog_|lobstertrap|buoy|fishing_bucket|empty_container|car_|engine|wheel)(?!.*(lod|proxy|empty_mask))')
+WHERE = {'living': 1.0, 'great': 1.3, 'kitchen': 0.7, 'hall': 0.6, 'bed': 0.9, 'bed2': 1.0, 'bed3': 1.0, 'den': 1.2, 'study': 0.9, 'dining': 0.7, 'laundry': 1.0, 'closet': 0.8, 'garage': 1.5}
+
+
+def lived_in(spaces, much, yard, rng):
+    """The mess of somebody who still lives here: things that were put down somewhere and stayed, the same as lie in the yard where there are, and what is on the
+    floor. much: Story.mess."""
+    own = sorted({name for name in yard if FROM_THE_YARD.search(name)})
+    for name, space in spaces.items():
+        share = WHERE.get(name, 0) * much
+        things = [*rng.sample(own, min(len(own), 6)), *rng.sample(ODD, 6)]
+        count = int(share * min(space.room.area, 24) / 11 + rng.random())
+        for model in things:
+            if count <= 0:
+                break
+            try:
+                wide, deep, high = space.size(model)
+            except ValueError:                           # of the outside world only
+                continue
+            if max(wide, deep) < 0.95 and high < 1.3 and space.add([model], 0.2, lambda side, middle, w: rng.random()):
+                count -= 1
+        lie_about(space, int(share * 1.2 + rng.random()), TIDIER if much < 1.4 else LITTER)
+
+
+def mess(space):
+    much = amount(space.home)
+    lie_about(space, min(round(MOST_LITTER * much), round(space.room.area / 3 * max(1.0, much))), LITTER)
+
+
+def lie_about(space, count, models):
     """What lies about, where nothing stands and not where a door turns."""
     room, rng, lain = space.room, space.rng, []
-    much = amount(space.home) if state == 3 else 1.0
-    for _ in range(min(round(MOST_LITTER.get(state, 0) * much), round(room.area / 3 * max(1.0, much)))):
-        model = rng.choice(LITTER if state == 3 else TIDIER)
+    for _ in range(count):
+        model = rng.choice(models)
         low, high = space.home.box_of(model)
         reach = max(high[0] - low[0], high[1] - low[1]) / 2 + 0.03
         for _ in range(25):

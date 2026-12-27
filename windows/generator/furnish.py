@@ -753,10 +753,9 @@ def furnish(home, plan, style, rng, stairs=None):
             space.bare_wall(style['painting_small'], 1.65)
         if name in LIVED_IN and state < 2:
             fill(space, style, name)
-    if state in (1, 2):
-        for name, space in spaces.items():
-            if name in ('bed', 'bed2', 'bed3') and (state == 2 or rng.random() < 0.5) or state == 2 and name in ('living', 'great', 'kitchen'):
-                squat.mess(space, state)
+    mess = style['story'].mess if style.get('story') and state < 3 else 0
+    if mess >= squat.SOME:
+        squat.lived_in(spaces, mess, style['story'].yard, rng)
     return spaces
 
 
