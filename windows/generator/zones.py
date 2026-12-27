@@ -72,6 +72,8 @@ OWN = {'contractor': {'shop': (50, 115), 'repair': (40, 130), 'store': (12, 60)}
 OUT_OF_SIZE = {'shop': 60}                              # what twice too large or too small costs, about; the others OTHERS
 OTHERS = 16
 ELSEWHERE = 60
+COUNTERS = {'pizzeria': 4.4, 'coffee': 5.15, 'icecream': 4.3, 'bar': 4.4}                 # metres of wall that it takes
+DEEP_COUNTER, BESIDE_COUNTER, NO_WALL = 4.3, 1.2, 30     # metres; the second for a door to what is behind; and what it costs without
 OF_KIND = {'clinic': 0.8, 'vet': 0.8, 'agency': 0.8}      # they have many small rooms: a waiting room can be somewhat large
 # Between these there is no wall to speak of.
 OPEN = {('shop', 'nook'), ('shop', 'games'), ('shop', 'party')}
@@ -110,9 +112,27 @@ def cost(kind, rooms):
         out += OUT_OF_SIZE.get(name, OTHERS) * OF_KIND.get(kind, 1) * (max(0.0, math.log(low / room.area)) + max(0.0, math.log(room.area / high)))
         if name not in GUESTS:        # their light is wasted, and one looks in at the boxes
             out += sum((window.end - window.start) * (3 if window.low < 1.3 else 0.2) for window in room.windows)
+    if 'shop' in rooms:
+        out += counter_wall(kind, rooms['shop'])
     if 'games' in rooms and 'shop' in rooms and not plans.shared(rooms['shop'], rooms['games']):
         out += 6
     return out
+
+
+def counter_wall(kind, room):
+    """What it costs when there is no wall for the long counter: without a window or a door, and with room before it for who works there and who waits."""
+    if kind not in COUNTERS:
+        return 0.0
+    longest = 0.0
+    for side in plans.OPPOSITE:
+        low, high = room.along(side)
+        if (room.deep if side in ('north', 'south') else room.wide) < DEEP_COUNTER:
+            continue
+        busy = sorted((o.start - 0.1, o.end + 0.1) for o in (*room.doors, *room.windows) if o.side == side)
+        at = low
+        for start, end in [*busy, (high, high)]:
+            longest, at = max(longest, start - at), max(at, end)
+    return NO_WALL * min(1.0, max(0.0, COUNTERS[kind] + BESIDE_COUNTER - longest))
 
 
 def entrance(rooms, door):

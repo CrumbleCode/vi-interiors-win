@@ -32,6 +32,13 @@ class Parts(unittest.TestCase):
         spaces = {name: type('Empty', (), {'room': room, 'taken': []}) for name, room in plan.rooms.items()}
         self.assertEqual(furnish.cannot_reach(plan, spaces, (3.6, 0.8)), [])
 
+    def test_a_counter_needs_a_wall(self):
+        from windows.generator import plans as p
+        bare = p.Room('shop', 0, 8, 0, 9)
+        glass = p.Room('shop', 0, 8, 0, 9, windows=[p.Opening(side, a, a + 2, 1, 2) for side in p.OPPOSITE for a in (1, 5)])
+        self.assertEqual(zones.counter_wall('coffee', bare), 0)
+        self.assertGreater(zones.counter_wall('coffee', glass), 20)
+
     def test_sharing_the_floor_leaves_the_homes_as_they_were(self):
         before = dict(plans.KINDS)
         with zones.sized('bar', ('shop', 'store')):

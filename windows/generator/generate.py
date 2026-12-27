@@ -420,7 +420,7 @@ def in_order(found, seconds):
     return area, count, start, box, ceiling, [numbers[n] for n in order]
 
 
-LEAST_PART, MOST_PART = 60, 300                          # square metres of a shop in a part of a building
+LEAST_PART, MOST_PART = 60, 215                          # square metres of a shop in a part of a building
 SHOP_LEAST, ALIKE = 0.4, 1.0                             # of the largest rooms, those behind the door of a shop; how much less than the best a door may look like its front
 
 

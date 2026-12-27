@@ -193,7 +193,7 @@ def bodyshop(shops, home, spaces, rng, ceiling):
         free_middle(hall, turned, 6.1, 3.3, one[:2]) or free_middle(hall, [[P + 'wreck_muscle_vamos_01a', 0, 0, 0.03, 90]], 5.0, 2.1, one[:2])
         free_middle(hall, lift, 6.4, 2.75, one[2:])
     else:
-        free_middle(hall, car, 3.3, 6.1, one[:2]) or free_middle(hall, car[:1], 2.1, 5.3, one[:2])
+        hall.room.area > 85 and free_middle(hall, car, 3.3, 6.1, one[:2]) or free_middle(hall, car[:1], 2.1, 5.3, one[:2])
         free_middle(hall, [[m, -y, x, z, t + 90] for m, x, y, z, t in lift], 2.75, 6.4, one[2:])
     bench = piece([[P + 'workbench_metal_01a', 0.95, 0.42, 0, 180], [P + 'workbench_metal_01a', 2.75, 0.42, 0, 180], [P + 'cs_tool_wall_01a', 2.0, 0.04, 1.75, 180], [P + 'tool_bench_vice_01a', 0.3, 0.45, 0.9, 180],
                    [P + 'clutter_workshop_03b', 1.2, 0.2, 0.9, 180], [P + 'clutter_workshop_06b', 2.7, 0.4, 0.9, 180], [P + 'auto_oil_greasenation_01a', 3.4, 0.35, 0.9, 180]], 4.2, 0.85, 2.55)
