@@ -631,6 +631,8 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     fakes.hide(home.interior, Path(game.members_path).parent)
     if home.interior.get('cutout'):
         fakes.right_part(home.interior, Path(game.members_path).parent, shapes.of)
+        for doorway, wall in fakes.clean_doorways(home.interior, Path(game.members_path).parent, shapes.of):
+            print(f'{name}: something of the building stays in doorway {doorway}, as {wall} m2 of the wall is part of it')
     home.save()
     rooms = {('up_' if number else '') + n: [round(v, 3) for v in (r.x0, r.x1, r.y0, r.y1)] + [number * height] * bool(number) for number, (one, _, _) in enumerate(floors) for n, r in one.rooms.items()}
     (folder / (name + '.plan.json')).write_text(json.dumps(rooms))

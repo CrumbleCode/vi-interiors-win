@@ -153,6 +153,76 @@ def right_part(layout, lists, shape):
     return None
 
 
+def in_the_map(layout, model, place, shape):
+    """The triangles of a part of the building where it stands, turned back as the layout's own numbers are."""
+    x, y, z, qz, qw = place
+    origin, turn, own = np.array(layout['origin']), math.radians(layout['heading']), 2 * math.atan2(qz, qw)
+    triangles = np.asarray(shape(model), float)
+    at = np.stack([triangles[..., 0] * math.cos(own) - triangles[..., 1] * math.sin(own) + x,
+                   triangles[..., 0] * math.sin(own) + triangles[..., 1] * math.cos(own) + y, triangles[..., 2] + z], -1) - origin
+    return np.stack([at[..., 0] * math.cos(turn) + at[..., 1] * math.sin(turn), at[..., 1] * math.cos(turn) - at[..., 0] * math.sin(turn), at[..., 2]], -1) + origin
+
+
+def large(triangles):
+    return np.linalg.norm(np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]), axis=1) / 2
+
+
+SPREAD = np.array([[a, b, 11 - a - b] for a in range(12) for b in range(12 - a)]) / 11      # points all over a triangle
+WALL_MAY_GO = 0.3                                            # square metres beside a doorway that a cut may take with it: a blind is wider than its door
+
+SMALL = 0.002                                                # square metres that nobody sees
+
+
+def left_over(triangles, boxes):
+    """(more boxes, what cannot be cut) for what still hangs in the doorways after the cut, as that takes only the triangles that are wholly in a box: a blind
+    or a panel that sticks out of it stays. A box that would take the wall beside the door too is not given, but told: (which doorway, square metres)."""
+    more, told, areas = [], [], large(triangles)
+
+    def wholly(low, high):
+        return ((triangles >= low - 1e-3) & (triangles <= high + 1e-3)).all(axis=(1, 2))
+
+    gone = np.zeros(len(triangles), bool)
+    for box in boxes:
+        gone |= wholly(np.array(box['low']), np.array(box['high']))
+    for number, box in enumerate(boxes):
+        low, high = np.array(box['low']), np.array(box['high'])
+        along = int(np.argmax((high - low)[:2]))
+        inner_low, inner_high = low.copy(), high.copy()
+        inner_low[[along, 2]] += 0.12, 0.15
+        inner_high[[along, 2]] -= 0.12, 0.12
+        inner_low[1 - along] -= 0.25
+        inner_high[1 - along] += 0.25
+        near = np.flatnonzero(((triangles.min(axis=1) < inner_high) & (triangles.max(axis=1) > inner_low)).all(axis=1) & ~gone)
+        points = np.einsum('ks,nsx->nkx', SPREAD, triangles[near])           # not its middle: a wall can go right through a doorway
+        inside = ((points > inner_low) & (points < inner_high)).all(axis=2).mean(axis=1)
+        stays = np.zeros(len(triangles), bool)
+        stays[near[inside * areas[near] > SMALL]] = True
+        if not stays.any():
+            continue
+        new_low, new_high = triangles[stays].min(axis=(0, 1)), triangles[stays].max(axis=(0, 1))
+        taken = wholly(new_low, new_high) & ~gone
+        points = np.einsum('ks,nsx->nkx', SPREAD, triangles[taken])          # a large triangle can be of the doorway and of the wall
+        beside = ~((points > low - [0.05, 0.05, 1]) & (points < high + [0.05, 0.05, 0.05]))[..., [along, 2]].all(axis=2)
+        wall = float((areas[taken] * beside.mean(axis=1)).sum())
+        if wall > WALL_MAY_GO:
+            told.append((number, round(wall, 2)))
+            continue
+        gone |= taken
+        more.append({'low': [round(float(v) - 2e-3, 4) for v in new_low], 'high': [round(float(v) + 2e-3, 4) for v in new_high]})
+    return more, told
+
+
+def clean_doorways(layout, lists, shape):
+    """Adds to the cut what it leaves in the doorways. What could not be cut."""
+    cutout = layout['cutout']
+    for place in of_buildings(str(lists)).get(cutout['model'], ()):
+        if math.dist(place[:2], cutout['position'][:2]) < 20:
+            more, told = left_over(in_the_map(layout, cutout['model'], place, shape), cutout['boxes'])
+            cutout['boxes'] += more
+            return told
+    return []
+
+
 if __name__ == '__main__':
     for path in sys.argv[2:]:
         layout = json.loads(Path(path).read_text(encoding='utf-8'))
