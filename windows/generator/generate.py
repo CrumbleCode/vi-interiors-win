@@ -882,6 +882,9 @@ def ready(game, name, home, plan, space, look, scheme, box, height):
         home.items[:] = home.interior['items']
     if 'shop' not in look:
         dressing.dress(home.items, Path(game.members_path).parent, random.Random(name))
+        home.interior['items'] = home.items
+        settle.settle(home.interior, shapes)
+        home.items = home.interior['items']
     colours.colour(home.items, scheme, name)
     shapes.ready({item['model'] for item in home.items})
     for number in range(len(floors)):

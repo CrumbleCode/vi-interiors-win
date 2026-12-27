@@ -13,12 +13,12 @@ import numpy as np
 from . import blocks
 
 # Of the room, not in it; and what hangs besides blocks.HANGS.
-SKIP = re.compile(r'mint_win_|padlock|bath_cabinet|wall_partition|concretewall|_floor|^int_(?!.*display)|doorframe|prefab_|light_(?!table|floor)|recessed|ceil|_door_|lod|rub_|'
+SKIP = re.compile(r'mint_win_|mint_shower_|mint_sink_|graffiti|padlock|bath_cabinet|wall_partition|concretewall|_floor|^int_(?!.*display)|doorframe|prefab_|light_(?!table|floor)|recessed|ceil|_door_|lod|rub_|'
                   r'fishing_net|bracket_|shelving_single|key_holder|diplomas|display_phone|clutter_keys|_hang_|hanger|punching_bag|boxing_speedball|gloves_boxing|nautical_map|chart_diving|_oar_|propeller_')
 LIES = re.compile(r'cable')                              # on the wall when it is upright, on a desk when it is flat
 # Of what only the box is known: these have boards or trays inside it, so a thing can stand somewhere in the box. On another one it stands on top, or not at all.
 BOARDS = re.compile(r'shelf|shelving|shelves|rack|cooler|fridge|freezer|cabinet|counter|bookcase|display|stand|cart|trolley|desk|table|locker|unit|cupboard|kitchen|crate|basket|'
-                    r'chiller|shlf|_dsp|bin_|sink|bar_|bench|workbench|vending|machine|drawers|gondola|tray|_box|box_|sofa|chair|bed_|dresser|wardrobe|console|stock|pallet|tub|tank|terrarium|cage')
+                    r'cooker|stove|oven|chiller|shlf|_dsp|bin_|sink|bar_|bench|workbench|vending|machine|drawers|gondola|tray|_box|box_|sofa|chair|bed_|dresser|wardrobe|console|stock|pallet|tub|tank|terrarium|cage')
 BENCH, BOARD = re.compile(r'workbench'), (0.65, 1.12)      # metres: its box goes up to the pegboard behind it, but things stand on the bench or under it
 ON_WALL, TO_WALL = re.compile(r'shelving_single|shelf_loose|shelf_wall|shelf_single'), 0.13         # a board without legs, and how far from the wall it can be
 WALL = re.compile(r'wall_partition|concretewall|_wall_\d')
