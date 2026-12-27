@@ -100,12 +100,20 @@ def sides_of(room):
     return [Side('x', room.y0, room.x0, room.x1, 1), Side('x', room.y1, room.x0, room.x1, -1), Side('y', room.x0, room.y0, room.y1, 1), Side('y', room.x1, room.y0, room.y1, -1)]
 
 
+def shut_holes(plan, side):
+    """[(first, last, True)] of the doors that stay shut (shut_doors.py) in a side of a room."""
+    half = plans.DOOR / 2
+    return [(min(door.start, door.middle - half), max(door.end, door.middle + half), True) for room in plan.rooms.values() for door in room.shut
+            if (door.side in ('south', 'north')) == (side.along == 'x') and abs(room.wall(door.side) - side.at) < 0.01 and side.first < door.middle < side.last]
+
+
 def doorways(home, plan, side):
     """[(first, last, whether it is an inner door)] of the doorways in a side of a room."""
     out, half = [], plans.DOOR / 2
     for along, _, _, at, middles in plan.walls:
         if along == side.along and abs(abs(at - side.at) - plans.THICK / 2) < 0.02:
             out += [(m - half, m + half, True) for m in middles if side.first - half < m < side.last + half]
+    out += shut_holes(plan, side)
     out += [(first, last, False) for along, at, first, last in plan.passages if along == side.along and abs(at - side.at) < 0.02]
     out += [(first, last, False) for along, at, first, last in plan.open if along == side.along and abs(abs(at - side.at) - plans.THICK / 2) < 0.02]
     origin, axis = home.interior['origin'], 0 if side.along == 'x' else 1

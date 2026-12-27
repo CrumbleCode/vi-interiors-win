@@ -90,6 +90,15 @@ FEW = {'sofa': 4, 'chair_arm': 1, 'armchair': 1, 'table_coffee': 6, 'drawers': 5
 SCREEN = re.compile(r'laptop|monitor_lcd|com_monitor')
 
 
+LEANING = 0.07                                           # metres: the box round what leans goes a little into what it is on
+ON_BENCH = re.compile(r'tool|hammer|wrench|spanner|screw|drill|saw|plier|paint|spray|oil|can_|tin_|jar_|glue|tape|bolt|nail|clamp|vice|grinder|brush|box_|crate|cable|battery_car|gloves|rag_|torch|spark|jerry|bucket|cup_|mug|radio|bottle|beer|soda|ashtray|clutter_work|clutter_garage')
+NOT_ON_BENCH = re.compile(r'microphone|toy|camera|phone|makeup|perfume|jewel|cosmetic|cat_|paint(?:ing|ball)|toothbrush|hairbrush')
+
+
+def on_bench(name):
+    return bool(ON_BENCH.search(name)) and not NOT_ON_BENCH.search(name)
+
+
 def leans(thing):
     return abs(thing[4]) + abs(thing[5]) > 0.05
 
@@ -142,7 +151,7 @@ class Dressing:
             if any(meets((low, high), other) for _, other in chosen):
                 continue
             tops = [base[5]] + [other[1][2] for _, other in chosen if all(other[0][n] < thing[1 + n] < other[1][n] for n in (0, 1))]
-            if not soft and not leans(thing) and min(abs(low[2] - top) for top in tops) > REST and 'shelf' not in model and 'kitchen' not in model:
+            if not soft and min(abs(low[2] - top) for top in tops) > (LEANING if leans(thing) else REST) and 'shelf' not in model and 'kitchen' not in model:
                 continue
             kinds[kind] += 1
             chosen.append((thing, (low, high)))
@@ -180,7 +189,7 @@ def dress(items, lists, rng):
                     lying.append((item, (item['model'], x, y, z, *times(back, item['rotation']))))
         most = next((n for kind, n in FEW.items() if kind in model), 3)
         low = own.seat(model) or 0.36
-        new = own.on(model, rng, most, (lambda name: ON_SOFT.search(name)) if soft else lambda name: not re.search('light_|cushion|pillow', name))
+        new = own.on(model, rng, most, (lambda name: ON_SOFT.search(name)) if soft else on_bench if re.search('workbench|garage_shelf', model) else lambda name: not re.search('light_|cushion|pillow', name))
         stays = [around(own.boxes[t[0]], t) for item, t in lying if not OURS.search(item['model'])]
         new = [t for t in new if not (soft and around(own.boxes[t[0]], (t[0], *t[1], *t[2]))[0][2] < low - 0.08) and not any(meets(around(own.boxes[t[0]], (t[0], *t[1], *t[2])), other) for other in stays)]
         old = [item for item, t in lying if OURS.search(item['model'])]

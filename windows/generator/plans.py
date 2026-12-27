@@ -136,6 +136,7 @@ class Room:
     doors: list = field(default_factory=list)            # Openings in its own walls, the outer doors too
     windows: list = field(default_factory=list)
     gates: list = field(default_factory=list)
+    shut: list = field(default_factory=list)             # doors of the building that stay shut (shut_doors.py)
 
     @property
     def wide(self):

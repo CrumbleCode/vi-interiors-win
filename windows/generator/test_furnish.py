@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace as Any
 
 from windows.generator import generate                   # noqa: F401  puts the tools on the path
-from windows.generator import furnish
+from windows.generator import furnish, plans
 
 
 def room(wide, deep):
@@ -46,6 +46,20 @@ class FromTheWall(unittest.TestCase):
 
     def test_a_bath_stays_at_the_wall(self):
         self.assertEqual(set(self.away('mint_bath_01a', 5.0, 4.5)), {0.0})
+
+
+class Lengthwise(unittest.TestCase):
+    def test_a_bicycle_goes_along_the_wall(self):
+        placed = []
+        home = Any(items=[], box_of=lambda model: ((-0.39, -1.02, 0), (0.39, 0.81, 1.14)), put=lambda *thing: placed.append(thing))
+        room = plans.Room('garage', 0, 6, 0, 5)
+        space = furnish.Space(home, room, random.Random(1))
+        side, _ = space.lengthwise('bicycle')
+        x0, x1, y0, y1 = space.taken[0]
+        self.assertAlmostEqual(max(x1 - x0, y1 - y0), 1.83)
+        self.assertLess(min(x1 - x0, y1 - y0), 0.9)
+        self.assertEqual((x1 - x0 > 1) == (side in ('north', 'south')), True)
+        self.assertEqual(placed[0][4] == 90, side in ('north', 'south'))
 
 
 if __name__ == '__main__':

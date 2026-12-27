@@ -18,6 +18,7 @@ from .plans import OPPOSITE
 
 INCH = 0.0254
 AISLE, WAY, TABLE_TO_WALL, BY_BED, BY_DOOR, BY_FIXTURE, SOFA_TO_TABLE = (round(n * INCH, 2) for n in (42, 36, 32, 24, 36, 21, 17))
+BY_SHUT = 0.75                                           # metres of floor that stay free before a door that is never opened
 STEP = 0.05
 PAST_BED = 0.8                                           # metres to walk through between its foot and the wall
 BESIDE_TOILET = 0.2                                      # metres of room at each side of it
@@ -43,6 +44,9 @@ class Space:
         self.lacks = {}                                              # {what a room of its kind must have and this one has not: how bad that is}
         for door in room.doors:
             self.clear.append(self.strip(door.side, door.start - 0.05, door.end + 0.05, BY_DOOR))
+        for door in getattr(room, 'shut', ()):
+            self.clear.append(self.strip(door.side, door.start - 0.05, door.end + 0.05, BY_SHUT))
+            self.on_wall.append((door.side, door.start - 0.15, door.end + 0.15))
 
     def strip(self, side, start, end, depth, off=0.0):
         """The rectangle along a wall, so deep."""
@@ -105,6 +109,23 @@ class Space:
         self.take(self.strip(side, middle - wide / 2, middle + wide / 2, deep, OFF), self.strip(side, middle - wide / 2, middle + wide / 2, front, deep + OFF) if front else None)
         self.before_wall.append((side, middle - wide / 2, middle + wide / 2, self.size(model)[2]))
         return self.home.stand(side, self.room.wall(side) + (ease if side in ('west', 'south') else -ease), middle - self.off_middle(model, side, backwards), model, backwards)
+
+    def lengthwise(self, model, front=0.35):
+        """Puts what is long, as a bicycle, with its side along a wall. The place, or None."""
+        across, long, high = self.size(model)
+        places = list(self.places(long, across + 0.03, high, front))
+        if not places:
+            return None
+        side, middle = min(places, key=lambda at: self.corner(*at, long) + self.rng.random() * 0.05)
+        low, top = self.home.box_of(model)
+        turned = side in ('north', 'south')              # its length is along its own y
+        a, b, c, d = self.strip(side, middle - long / 2, middle + long / 2, across, OFF + 0.03)
+        x, y = (low[0] + top[0]) / 2, (low[1] + top[1]) / 2
+        x, y = (-y, x) if turned else (x, y)
+        self.take(self.strip(side, middle - long / 2, middle + long / 2, across + 0.03, OFF), self.strip(side, middle - long / 2, middle + long / 2, front, across + 0.03 + OFF))
+        self.before_wall.append((side, middle - long / 2, middle + long / 2, high))
+        self.home.put(model, (a + b) / 2 - x, (c + d) / 2 - y, 0, 90 if turned else 0)
+        return side, middle
 
     def off_middle(self, model, side, backwards=False):
         """How far the middle of a model is from its origin, along a wall that it stands against."""

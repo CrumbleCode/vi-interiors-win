@@ -17,6 +17,7 @@ MORE = {'cars': [P + 'rub_tyre_pile_05a', P + 'tool_trolley_01a', P + 'jerrycan_
         'diving': [P + 'tank_scuba_01b', P + 'crate_plastic_01a'], 'surf': [P + 'surfboard_03a', P + 'surfboard_01a'], 'garden': [P + 'wheelbarrow_01a', P + 'compost_01a', P + 'lawnmower_01a'],
         'golf': [P + 'golf_bag_01a'], 'children': [M + 'pawn_bike_01a', P + 'paddlingpool_01a'], 'boats': [P + 'outboard_motor_01a', P + 'crate_plastic_01a'], 'tools': [P + 'tool_tablesaw_01a', P + 'tool_drawer_01b'],
         'drink': [P + 'crate_beer_patriot_01a', P + 'binbag_01a'], 'rubbish': [P + 'binbag_02a', P + 'rub_cardboard_01a']}
+BICYCLE = M + 'pawn_bike_01a'
 POSTERS = [M + 'poster_garage_01a', M + 'poster_garage_02a', M + 'poster_garage_02b', M + 'poster_garage_03a', M + 'poster_garage_04a', M + 'poster_garage_05a', M + 'licenceplates_wall_01a']
 LEAST_HOUSE = 68                                         # square metres of a floor that has a garage in it
 LARGEST = 95                                             # square metres; what is larger is no garage
@@ -50,7 +51,7 @@ def furnish(space, style):
     things = [model for sign, _ in signs[:4] for model in rng.sample(MORE.get(sign, []), min(2, len(MORE.get(sign, []))))]
     things += rng.sample(USUAL, 4 if parked else 6)
     for model in dict.fromkeys(things):
-        space.add([model], 0.35)
+        space.lengthwise(model) if model == BICYCLE else space.add([model], 0.35)
     space.bare_wall(posters, 1.7, count=2)
 
 
