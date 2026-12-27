@@ -188,10 +188,10 @@ def bar(rng, units, ceiling):
         if rng.random() < 0.75 and k // 2 != units // 2:
             put(rng.choice(small), 0.35 + 0.6 * k + rng.uniform(-0.1, 0.1), middle + rng.uniform(0.05, 0.4), top, rng.randrange(360))
     put('prop_am_till_01a', 0.35, middle - 0.15, top, 180)
-    stool = rng.choice(('prop_am_chair_stool_06a', 'prop_am_chair_stool_04a'))
+    stool = 'prop_am_chair_stool_04a'                    # seen in the game: at 180 its back is to the bar
     count = int(units * 1.2 / 0.68)
     for k in range(count):
-        put(stool, (k + 0.5) * units * 1.2 / count, middle + 0.9, 0, 180 + rng.uniform(-25, 25))
+        put(stool, (k + 0.5) * units * 1.2 / count, middle + 0.9, 0, rng.uniform(-25, 25))
     put('mint_mat_rubber_beer_01a', units * 0.6, 0.85)
     return blocks.Piece([(0.0, wide, out)], 2.95, 2.15, 'made')
 
