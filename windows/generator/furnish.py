@@ -7,6 +7,7 @@ The distances are those of the kitchen and bath trade's planning guidelines (NKB
   a door that opens, 21 before a toilet, a basin and a bath, 18 between a sofa and its table.
 """
 import math
+import re
 
 import numpy as np
 
@@ -21,6 +22,10 @@ STEP = 0.05
 PAST_BED = 0.8                                           # metres to walk through between its foot and the wall
 BESIDE_TOILET = 0.2                                      # metres of room at each side of it
 OFF = 0.02                                               # metres between furniture and the wall
+# And how much more people leave: nobody pushes a sofa against the wall when there is room, nor puts two things exactly as far from it.
+EASE = ((re.compile(r'sofa|chair_arm|armchair|chair_rocking'), (0.07, 0.17), (0.02, 0.05)), (re.compile(r'wardrobe|drawers|shelf_book|table_console|table_side|desk_|sideboard'), (0.0, 0.025), (0.0, 0.01)))
+EASY = 13.0                                              # square metres of a room in which there is room for that
+OFF_CORNER = 0.22                                        # metres from the end of a sofa to the wall beside it, at least
 CEILING_LIGHT, WITHOUT_WINDOW = 14.0, 7.0                # square metres for each light, and in a room that gets no daylight
 SOFA_TO_SCREEN = 2.2, 3.4
 WALKER = 0.28                                            # half the width of somebody who walks
@@ -33,6 +38,7 @@ class Space:
         self.home, self.room, self.rng = home, room, rng
         self.taken, self.clear, self.on_wall = [], [], []            # rectangles: furniture; kept free; [(side, start, end)] of what hangs
         self.before_wall, self.hung = [], []                         # [(side, start, end, how high)] of what stands there; [(side, start, end, from what height)]
+        self.eased = {}
         self.goals = []                                              # rectangles where one must be able to come: before a cooker
         self.lacks = {}                                              # {what a room of its kind must have and this one has not: how bad that is}
         for door in room.doors:
@@ -68,6 +74,13 @@ class Space:
         low, high = self.home.box_of(model)
         return high[0] - low[0], high[1] - low[1], high[2]
 
+    def ease(self, model):
+        """How far from the wall it stands in this room, on top of OFF."""
+        if model not in self.eased:
+            far = next((large if self.room.wide * self.room.deep > EASY else small for words, large, small in EASE if words.search(model)), (0.0, 0.0))
+            self.eased[model] = self.rng.uniform(*far) if far[1] else 0.0
+        return self.eased[model]
+
     def windows(self, side, start, end):
         return [w for w in self.room.windows if w.side == side and w.start < end and w.end > start]
 
@@ -84,13 +97,14 @@ class Space:
                 if self.is_free(self.strip(side, start - beside, end + beside, deep, OFF), self.strip(side, start, end, front, deep + OFF) if front else None):
                     yield side, middle
 
-    def back_to_wall(self, model, side, middle, front=0.0, backwards=False):
-        """Puts a model there and takes its place."""
+    def back_to_wall(self, model, side, middle, front=0.0, backwards=False, ease=0.0):
+        """Puts a model there and takes its place. ease: how much further from the wall."""
         backwards = backwards or self.home.is_reversed(model)
         wide, deep, _ = self.size(model)
+        deep += ease
         self.take(self.strip(side, middle - wide / 2, middle + wide / 2, deep, OFF), self.strip(side, middle - wide / 2, middle + wide / 2, front, deep + OFF) if front else None)
         self.before_wall.append((side, middle - wide / 2, middle + wide / 2, self.size(model)[2]))
-        return self.home.stand(side, self.room.wall(side), middle - self.off_middle(model, side, backwards), model, backwards)
+        return self.home.stand(side, self.room.wall(side) + (ease if side in ('west', 'south') else -ease), middle - self.off_middle(model, side, backwards), model, backwards)
 
     def off_middle(self, model, side, backwards=False):
         """How far the middle of a model is from its origin, along a wall that it stands against."""
@@ -108,6 +122,8 @@ class Space:
         """The first of the models that fits, at its cheapest place against a wall."""
         for model in models:
             wide, deep, high = self.size(model)
+            ease = self.ease(model)
+            deep += ease
             places = list(self.places(wide, deep, high, front, sides, beside))
             if places:
                 places.sort(key=lambda at: (price(*at, wide) if price else self.corner(*at, wide)) + self.rng.random() * 0.05)
@@ -115,7 +131,7 @@ class Space:
                     use = [self.strip(side, middle - wide / 2, middle + wide / 2, front, deep + OFF)] if front >= 0.5 else []
                     if kitchens.leaves_a_way(self, [self.strip(side, middle - wide / 2, middle + wide / 2, deep, OFF)], use):
                         self.goals += use
-                        return self.back_to_wall(model, side, middle, front, backwards), side, middle
+                        return self.back_to_wall(model, side, middle, front, backwards, ease), side, middle
         return None
 
     def hang(self, models, side, middle, height, wide=None, free=True):
@@ -190,11 +206,12 @@ def sitting(space, style):
                 length = room.deep if side in ('north', 'south') else room.wide
                 low, high = room.along(side)
                 far = length - stand_deep - sofa_deep - 2 * OFF
-                for apart in {min(far, SOFA_TO_SCREEN[1]), 2.6, SOFA_TO_SCREEN[0]}:
+                ease = space.ease(sofa)
+                for apart in sorted({min(far - ease, SOFA_TO_SCREEN[1]), 2.6, SOFA_TO_SCREEN[0]}):
                     behind = far - apart
-                    if apart < SOFA_TO_SCREEN[0] or apart > SOFA_TO_SCREEN[1] or 0.03 < behind < WAY:
+                    if apart < SOFA_TO_SCREEN[0] or apart > SOFA_TO_SCREEN[1] or behind < 0 or ease + 0.06 < behind < WAY:
                         continue
-                    at_wall = behind < 0.03
+                    at_wall = behind <= ease + 0.06
                     for i in range(int((high - low - sofa_wide) / 0.1) + 1):
                         middle = low + sofa_wide / 2 + i * 0.1
                         tv = space.strip(side, middle - stand_wide / 2, middle + stand_wide / 2, stand_deep, OFF)
@@ -206,7 +223,7 @@ def sitting(space, style):
                             continue
                         glare = len(space.windows(side, middle - 0.8, middle + 0.8))
                         edge = min(middle - sofa_wide / 2 - low, high - middle - sofa_wide / 2)
-                        cost = abs(apart - 2.8) + 1.5 * (not at_wall) + 1.2 * glare + (0.6 if 0.1 < edge < 0.7 else 0) + rng.random() * 0.3
+                        cost = abs(apart - 2.8) + 1.5 * (not at_wall) + 1.2 * glare + (0.6 if edge < OFF_CORNER else 0) + rng.random() * 0.3
                         if best is None or cost < best[0]:
                             best = cost, side, middle, apart, stand, sofa, seat, between, at_wall
     if best is None:                                     # no wall for a television: a sofa and a table
