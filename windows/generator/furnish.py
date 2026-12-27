@@ -13,7 +13,7 @@ import numpy as np
 
 from windows.homes.home import BACK_TO, RUG
 
-from . import bathrooms, dens, garage, kitchens, lamps, plans, squat
+from . import bathrooms, dens, garage, kitchens, lamps, plans, squat, touches
 from .plans import OPPOSITE
 
 INCH = 0.0254
@@ -753,6 +753,8 @@ def furnish(home, plan, style, rng, stairs=None):
             space.bare_wall(style['painting_small'], 1.65)
         if name in LIVED_IN and state < 2:
             fill(space, style, name)
+    if style.get('story') and state < 3:
+        touches.bring_in(spaces, style['story'].yard, style['story'].signs, rng)
     mess = style['story'].mess if style.get('story') and state < 3 else 0
     if mess >= squat.SOME:
         squat.lived_in(spaces, mess, style['story'].yard, rng)
