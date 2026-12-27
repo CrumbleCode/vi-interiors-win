@@ -35,6 +35,18 @@ class Finding(unittest.TestCase):
         self.assertIsNone(annex.find(HOUSE, BOX, ((5.0, 0.0), 'south', 1.2), generate.largest))
 
 
+class Beside(unittest.TestCase):
+    def test_a_part_without_a_door_follows_the_shape_of_the_house(self):
+        found = annex.beside(HOUSE, BOX, lambda rect: True, generate.largest)
+        self.assertEqual((found.side, found.door), ('east', False))
+        self.assertGreater(found.area, 7)
+
+    def test_not_out_in_the_garden(self):
+        self.assertIsNone(annex.beside(HOUSE, BOX, lambda rect: False, generate.largest))
+        porch = np.vstack([line(0, 0, 10, 0), line(0, 8, 10, 8), line(0, 0, 0, 8), line(10, 0, 10, 2), line(10, 6, 10, 8), line(12.9, 2, 13, 2), line(12.9, 6, 13, 6)])
+        self.assertIsNone(annex.beside(porch, BOX, lambda rect: True, generate.largest))
+
+
 class Doors(unittest.TestCase):
     def test_a_door_that_comes_out_in_a_bathroom_stays_shut(self):
         opening = lambda side, x, y: {'side': side, 'low': [x - 0.6 * (side in 'south north'), y - 0.6 * (side in 'west east'), 0], 'high': [x + 0.6 * (side in 'south north'), y + 0.6 * (side in 'west east'), 2.2]}
