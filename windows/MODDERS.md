@@ -63,12 +63,13 @@ From version **0.7.1-win.9** on, `addon-packs.asi` has functions that other mods
 
 | Function | What it gives |
 |---|---|
-| `ViInteriorsApi()` | 3; 2 in win.10, which does not have `ViInteriorLockAs`; 1 in win.9, which has none of the four for locks |
+| `ViInteriorsApi()` | 4; 3 in win.11 and win.12, which do not have `ViInteriorPeopleAway`; 2 in win.10, which does not have `ViInteriorLockAs` either; 1 in win.9, which has none of the four for locks |
 | `ViInteriorCount()` | how many interiors there are, with the extensions that the player has |
 | `ViInteriorName(index, out, size)` | its name. That stays the same between versions; the number may differ after a new start |
 | `ViInteriorPlace(index, out)` | a place on its floor, a step inside the door |
 | `ViPlayerInterior()` | the number of the interior that the player is in, or -1 |
 | `ViInteriorPeople(index, out, most)` | who of our people is there now, as handles that the game's own calls take |
+| `ViInteriorPeopleAway(index, away)` | with 1 nobody is at home, with 0 they are again: 1, or 0 when there is no such interior |
 | `ViInteriorLocked(index)` | 1 when the building is locked |
 | `ViInteriorLock(index)` | locks it: 1, or 0 when the mod knows no door of it |
 | `ViInteriorLockAs(index, kind)` | locks it with `kind` 1 as `ViInteriorLock` does, or 2: the player cannot break the door open and needs a snap gun |
@@ -81,7 +82,7 @@ From version **0.7.1-win.9** on, `addon-packs.asi` has functions that other mods
 You can lock **every building**, a shop, the church or the hotel too, and not only homes. By itself the mod locks about 80 of every hundred ordinary homes (`locked_homes` in the player's `settings.ini`) and nothing else.
 
 Eight homes have a door that the game does not let the player run down; the mod leaves those open by itself (`NEVER_LOCKED` in `locked.rs`). `ViInteriorLockAs` does lock
-them, so only do that when your mod has another way in.
+them, so only do that when your mod has another way in. At one of them, `home_tw4_31_04b`, a snap gun was tried, and that works.
 
 The lock is the game's own. Its doors get the marks that the game gives the shut doors of its own houses, so the game shows "Break open" at the door and lets
 the player run it down. You have nothing to make for that. To see that somebody broke in, ask `ViInteriorLocked` now and then: it goes from 1 to 0, within
@@ -95,9 +96,15 @@ A door is locked when it is in the world, so from some tens of metres away; `ViI
 In an extension the doors come along by themselves: `extension.py` writes them as `doors` in `int_NAME.people.json`. Name an ordinary home `home_...`, and
 the mod counts it among the homes that can be locked.
 
+### Nobody at home
+
+`ViInteriorPeopleAway(index, 1)` empties an interior, for as long as the game runs. It holds from the next time that the player comes near, within about 60 metres:
+who is there already stays until the player is 90 metres away, and after `ViInteriorPeopleAway(index, 0)` nobody comes in while the player is near. So nobody
+goes or comes before the player's eyes, and you can call it for every home whenever you like, for one as every hour of the game. It needs Api 4.
+
 ### Good to know
 
-Except for `Lock`, `LockAs` and `Unlock`, the functions only tell and change nothing. Any thread may call them. Ask for them when you need them and not while your mod is loaded, as the order in
+Except for `Lock`, `LockAs`, `Unlock` and `PeopleAway`, the functions only tell and change nothing. Any thread may call them. Ask for them when you need them and not while your mod is loaded, as the order in
 which mods load is not certain. Do not delete our people: the mod does that itself when the player is far away. When you give one of them something else to
 do, the mod may give them their own thing to do again after a while.
 

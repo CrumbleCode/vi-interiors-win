@@ -124,7 +124,10 @@ struct Household {
     places: Vec<Place>,
     links: Vec<[usize; 2]>,
     people: Vec<Person>,
+    /// The player is near.
     here: bool,
+    /// Nobody is at home, for as long as the player is near.
+    empty: bool,
 }
 
 struct Town {
@@ -142,6 +145,22 @@ static THERE: Mutex<Vec<(String, Vec<[u64; 2]>)>> = Mutex::new(Vec::new());
 pub fn there(name: &str) -> Vec<[u64; 2]> {
     let there = THERE.lock().unwrap_or_else(|broken| broken.into_inner());
     there.iter().find(|(known, _)| known == name).map(|(_, peds)| peds.clone()).unwrap_or_default()
+}
+
+/// The interiors that other mods keep empty. A list of its own too, as those mods run while the town is locked.
+static OUT: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Says that who lives in an interior is out, or at home again. It holds from the next time that the player comes near: nobody goes or comes before their eyes.
+pub fn send_out(name: &str, out: bool) {
+    let mut all = OUT.lock().unwrap_or_else(|broken| broken.into_inner());
+    all.retain(|known| known != name);
+    if out {
+        all.push(name.to_owned());
+    }
+}
+
+fn are_out(name: &str) -> bool {
+    OUT.lock().unwrap_or_else(|broken| broken.into_inner()).iter().any(|known| known == name)
 }
 
 static TOWN: Mutex<Town> = Mutex::new(Town { households: Vec::new(), seconds: 0.0, random: 0x9E37_79B9_7F4A_7C15, shot: false });
@@ -184,7 +203,7 @@ fn household(name: &str, file: &Value) -> Option<Household> {
         (!acts.is_empty()).then_some(Person { model, acts, phase: Phase::Away, ped: [0; 2], act: 0, seconds: 0.0, refused: 0, restarted: 0 })
     };
     let people = file.get("people")?.as_array()?.iter().map(person).collect::<Option<Vec<_>>>()?;
-    Some(Household { name: name.into(), middle: place(file.get("middle")?)?, places, links, people, here: false })
+    Some(Household { name: name.into(), middle: place(file.get("middle")?)?, places, links, people, here: false, empty: false })
 }
 
 /// Reads who lives where, for the interiors that are there.
@@ -485,9 +504,9 @@ pub unsafe fn keep(player: [u64; 2], seconds: f64) {
             // SAFETY: as above.
             unsafe { household.leave() };
         } else if !household.here && distance < NEAR {
-            household.here = true;
+            household.arrive();
         }
-        if household.here {
+        if household.here && !household.empty {
             // SAFETY: as above.
             unsafe { household.live((player, you, shot), hour, passed, random) };
         }
@@ -512,6 +531,15 @@ pub unsafe fn start_over() {
 }
 
 impl Household {
+    /// The player comes near.
+    fn arrive(&mut self) {
+        self.here = true;
+        self.empty = are_out(&self.name);
+        if self.empty {
+            log::debug(&format!("{}: another mod says that nobody is at home", self.name));
+        }
+    }
+
     /// # Safety
     /// On the script thread.
     unsafe fn leave(&mut self) {
@@ -718,6 +746,21 @@ mod tests {
         assert_eq!((home.people[0].model, home.people[0].acts[0].scenario), (0x1D63_D3E6_B1E6_E2B1, 0x1234_5678));
         let wrong = FILE.replace("\"stand\": 3", "\"stand\": 4");
         assert!(household("int_a", &serde_json::from_str(&wrong).unwrap()).is_none(), "a place that is not there");
+    }
+
+    #[test]
+    fn who_is_out_stays_out_while_the_player_is_near() {
+        let mut home = household("int_out", &serde_json::from_str(FILE).unwrap()).unwrap();
+        home.arrive();
+        send_out("int_out", true);
+        assert!(home.here && !home.empty, "who is there does not go before the player's eyes");
+        home.arrive();
+        assert!(home.empty);
+        send_out("int_out", true);
+        send_out("int_out", false);
+        assert!(home.empty, "and nobody comes");
+        home.arrive();
+        assert!(!home.empty && !are_out("int_out"));
     }
 
     #[test]

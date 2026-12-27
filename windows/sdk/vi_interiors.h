@@ -18,7 +18,7 @@
 typedef struct { unsigned long long a, b; } ViPed;       // the game's own 16-byte handle, as ViceHook's Ped
 
 typedef struct {
-    int (WINAPI *Api)(void);                             // 3; 2 in 0.7.1-win.10, 1 in win.9
+    int (WINAPI *Api)(void);                             // 4; 3 in 0.7.1-win.11, 2 in win.10, 1 in win.9
     int (WINAPI *Count)(void);                           // interiors are numbered from 0; a number holds until the game stops
     int (WINAPI *Name)(int index, char *out, int size);  // the length; -1: no such interior. The name stays the same between versions
     int (WINAPI *Place)(int index, float out[3]);        // a place on its floor, a step inside; 0: no such interior
@@ -30,6 +30,8 @@ typedef struct {
     int (WINAPI *Unlock)(int index);                     // for as long as the game runs; 0: it was not locked
     // Null before Api 3.
     int (WINAPI *LockAs)(int index, int kind);           // 1: as Lock; 2: cannot be broken open, takes a snap gun
+    // Null before Api 4.
+    int (WINAPI *PeopleAway)(int index, int away);       // 1: nobody is at home, from the next time the player comes near; 0: they are again
 } ViInteriors;
 
 static inline bool ViInteriorsFind(ViInteriors *vi) {
@@ -45,5 +47,6 @@ static inline bool ViInteriorsFind(ViInteriors *vi) {
     *(FARPROC *)&vi->Lock = GetProcAddress(mod, "ViInteriorLock");
     *(FARPROC *)&vi->Unlock = GetProcAddress(mod, "ViInteriorUnlock");
     *(FARPROC *)&vi->LockAs = GetProcAddress(mod, "ViInteriorLockAs");
+    *(FARPROC *)&vi->PeopleAway = GetProcAddress(mod, "ViInteriorPeopleAway");
     return vi->Api && vi->Count && vi->Name && vi->Place && vi->PlayerInterior && vi->People;
 }
