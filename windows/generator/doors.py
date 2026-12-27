@@ -5,6 +5,7 @@ door that is a bit larger than the opening, or a whole side of the house that is
 as upstream does, and of the wall the end is pulled back as far as the door post: a box is stored as four of its corners, so two of them move.
 """
 import math
+import os
 import re
 
 import numpy as np
@@ -16,7 +17,7 @@ import loader_data
 import rpf9_bounds as bounds
 import survey_building as survey
 
-from windows.generator import pairs
+from windows.generator import kept, pairs
 
 BOX = 3
 HALF_WIDE, LOW, HIGH, BEFORE, BEHIND = 0.33, 0.3, 1.75, 1.0, 0.05     # of the space that somebody who walks in needs, round the middle
@@ -29,6 +30,7 @@ STEP, DROP, FAR = 0.4, 0.55, (0.2, 0.4, 0.6, 0.8)        # how high somebody ste
 CELL, WIDE, AWAY = 0.2, 3.0, 2.6                         # looking for a way up to a door: size of a step, how far to look, how far off is outside
 BODY, KNEE, HEAD, GAP = 0.27, 0.45, 1.7, 0.1             # half the width of somebody who walks; between which heights they run into something; metres between the points on a triangle
 BESIDE, FRONT = 0.55, (-0.3, 1.3)                       # what stands this near the line one walks along, and so far before the door, is in the way
+STEP_ROUND, STEP_OVER, FLAT = 0.5, 1.0, 0.15             # metres: what is narrower and lower than this, or as flat, one steps round or over
 ROUND_HOUSE, COARSE, ON_LEGS = 14.0, 0.25, 1.8           # looking for a way to the ground: how far to look, in steps of so much; what is this much above the rest is a balcony
 NICHE, LINTEL = 0.7, 0.04                                # a wall that goes on no further than this beside the doorway can go up, to so far above the door
 YARD = 0.8                                               # metres: the least that is of any use before a door that is not the one to come in by
@@ -470,6 +472,15 @@ def way_down(layout, files, number):
     return 'on a balcony, %.1f m above the rest, with no way down' % lower if lower > ON_LEGS else None
 
 
+def in_the_way(name, boxes):
+    """Whether one cannot step over a thing or push it aside: a cup, a drill or a bucket keeps no door shut, nor does a hose on the ground."""
+    if name not in boxes:
+        return True
+    low, high = boxes[name]
+    wide, high = max(high[0] - low[0], high[1] - low[1]), high[2] - low[2]
+    return not (wide < STEP_ROUND and high < STEP_OVER or high < FLAT)
+
+
 def in_front(layout, things):
     """{number of the outer door: what the map has standing right before it}. things: (names, which name, places) of everything on the map."""
     names, which, places = things
@@ -480,6 +491,7 @@ def in_front(layout, things):
         before = (way.middle[way.across] - place[:, way.across]) * way.inward
         found = (before > FRONT[0]) & (before < FRONT[1]) & (np.abs(place[:, way.along] - way.middle[way.along]) < BESIDE) & (np.abs(place[:, 2] - way.level) < 1)
         stand = [name for name in names[which[near[found]]] if not name.startswith('#') and not re.search('_mat_|_rug_|carpet|_decal|litter|_fakeint_', name)]
+        stand = [name for name in stand if in_the_way(str(name), kept.boxes(os.environ['VI_MAPDUMP']) if 'VI_MAPDUMP' in os.environ else {})]
         if stand:
             out[number] = str(stand[0])
     return out

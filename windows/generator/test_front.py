@@ -2,7 +2,7 @@ import unittest
 from unittest import mock
 
 from windows.generator import generate                   # noqa: F401  puts the tools on the path
-from windows.generator import front
+from windows.generator import doors, front
 
 LAYOUT = {'origin': [100.0, 200.0, 5.0], 'heading': 0.0}
 SOUTH, NORTH = ([100.0, 195.0, 6.0], [1.0, 0.1, 2.1]), ([100.0, 205.0, 6.0], [1.0, 0.1, 2.1])
@@ -31,6 +31,13 @@ class Front(unittest.TestCase):
     def test_what_is_inside_behind_a_door_does_not_count(self):
         with there((100.0, 197.0, False, 4)):
             self.assertEqual(max(front.scores(LAYOUT, [SOUTH], '')), 0)
+
+
+class InTheWay(unittest.TestCase):
+    boxes = {'cup': [[-0.05, -0.05, 0], [0.05, 0.05, 0.12]], 'generator': [[-0.5, -0.6, 0], [0.4, 0.6, 0.94]], 'hose': [[-4, -1, 0], [3, 1, 0.08]]}
+
+    def test_only_what_one_cannot_step_round(self):
+        self.assertEqual([doors.in_the_way(name, self.boxes) for name in ('cup', 'generator', 'hose', 'unknown')], [False, True, False, True])
 
 
 if __name__ == '__main__':
