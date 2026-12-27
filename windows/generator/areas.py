@@ -1,0 +1,137 @@
+"""What stands in the parts of a business besides its hall and store (zones.py): the corner with sofas, the games, the long tables, the kitchen, the bench where
+things are mended, the way to the toilets. Each has its own light, so that one sees from the hall that it is another place.
+
+    areas.furnish(shops, home, spaces, style, rng, ceiling)      does those that are there, and gives their names
+"""
+import re
+
+from . import blocks, furnish as homes, plans
+from .special import M, P, along, free_middle, piece
+
+POOL = [[P + 'pool_table_01a', 0, 0, 0, 0], [P + 'pool_chalk_01a', 0.68, 0.95, 0.80, 20]]          # as it is made its long way is y
+HANGS = {'games': P + 'light_pendant_barn_01b', 'nook': P + 'light_pendant_drum_01a', 'party': P + 'light_pendant_bowl_01a'}
+
+
+def lamps(space, model, apart):
+    """Lamps that hang under the ceiling with their own height, as far apart as asked."""
+    home, room = space.home, space.room
+    top = home.box_of(model)[1][2]
+    across, along_ = max(1, round(room.wide / apart)), max(1, round(room.deep / apart))
+    for i in range(across):
+        for k in range(along_):
+            home.put(model, room.x0 + room.wide * (i + 0.5) / across, room.y0 + room.deep * (k + 0.5) / along_, home.ceiling - top - 0.005, 0)
+
+
+def games(shops, space, kind, rng):
+    room = space.room
+    lamps(space, HANGS['games'], 3.2)
+    drink = kind == 'bar'
+    if drink and min(room.wide, room.deep) >= 3.6:       # a cue needs room to be drawn back
+        flat = room.wide >= room.deep
+        table = POOL if not flat else [[m, -y, x, z, turn + 90] for m, x, y, z, turn in POOL]
+        free_middle(space, table, *((4.4, 3.1) if flat else (3.1, 4.4)))
+    machines = ['arcade_game_hunting_01a'] if drink else ['arcade_game_01a', 'arcade_game_02a', 'arcade_game_03a', 'arcade_game_04a']
+    row = piece([[P + model, 0.42 + 0.82 * k, 0.05, 0, 180] for k, model in enumerate(machines)], 0.05 + 0.82 * len(machines), 1.4 if not drink else 1.1, 1.9)
+    music = piece([[P + 'jukebox_01a', 0.5, 0.42, 0, 180]], 1.0, 1.0, 1.7)
+    darts = piece([[P + 'dartboard_01a', 0.6, 0.02, 1.73, 180]], 1.2, 0.3, 2.0)
+    along(shops, space, [row, music] + [darts] * drink, rng, high=2.1)
+
+
+def nook(shops, space, kind, rng):
+    lamps(space, HANGS['nook'], 3.4)
+    for k in range(1 + (space.room.area > 17)):
+        along(shops, space, [piece([[P + 'sofa_24a_2s', 1.1, 0.10, 0, 180], [P + 'table_coffee_12a', 1.1, 1.62, 0, 0], [P + 'sofa_20a_1s', 2.75, 1.4, 0, 95]], 3.3, 2.1, 1.0)], rng)
+    along(shops, space, [piece([[P + 'light_floor_lamp_01a', 0.3, 0.35, 0, 0]], 0.6, 0.6, 1.7), piece([[P + 'shelf_book_01a', 0.55, 0.04, 0, 180]], 1.1, 0.5, 1.2)], rng)
+
+
+def party(shops, space, kind, rng):
+    lamps(space, HANGS['party'], 3.0)
+    long = [[P + 'table_dining_08a', 0, 0, 0, 0]] + [[P + 'chair_wood_09b', x, y, 0, turn + rng.uniform(-9, 9)] for x in (-1.0, 0, 1.0) for y, turn in ((0.78, 0), (-0.78, 180))]
+    turned = [[m, -y, x, z, turn + 90] for m, x, y, z, turn in long]
+    for near in ((0.3, 0.3), (0.7, 0.7), (0.5, 0.5)):
+        free_middle(space, long, 3.4, 2.6, near) or free_middle(space, turned, 2.6, 3.4, near)
+
+
+def bench(shops, space, kind, rng):
+    shops.lights(space, 'tube')
+    along(shops, space, [piece([[P + 'workbench_wood_02a', 0.95, 0.42, 0, 180], [P + 'tool_pegboard_01a', 0.95, 0.03, 1.55, 180], [P + 'tool_bench_vice_01a', 0.4, 0.45, 0.9, 180]], 1.9, 0.95, 2.3),
+                         piece([[M + 'bike_parts_shelf_01b', 0.52, 0.3, 0, 180]], 1.05, 0.6, 2.1)], rng)
+    free_middle(space, [[P + 'tool_trolley_01a', 0, 0, 0, 180]], 0.9, 0.8, (0.8, 0.2))
+
+
+STANDS = re.compile(r'shelf_(metal|plastic|com|storage|book)|storage_shelf|rack_')
+HANGS_THERE = re.compile(r'shelf_wall|bracket|poster|sign_|calendar|clock|hook|pegboard|notice|light|pipe|_fan_|extinguisher|whiteboard|sink|dispenser|picture|door|coldstorage|clothes|vacuum|ladder|cooler|desk')
+LONG, LOW = (1.7, 4.2), 1.2                              # metres of a row; and how high it is at least
+TOP = 1.7                                                # what stands on it higher than that would touch the ceiling
+
+
+def back_to_back(options, rng, count):
+    """Rows for the middle of a store room: two filled racks of the game's own, that stood against a wall, with their backs together. options: [(shop, piece)]."""
+    runs, seen = [], set()
+    for source, piece in options:
+        for wide, left, first, last, _ in piece.runs:
+            things = piece.things(first, last)
+            if not LONG[0] <= wide <= LONG[1] or piece.deep > 0.85 or piece.high < LOW or any(HANGS_THERE.search(t[0]) for t in things) or sum(bool(STANDS.search(t[0])) for t in things) < 1:
+                continue
+            key = tuple(sorted(t[0] for t in things))
+            if key not in seen and len(things) > 4:
+                seen.add(key)
+                runs.append((wide, piece, [[m, x - left, y, z, *q] for m, x, y, z, *q in things if z < TOP]))
+    out = []
+    runs.sort(key=lambda one: -one[0])
+    while len(runs) > 1 and len(out) < count:
+        wide, one, front = runs.pop(rng.randrange(min(4, len(runs))))
+        other = min(runs, key=lambda run: abs(run[0] - wide))
+        runs.remove(other)
+        long_, depth = max(wide, other[0]), other[1].deep
+        things = [[m, x, y + depth + 0.02, z, *q] for m, x, y, z, *q in front]                      # this one looks to the far side
+        things += [[m, other[0] - x, depth - y, z, *(round(v, 6) for v in blocks.times((0, 0, 1, 0), q))] for m, x, y, z, *q in other[2]]
+        out.append(blocks.Piece([(0.0, long_, things)], one.deep + depth + 0.02, min(max(one.high, other[1].high), 2.25), 'made'))
+    return out
+
+
+def racks(shops, space, options, rng, ceiling):
+    """Fills the middle of a store room with rows of racks, with room to walk between. Gives how many."""
+    rows = back_to_back(options, rng, 12)
+    return shops.fill_middle(space, [('made', one) for one in rows], rng, 'made', ceiling, len(space.home.items) + int(5 * space.room.area)) if min(space.room.wide, space.room.deep) > 4 else 0
+
+
+def cook(shops, space, kind, rng, style, ceiling):
+    shops.lights(space, 'panel')
+    home = space.home
+    real = [(s.name, w) for s, r in shops.rooms_for(style['lists'], ('ffd', 'del'), lambda role: not shops.TOILET.search(role)) for w in r.walls]
+    real = shops.only(real, {'goods': shops.KITCHENWARE, 'never': shops.WASHROOM}, 0.15)
+    shops.fill_walls(space, real, rng, '', ceiling, 1.05, len(home.items) + 90)
+
+
+def furnish(shops, home, spaces, style, rng, ceiling):
+    kind, done = style['shop'], []
+    for name, space in spaces.items():
+        if name in ('games', 'nook', 'party', 'bench'):
+            globals()[name](shops, space, kind, rng)
+        elif name == 'cook':
+            cook(shops, space, kind, rng, style, ceiling)
+        elif name == 'hall':
+            shops.lights(space, 'spot')
+        elif name in ('gents', 'ladies'):
+            space.lights()
+            homes.bathing(space, style, tub=False)
+        else:
+            continue
+        done.append(name)
+    return done
+
+
+def doors_of_toilets(home, plan):
+    """A sign over the door of a toilet for guests. Gives how many hang."""
+    count = 0
+    for name in ('gents', 'ladies'):
+        room = plan.rooms.get(name)
+        for door in room.doors if room else ():
+            x, y = plans.spot(room, door.side, door.middle)
+            out = {'north': (0, 1), 'south': (0, -1), 'east': (1, 0), 'west': (-1, 0)}[door.side]
+            turn = {'north': 180, 'south': 0, 'east': 90, 'west': 270}[door.side]
+            out = [(plans.THICK + 0.01) * v for v in out]
+            home.put(M + 'sign_toilet_02a', x + out[0], y + out[1], 2.2, turn)
+            count += 1
+    return count

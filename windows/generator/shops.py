@@ -15,7 +15,7 @@ from pathlib import Path
 
 import rooms as walls
 
-from . import blocks, colours, furnish as homes, plans, row, special, trades, water
+from . import areas, blocks, colours, corner, furnish as homes, plans, row, special, trades, water, zones
 
 AISLE, BEFORE = 1.05, 0.95                               # metres between what stands free, and before a wall
 MOST_THINGS = 420                                        # in a shop of 100 m2; a larger one has more, but not as many for each metre
@@ -449,7 +449,15 @@ def fill_middle(space, options, rng, main, ceiling, most=MOST_THINGS):
             count += 1
     return count
 
-KINDS.update({**special.KINDS, **row.KINDS, **water.KINDS, **trades.KINDS})
+NOT_HERE = re.compile(r'erotic|pinup')                         # what some back rooms of the game have on their walls and tables
+
+
+def decent(items):
+    """The things without what does not belong in a shop that anybody walks into."""
+    return [item for item in items if not NOT_HERE.search(item['model'])]
+
+
+KINDS.update({**special.KINDS, **row.KINDS, **water.KINDS, **trades.KINDS, **corner.KINDS})
 
 
 def gap(a, b):
@@ -467,6 +475,8 @@ def lights(space, kind='panel'):
 
 def program(area, kind=None):
     """The rooms of a shop so large."""
+    if parts := zones.program(kind, area):
+        return parts
     if 'rooms' in KINDS.get(kind, ()):
         return KINDS[kind]['rooms']
     return ('shop',) if area < 30 else ('shop', 'bath') if area < 45 else ('shop', 'store', 'bath') if area < 110 else ('shop', 'store', 'office', 'bath')
@@ -492,7 +502,7 @@ def look(kind, name, rooms):
     for room, number in (('shop', paint), ('store', plain), ('office', rng.choice((7, 36, 47, 6))), *KINDS[kind].get('papers', {}).items()):
         papers[room] = 'paint %d' % number
         rooms.WALLPAPERS[papers[room]] = '%s%s%d' % (colours.PLASTER, colours.SIGN, number)
-    return {'papers': {**papers, 'bath': 'white_tiles', 'bath2': 'white_tiles'}, 'floors': {'shop': floor, 'store': 'ceramic', 'office': 'grey' if kind in ('agency', 'clinic', 'jeweller') else 'ceramic', 'bath': 'diamond', 'bath2': 'diamond', **KINDS[kind].get('more_floors', {})}}
+    return {'papers': {**papers, **{name: 'white_tiles' for name in ('bath', 'bath2', 'gents', 'ladies', 'cook')}, **{name: papers['shop'] for name in ('nook', 'games', 'party', 'hall')}, 'bench': papers['store']}, 'floors': {'shop': floor, 'store': 'ceramic', 'office': 'grey' if kind in ('agency', 'clinic', 'jeweller') else 'ceramic', **{name: 'diamond' for name in ('bath', 'bath2', 'gents', 'ladies')}, **{name: floor for name in ('nook', 'games', 'party', 'hall')}, 'cook': 'ceramic', 'bench': 'ceramic', **KINDS[kind].get('more_floors', {})}}
 
 
 DOORS = ['prop_am_door_com_' + n for n in ('03f_l', '06c_l', '05a_l', '09a_l', '09c_l', '25a_l')]          # as wide as that of a home, and hung on the same side
@@ -532,19 +542,28 @@ def furnish(home, plan, style, rng, ceiling):
             if name == 'bath':
                 homes.bathing(space, style, tub=False)
         look['made'](sys.modules[__name__], home, spaces, rng, ceiling)
+        areas.furnish(sys.modules[__name__], home, spaces, style, rng, ceiling)
+        areas.doors_of_toilets(home, plan)
         if 'store' in spaces:
             if look.get('kitchen'):
                 stock = only([(s.name, w) for s, r in rooms_for(lists, ('ffd', 'del'), lambda role: not TOILET.search(role)) for w in r.walls], {'goods': KITCHENWARE, 'never': WASHROOM}, 0.15)
             else:
                 stock = [(s.name, w) for s, r in rooms_for(lists, look['back'], STOCK.search) for w in r.walls]
                 stock = only(stock, {'never': look['no_stock']}, 0) if 'no_stock' in look else stock
-            fill_walls(spaces['store'], stock, rng, main, ceiling, 1.05 if look.get('kitchen') else 0.8, len(home.items) + (90 if look.get('kitchen') else 60))
+            fill_walls(spaces['store'], stock, rng, main, ceiling, 1.05 if look.get('kitchen') else 0.8, len(home.items) + 60 + max(30 if look.get('kitchen') else 0, int(3 * spaces['store'].room.area)))
+            if not look.get('kitchen'):
+                areas.racks(sys.modules[__name__], spaces['store'], stock, rng, ceiling)
         if 'office' in spaces:
             office = [(s.name, w) for s, r in rooms_for(lists, look['back'] + ('gas',), OFFICE.search) for w in r.walls]
             fill_walls(spaces['office'], only(office, {'never': SOLD}), rng, main, ceiling, 1.1, len(home.items) + 70)
         return spaces
+    import sys
+    areas.furnish(sys.modules[__name__], home, spaces, style, rng, ceiling)
+    areas.doors_of_toilets(home, plan)
     behind = SOLD if style['shop'] in ('agency', 'clinic') else MOTOR if style['shop'] in ('food', 'cafe') else look['never'] if look.get('goods') else None
     for name, space in spaces.items():
+        if name in zones.OTHERS_OF:
+            continue
         lights(space, LIT.get(style['shop'], 'panel') if name == 'shop' else 'tube' if name == 'store' else 'panel') if name != 'bath' else space.lights()
         if name == 'shop':
             counters, stands = [(s.name, c) for s, r in sale for c in r.counters], [(s.name, i) for s, r in sale for i in r.islands]

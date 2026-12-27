@@ -59,6 +59,7 @@ def of_glass(doors):
 
 
 
+WIDE_GLASS = 0.95, 1.0                                   # that of a door by itself which has hardly any frame, with a window next to it
 FRAMED = 1.11, 2.27, 0.17                                # a glass door with the frame round its glass: how wide, how high, and how far the glass is above its foot
 
 
@@ -68,7 +69,7 @@ def whole(doors):
     for at, size in doors:
         axis = int(size[1] > size[0])
         beside = [other for other, its in doors if 0.5 < abs(other[axis] - at[axis]) < APART[1] + 0.05 and abs(other[1 - axis] - at[1 - axis]) < 0.08 and abs(other[2] - at[2]) < 0.3]
-        if GLASS[0] < max(size[:2]) < GLASS[1] and 1.75 < size[2] < 2.1 and not beside:
+        if any(low < max(size[:2]) < high for low, high in (GLASS, WIDE_GLASS)) and 1.75 < size[2] < 2.1 and not beside:
             across = [0.08, 0.08]
             across[axis] = FRAMED[0]
             out.append((np.array(at, float) + (0, 0, FRAMED[1] / 2 - size[2] / 2 - FRAMED[2]), np.array([*across, FRAMED[1]])))

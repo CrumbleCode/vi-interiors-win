@@ -122,7 +122,7 @@ def pawnbroker(shops, home, spaces, rng, ceiling):
     decorate(hall, rng, PICTURES['pawn'])
     # The bicycles are put right in the room behind.
     shed = spaces.get('repair')
-    if shed:
+    if shed and 'bench' not in spaces:
         shops.lights(shed, 'tube')
         bench = piece([[P + 'workbench_wood_02a', 0.95, 0.42, 0, 180], [P + 'workbench_wood_02a', 2.75, 0.42, 0, 180], [P + 'cs_tool_wall_01a', 2.2, 0.04, 1.75, 180], [P + 'tool_bench_vice_01a', 1.5, 0.45, 0.9, 180], [P + 'clutter_workshop_03b', 2.6, 0.2, 0.9, 180]], 4.4, 0.85, 2.55)
         parts = piece([[M + 'bike_parts_shelf_01b', 0.52, 0.3, 0, 180], [M + 'bike_parts_shelf_01c', 1.55, 0.3, 0, 180]], 2.1, 0.6, 2.1)

@@ -55,6 +55,7 @@ LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a ho
 FRONT_LEAST = 0.6                                        # of the largest rooms there can be, those behind the front door are at least so large
 MORE_TRIES = 5                                           # times as many plans are tried while the best one still lacks something
 LEAST_DEEP = 6.0                                         # metres that is left of a space that was too large
+SHOP_HIGH = 3.05                                         # metres: a wall of fridges is 2.9, and a hall with a low ceiling looks like a cellar
 MOST_SHOP = 380
 DEEPEST_WINDOW = 0.9
 TWO_DOORS, PARTED = 2.6, 1.9                             # metres between the middles of two outer doors in one wall, at least; and when their old leaves go away from each other
@@ -470,7 +471,7 @@ def make(name, model, start, box, ceiling, look, seed, folder, names=None):
         return None
     space = plans.Box(*box, doors, [w for w in windows if w.high < ceiling + 0.05], gates=gates_of(look, start, box))
     fixed = shops.KINDS[look['shop']].get('plan') if 'shop' in look else None
-    plan = fixed(space, rng) if fixed else plans.best_plan(space, rng, shops.program(space.area, look['shop']) if 'shop' in look else names, fits=shops.fits if 'shop' in look else None)
+    plan = fixed(space, rng) if fixed else shop_plan(space, look['shop'], rng) if 'shop' in look else plans.best_plan(space, rng, names)
     if plan is None:
         return None
     interior = interior_of(name, start, describe(plan, look.get('shop')))
@@ -491,6 +492,18 @@ def make(name, model, start, box, ceiling, look, seed, folder, names=None):
         shut = [n for n in shut if all(n in furnish.cannot_reach(plan, spaces, inside_of(plan, door)) for door in doors[1:])]
     lacks = sorted({what for s in spaces.values() for what in s.lacks})
     return price_of(plan, spaces, shut), home, plan, shut, space, lacks
+
+
+def shop_plan(space, kind, rng):
+    """The parts of a business, as large as they are in a real one, with the walls gone between what is one to its guests."""
+    names = shops.program(space.area, kind)
+    if not shops.zones.program(kind, space.area):
+        return plans.best_plan(space, rng, names, fits=shops.fits)
+    with shops.zones.sized(kind, names):
+        plan = plans.best_plan(space, rng, names, fits=lambda rooms: shops.fits(rooms) + shops.zones.cost(kind, rooms))
+    if plan:
+        shops.zones.open_up(plan, kind)
+    return plan
 
 
 def interior_of(name, start, description, height=0):
@@ -786,6 +799,8 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
                 return made
     storeys.set_height(storeys.CLIMB)
     chosen = None
+    if shop:
+        start_interior.HIGHEST = SHOP_HIGH
     if shop and not part:
         one = start_with_doors(building, doors, game.own_places, collisions, things_on_map(game), must=front_door)
         chosen = None if isinstance(one, str) else one
@@ -888,6 +903,7 @@ def ready(game, name, home, plan, space, look, scheme, box, height):
                 if item.get('paper') and item['model'] == start_interior.rooms.WALL:
                     item['holes'] = True
     if 'shop' in look:
+        home.interior['items'] = shops.decent(home.items)
         settle.settle(home.interior, shapes)
         home.items[:] = home.interior['items']
     if 'shop' not in look:
