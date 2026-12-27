@@ -736,12 +736,17 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     if taken:
         return 'has an interior already: ' + taken
     doors = pairs.doors_of(building, model) + survey.doors_of(None, building.archive, building.layout, building.low, building.high)
-    if not shop:                                         # the front door often has no collision of its own, and only shows
-        doors = facade.with_wide(building, pairs.whole(doors))
-        doors += facade.doors_of(building, doors)
+    doors = facade.with_wide(building, pairs.whole(doors))
+    doors += facade.doors_of(building, doors)            # the front door often has no collision of its own, and only shows
     if not doors:
         return 'no fake door'
     doors = pairs.whole(doors)
+    shown = facade.shown(building, doors, facade.parts_of(building, game, check.Shapes(game)))
+    if not shown:
+        print(name + ': NONE of its doors looks like one from outside')
+    elif len(shown) < len(doors) and not quiet:
+        print('%s: %d of its %d doors are not to be seen as a door' % (name, len(doors) - len(shown), len(doors)))
+    doors = shown or doors
     if part:
         doors = [min(doors, key=lambda one: math.dist(one[0][:2], place)) for place in part[0]]
     below = None if shop else lambda home: garage_below(game, name, model, building, doors, collisions, look, scheme, seed, home)
