@@ -456,9 +456,10 @@ def eating(space, style):
         wide, deep, _ = space.size(table)
         chair = style['dining_chair'][style['dining_table'].index(table) % len(style['dining_chair'])]
         depth = space.size(chair)[1]
-        long = wide / 2 > 0.75
+        seats_long = max(1, int(wide / 0.72))
+        along = tuple((i + 0.5) / seats_long * wide - wide / 2 for i in range(seats_long))
         for facing in (0, 90):
-            for sides, ends in ((((-wide / 4, wide / 4) if long else (0,)), (-1, 1)), (((-wide / 4, wide / 4) if long else (0,)), ()), ((), (-1, 1))):
+            for sides, ends in ((along, (-1, 1)), (along, ()), ((), (-1, 1))):
                 half = [wide / 2 + (depth - 0.18 + 0.35 if ends else 0.3), deep / 2 + (depth - 0.18 + 0.35 if sides else 0.05)]
                 solid = [wide / 2 + (depth - 0.18 if ends else 0), deep / 2 + (depth - 0.18 if sides else 0)]             # the table with its chairs
                 if facing:
@@ -660,6 +661,18 @@ def sitting_out(space, style):
     space.bare_wall(style['painting_small'], 1.65, count=2, least=1.3)
 
 
+def side_room(space, style):
+    """The part that sticks out, without a door outside: a corner that is open to the living room, with something to do in it."""
+    if space.room.area > 8 and style.get('story') and dens.furnish(space, style, pick, without=('guests', 'store')):
+        space.bare_wall(style['painting_small'], 1.65)
+        return
+    space.add(pick(space, style, 'bookcase'), 0.6)
+    space.add(pick(space, style, 'armchair'), 0.6)
+    space.add(pick(space, style, 'floor_lamp'), 0)
+    space.add(pick(space, style, 'plant'), 0)
+    space.bare_wall(style['painting_small'], 1.65, count=2)
+
+
 def board(space, style):
     found = space.add(pick(space, style, 'console'), WAY, lambda s, m, w: 0.2 * space.corner(s, m, w))
     if found:
@@ -772,8 +785,8 @@ def furnish(home, plan, style, rng, stairs=None):
             closet(space, style)
         if name == 'hall':
             passing(space, style)
-        if name == 'annex':
-            sitting_out(space, style)
+        if name.startswith('annex'):
+            sitting_out(space, style) if any(getattr(door, 'outer', False) for door in space.room.doors) else side_room(space, style)
         if name in ('living', 'great', 'study'):
             shelf = space.add(pick(space, style, 'bookcase'), 0.6)
             if shelf:

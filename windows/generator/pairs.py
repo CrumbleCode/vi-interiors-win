@@ -126,7 +126,7 @@ def joined(openings):
 
 # Front doors, all with the same hinge and 1.1 m wide, by the look of a home; and those of people who have or make something of their own.
 FRONT = {'havana': '06a 12a', 'modern': '06a 01a', 'patio': '12a 01a', 'family': '01a 06a', 'lodge': '12a 04a', 'cottage': '01a 04a', 'grandma': '01a 06a',
-         'panelled': '04a 02a', 'faded': '02a 04a', 'worn': '07a 02a'}
+         'riviera': '12a 06a', 'gallery': '06a 01a', 'panelled': '04a 02a', 'faded': '02a 04a', 'worn': '07a 02a'}
 OWN = {'artist': 'willie_01a', 'surfers': 'willie_01a'}
 RUN_DOWN = '07a 17a', '16a'                              # in a bad state; and where squatters live
 

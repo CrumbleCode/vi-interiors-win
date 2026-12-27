@@ -19,7 +19,7 @@ import survey_building as survey
 
 from windows.generator import kept, pairs
 
-BOX = 3
+TRIANGLE, BOX = 0, 3
 HALF_WIDE, LOW, HIGH, BEFORE, BEHIND = 0.33, 0.3, 1.75, 1.0, 0.05     # of the space that somebody who walks in needs, round the middle
 POST = 0.5                                              # from the middle of the door to its post
 DOOR = 2.0                                              # what is not wider than this is a door, not a wall
@@ -34,6 +34,8 @@ STEP_ROUND, STEP_OVER, FLAT = 0.5, 1.0, 0.15             # metres: what is narro
 ROUND_HOUSE, COARSE, ON_LEGS = 14.0, 0.25, 1.8           # looking for a way to the ground: how far to look, in steps of so much; what is this much above the rest is a balcony
 NICHE, LINTEL = 0.7, 0.04                                # a wall that goes on no further than this beside the doorway can go up, to so far above the door
 YARD = 0.8                                               # metres: the least that is of any use before a door that is not the one to come in by
+THICKEST, SQUARE, LEFT_OVER, WHOLE = 0.6, 0.998, 0.04, 0.85      # of a wall that can be built again: metres; how straight it stands; what is too little of it to matter; and
+                                                        # what part of it a mesh has to fill
 REACH = 0.7                                             # how far a side of the house may go on beyond the rooms when it is taken away
 
 
@@ -162,11 +164,99 @@ def cleared(pieces, way, piece):
     return [(owned[near], steps(pieces, move))]
 
 
-def clear(layout, data, files):
-    """Adds to the building's panels what opens its doors. The doors that stay shut: [(which, how many pieces are in the way)]."""
-    panels, shut = data['building']['panels'], []
-    for number, doorway in enumerate(d for d in layout['doorways'] if 'aside' in d):
-        way, left = Way(layout, doorway), 0
+def filled(low, high, holes):
+    """[(low, high)] of the rectangles that together are the one from low to high, without the holes [(low, high)] in it."""
+    cuts = sorted({low[0], high[0], *(min(max(end[0], low[0]), high[0]) for hole in holes for end in hole)})
+    out = []
+    for first, last in zip(cuts, cuts[1:]):
+        if last - first < 0.01:
+            continue
+        up = low[1]
+        for a, b in sorted((hole[0][1], hole[1][1]) for hole in holes if hole[0][0] < (first + last) / 2 < hole[1][0]):
+            if a - up > LEFT_OVER:
+                out.append(((first, up), (last, a)))
+            up = max(up, b)
+        if high[1] - up > LEFT_OVER:
+            out.append(((first, up), (last, high[1])))
+    return out
+
+
+def together(pieces, piece):
+    """All corners of the triangles that hang together with one of them."""
+    have = np.zeros(len(pieces.places), bool)
+    have[pieces.owned[piece]] = True
+    count = [len(owned) for owned in pieces.owned]
+    while True:
+        more = have.copy()
+        more[pieces.flat[np.repeat(pieces.that_have(have, np.logical_or), count)]] = True
+        if (more == have).all():
+            return np.flatnonzero(have)
+        have = more
+
+
+def built_again(pieces, ways, way, piece):
+    """For a block of wall that no shorter piece can be made of, as it goes on far beyond the rooms or has several doors in it: ([(corners, shift)] that take
+    all of it away, the boxes that stand in its place: all of the wall, but for its doors, the pieces that are gone). None if that cannot be done."""
+    along, across, mesh = way.along, way.across, pieces.kinds[piece] == TRIANGLE
+    if not mesh and pieces.kinds[piece] != BOX:
+        return None
+    owned = together(pieces, piece) if mesh else np.array(pieces.owned[piece])
+    corners = pieces.places[owned]
+    low, high, ends = corners.min(axis=0), corners.max(axis=0), corners[:, along]
+    if high[across] - low[across] > THICKEST:
+        return None
+    if mesh:
+        its = np.nonzero(pieces.that_have(np.isin(np.arange(len(pieces.places)), owned), np.logical_or))[0]
+        if any(pieces.kinds[one] != TRIANGLE for one in its):
+            return None
+        if high[along] - low[along] <= DOOR:             # a door leaf, or what is on one
+            return [(owned, steps(pieces, way.doorway['aside']))], [], its
+        flat = pieces.places[[pieces.owned[one] for one in its]][:, :, [along, 2]]
+        (a, b), (c, d) = (flat[:, 1] - flat[:, 0]).T, (flat[:, 2] - flat[:, 0]).T
+        if np.abs(a * d - b * c).sum() / 4 < WHOLE * (high[along] - low[along]) * (high[2] - low[2]):
+            return None                                  # not one flat wall with two sides
+        moves = []
+        for end in np.unique(np.round(ends, 3)):
+            move = np.zeros(3)
+            move[along] = high[along] - end
+            moves.append((owned[np.round(ends, 3) == end], steps(pieces, move)))
+    else:
+        its, (_, sides) = [piece], axes_of(corners)
+        if high[along] - low[along] <= DOOR or (np.abs(sides).max(axis=1) < SQUARE * np.linalg.norm(sides, axis=1)).any():
+            return None
+        for side, target in ((ends < ends.mean(), high[along] - SLIVER), (ends > ends.mean(), low[along] + SLIVER)):
+            if side.sum() == 2 and np.isin(pieces.flat, owned[side]).sum() == 2:     # other pieces stand on the corners at the other end
+                break
+        else:
+            return None
+        move = np.zeros(3)
+        move[along] = target - ends[side].mean()
+        moves = [(owned[side], steps(pieces, move))]
+    holes = [((one.middle[along] - one.post, one.level - 0.02), (one.middle[along] + one.post, one.top + LINTEL)) for one in ways
+             if one.along == along and low[across] - THICKEST < one.middle[across] < high[across] + THICKEST]
+    boxes = []
+    for first, last in filled((low[along], low[2]), (high[along], high[2]), holes):
+        box = {'low': [0.0, 0.0, first[1]], 'high': [0.0, 0.0, last[1]]}
+        for axis, a, b in ((along, first[0], last[0]), (across, low[across], high[across])):
+            box['low'][axis], box['high'][axis] = float(a), float(b)
+        boxes.append({end: [round(float(value), 3) for value in box[end]] for end in ('low', 'high')})
+    return moves, boxes, its
+
+
+def walls_again(layout, files):
+    """The boxes that have to stand where walls of the building are taken away for its doors, as its open_building finds them again."""
+    again = []
+    clear(layout, {'building': {'panels': moved_panels(layout, files)}}, files, again)
+    return again
+
+
+def clear(layout, data, files, again=None):
+    """Adds to the building's panels what opens its doors. The doors that stay shut: [(which, how many pieces are in the way)]. again: a list that gets the boxes
+    that have to stand in the place of walls that are taken away; without it no such wall is."""
+    panels, shut, rebuilt = data['building']['panels'], [], set()
+    ways = [Way(layout, doorway) for doorway in layout['doorways'] if 'aside' in doorway]
+    for number, way in enumerate(ways):
+        left = 0
         for name, resource in files(layout, {'low': way.low, 'high': way.high}):
             for part, at, transform in doorway_panels.geometries(resource, 0, np.eye(4)):
                 pieces = doorway_panels.Pieces(layout, resource, part, at, transform)
@@ -175,7 +265,15 @@ def clear(layout, data, files):
                     if panel['file'] == name and tuple(panel['part']) == tuple(part):
                         gone[[corner[0] for corner in panel['corners']]] = True
                 for piece in in_the_way(pieces, way, gone):
+                    if (name, tuple(part), piece) in rebuilt:
+                        continue
                     moves = cleared(pieces, way, piece)
+                    if again is not None and not gone[pieces.owned[piece]].any() and (moves is None or in_several(pieces, ways, way, piece)):
+                        whole = built_again(pieces, ways, way, piece)
+                        if whole:
+                            moves = whole[0]
+                            again += whole[1]
+                            rebuilt.update((name, tuple(part), int(one)) for one in whole[2])
                     if moves is None or gone[pieces.owned[piece]].any() or any(
                             np.abs(pieces.stored[corners] + shift).max() > doorway_panels.STEP_LIMIT for corners, shift in moves):
                         left += 1
@@ -187,6 +285,11 @@ def clear(layout, data, files):
         if left:
             shut.append((number, left))
     return shut
+
+
+def in_several(pieces, ways, way, piece):
+    """Whether a block is in the way in another door too: what is taken away for the one would leave the rest before the other."""
+    return any(other is not way and other.along == way.along and piece in in_the_way(pieces, other, np.zeros(len(pieces.stored), bool)) for other in ways)
 
 
 def with_neighbours(layout, pieces, orders):
@@ -497,15 +600,19 @@ def in_front(layout, things):
     return out
 
 
+def moved_panels(layout, files):
+    """What of the building goes for its rooms and its fake doors, as in the file for the mod."""
+    boxes = [*layout['doorways'], *room_pack.spaces(layout)]
+    whole = {'low': np.min([box['low'] for box in boxes], axis=0), 'high': np.max([box['high'] for box in boxes], axis=0)}
+    return [{'file': name, 'part': list(part), 'shift': shift, 'corners': [[corner, *place] for corner, place in corners.items()]}
+            for name, resource in files(layout, whole) for part, shift, corners in doorway_panels.panels(layout, resource)]
+
+
 def refused(layout, files, things=None, seconds=None):
     """{number of the outer door: why nobody can come in there}, before the building is opened. The layout needs its rooms, not their contents.
     files: what gives the collision files of the game in a box, by name. things: as for in_front. seconds: a list that gets the numbers of doors to a
     balcony or a closed yard: those are good doors for somebody who is inside already, as long as there is another one to come in by."""
-    boxes = [*layout['doorways'], *room_pack.spaces(layout)]
-    whole = {'low': np.min([box['low'] for box in boxes], axis=0), 'high': np.max([box['high'] for box in boxes], axis=0)}
-    moved = [{'file': name, 'part': list(part), 'shift': shift, 'corners': [[corner, *place] for corner, place in corners.items()]}
-             for name, resource in files(layout, whole) for part, shift, corners in doorway_panels.panels(layout, resource)]
-    out = {number: '%d pieces stay in the way' % left for number, left in clear(layout, {'building': {'panels': moved}}, files)}
+    out = {number: '%d pieces stay in the way' % left for number, left in clear(layout, {'building': {'panels': moved_panels(layout, files)}}, files, [])}
     level, closed = outside(layout, files), {}
     for number, (z, far) in enumerate(zip(level, way_up(layout, files, level))):
         if z is not None and z < -DROP:

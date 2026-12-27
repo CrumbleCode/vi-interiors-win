@@ -152,12 +152,13 @@ ROOMS = {'hobby': hobby, 'library': library, 'guests': guests, 'games': games, '
 DARK = 'store', 'games', 'fitness', 'library'            # what a room without a window can be
 
 
-def furnish(space, style, pick):
-    """What it has become."""
+def furnish(space, style, pick, without=()):
+    """What it has become. without: what it may not be."""
     story = style.get('story')
     wanted = [*FOR.get(getattr(story, 'called', None), USUAL), *USUAL]
     if not space.room.windows:
         wanted = [kind for kind in (*(DARK[:1] if space.room.area < 12 else ()), *wanted, *DARK) if kind in DARK]
+    wanted = [kind for kind in wanted if kind not in without]
     kept = ('taken', 'clear', 'on_wall', 'goals', 'before_wall', 'hung')
     before = len(space.home.items), {name: list(getattr(space, name)) for name in kept}
     for kind in dict.fromkeys(wanted):

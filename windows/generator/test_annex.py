@@ -47,6 +47,18 @@ class Beside(unittest.TestCase):
         self.assertIsNone(annex.beside(porch, BOX, lambda rect: True, generate.largest))
 
 
+class Several(unittest.TestCase):
+    def test_a_side_that_has_one_gets_no_second(self):
+        self.assertIsNone(annex.beside(HOUSE, BOX, lambda rect: True, generate.largest, {'east'}))
+
+    def test_who_comes_in_through_a_part_comes_from_there(self):
+        door = generate.plans.Opening('south', 2, 3)
+        front, back = annex.Annex('east', 2, 6, 3), annex.Annex('north', 1, 4, 2, False)
+        doors, ways = generate.with_ways([door], [front, back])
+        self.assertEqual([one.side for one in doors], ['east', 'south', 'north'])
+        self.assertEqual([way.side for way in ways], ['east', 'north'])
+
+
 class Doors(unittest.TestCase):
     def test_a_door_that_comes_out_in_a_bathroom_stays_shut(self):
         opening = lambda side, x, y: {'side': side, 'low': [x - 0.6 * (side in 'south north'), y - 0.6 * (side in 'west east'), 0], 'high': [x + 0.6 * (side in 'south north'), y + 0.6 * (side in 'west east'), 2.2]}

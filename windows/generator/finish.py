@@ -32,6 +32,8 @@ LOOKS = {
     'grandma': {'paints': (*CREAMS, *BROWNS), 'floor': (0.1, 0.018), 'round': (0.08, 0.018), 'before': ('curtain', 'roller')},
     'panelled': {'paints': BROWNS, 'floor': (0.07, 0.012), 'round': (0.05, 0.012), 'sashes': 'sliding', 'before': ('broken', None, 'lamellae')},
     'faded': {'paints': (*CREAMS, *GREYS), 'floor': (0.07, 0.012), 'round': (0.05, 0.012), 'before': ('broken', 'roller', None)},
+    'riviera': {'paints': (*WHITES, *CREAMS), 'floor': (0.18, 0.02), 'round': (0.12, 0.024), 'before': ('curtain', None)},
+    'gallery': {'paints': WHITES, 'floor': (0.15, 0.014), 'round': (0.06, 0.014), 'sashes': 'one', 'before': ('roller', None)},
     'worn': {'paints': (*CREAMS, *GREYS, *BROWNS), 'floor': (0.07, 0.012), 'round': (0.05, 0.012), 'before': ('broken', None)},
 }
 # model: (its width, its height, how far its top is above its origin, how far it comes from the wall, whether it takes a size). Most do not: the game shows

@@ -72,6 +72,7 @@ SETS['diver']['floor'].pop()
 SEA = {'angler': 3, 'lobsters': 2, 'diver': 3, 'surfer': 2, 'hunter': 0, 'golfer': 0.5}
 WHERE = {'farm': {'hunter': 3, 'biker': 2, 'radio ham': 2, 'surfer': 0, 'diver': 0, 'lobsters': 0, 'golfer': 0.3},
          'poor': {'hunter': 2, 'biker': 3, 'reptiles': 2, 'angler': 2, 'surfer': 0.3, 'diver': 0, 'lobsters': 0, 'golfer': 0, 'records': 0.5},
+         'villa': {'golfer': 3, 'fitness': 2, 'hunter': 0, 'lobsters': 0, 'diver': 0.3, 'reptiles': 0, 'biker': 0},
          'suburb': {'golfer': 2, 'arcade': 2, 'fitness': 2, 'hunter': 0, 'lobsters': 0, 'diver': 0.5}}
 HANGS = r'trophy_|mint_(painting|picture|art_|2d_|poster|frame|clock_wall|coathooks|mirror_wall)|_clock_wall'
 PICTURE = r'mint_(painting_low|picture|art_print)'

@@ -131,6 +131,10 @@ same for a spreadsheet, and [`INTERIORS.md`](catalogue/INTERIORS.md) is there to
 | `value_estimate` | dollars, for homes: a guess of ours by size, kind and place, for the balance of a game. It is not something of the game |
 | `can_be_locked_at_start` | whether it is one of the homes that the mod may lock; which ones are depends on the player's settings, so ask `ViInteriorLocked` |
 
+A home can have a part that sticks out, such as a porch with the front door in it. In its file that is a second box in `rooms`, with an opening whose `to` is the
+number of that box: one walks from one into the other. A box without such an opening is a garage or a workshop with a door of its own. A door of the
+building that we could not open is a shut door inside too. That is only something to look at, so it is not in `doors`.
+
 Names stay. Doors, rooms and people of a home can change with a version, so take the list of the version that you test with. It is made by `windows/catalogue.py`.
 
 ### Good to know

@@ -5,6 +5,8 @@ import os
 import random
 import re
 
+from . import raised
+
 L = 'prop_am_light_'
 BULB = 'mint_light_hangingbulb_01a'
 CEILING = re.compile(L + r'(flush|fan|pendant|chandelier)|mint_light_hangingbulb')
@@ -20,6 +22,8 @@ KINDS = {
     'grandma': ('flush_bowl_03b', 'fan_01a fan_10a', 'pendant_shade_10a pendant_shade_12a chandelier_semiflush_10a', 'chandelier_semiflush_13a', 'vanity_05a vanity_04a'),
     'panelled': ('flush_bowl_02a flush_bowl_02b', 'fan_09a fan_07a', 'pendant_shade_08a pendant_barn_01b', 'pendant_bowl_01a', 'vanity_01a'),
     'faded': ('flush_bowl_02a flush_bowl_03b', 'fan_01a fan_09a', 'pendant_shade_10a pendant_shade_13a', 'pendant_bowl_01a', 'vanity_01a vanity_02a'),
+    'riviera': ('flush_circle_01a flush_box_01a', 'fan_08a fan_10a', 'chandelier_semiflush_02a chandelier_semiflush_05a', 'chandelier_01a chandelier_semiflush_02a', 'vanity_07a'),
+    'gallery': ('flush_box_01a flush_circle_01a', 'fan_08a fan_07a', 'pendant_drum_07a chandelier_semiflush_06a', 'chandelier_semiflush_06a chandelier_semiflush_05a', 'vanity_07a vanity_03a'),
     'worn': ('flush_bowl_02a flush_bowl_02b', 'fan_09a fan_01a', 'pendant_shade_08a pendant_shade_20a', 'pendant_bowl_01a', 'vanity_01a'),
 }
 NARROW = 1.9                                             # metres
@@ -37,8 +41,14 @@ def kind(space, style, which):
     return names
 
 
-def under(home, model):
-    return home.ceiling + home.box_of(model)[0][2]
+def under(home, model, ceiling=None):
+    return (ceiling or home.ceiling) + home.box_of(model)[0][2]
+
+
+def clears_slope(home, model, x, y, ceiling):
+    """Whether the blades of a fan stay under a ceiling that comes down to its sides."""
+    reach = radius(home, model) + 0.05
+    return all(raised.top(home, x + a * reach, y + b * reach) > ceiling + home.box_of(model)[0][2] + 0.25 for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
 
 
 def hang(space, style, name, state=0):
@@ -46,7 +56,7 @@ def hang(space, style, name, state=0):
     room, home = space.room, space.home
     if state == 3:
         if space.rng.random() < 0.9:                     # most still burn; the bulb on its wire gives no light
-            home.put(L + 'flush_bowl_02a' if space.rng.random() < 0.8 or not room.windows else BULB, (room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2, home.ceiling - 0.005)
+            home.put(L + 'flush_bowl_02a' if space.rng.random() < 0.8 or not room.windows else BULB, (room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2, raised.highest(home, room) - 0.005)
         return
     if name == 'garage':
         space.lights()
@@ -58,24 +68,33 @@ def hang(space, style, name, state=0):
     across = max(1, min(count, round(math.sqrt(count * room.wide / room.deep))))
     along = max(1, round(count / across))
     flat = kind(space, style, 0)[0]
-    middle = flat
+    middle, at, over = flat, ((room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2), raised.highest(home, room)
     if name in WITH_FAN:
-        fan = next((m for m in [*kind(space, style, 1), *(L + low for low in LOW_FANS)] if under(home, m) >= UNDER_FAN and radius(home, m) + BY_WALL < min(room.wide, room.deep) / 2), None)
+        fan = next((m for m in [*kind(space, style, 1), *(L + low for low in LOW_FANS)] if under(home, m, over) >= UNDER_FAN and clears_slope(home, m, *at, over) and radius(home, m) + BY_WALL < min(room.wide, room.deep) / 2), None)
         middle = fan or middle
-        if home.ceiling >= HIGH_ROOM and name in ('living', 'great'):
-            middle = next((m for m in kind(space, style, 3) if under(home, m) >= UNDER_LAMP), middle)
+        if over >= HIGH_ROOM and name in ('living', 'great') and (over == home.ceiling or not fan):
+            middle = next((m for m in kind(space, style, 3) if under(home, m, over) >= UNDER_LAMP), middle)
     if middle != flat:                                   # one in the middle, and in a large room others round it
-        home.put(middle, (room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2, home.ceiling - 0.005)
+        home.put(middle, *at, over - 0.005)
         if count > 2:
             for x in (0.17, 0.83):
                 for y in (0.17, 0.83) if min(room.wide, room.deep) > 4 else (0.5,):
                     x, y = (x, y) if room.wide >= room.deep or y != 0.5 else (y, x)
-                    home.put(flat, room.x0 + room.wide * x, room.y0 + room.deep * y, home.ceiling - 0.005)
+                    spot = room.x0 + room.wide * x, room.y0 + room.deep * y
+                    if level(home, flat, *spot):
+                        home.put(flat, *spot, raised.top(home, *spot) - 0.005)
         return
     for i in range(across):
         for k in range(along):
             x, y = room.x0 + room.wide * (i + 0.5) / across, room.y0 + room.deep * (k + 0.5) / along
-            home.put(flat, x, y, home.ceiling - 0.005)
+            if level(home, flat, x, y) or (i, k) == (across // 2, along // 2):
+                home.put(flat, x, y, raised.top(home, x, y) - 0.005)
+
+
+def level(home, model, x, y):
+    """Whether the ceiling over a lamp is flat, all round it."""
+    reach = radius(home, model)
+    return len({round(raised.top(home, x + a * reach, y + b * reach), 3) for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))}) == 1
 
 
 def radius(home, model):
@@ -86,15 +105,16 @@ def radius(home, model):
 def over_table(space, style, x, y):
     """A lamp over the middle of a table; those on the ceiling right beside it go."""
     home = space.home
-    model = next((m for m in kind(space, style, 2) if OVER_TABLE <= under(home, m)), None)
+    over = raised.top(home, x, y)
+    model = next((m for m in kind(space, style, 2) if OVER_TABLE <= under(home, m, over)), None)
     if model is None:
         return
     here = home.place(x, y, home.base)
     home.items[:] = [item for item in home.items if not (CEILING.match(item['model']) and 'fan' not in item['model'] and math.dist(item['position'][:2], here[:2]) < 1.3
-                                                         and 0 < item['position'][2] - here[2] < home.ceiling + 0.1)]
-    fan = any('light_fan' in item['model'] and math.dist(item['position'][:2], here[:2]) < 1.4 and 0 < item['position'][2] - here[2] < home.ceiling + 0.1 for item in home.items)
+                                                         and 0 < item['position'][2] - here[2] < over + 0.1)]
+    fan = any('light_fan' in item['model'] and math.dist(item['position'][:2], here[:2]) < 1.4 and 0 < item['position'][2] - here[2] < over + 0.1 for item in home.items)
     if not fan:
-        home.put(model, x, y, home.ceiling - 0.005)
+        home.put(model, x, y, over - 0.005)
 
 
 def over_mirror(space, style, side, middle):

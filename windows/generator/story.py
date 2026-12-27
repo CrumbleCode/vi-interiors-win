@@ -87,7 +87,7 @@ HOUSEHOLDS = {
                         {'art': 3, 'garden': 0.5, 'music': 1}, ('painter', 'records', 'guitars', 'needlework'), ('patio', 'havana', 'cottage'), manner='friendly'),
     'on holiday': Household([who('m_x_aa_genpop_casual_mixed_mid_00', 'm_x_aa_localdaywear_casual_mixed_mid_00'), who('f_x_aa_touristdaywear_casual_mixed_mid_00', 'f_x_aa_touristdaywear_mixed_mixed_mid_00')], {'keys': 1.3}, {'leisure': 1.5, 'boats': 1},
                             ('surfer', 'diver', 'golfer'), ('modern', 'havana', 'patio'), manner='afraid'),
-    'well off': Household([who('f_x_aa_wealthymansion_casual_mixed_mid_00', 'f_x_aa_wealthyoldmoney_mixed_mixed_high_00'), MEN], {'villa': 12}, {'golf': 2, 'leisure': 1}, ('golfer', 'records', 'chess', 'painter'), ('modern', 'patio', 'havana'), 2, manner='calm'),
+    'well off': Household([who('f_x_aa_wealthymansion_casual_mixed_mid_00', 'f_x_aa_wealthyoldmoney_mixed_mixed_high_00'), MEN], {'villa': 12}, {'golf': 2, 'leisure': 1}, ('golfer', 'records', 'chess', 'painter'), ('riviera', 'gallery'), 2, manner='calm'),
     'squatters': Household([who('m_x_aa_homelesseccentric_mixed_mixed_low_00'), who('f_x_aa_vagrant_mixed_mixed_low_00', 'f_x_aa_junkie_mixed_mixed_low_00')], {'poor': 0.1, 'suburb': 0.1}, {'nowhere': 1.6, 'rubbish': 0.3},
                            ('reptiles',), ('worn',), 2, ('dining', 'den', 'study', 'closet'), state=3, manner='hostile'),
 }

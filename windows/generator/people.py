@@ -29,6 +29,7 @@ WHO = {
              'a_f_x_aa_genpoprural_mixed_mixed_mid_00', 'a_m_x_aa_genpoprural_mixed_mixed_mid_00'],
     'poor': ['a_f_x_aa_trailerpark_mixed_mixed_low_00', 'a_m_x_aa_trailerpark_mixed_mixed_low_00',
              'a_f_x_aa_genpoppoorrural_mixed_mixed_low_00', 'a_m_x_aa_genpoprural_casual_xxl_low_00'],
+    'villa': ['a_f_x_aa_wealthymansion_casual_mixed_mid_00', 'a_f_x_aa_wealthyoldmoney_mixed_mixed_high_00'],
     'suburb': ['a_f_x_aa_localdaywear_casual_mixed_mid_00', 'a_m_x_aa_localdaywear_casual_mixed_mid_00',
                'a_f_x_aa_genpop_casual_mixed_mid_00', 'a_m_x_aa_genpop_casual_mixed_mid_00'],
     'guests': ['a_f_x_aa_tourist_mixed_mixed_mid_00', 'a_m_x_aa_tourist_mixed_mixed_mid_00', 'a_f_o_ca_touristsnowbird_mixed_mixed_mid_00',

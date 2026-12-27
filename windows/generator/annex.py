@@ -78,11 +78,13 @@ def walled(walls, rect, side):
     return len(np.unique(((behind - low) / CELL).astype(int))) >= ENCLOSED * int((high - low) / CELL)
 
 
-def beside(walls, box, roofed, largest):
+def beside(walls, box, roofed, largest, taken=()):
     """The largest part of the house against the first rectangle that has no outer door, or None. roofed: whether there is a roof over a rectangle. It must have
-    walls on its three other sides: what is only a roof on posts is a porch."""
+    walls on its three other sides: what is only a roof on posts is a porch. taken: the sides that have a part already."""
     best = None
     for side, way in WAY_OUT.items():
+        if side in taken:
+            continue
         axis, out, other = (0 if way[0] else 1), sum(way), 0 if way[1] else 1
         edge = box[2 * axis + (out > 0)]
         near = edge + out * THROUGH

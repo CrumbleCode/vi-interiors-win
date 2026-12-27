@@ -35,6 +35,8 @@ KITCHENS = {
     'motel_green': ('ma_mar02_mot1b_motelroom_kitchen_01', (), 'west north'),
     'oak_row': ('tr_mari03_str_2_kitchen_unit_motel001', (), 'south'),
     'cabin_row': ('ma_mar03_cab1b_kitchen_1', (), 'west'),
+    'mansion': ('int_man_7_kitchen', ('int_man_7_kithen_top_01',), 'south'),
+    'mansion_white': ('int_man_7_kitchen_03', ('int_man_7_kitchen_03_details', 'int_man_7_kithen_top_03'), 'south'),
     'motel_row': ('lo_int101_mot1_gfd_kitchen', (), 'west'),
 }
 BACKS = {'white': 'south', 'white_small': 'south', 'bar': 'south', 'green': 'north', 'pink': 'west'}             # open at the back there: a low wall behind it
@@ -56,7 +58,7 @@ Kitchen = namedtuple('Kitchen', 'items base upper fronts walls box high has')
 
 def read(lists, shapes):
     """{name: Kitchen}; one that the lists do not have, or whose models cannot be read, is left out."""
-    kept = HERE / 'work' / 'kitchens_of_the_game_2.json'
+    kept = HERE / 'work' / 'kitchens_of_the_game_3.json'
     if not kept.exists():
         kept.parent.mkdir(parents=True, exist_ok=True)
         kept.write_text(json.dumps(made(lists, shapes)))

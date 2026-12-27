@@ -65,7 +65,11 @@ def main(copies, tables, release, lists, name, layout_path, out):
     def reaching(_, box):
         return [(key.hex(), resource) for key, resource in collisions.reaching(*loader_data.world_box(layout, box))]
 
-    shut, outside = doors.clear(layout, data, reaching), doors.outside(layout, reaching)
+    again = []
+    shut, outside = doors.clear(layout, data, reaching, again), doors.outside(layout, reaching)
+    solid = [(box['low'], box['high']) for room in layout['rooms'] for box in room.get('floors', ())]
+    if lost := [box for box in again if not any(np.allclose((box['low'], box['high']), one, atol=0.02) for one in solid)]:
+        raise ValueError('%d pieces of wall go away and are not in the layout again: make it once more' % len(lost))
     high = [(number, z) for number, z in enumerate(outside) if z is not None and z < -doors.DROP]
     if high:
         raise ValueError('too high above what is outside: %s' % ', '.join('door %d (%.2f m)' % (number, -z) for number, z in high))

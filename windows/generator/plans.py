@@ -51,6 +51,8 @@ KINDS = {
     'garage': Kind(0.24, 15, 3.0, 2.8, 0, False, 48),
     'hall': Kind(0.05, 1.6, 1.05, 9, 0, False),
     'annex': Kind(0.0, 3, 1.5, 9, 0, False),             # what sticks out of a house (annex.py); no plan is searched with it
+    'annex1': Kind(0.0, 3, 1.5, 9, 0, False),
+    'annex2': Kind(0.0, 3, 1.5, 9, 0, False),
     # Of a shop: where its customers come, and what is behind it.
     'shop': Kind(0.70, 24, 4.0, 2.6, 3, False),
     'store': Kind(0.17, 5, 1.9, 2.8, 0, False),
@@ -92,6 +94,7 @@ LINKS = {
 ENTRY = {'shop': 0, 'living': 0, 'great': 0, 'studio': 0, 'hall': 0.5, 'kitchen': 3, 'garage': 8}         # what an outer door costs in a room; else BAD_ENTRY
 GRAND = {'kitchen': 2, 'laundry': 25, 'great': 0, 'bed': 0}         # as ENTRY, but with doors of two leaves
 BACK_DOOR = {'garage': 0, 'dining': 0, 'den': 1, 'bed': 2, 'bed2': 2, 'bed3': 3, 'study': 1, 'shop': 0, 'store': 0, 'kitchen': 0, 'laundry': 0, 'great': 0, 'living': 1, 'hall': 0, 'studio': 0}
+SIDE_ROOM = {'great': 0, 'living': 0, 'studio': 0, 'dining': 1, 'den': 1, 'study': 1, 'hall': 4, 'kitchen': 3, 'bed': 12, 'bed2': 14, 'bed3': 14}      # of a part of the house that is open to it over its whole width
 BAD_ENTRY = 60
 
 
@@ -256,7 +259,7 @@ def evaluate(box, rooms, entry=None):
     for name, room in rooms.items():
         kind, short, long = KINDS[name], min(room.wide, room.deep), max(room.wide, room.deep)
         if name == 'hall':
-            cost += 40 * max(0, kind.across - short) + 5 * room.area / total + 2 * max(0, short - box.hall_width[1]) + 1.5 * max(0, long - LONG_HALL)
+            cost += 40 * max(0, kind.across - short) + 5 * room.area / total + 2 * max(0, short - box.hall_width[1]) + 9 * max(0, short - box.hall_width[1] - 0.5) + 1.5 * max(0, long - LONG_HALL)
             continue
         cost += 25 * max(0, kind.across - short) + 6 * max(0, 1 - room.area / kind.least) + 5 * max(0, long / short - kind.longest)
         cost += 3 * math.log(room.area / (kind.share / share * total)) ** 2 + 14 * max(0, room.area / kind.most - 1)
@@ -268,6 +271,9 @@ def evaluate(box, rooms, entry=None):
         if name is None:
             return NEVER * 9, []
         entries.append(name)
+        if getattr(door, 'side_room', False):
+            cost += SIDE_ROOM.get(name, BAD_ENTRY)
+            continue
         cost += (ENTRY if number == 0 and entry is None else BACK_DOOR).get(name, BAD_ENTRY)
         cost += GRAND.get(name, 0) if door.end - door.start > 1.5 else 0
     if box.gates:

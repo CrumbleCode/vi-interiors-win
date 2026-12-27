@@ -1,5 +1,6 @@
 """What homes are furnished with, by who lives there. Models of the game's own, by name; the order does not matter unless said."""
 import random
+import re
 
 P, M = 'prop_am_', 'mint_'
 
@@ -93,7 +94,27 @@ SUBURB = {**USUAL,
     'papers': {'great': 'living', 'living': 'living', 'studio': 'living', 'kitchen': 'plain', 'bed': 'bedroom', 'bed2': 'hall', 'bed3': 'bedroom', 'bath': 'tiles', 'bath2': 'tiles',
                'laundry': 'plain', 'study': 'living', 'hall': 'living'},
 }
-STYLES = {'farm': FARM, 'poor': POOR, 'suburb': SUBURB}
+# A villa: what stands in the mansion of the game itself. Large pieces, few of them, and art.
+VILLA = {**SUBURB,
+    'sofa': named(P, 'sofa_38e sofa_13a_2s sofa_38d sofa_33a_3s'), 'sofa_small': named(P, 'sofa_38d sofa_40a_2s'),
+    'armchair': named(P, 'chair_modern_38a chair_modern_40a chair_arm_19a sofa_33a_1s'), 'cushion': named(P, 'cushion_04a cushion_02b'),
+    'tv_stand': named(M, 'sideboard_01a sideboard_wood_03a'), 'tv': named(P, 'tv_05a tv_11a'),
+    'coffee_table': named(P, 'table_coffee_10a table_coffee_34a'), 'side_table': named(P, 'table_side_14a table_side_15a table_side_small_08a table_side_small_16a'),
+    'table_lamp': named(P, 'light_table_box_01a light_table_02a light_table_01a'), 'bedside_lamp': named(P, 'light_table_box_01a light_table_01a'),
+    'floor_lamp': named(P, 'light_floor_lamp_07a light_floor_lamp_05a light_floor_lamp_04a'),
+    'console': named(M, 'sideboard_01a sideboard_02a sideboard_wood_03a') + [P + 'table_console_01a', P + 'table_console_05a'],
+    'dining_table': named(P, 'table_dining_08a table_dining_26a'), 'dining_chair': named(P, 'chair_modern_12a chair_modern_26a'),
+    'bed': named(P, 'bed_king_02a bed_double_ornate_01c'), 'drawers': named(P, 'drawers_unit_01f drawers_unit_02a drawers_unit_01e'),
+    'plant': ['veg_pot_birdofparadise_sml_01', P + 'vase_06a', P + 'art_sculpture_01a', P + 'art_sculpture_01c', P + 'art_sculpture_01d', P + 'art_vase_01a', P + 'vase_bamboo_01a'],
+    'chest_thing': named(P, 'orn_modern_01a vase_18a orn_elephant_01a orn_figure_01a book_art_stack_01a vase_02b'),
+    'bedside_thing': named(P, 'radio_alarm_01a book_yacht_01a candlestick_01a'),
+    'centrepiece': named(P, 'bowl_fruit_01a vase_02b vase_18a'),
+    'magazine': named(P, 'magazine_fashion_01a book_art_stack_01a book_travel_01a'), 'table_thing': named(P, 'orn_bowl_gems_01a bowl_olives_01a tv_remote_01a'),
+    'painting': named(M, 'wall_art_m_01b wall_art_m_01l wall_art_m_01n wall_art_m_01q wall_art_m_02a wall_art_m_02j wall_art_m_02l wall_art_m_02o wall_art_m_02p wall_art_m_03a wall_art_m_03d'),
+    'painting_small': named(M, 'wall_art_m_02d wall_art_m_02e wall_art_m_02g wall_art_m_01d wall_art_10a wall_art_01a'),
+    'papers': {**SUBURB['papers'], 'kitchen': 'plain', 'bed2': 'bedroom'},
+}
+STYLES = {'farm': FARM, 'poor': POOR, 'suburb': SUBURB, 'villa': VILLA}
 
 # Looks of walls and floors besides those that rooms.py knows: names of models, and for floors also the middle of the piece from its origin and its size.
 TRAILER = 'int_trl_3_gfa_'
@@ -112,8 +133,10 @@ MORE_FLOORS = {
     'grey': [('int_con_3b_bed1_floor_3', (0, 0), (3.68, 3.0))],
     'ceramic': [('int_con_3b_bed1_floor_2', (0, 0), (3.68, 3.0))],
     'beige': [(TRAILER + 'bed_floor_3', (0, 0), (3.62, 5.98))],
+    'marble': [('int_grg_6_marble_floor', (0, 0), (13.6, 8.1))],
     'garage': [('int_hse_5_gfa_grg_1_floor_1', (0, 0), (5.34, 8.2)), ('int_brm_3_ba_floor_concrete', (0, 0), (5.174, 4.2))],
 }
+SHEETS = {'marble': 'walnut'}                           # floors that are one sheet under all rooms that have it, not cut into tiles; and what is upstairs in their place
 # Kitchens in one piece, with their sink and what hangs over it.
 KITCHENS = {'long': [M + 'kitchen_01a'], 'white': [M + 'office_kitchen_02a', M + 'office_kitchen_05a'], 'shelves': [M + 'office_kitchen_04a'], 'small': [M + 'office_kitchen_03a']}
 
@@ -148,14 +171,19 @@ LOOKS = {
         'faded': look('leaves', ('stripes', 'flowers'), 'leaves', 'boards', ('carpet', 'beige', 'tiles', 'tiles'), 'small'),
         'worn': look('flowers', ('leaves', 'plain'), 'boards', 'terracotta', ('ceramic', 'carpet', 'ceramic', 'ceramic'), 'small shelves'),
     },
+    'villa': {
+        'riviera': look('living', ('bedroom', 'plain'), 'plain', 'white_tiles', ('marble', 'wood', 'marble', 'ceramic'), 'long white'),
+        'gallery': look('living', ('plain', 'bedroom'), 'plain', 'white_tiles', ('walnut', 'carpet', 'marble', 'diamond'), 'long white'),
+    },
 }
 
 
 # Kitchens of the game's own homes (kitchens.py) that go with a look; when none of them fits, any other that is as good.
 OWN_KITCHENS = {'havana': 'pink green white_small', 'modern': 'white bar white_small', 'patio': 'lilac green white', 'family': 'oak white bar',
                 'lodge': 'oak oak_row cabin_row', 'cottage': 'green lilac white_small', 'grandma': 'pink oak lilac',
-                'panelled': 'wood cabin_row trailer motel_row', 'faded': 'motel_green trailer grey', 'worn': 'grey trailer wood'}
-OTHERS = {'suburb': 'white_small oak bar lilac trailer oak_row', 'farm': 'oak oak_row white_small wood cabin_row', 'poor': 'trailer wood oak_row motel_row grey cabin_row'}
+                'panelled': 'wood cabin_row trailer motel_row', 'faded': 'motel_green trailer grey', 'worn': 'grey trailer wood',
+                'riviera': 'mansion_white mansion', 'gallery': 'mansion mansion_white'}
+OTHERS = {'suburb': 'white_small oak bar lilac trailer oak_row', 'farm': 'oak oak_row white_small wood cabin_row', 'poor': 'trailer wood oak_row motel_row grey cabin_row', 'villa': 'white bar white_small'}
 
 
 # What stands in a home with that look: named without the prefix; the rest is as the style has it.
@@ -170,6 +198,8 @@ FURNITURE = {
     'panelled': {'sofa': 'sofa_37a_3s sofa_28a_3s sofa_02a_2s', 'bed': 'bed_queen_04a bed_double_02b'},
     'faded': {'sofa': 'sofa_08a_3s sofa_31a_2s sofa_02a_2s', 'sofa_small': 'sofa_08a_2s', 'bed': 'bed_double_int101_mot1_01a bed_queen_04a'},
     'worn': {'sofa': 'sofa_28a_3s sofa_31a_2s sofa_01a_2s', 'bed': 'bed_queen_04a bed_double_int101_mot1_01c'},
+    'riviera': {'dining_table': 'table_dining_08a table_dining_26a', 'dining_chair': 'chair_modern_12a', 'bed': 'bed_king_02a bed_double_ornate_01c'},
+    'gallery': {'sofa': 'sofa_38e sofa_38d sofa_33a_3s', 'dining_chair': 'chair_modern_26a', 'bed': 'bed_king_02a bed_double_nb15b_hotel_01a'},
 }
 
 
@@ -184,6 +214,7 @@ def extend(rooms):
     """Makes the looks above known to the builder of rooms."""
     rooms.WALLPAPERS.update(MORE_PAPERS)
     rooms.FLOORS.update(MORE_FLOORS)
+    rooms.MADE_TO_SIZE.update({kind: (MORE_FLOORS[kind][0][0], MORE_FLOORS[kind][0][2]) for kind in SHEETS})
 
 
 def look_for(style, name, wanted=None):
@@ -207,6 +238,8 @@ def with_looks(style, wanted, rng):
 
 def style_for(model):
     """The style that goes with a building, by its name."""
+    if re.search('lrghouse|villa|mansion', model):
+        return 'villa'
     if any(word in model for word in ('trailer', 'shack', 'slum', 'cabin')):
         return 'poor'
     if any(word in model for word in ('frm', 'farm', 'rural', 'orc', 'ranch', 'cottage')):
