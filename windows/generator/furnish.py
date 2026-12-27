@@ -12,7 +12,7 @@ import numpy as np
 
 from windows.homes.home import BACK_TO, RUG
 
-from . import bathrooms, garage, kitchens, lamps, plans, squat
+from . import bathrooms, dens, garage, kitchens, lamps, plans, squat
 from .plans import OPPOSITE
 
 INCH = 0.0254
@@ -714,15 +714,15 @@ def furnish(home, plan, style, rng, stairs=None):
             board(space, style)
             space.add(pick(space, style, 'plant'), 0)
             space.bare_wall(style['painting'], 1.65, count=2)
-        if name == 'den':
-            lounge(space, style)
-            space.add(pick(space, style, 'floor_lamp'), 0)
-            space.bare_wall(style['painting_small'], 1.65, count=2)
+        if name == 'den':                                # a home has one place to sit round a television
+            home.den = dens.furnish(space, style, pick)
+            if home.den in ('library', 'guests', 'hobby'):
+                space.bare_wall(style['painting_small'], 1.65)
         if name == 'closet':
             closet(space, style)
         if name == 'hall':
             passing(space, style)
-        if name in ('living', 'great', 'study', 'den'):
+        if name in ('living', 'great', 'study'):
             shelf = space.add(pick(space, style, 'bookcase'), 0.6)
             if shelf:
                 home.books(shelf[0], (0.42, 0.72))
@@ -743,7 +743,7 @@ def furnish(home, plan, style, rng, stairs=None):
     return spaces
 
 
-LIVED_IN = {'living', 'great', 'den', 'study', 'bed', 'bed2', 'bed3', 'dining', 'hall', 'kitchen'}
+LIVED_IN = {'living', 'great', 'study', 'bed', 'bed2', 'bed3', 'dining', 'hall', 'kitchen'}
 EMPTY, LARGE = 0.68, 13.0                                # what part of a floor may be bare; and the square metres from which on that is looked at
 MORE = {'living': 'armchair bookcase drawers plant armchair bookcase', 'den': 'armchair bookcase plant', 'study': 'bookcase armchair drawers plant bookcase',
         'dining': 'drawers plant bookcase', 'hall': 'drawers plant', 'kitchen': 'plant drawers'}

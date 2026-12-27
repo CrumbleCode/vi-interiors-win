@@ -290,6 +290,8 @@ def main(copies, tables, release, lists, to, *names):
         if household := story.HOUSEHOLDS.get(layout.get('household', {}).get('kind')):
             order = sorted(household.hobbies, key=lambda one: ((used['', one] + 1), rng.random()))
             look = ''
+        there = {item['model'] for item in layout['items']}         # a room of its own can have one already (dens.py)
+        order = [one for one in order if SETS[one]['floor'][0][0] not in there] or order
         tries = [(one, SETS[one]) for one in order] + [(one, smaller(shapes, SETS[one])) for one in order]
         for one, wanted in tries:
             if said := put(shapes, layout, wanted, rng, storeys):

@@ -757,6 +757,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         print(name + ': NONE of its doors looks like one from outside')
     elif len(shown) < len(doors) and not quiet:
         print('%s: %d of its %d doors are not to be seen as a door' % (name, len(doors) - len(shown), len(doors)))
+    every = doors
     if shown:                                            # the numbers in SEEN_SHUT are of all doors that are known
         by_hand = {id(doors[number][0]): why for number, why in SEEN_SHUT.get(building.cutout['model'], {}).items() if number < len(doors)}
         building.shut_by_hand = {number: by_hand[id(door[0])] for number, door in enumerate(shown) if id(door[0]) in by_hand}
@@ -787,6 +788,11 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
             chosen = start_with_doors(building, glass, game.own_places, collisions, things_on_map(game))
             chosen = None if isinstance(chosen, str) else chosen
     chosen = chosen or with_front_door(building, doors, None if part else front_door, game.own_places, collisions, things_on_map(game))
+    if isinstance(chosen, str) and shown and len(shown) < len(every):    # better by a door that one does not see than not at all; it is told, to be looked at
+        print(name + ': NO ROOM behind the doors that one sees, so one that is not seen opens: ' + chosen[:120])
+        building.shut_by_hand = SEEN_SHUT.get(building.cutout['model'], {})
+        doors = every
+        chosen = start_with_doors(building, every, game.own_places, collisions, things_on_map(game))
     if isinstance(chosen, str):
         return chosen
     if part:
