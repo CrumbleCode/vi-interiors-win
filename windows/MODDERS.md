@@ -4,6 +4,7 @@ VI Interiors is open: you can add buildings of your own, and your mod can use th
 
 - [Add a building](#add-a-building): you write what is in it, and it becomes an extension that anybody can put in.
 - [Use the interiors in your own mod](#use-the-interiors-in-your-own-mod): which building the player is in, and who is there.
+- [Every building](catalogue/INTERIORS.md): where it is, what it is, its doors, its rooms and how many people live there.
 
 ## Add a building
 
@@ -101,6 +102,25 @@ the mod counts it among the homes that can be locked.
 `ViInteriorPeopleAway(index, 1)` empties an interior, for as long as the game runs. It holds from the next time that the player comes near, within about 60 metres:
 who is there already stays until the player is 90 metres away, and after `ViInteriorPeopleAway(index, 0)` nobody comes in while the player is near. So nobody
 goes or comes before the player's eyes, and you can call it for every home whenever you like, for one as every hour of the game. It needs Api 4.
+
+### Which buildings there are
+
+[`catalogue/interiors.json`](catalogue/interiors.json) lists every building of this version, with the extensions; you may put it in your own mod. [`interiors.csv`](catalogue/interiors.csv) is the
+same for a spreadsheet, and [`INTERIORS.md`](catalogue/INTERIORS.md) is there to read.
+
+| Field | What it is |
+|---|---|
+| `name` | the name that `ViInteriorName` gives |
+| `download` | `mod`, or the extension that it comes with: `homes` or `shops`. A player need not have those, so ask the running mod which interiors there are |
+| `group`, `kind` | `home`, `business` or `other`; and what it is: `house`, `trailer`, `stilt house`, `floating home`, `mansion`, `pawn shop`, `hotel` ... |
+| `middle` | the middle of its floor |
+| `doors` | every door that one can walk in through: `position` at its foot, `heading_out` for somebody who walks out (0 is north, counterclockwise, as in the game), and `width` in metres |
+| `storeys`, `area_m2`, `rooms` | how large it is, and for our homes how many there are of each room |
+| `people` | how many live or work there. They are only in the world while the player is near: `ViInteriorPeople` says who is there now |
+| `value_estimate` | dollars, for homes: a guess of ours by size, kind and place, for the balance of a game. It is not something of the game |
+| `can_be_locked_at_start` | whether it is one of the homes that the mod may lock; which ones are depends on the player's settings, so ask `ViInteriorLocked` |
+
+Names stay. Doors, rooms and people of a home can change with a version, so take the list of the version that you test with. It is made by `windows/catalogue.py`.
 
 ### Good to know
 
