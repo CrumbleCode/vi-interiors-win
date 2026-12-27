@@ -14,7 +14,9 @@ def box(x0, x1, y0, y1, z0, z1):
 class Shapes:
     """Of three pieces: a table, a shelf that only has a plank high on the wall, and a small box."""
     models = {'table': box(-0.5, 0.5, -0.5, 0.5, 0, 0.75), 'shelf_wall': box(-0.5, 0.5, -0.2, 0.2, 1.4, 1.45), 'crate': box(-0.1, 0.1, -0.1, 0.1, 0, 0.2), 'cabinet': box(-0.5, 0.5, -0.5, 0.5, 0, 2)}
-    boxed = {'cabinet'}
+    models |= {'lava_lamp': box(-0.3, 0.3, -0.3, 0.3, 0, 1.0), 'shelving_single_01a': box(-0.5, 0.5, -0.2, 0.2, 0, 0.05), 'rack': box(-0.6, 0.6, -0.3, 0.3, 0, 2.0),
+               'mint_wall_partition_01a': box(-2, 2, -0.05, 0.05, 0, 3.0)}
+    boxed = {'cabinet', 'lava_lamp', 'rack'}
 
     def ready(self, models):
         pass
@@ -37,6 +39,17 @@ class Floating(unittest.TestCase):
 
     def test_in_a_cabinet_of_which_only_the_box_is_known_things_stand(self):
         self.assertEqual(floats(('cabinet', (0, 0, 0)), ('crate', (0, 0, 0.9))), [])
+
+    def test_on_another_thing_of_which_only_the_box_is_known_they_stand_on_top(self):
+        lamp = 'lava_lamp', (0, 0, 0)
+        self.assertEqual(floats(lamp, ('crate', (0, 0, 0.5))), [('crate', 0.5)])
+        self.assertEqual(floats(lamp, ('crate', (0, 0, 1.0))), [])
+
+    def test_a_board_without_legs_hangs_on_a_wall_or_in_a_rack(self):
+        board = 'shelving_single_01a', (0, 0, 1.2)
+        self.assertEqual(floats(board, ('crate', (0, 0, 1.25)), ('mint_wall_partition_01a', (0, 3, 0))), [('shelving_single_01a', 1.2), ('crate', 1.25)])
+        self.assertEqual(floats(board, ('mint_wall_partition_01a', (0, 0.25, 0))), [])
+        self.assertEqual(floats(board, ('rack', (0, 0, 0))), [])
 
 
 if __name__ == '__main__':

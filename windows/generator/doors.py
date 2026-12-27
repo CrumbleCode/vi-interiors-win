@@ -472,7 +472,7 @@ def way_down(layout, files, number):
     return 'on a balcony, %.1f m above the rest, with no way down' % lower if lower > ON_LEGS else None
 
 
-def in_the_way(name, boxes):
+def keeps_shut(name, boxes):
     """Whether one cannot step over a thing or push it aside: a cup, a drill or a bucket keeps no door shut, nor does a hose on the ground."""
     if name not in boxes:
         return True
@@ -491,7 +491,7 @@ def in_front(layout, things):
         before = (way.middle[way.across] - place[:, way.across]) * way.inward
         found = (before > FRONT[0]) & (before < FRONT[1]) & (np.abs(place[:, way.along] - way.middle[way.along]) < BESIDE) & (np.abs(place[:, 2] - way.level) < 1)
         stand = [name for name in names[which[near[found]]] if not name.startswith('#') and not re.search('_mat_|_rug_|carpet|_decal|litter|_fakeint_', name)]
-        stand = [name for name in stand if in_the_way(str(name), kept.boxes(os.environ['VI_MAPDUMP']) if 'VI_MAPDUMP' in os.environ else {})]
+        stand = [name for name in stand if keeps_shut(str(name), kept.boxes(os.environ['VI_MAPDUMP']) if 'VI_MAPDUMP' in os.environ else {})]
         if stand:
             out[number] = str(stand[0])
     return out

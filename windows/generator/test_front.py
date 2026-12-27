@@ -37,7 +37,7 @@ class InTheWay(unittest.TestCase):
     boxes = {'cup': [[-0.05, -0.05, 0], [0.05, 0.05, 0.12]], 'generator': [[-0.5, -0.6, 0], [0.4, 0.6, 0.94]], 'hose': [[-4, -1, 0], [3, 1, 0.08]]}
 
     def test_only_what_one_cannot_step_round(self):
-        self.assertEqual([doors.in_the_way(name, self.boxes) for name in ('cup', 'generator', 'hose', 'unknown')], [False, True, False, True])
+        self.assertEqual([doors.keeps_shut(name, self.boxes) for name in ('cup', 'generator', 'hose', 'unknown')], [False, True, False, True])
 
 
 if __name__ == '__main__':
