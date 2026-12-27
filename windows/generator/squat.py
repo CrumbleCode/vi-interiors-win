@@ -125,6 +125,7 @@ def put(space, model, x, y, turn, solid=False):
 ODD = tuple(P + name for name in '''box_cardboard_01a box_cardboard_03a box_cardboard_07a box_cardboard_13b box_cardboard_16b crate_plastic_01a crate_plastic_06a crate_plastic_03a
     bucket_02a bucket_05a toolbox_01a toolbox_03a jerrycan_01a oil_can_01a paint_tin_01a chair_plastic_01a chair_plastic_03a coolbox_02a coolbox_05a crate_beer_logger_01a
     crate_beer_patriot_01a stepladder_06a barrel_plastic_02a bin_int_04a mopbucket_02a'''.split())
+OF_ONE = 2                                               # of one odd thing in a home at most
 FROM_THE_YARD = re.compile(r'^prop_am_(tyre|jerrycan|fuel_can|oil_can|toolbox|tool_|bucket|crate_|box_cardboard|chair_|coolbox|paint_tin|stepladder|barrel_plastic|cone_|traffic_cone|gas_|'
                            r'binbag|rub_card|rub_chair|dog_|lobstertrap|buoy|fishing_bucket|empty_container|car_|engine|wheel)(?!.*(lod|proxy|empty_mask))')
 WHERE = {'living': 1.0, 'great': 1.3, 'kitchen': 0.7, 'hall': 0.6, 'bed': 0.9, 'bed2': 1.0, 'bed3': 1.0, 'den': 1.2, 'study': 0.9, 'dining': 0.7, 'laundry': 1.0, 'closet': 0.8, 'garage': 1.5}
@@ -141,6 +142,8 @@ def lived_in(spaces, much, yard, rng):
         for model in things:
             if count <= 0:
                 break
+            if sum(item['model'] == model for item in space.home.items) >= OF_ONE:
+                continue
             try:
                 wide, deep, high = space.size(model)
             except ValueError:                           # of the outside world only
