@@ -34,7 +34,7 @@ import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
 from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
-from windows.generator import colours, doors as doorways, fakes, furnish, pairs, plans, reveals, settle, shops, storeys, styles  # noqa: E402
+from windows.generator import colours, doors as doorways, dressing, fakes, furnish, pairs, plans, reveals, settle, shops, storeys, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -623,6 +623,8 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     if 'shop' in look:
         settle.settle(home.interior, shapes)
         home.items[:] = home.interior['items']
+    if 'shop' not in look:
+        dressing.dress(home.items, Path(game.members_path).parent, random.Random(name))
     colours.colour(home.items, scheme, name)
     shapes.ready({item['model'] for item in home.items})
     for number in range(len(floors)):

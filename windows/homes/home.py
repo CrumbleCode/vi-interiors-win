@@ -26,6 +26,9 @@ HALF_WALL = 0.106
 RUG = 0.03
 
 
+MADE_REVERSED = {'mint_toy_teddy_large_01a', 'mint_toy_teddy_large_01b'}          # seen in the game; its box does not tell
+
+
 class Spot:
     """Where a piece of furniture stands, to put things on it."""
 
@@ -78,8 +81,14 @@ class Home(Rooms):
         self.put(model, x, y, z, facing % 360)
         return Spot(self, x, y, z, facing, self.box_of(model))
 
+    def is_reversed(self, model):
+        """Whether it is made with its front to the north: then all of it is on that side of its own zero, where the back of the others is."""
+        low, high = self.box_of(model)
+        return model in MADE_REVERSED or (low[1] > -0.02 and high[1] > 0.03 and high[0] - low[0] > high[1] - low[1])
+
     def stand(self, side, wall, along, model, backwards=False):
         """Furniture with its back to a wall, as rooms.py's against."""
+        backwards = backwards or self.is_reversed(model)
         self.against(side, wall, along, model, backwards=backwards)
         x, y, z = (v - o for v, o in zip(self.items[-1]['position'], self.interior['origin']))
         return Spot(self, x, y, z - self.base, BACK_TO[side] + 180 * backwards, self.box_of(model))
@@ -94,7 +103,7 @@ class Home(Rooms):
             place[1 if side in ('north', 'south') else 0] = face
             self.put(model, *place, middle - (low[2] + high[2]) / 2, turn % 360)
             return
-        self.against(side, wall, along, model, z=middle - (low[2] + high[2]) / 2)
+        self.against(side, wall, along, model, z=middle - (low[2] + high[2]) / 2, backwards=self.is_reversed(model))
 
     def lamp(self, x, y, model):
         """One that hangs from the ceiling."""

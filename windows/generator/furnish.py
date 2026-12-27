@@ -79,6 +79,7 @@ class Space:
 
     def back_to_wall(self, model, side, middle, front=0.0, backwards=False):
         """Puts a model there and takes its place."""
+        backwards = backwards or self.home.is_reversed(model)
         wide, deep, _ = self.size(model)
         self.take(self.strip(side, middle - wide / 2, middle + wide / 2, deep, OFF), self.strip(side, middle - wide / 2, middle + wide / 2, front, deep + OFF) if front else None)
         return self.home.stand(side, self.room.wall(side), middle - self.off_middle(model, side, backwards), model, backwards)

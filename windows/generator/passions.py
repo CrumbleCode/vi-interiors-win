@@ -42,7 +42,7 @@ SETS = {
                     wall=[[M + 'art_canvas_02c', 1.0, 0.02, 1.75, 0]], pictures=[M + 'canvas_artisan_01a', M + 'canvas_artisan_01b']),
     'fitness': dict(rooms='bed living', floor=[[P + 'exercise_bike_01a', 0, 0.68, 0, 0], [M + 'yogamat_unrolled_01a', 1.35, 0.4, 0, 0]], wall=[[M + '2d_poster_sport_04a', 0.9, 0.01, 1.7, 0]],
                     pictures=[M + '2d_poster_sport_01a', M + '2d_poster_sport_02a', M + '2d_poster_sport_05a']),
-    'arcade': dict(rooms='living bed', floor=[[P + 'arcade_game_02a', 0, 0.03, 0, 0], [P + 'arcade_game_04a', 0.78, 0.03, 0, 0]], wall=[],
+    'arcade': dict(rooms='living bed', floor=[[P + 'arcade_game_04a', 0, 0.03, 0, 0]], wall=[],
                    pictures=[M + '2d_poster_game_retro_01a', M + '2d_poster_game_retro_02a', M + '2d_poster_game_retro_03a', M + '2d_poster_game_retro_05a']),
     'hunter': dict(rooms='living', floor=[[P + 'drawers_unit_01e', 0, 0.03, 0, 0], [P + 'trophy_beaver_01a', 0, 0.32, 0.8, 0]],
                    wall=[[P + 'trophy_deer_01a', 0, 0.02, 1.95, 0], [P + 'trophy_deer_antler_02a', -0.72, 0.02, 1.75, 0], [P + 'trophy_deer_skull_01a', 0.72, 0.02, 1.75, 0]], pictures=[]),
