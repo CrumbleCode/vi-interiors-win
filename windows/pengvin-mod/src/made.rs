@@ -138,6 +138,9 @@ fn doubles(folder: &Path) -> Vec<(String, String)> {
     out
 }
 
+/// Homes of older extensions that are no longer given out: their door was a piece of wall beside the real one.
+const WITHDRAWN: [&str; 2] = ["int_home_ky_41_house_04", "int_home_tr_abi_02_house10a"];
+
 /// Switches such a home off: its recipe stays, under another name.
 fn switch_off(folder: &Path, name: &str) -> std::io::Result<()> {
     let recipe = folder.join(RECIPES).join(format!("{name}.recipe"));
@@ -149,6 +152,12 @@ fn switch_off(folder: &Path, name: &str) -> std::io::Result<()> {
 
 /// Before the game looks for its packs: puts new packs in their place, takes away those whose recipe is gone, and finds out what is to be made.
 fn tidy(folder: &Path) -> Vec<Order> {
+    for name in WITHDRAWN.iter().filter(|name| folder.join(RECIPES).join(format!("{name}.recipe")).is_file()) {
+        match switch_off(folder, name) {
+            Ok(()) => log::info(&format!("{name}: switched off, as it is no longer part of the mod")),
+            Err(problem) => log::error(&format!("{name} cannot be switched off: {problem}")),
+        }
+    }
     let mut recipes = Vec::new();
     for file in names(&folder.join(RECIPES)) {
         let Some(name) = file.strip_suffix(".recipe") else { continue };
@@ -462,6 +471,20 @@ mod tests {
             assert_eq!(names(&folder.join(PACKS)), ["int_bayou", "int_home_b", "int_home_d"]);
             assert_eq!(names(&folder.join(INTERIORS)), ["int_bayou.json", "int_home_b.json", "int_home_d.json"]);
             assert_eq!(names(&folder.join(RECIPES)), ["int_bayou.recipe", "int_home_a.recipe.off", "int_home_b.recipe", "int_home_c.recipe.off", "int_home_d.recipe"]);
+        }
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_withdrawn_home_goes() {
+        let folder = folder("withdrawn");
+        fs::create_dir_all(folder.join(RECIPES)).unwrap();
+        fs::create_dir_all(folder.join(PACKS).join(WITHDRAWN[0])).unwrap();
+        fs::write(folder.join(RECIPES).join(format!("{}.recipe", WITHDRAWN[0])), recipe(&[(INTERIOR, "{}")])).unwrap();
+        for _ in 0..2 {
+            assert!(tidy(&folder).is_empty());
+            assert!(names(&folder.join(PACKS)).is_empty());
+            assert_eq!(names(&folder.join(RECIPES)), [format!("{}.recipe.off", WITHDRAWN[0])]);
         }
         fs::remove_dir_all(folder).unwrap();
     }

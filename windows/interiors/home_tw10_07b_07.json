@@ -126,10 +126,10 @@
   {"model": "prefab_am_wall_partition_04c", "position": [-6386.9951, 4287.0099, 11.0173], "rotation": [0.5, 0.5, 0.5, 0.5], "paper": "int_trl_3_gfa_bed_wall_3", "stretch": [0.0485, 0.09434, 0.39615]},
   {"model": "prefab_am_wall_partition_04c", "position": [-6386.9751, 4286.8354, 11.0093], "rotation": [0.5, 0.5, 0.5, 0.5], "paper": "int_trl_3_gfa_bed_wall_3", "stretch": [0.02117, 0.43868, 0.38358], "at_door": true},
   {"model": "prefab_am_wall_partition_04c", "position": [-6386.9751, 4286.8354, 11.0093], "rotation": [0.5, 0.5, 0.5, 0.5], "paper": "int_trl_3_gfa_bed_wall_3", "stretch": [0.02167, 0.45283, 0.38358]},
-  {"model": "prefab_am_wall_partition_04c", "position": [-6387.0015, 4286.8654, 11.0113], "rotation": [0.0, 0.0, 0.0, 1.0], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.01163, 0.08019, 0.74546], "at_door": true},
-  {"model": "prefab_am_wall_partition_04c", "position": [-6387.0015, 4286.8654, 11.0113], "rotation": [0.0, 0.0, 0.0, 1.0], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.01213, 0.09434, 0.74546]},
-  {"model": "prefab_am_wall_partition_04c", "position": [-6385.7287, 4286.8654, 11.0113], "rotation": [0.0, 0.0, 0.0, 1.0], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.01163, 0.08019, 0.74546], "at_door": true},
-  {"model": "prefab_am_wall_partition_04c", "position": [-6385.7287, 4286.8654, 11.0113], "rotation": [0.0, 0.0, 0.0, 1.0], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.01213, 0.09434, 0.74546]},
+  {"model": "prefab_am_wall_partition_04c", "position": [-6387.0115, 4286.8554, 11.0113], "rotation": [0.0, 0.0, 0.0, 1.0], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.0283, 0.08019, 0.74546], "at_door": true},
+  {"model": "prefab_am_wall_partition_04c", "position": [-6387.0115, 4286.8554, 11.0113], "rotation": [0.0, 0.0, 0.0, 1.0], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.0288, 0.09434, 0.74546]},
+  {"model": "prefab_am_wall_partition_04c", "position": [-6385.7187, 4286.8554, 11.0113], "rotation": [0.0, 0.0, 0.0, 1.0], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.0283, 0.08019, 0.74546], "at_door": true},
+  {"model": "prefab_am_wall_partition_04c", "position": [-6385.7187, 4286.8554, 11.0113], "rotation": [0.0, 0.0, 0.0, 1.0], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.0288, 0.09434, 0.74546]},
   {"model": "mint_doorframe_1m1_01a", "position": [-6386.3651, 4286.8354, 11.0613], "rotation": [0, 0, 0.0, 1.0], "outside": true},
   {"model": "prefab_am_wall_partition_04c", "position": [-6381.6088, 4287.2254, 11.0113], "rotation": [0, 0, 0.70710678, 0.70710678], "paper": "int_con_1_gfa_bathroom_wall_1", "stretch": [0.02333, 0.5, 0.85445], "tint": 24},
   {"model": "prefab_am_wall_partition_04c", "position": [-6381.5028, 4287.2254, 11.0113], "rotation": [0, 0, 0.70710678, 0.70710678], "paper": "int_trl_3_gfa_trailer_wall_2", "stretch": [0.02333, 0.5, 0.85445]},
@@ -268,6 +268,10 @@
   {"model": "prop_am_radio_01a", "position": [-6378.1931, 4295.1994, 12.0693], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "mint_painting_low_06a", "position": [-6381.4298, 4292.6923, 12.7333], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "int_con_3b_bed1_floor_2", "position": [-6384.1239, 4295.1204, 11.0153], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.48436, 0.14333, 1]},
-  {"model": "int_con_3b_bed1_floor_2", "position": [-6382.2854, 4295.1204, 11.0133], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.42374, 0.14333, 1]}
+  {"model": "int_con_3b_bed1_floor_2", "position": [-6382.2854, 4295.1204, 11.0133], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.42374, 0.14333, 1]},
+  {"model": "prop_am_golf_bag_01a", "position": [-6386.7125, 4290.7454, 11.0113], "rotation": [0.0, 0.0, 0.0, 1.0]},
+  {"model": "prop_am_drawers_unit_01e", "position": [-6385.8125, 4290.9954, 11.0113], "rotation": [0.0, 0.0, 0.0, 1.0]},
+  {"model": "prop_am_trophy_business_01a", "position": [-6386.0125, 4290.7254, 11.8113], "rotation": [0.0, 0.0, 0.0, 1.0]},
+  {"model": "prop_am_ld_trophy_momoney_02a", "position": [-6385.6625, 4290.7254, 11.8113], "rotation": [0.0, 0.0, 0.0, 1.0]}
  ]
 }

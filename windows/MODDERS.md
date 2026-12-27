@@ -80,6 +80,9 @@ From version **0.7.1-win.9** on, `addon-packs.asi` has functions that other mods
 
 You can lock **every building**, a shop, the church or the hotel too, and not only homes. By itself the mod locks about 80 of every hundred ordinary homes (`locked_homes` in the player's `settings.ini`) and nothing else.
 
+Eight homes have a door that the game does not let the player run down; the mod leaves those open by itself (`NEVER_LOCKED` in `locked.rs`). `ViInteriorLockAs` does lock
+them, so only do that when your mod has another way in.
+
 The lock is the game's own. Its doors get the marks that the game gives the shut doors of its own houses, so the game shows "Break open" at the door and lets
 the player run it down. You have nothing to make for that. To see that somebody broke in, ask `ViInteriorLocked` now and then: it goes from 1 to 0, within
 about a second. The whole building is open then, by all of its doors, until the game stops or you lock it again. `ViPlayerInterior` tells when the player is

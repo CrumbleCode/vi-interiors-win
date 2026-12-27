@@ -15,7 +15,8 @@ HIGH = walls.DOOR_HIGH
 BOARD = 0.02                                             # metres that a board is thick
 SHOWS = 0.005                                            # it comes so far out of the end of our own wall, not to flicker with it
 FRAME_TOP, FRAME_DEEP = walls.SILL + 2.261, 0.033        # of the frame: its top, and half its depth
-BEYOND, BEHIND, UNDER = 0.06, 0.03, 0.01                 # a strip beside the frame: how far it goes on behind the building's wall, how far behind the glass it is, and under the frame
+BEYOND, BEHIND, UNDER = 0.12, 0.02, 0.01                 # a strip beside the frame: how far it goes on behind the building's wall, how far behind the glass it is, and under the frame's top
+BESIDE_LEAF = 0.05                                       # and how far under the frame's sides: who looks along the wall sees past less
 STEP_LOW, STEP_HIGH, STEP_DEEP = -0.05, 0.046, 0.13      # the threshold below the door
 FLOOR_HIGH = 0.016                                       # the boards on the floor behind it
 WOOD, PLASTER = styles.MORE_PAPERS['panels'], walls.WALLPAPERS['plain']
@@ -76,7 +77,7 @@ def close(home):
             near = [min(way * (first[axis] - middle), way * (last[axis] - middle)) for other, (first, last) in openings if other is not opening and other['side'] == side and first[2] < HIGH]
             # Also where the old door was no wider than the frame: the hole in the wall can be, and daylight then falls on the frame.
             end = min([max(half, wide_half) + BEYOND, *(one for one in near if one > 0)])
-            start = (high[axis] - low[axis]) / 2 - pairs.BESIDE - JAMB if pair else HALF - UNDER
+            start = (high[axis] - low[axis]) / 2 - pairs.BESIDE - JAMB if pair else HALF - BESIDE_LEAF
             end = wide_half + BEYOND if opening.get('pair') else end
             if end - start > LEAST:
                 board(home, along, middle + way * (start + end) / 2, strip, 0, up, walls.UNIT['y' if along == 'x' else 'x'], max(top, head) + BEYOND, end - start, BOARD, PLASTER, True)

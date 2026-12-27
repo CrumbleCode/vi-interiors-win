@@ -13,7 +13,6 @@ int_home_ky_27b_house_13 -2218.63 -5347.24 5.24
 int_home_ky_27b_housestilt_03 -2256.09 -5369.35 6.15
 int_home_ky_27b_housestilt_03 -2258.20 -5374.70 6.15
 int_home_ky_27b_housestilt_03 -2267.88 -5372.94 6.15
-int_home_ky_27b_housestilt_031 -2259.83 -5390.90 4.94
 int_home_ky_27b_housestilt_031 -2275.41 -5395.21 4.94
 int_home_ky_29_house01 -1847.99 -5376.14 2.10
 int_home_ky_29b_bd_shell -1903.11 -5374.19 3.91
@@ -62,8 +61,7 @@ int_home_ky_40_build_01 -2305.24 -5852.72 4.88
 int_home_ky_40_house_02 -2245.56 -5894.77 5.32
 int_home_ky_40_stilthouse_01 -2212.36 -5867.38 4.91
 int_home_ky_40_structure_01 -2183.04 -5815.64 4.05
-int_home_ky_41_house_02 -2675.46 -5929.98 2.16
-int_home_ky_41_house_04 -2707.08 -5971.75 5.56
+int_home_ky_41_house_02 -2679.56 -5925.27 2.16
 int_home_ky_45_build_01 -2715.56 -6028.34 4.89
 int_home_ky_45_house_green003 -2779.97 -6105.82 6.75
 int_home_ky_45_structure_01 -2916.26 -6299.46 2.88
@@ -141,7 +139,6 @@ int_home_ss_40_trailer21 -1552.34 -721.63 3.03
 int_home_ss_63_house_03 -1757.77 -2124.73 4.42
 int_home_ss_63_house_03 -1762.87 -2132.02 4.42
 int_home_ss_63_house_08 -1757.47 -2079.29 4.43
-int_home_tr_abi_02_house10a -6324.32 -6445.60 4.91
 int_home_tr_abi_02_house5a -6311.43 -6393.03 6.00
 int_home_tr_abi_02_house5a -6317.10 -6380.55 6.00
 int_home_tr_abi_02_house7a -6268.51 -6417.44 4.55
@@ -225,7 +222,6 @@ int_home_tw7_09_07 -5102.75 -3088.27 2.86
 int_home_tw7_14_03 -4880.95 -3272.78 3.05
 int_home_tw7_15_shack -5031.04 -3369.16 2.37
 int_home_tw7_19_01 -4854.84 -3329.91 3.12
-int_home_tw7_19_01 -4861.37 -3330.23 3.03
 int_home_tw7_24_01 -4476.82 -3290.49 2.25
 int_home_tw7_24_01 -4480.31 -3298.41 2.25
 int_home_tw7_24_01 -4471.41 -3298.08 2.25

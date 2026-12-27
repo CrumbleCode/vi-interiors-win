@@ -140,10 +140,10 @@
   {"model": "prefab_am_wall_partition_04c", "position": [-6483.5282, 3061.0648, 4.1119], "rotation": [0.0, 0.0, 0.0, 1.0], "paper": "int_trl_3_gfa_trailer_wall_2", "stretch": [0.0535, 0.09434, 0.71685]},
   {"model": "prefab_am_wall_partition_04c", "position": [-6483.5282, 3059.8198, 6.3789], "rotation": [0.0, 0.70710678, 0.70710678, 0], "paper": "int_trl_3_gfa_trailer_wall_2", "stretch": [0.0535, 0.09434, 0.39615]},
   {"model": "prefab_am_wall_partition_04c", "position": [-6483.5282, 3059.8198, 4.1179], "rotation": [0.0, 0.70710678, 0.70710678, 0], "paper": "int_trl_3_gfa_bed_wall_3", "stretch": [0.0535, 0.09434, 0.39615]},
-  {"model": "prefab_am_wall_partition_04c", "position": [-6483.3687, 3059.8147, 4.1119], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.01117, 0.08019, 0.74546], "at_door": true},
-  {"model": "prefab_am_wall_partition_04c", "position": [-6483.3687, 3059.8147, 4.1119], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.01167, 0.09434, 0.74546]},
-  {"model": "prefab_am_wall_partition_04c", "position": [-6483.3687, 3061.0847, 4.1119], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.01117, 0.08019, 0.74546], "at_door": true},
-  {"model": "prefab_am_wall_partition_04c", "position": [-6483.3687, 3061.0847, 4.1119], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.01167, 0.09434, 0.74546]},
+  {"model": "prefab_am_wall_partition_04c", "position": [-6483.3587, 3059.8047, 4.1119], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.02784, 0.08019, 0.74546], "at_door": true},
+  {"model": "prefab_am_wall_partition_04c", "position": [-6483.3587, 3059.8047, 4.1119], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.02834, 0.09434, 0.74546]},
+  {"model": "prefab_am_wall_partition_04c", "position": [-6483.3587, 3061.0947, 4.1119], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.02784, 0.08019, 0.74546], "at_door": true},
+  {"model": "prefab_am_wall_partition_04c", "position": [-6483.3587, 3061.0947, 4.1119], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.02834, 0.09434, 0.74546]},
   {"model": "prefab_am_wall_partition_04c", "position": [-6483.3387, 3059.8398, 4.1099], "rotation": [0.0, 0.70710678, 0.70710678, 0], "paper": "int_trl_3_gfa_bed_wall_3", "stretch": [0.02117, 0.43868, 0.38358], "at_door": true},
   {"model": "prefab_am_wall_partition_04c", "position": [-6483.3387, 3059.8398, 4.1099], "rotation": [0.0, 0.70710678, 0.70710678, 0], "paper": "int_trl_3_gfa_bed_wall_3", "stretch": [0.02167, 0.45283, 0.38358]},
   {"model": "mint_doorframe_1m1_01a", "position": [-6483.3387, 3060.4497, 4.1619], "rotation": [0, 0, 0.70710678, 0.70710678], "outside": true},
@@ -231,7 +231,6 @@
   {"model": "prop_am_pot_01a", "position": [-6494.8437, 3057.5618, 5.0379], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "mint_office_kitchen_02a", "position": [-6495.2432, 3058.7868, 4.1199], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "prop_am_fridge_01c", "position": [-6495.2562, 3060.2538, 4.1199], "rotation": [0, 0, 0.70710678, 0.70710678]},
-  {"model": "mint_2d_calendar_animal_02a", "position": [-6492.278, 3059.6371, 6.0014], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "prop_am_table_dining_10b", "position": [-6492.966, 3059.7986, 4.1199], "rotation": [0, 0, 0.70710678, 0.70710678], "tint": 10},
   {"model": "prop_am_chair_wood_04a", "position": [-6492.966, 3058.9046, 4.1199], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "prop_am_plate_01a", "position": [-6492.966, 3059.2486, 4.8699], "rotation": [0, 0, 0.70710678, 0.70710678]},
@@ -264,7 +263,6 @@
   {"model": "prop_am_orn_skull_01a", "position": [-6483.8862, 3057.5228, 5.1259], "rotation": [0, 0, 0.70710678, -0.70710678], "tint": 2},
   {"model": "prop_am_table_console_06a", "position": [-6491.354, 3060.9648, 4.1199], "rotation": [0, 0, 0.0, 1.0], "tint": 10},
   {"model": "prop_am_light_table_urn_07a", "position": [-6491.754, 3060.9648, 4.9219], "rotation": [0, 0, 0.0, 1.0]},
-  {"model": "mint_frame_photo_04g", "position": [-6491.004, 3060.9648, 4.9219], "rotation": [0, 0, 0.06975647, 0.99756405]},
   {"model": "mint_painting_low_02h", "position": [-6491.354, 3061.2087, 5.8619], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_light_floor_lamp_01a", "position": [-6483.9857, 3058.2351, 4.1199], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "veg_pot_birdofparadise_sml_01", "position": [-6484.9495, 3060.8578, 4.1199], "rotation": [0, 0, 0.0, 1.0]},
@@ -290,6 +288,9 @@
   {"model": "mint_sink_unit_01a", "position": [-6484.3331, 3063.9298, 4.1199], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "mint_mirror_wall_s_02a", "position": [-6484.3331, 3063.8798, 5.7319], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "mint_mat_bathroom_small_01a", "position": [-6484.5557, 3062.7368, 4.1319], "rotation": [0, 0, 1.0, 0.0]},
-  {"model": "prop_am_laundrybasket_03a", "position": [-6486.8951, 3063.0268, 4.1199], "rotation": [0, 0, 0.70710678, 0.70710678]}
+  {"model": "prop_am_laundrybasket_03a", "position": [-6486.8951, 3063.0268, 4.1199], "rotation": [0, 0, 0.70710678, 0.70710678]},
+  {"model": "prop_am_table_console_05a", "position": [-6491.6861, 3059.8498, 4.1119], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "mint_ham_radio_setup_01a", "position": [-6491.6861, 3059.8498, 4.9134], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "prop_am_chair_stool_02b", "position": [-6491.1561, 3059.8498, 4.1119], "rotation": [0.0, 0.0, 0.707107, 0.707107]}
  ]
 }

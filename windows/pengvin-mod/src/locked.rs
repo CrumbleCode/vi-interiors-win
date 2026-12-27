@@ -88,9 +88,21 @@ fn hash(name: &str) -> u32 {
     hash.wrapping_add(hash << 15)
 }
 
+/// Homes that stay open: the game does not let the player break their doors. Of all the others each door was run into and gave way.
+const NEVER_LOCKED: [&str; 8] = [
+    "int_home_ky_32_build_04",
+    "int_home_ss_27_house_03a",
+    "int_home_ss_27_house_03b",
+    "int_home_tw3_06_trailer_056",
+    "int_home_tw3_08_trailer_42",
+    "int_home_tw4_31_04b",
+    "int_home_tw7_08_fishhouse",
+    "int_home_tw7_24_02",
+];
+
 /// Whether a home is one of so many of every hundred. The same homes for everybody, and those of a lower number are among those of a higher.
 fn is_chosen(building: &str, of_hundred: u32) -> bool {
-    building.starts_with(HOME) && hash(building) % 100 < of_hundred
+    building.starts_with(HOME) && !NEVER_LOCKED.contains(&building) && hash(building) % 100 < of_hundred
 }
 
 fn doorway(line: &str) -> Option<Doorway> {
@@ -301,7 +313,8 @@ mod tests {
         assert!(chosen(0).is_empty() && homes > 160 && homes < buildings.len());
         assert!((70..=90).contains(&(chosen(80).len() * 100 / homes)));
         assert!(chosen(30).iter().all(|home| chosen(80).contains(home)));
-        assert!(!is_chosen("int_church", 100));
+        assert!(!is_chosen("int_church", 100) && !is_chosen(NEVER_LOCKED[0], 100));
+        assert!(NEVER_LOCKED.iter().all(|home| buildings.iter().any(|building| building == home)));
     }
 
     #[test]

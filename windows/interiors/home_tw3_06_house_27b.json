@@ -139,10 +139,10 @@
   {"model": "prefab_am_wall_partition_04c", "position": [-3047.2135, 4156.1273, 23.4666], "rotation": [0.0, 0.70710678, 0.70710678, 0], "paper": "int_trl_3_gfa_bed_wall_3", "stretch": [0.06183, 0.09434, 0.39615]},
   {"model": "prefab_am_wall_partition_04c", "position": [-3047.428, 4156.1474, 23.4586], "rotation": [0.0, 0.70710678, 0.70710678, 0], "paper": "int_trl_3_gfa_bed_wall_3", "stretch": [0.02117, 0.43868, 0.38358], "at_door": true},
   {"model": "prefab_am_wall_partition_04c", "position": [-3047.428, 4156.1474, 23.4586], "rotation": [0.0, 0.70710678, 0.70710678, 0], "paper": "int_trl_3_gfa_bed_wall_3", "stretch": [0.02167, 0.45283, 0.38358]},
-  {"model": "prefab_am_wall_partition_04c", "position": [-3047.398, 4156.1222, 23.4606], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.01121, 0.08019, 0.74546], "at_door": true},
-  {"model": "prefab_am_wall_partition_04c", "position": [-3047.398, 4156.1222, 23.4606], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.01171, 0.09434, 0.74546]},
-  {"model": "prefab_am_wall_partition_04c", "position": [-3047.398, 4157.3925, 23.4606], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.01121, 0.08019, 0.74546], "at_door": true},
-  {"model": "prefab_am_wall_partition_04c", "position": [-3047.398, 4157.3925, 23.4606], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.01171, 0.09434, 0.74546]},
+  {"model": "prefab_am_wall_partition_04c", "position": [-3047.408, 4156.1122, 23.4606], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.02788, 0.08019, 0.74546], "at_door": true},
+  {"model": "prefab_am_wall_partition_04c", "position": [-3047.408, 4156.1122, 23.4606], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.02838, 0.09434, 0.74546]},
+  {"model": "prefab_am_wall_partition_04c", "position": [-3047.408, 4157.4025, 23.4606], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.02788, 0.08019, 0.74546], "at_door": true},
+  {"model": "prefab_am_wall_partition_04c", "position": [-3047.408, 4157.4025, 23.4606], "rotation": [0.0, 0.0, -0.70710678, 0.70710678], "paper": "int_con_1_gfa_bed_walls_04", "stretch": [0.02838, 0.09434, 0.74546]},
   {"model": "mint_doorframe_1m1_01a", "position": [-3047.428, 4156.7573, 23.5106], "rotation": [0, 0, 0.70710678, -0.70710678], "outside": true},
   {"model": "prefab_am_wall_partition_04c", "position": [-3045.7805, 4154.3276, 23.4606], "rotation": [0, 0, 0.0, 1.0], "paper": "int_con_1_gfa_bathroom_wall_1", "stretch": [0.41582, 0.5, 0.85445], "tint": 47},
   {"model": "prefab_am_wall_partition_04c", "position": [-3045.7805, 4154.4336, 23.4606], "rotation": [0, 0, 0.0, 1.0], "paper": "int_con_1_gfa_bathroom_wall_1", "stretch": [0.41582, 0.5, 0.85445], "tint": 24},
@@ -359,6 +359,10 @@
   {"model": "prop_am_laundrybasket_03a", "position": [-3039.8107, 4161.1304, 23.4646], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "int_con_3b_bed1_floor_2", "position": [-3045.611, 4163.4074, 23.4666], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.52553, 0.13333, 1]},
   {"model": "int_con_3b_bed1_floor_3", "position": [-3041.4794, 4163.4074, 23.4666], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.73296, 0.13333, 1]},
-  {"model": "int_con_3b_bed1_floor_2", "position": [-3039.203, 4163.4074, 23.4626], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.4212, 0.13333, 1]}
+  {"model": "int_con_3b_bed1_floor_2", "position": [-3039.203, 4163.4074, 23.4626], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.4212, 0.13333, 1]},
+  {"model": "prop_am_golf_bag_01a", "position": [-3042.3162, 4148.6574, 23.4606], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "prop_am_drawers_unit_01e", "position": [-3042.5662, 4149.5574, 23.4606], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "prop_am_trophy_business_01a", "position": [-3042.2962, 4149.3574, 24.2606], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "prop_am_ld_trophy_momoney_02a", "position": [-3042.2962, 4149.7074, 24.2606], "rotation": [0.0, 0.0, 0.707107, 0.707107]}
  ]
 }

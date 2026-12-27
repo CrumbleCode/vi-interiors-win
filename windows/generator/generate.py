@@ -33,6 +33,7 @@ import rpf9_model  # noqa: E402
 import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
+from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
 from windows.generator import colours, doors as doorways, fakes, furnish, pairs, plans, reveals, settle, shops, storeys, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
@@ -44,6 +45,11 @@ SEEN_SHUT = {
     'ss_20_house_08': {0: 'somebody who walks in stops at the threshold'},
     'ky_36_house_02': {4: 'a hose stands before it'},
     'tr_abi_02_house5a': {1: 'a generator stands before it'},
+    'ky_27b_housestilt_031': {3: 'a piece of wall beside the sliding door'},
+    'tw7_19_01': {1: 'a piece of wall beside the front door'},
+    'ky_41_house_02': {1: 'it is under the roof, without stairs'},
+    'ky_41_house_04': {0: 'a piece of wall beside the front door', 1: 'a piece of wall beside the front door'},
+    'tr_abi_02_house10a': {0: 'a piece of wall beside the front door', 1: 'a piece of wall beside the front door'},
 }
 LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a home on one floor
 MOST_SHOP = 380

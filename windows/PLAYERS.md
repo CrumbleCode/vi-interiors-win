@@ -6,9 +6,9 @@ lift, a motel, a church, an asylum and 32 houses, with people in them. You walk 
 The mod and eight of the interiors are by [PhialsBasement](https://github.com/PhialsBasement/vi-interiors), who makes them for Linux. This is
 the same mod, made to run on Windows. The other 28 homes and the people are only in the Windows version.
 
-**Want more buildings?** Extensions add them to this mod. With both there are 217 buildings; step 3 below puts them in.
+**Want more buildings?** Extensions add them to this mod. With both there are 215 buildings; step 3 below puts them in.
 
-- [149 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes/vi-interiors-homes.zip), 17 of them with an upper floor and stairs
+- [147 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes/vi-interiors-homes.zip), 17 of them with an upper floor and stairs
 - [Shops](https://github.com/CrumbleCode/vi-interiors-win/releases/download/shops/vi-interiors-shops.zip): 32 buildings with shops, bars, restaurants, a guest house, a gym, clinics and offices
 
 ## What you need
@@ -44,7 +44,7 @@ again after an update of the mod or a new extension. The interiors take about 90
 Every interior has a door on the map. Walk up to the building's own door and push it open.
 
 **About 80 of every hundred ordinary homes are locked.** The game says "Break open" at such a door: hold Shift and W, as if you run through it, and you are in. A snap gun opens it too. The people who live
-there are at home. Shops, the church, the hotel and the like are open, and so are the other homes. Want every home open? Put `locked_homes = 0` in
+there are at home. Most homes show what their people care about: a corner with fishing rods, a drum kit, an easel, a sewing table. Shops, the church, the hotel and the like are open, and so are the other homes. Want every home open? Put `locked_homes = 0` in
 `mods\addon-packs\settings.ini`; it is how many of every hundred are locked, and may have to be added to a file of an older version.
 
 People live in the homes. They cook, eat, watch television, sweep the floor and sleep at night, and a shot or a weapon
