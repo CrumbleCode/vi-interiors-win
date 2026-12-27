@@ -34,7 +34,7 @@ import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
 from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
-from windows.generator import colours, doors as doorways, dressing, facade, fakes, finish, furnish, pairs, plans, reveals, settle, shops, storeys, styles  # noqa: E402
+from windows.generator import colours, doors as doorways, dressing, facade, fakes, finish, furnish, pairs, plans, reveals, settle, shops, storeys, story, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -551,14 +551,24 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     of them (to the south or west, to the north or east) and behind it."""
     storeys.set_height(storeys.CLIMB)
     styles.extend(start_interior.rooms)
-    called, look = styles.look_for(style or styles.style_for(model), name, wanted)
-    look, scheme = colours.paint({**look, 'called': called}, called, name, start_interior.rooms)
+    lists = str(Path(game.members_path).parent)
+    building = survey.find_building(None, model, lists)
+    plans.CHOOSER.clear()
+    tale, style = None, style or styles.style_for(model)
+    if not shop:
+        corners = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)) - building.layout['origin']
+        signs = story.beside(lists, building.layout['origin'], building.layout['heading'], corners.min(axis=0), corners.max(axis=0))
+        tale = story.of(name, model, style, signs)
+        plans.CHOOSER.append(tale.rooms)
+        if tale.household.looks and not wanted:
+            style, wanted = styles.with_looks(style, tale.household.looks, random.Random('look ' + name))
+    called, look = styles.look_for(style, name, wanted)
+    look, scheme = colours.paint({**look, 'called': called, 'story': tale}, called, name, start_interior.rooms)
     if shop:
         called, most = shop, 1
         look = {**look, **shops.look(shop, name, start_interior.rooms), 'shop': shop, 'lists': str(Path(game.members_path).parent)}
     collisions = Collisions(game)
     survey.solid_pieces = collisions.pieces
-    building = survey.find_building(None, model, str(Path(game.members_path).parent))
     if not shop:
         size = np.ptp(room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)), axis=0)
         start_interior.HIGHEST = max(start_interior.LOWEST, wanted_height(model, float(size[0] * size[1])))
@@ -634,6 +644,12 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     doorways.sills(home.interior)
     pairs.cover(home.interior)
     home.interior['items'] = home.items
+    if look.get('story'):
+        home.interior['household'] = {'kind': look['story'].called, 'state': look['story'].state, 'manner': look['story'].household.manner}
+        if look['story'].state > 1:
+            for item in home.items:
+                if item.get('paper') and item['model'] == start_interior.rooms.WALL:
+                    item['holes'] = True
     if 'shop' in look:
         settle.settle(home.interior, shapes)
         home.items[:] = home.interior['items']

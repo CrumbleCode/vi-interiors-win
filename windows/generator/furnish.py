@@ -429,7 +429,8 @@ def shrunk(rect, by):
 def sleeping(space, style, name):
     """A bed with tables, then what else there is room for."""
     home, room, rng = space.home, space.room, space.rng
-    children = name != 'bed' and rng.random() < 0.55
+    story = style.get('story')
+    children = name in ('bed2', 'bed3') and (story.household.children if story else rng.random() < 0.55)
     small = name == 'studio' and room.area < 20          # a narrow bed, and nothing more, or there is no room for a kitchen
     beds = () if small else pick(space, style, 'bed_child' if children else 'bed')
     best = None

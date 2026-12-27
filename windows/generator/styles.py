@@ -165,6 +165,13 @@ def look_for(style, name, wanted=None):
     return chosen, look
 
 
+def with_looks(style, wanted, rng):
+    """(style, look) of one of these looks: one of the style of the house itself, if there is."""
+    own = [look for look in wanted if look in LOOKS[style]]
+    look = rng.choice(own or list(wanted))
+    return next(other for other in (style, *LOOKS) if look in LOOKS[other]), look
+
+
 def style_for(model):
     """The style that goes with a building, by its name."""
     if any(word in model for word in ('trailer', 'shack', 'slum', 'cabin')):

@@ -10,7 +10,7 @@ import numpy as np
 
 import interior_files
 
-from . import generate, people, styles
+from . import generate, people, story, styles
 from .people import HERE, check
 
 CELL = people.CELL
@@ -287,6 +287,9 @@ def main(copies, tables, release, lists, to, *names):
         often = SEA if '_ky_' in name else WHERE.get(look, {})
         storeys = [Storey(shapes, layout['items'], np.array(layout['origin'], float), level) for level in people.levels(layout['items'], layout['origin'])]
         order = sorted((one for one in SETS if often.get(one, 1)), key=lambda one: ((used[look, one] + 1) / often.get(one, 1), rng.random()))
+        if household := story.HOUSEHOLDS.get(layout.get('household', {}).get('kind')):
+            order = sorted(household.hobbies, key=lambda one: ((used['', one] + 1), rng.random()))
+            look = ''
         tries = [(one, SETS[one]) for one in order] + [(one, smaller(shapes, SETS[one])) for one in order]
         for one, wanted in tries:
             if said := put(shapes, layout, wanted, rng, storeys):

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import generate, styles
+from . import generate, story, styles
 
 check = generate.check
 
@@ -375,6 +375,7 @@ def over_stairs(shapes, items, origin, low, high):
 
 def life(shapes, layout, look, rng, most=3):
     """The mod's file for one home."""
+    household = story.HOUSEHOLDS.get(layout.get('household', {}).get('kind'))
     items, origin = layout['items'], np.array(layout['origin'], dtype=float)
     turn = math.radians(layout.get('heading', 0))
 
@@ -421,7 +422,12 @@ def life(shapes, layout, look, rng, most=3):
     if not spots:
         return None
     beds = [s for s in spots if s[0] == 'bed']
-    people, models = [], list(WHO[look])
+    people = []
+    if household:                                        # one of each: he, she, a friend; somebody who lives alone is alone
+        models, most = [rng.choice(some) for some in household.people], len(household.people)
+        sleepers = max(sleepers, most)
+    else:
+        models = list(WHO[look])
     seconds = {'sit': (70, 200), 'table': (60, 150), 'rest': (90, 240), 'bed': (600, 1200), 'stand': (15, 35), 'floor': (30, 80)}
     for who in range(min(max(sleepers, 1), most)):
         does = []

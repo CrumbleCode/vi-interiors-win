@@ -68,6 +68,7 @@ PROGRAMS = [
      ('great', 'dining', 'den', 'bed', 'bed2', 'bath', 'bath2', 'closet', 'laundry', 'hall')),
     (185, ('living', 'kitchen', 'dining', 'den', 'bed', 'bed2', 'bed3', 'bath', 'bath2', 'laundry', 'hall'), ('great', 'dining', 'den', 'study', 'bed', 'bed2', 'bath', 'bath2', 'closet', 'laundry', 'hall')),
 ]
+CHOOSER = []
 NEVER = 1000
 KEEP = 'keep'                                            # for best_plan: give the rooms before they have doors
 # What a door from a room to one further in costs.
@@ -156,8 +157,9 @@ class Plan:
 
 
 def program(area, rng, programs=None):
-    """The rooms of a home of so many square metres."""
-    return rng.choice(next(sets for least, *sets in reversed(programs or PROGRAMS) if area >= least))
+    """The rooms of a home of so many square metres. CHOOSER, when it is set, gives the set that fits who lives there."""
+    sets = next(sets for least, *sets in reversed(programs or PROGRAMS) if area >= least)
+    return CHOOSER[0](sets, rng) if CHOOSER else rng.choice(sets)
 
 
 def cut_apart(box, names, rect, rng, walls, out):
