@@ -9,15 +9,16 @@ L = 'prop_am_light_'
 BULB = 'mint_light_hangingbulb_01a'
 CEILING = re.compile(L + r'(flush|fan|pendant|chandelier)|mint_light_hangingbulb')
 # By look: against the ceiling; fans; over a table; in a high room; over a mirror.
+# Not flush_bowl_04a: it shines in a narrow cone, with hard bright arches on the walls and the rest of the room dark.
 KINDS = {
     'havana': ('flush_bowl_03b flush_bowl_01a', 'fan_06a fan_01a', 'pendant_shade_08a pendant_shade_12a pendant_shade_20a', 'chandelier_semiflush_13a', 'vanity_04a'),
     'modern': ('flush_circle_01a flush_box_01a', 'fan_08a fan_07a', 'pendant_drum_07a pendant_orb_02b chandelier_semiflush_11a', 'chandelier_semiflush_11a', 'vanity_07a vanity_03a'),
-    'patio': ('flush_bowl_04a flush_circle_01a', 'fan_04a fan_10a', 'pendant_shade_03a pendant_bowl_01a pendant_shade_13a', 'chandelier_01a', 'vanity_06a'),
+    'patio': ('flush_circle_01a flush_bowl_01a', 'fan_04a fan_10a', 'pendant_shade_03a pendant_bowl_01a pendant_shade_13a', 'chandelier_01a', 'vanity_06a'),
     'family': ('flush_bowl_02a flush_bowl_01a', 'fan_10a fan_06a', 'pendant_bowl_01a pendant_shade_20a chandelier_semiflush_10a', 'chandelier_01a', 'vanity_04a vanity_02a'),
     'lodge': ('flush_bowl_03b flush_bowl_01a', 'fan_04a fan_01a', 'chandelier_06a pendant_barn_01b', 'chandelier_semiflush_01a', 'vanity_06a'),
-    'cottage': ('flush_bowl_04a flush_bowl_03b', 'fan_06a fan_01a', 'pendant_shade_10a pendant_shade_12a pendant_barn_01b', 'chandelier_semiflush_13a', 'vanity_05a'),
+    'cottage': ('flush_bowl_03b flush_bowl_01a', 'fan_06a fan_01a', 'pendant_shade_10a pendant_shade_12a pendant_barn_01b', 'chandelier_semiflush_13a', 'vanity_05a'),
     'grandma': ('flush_bowl_03b', 'fan_01a fan_10a', 'pendant_shade_10a pendant_shade_12a chandelier_semiflush_10a', 'chandelier_semiflush_13a', 'vanity_05a vanity_04a'),
-    'panelled': ('flush_bowl_02a flush_bowl_04a', 'fan_09a fan_07a', 'pendant_shade_08a pendant_barn_01b', 'pendant_bowl_01a', 'vanity_01a'),
+    'panelled': ('flush_bowl_02a flush_bowl_02b', 'fan_09a fan_07a', 'pendant_shade_08a pendant_barn_01b', 'pendant_bowl_01a', 'vanity_01a'),
     'faded': ('flush_bowl_02a flush_bowl_03b', 'fan_01a fan_09a', 'pendant_shade_10a pendant_shade_13a', 'pendant_bowl_01a', 'vanity_01a vanity_02a'),
     'worn': ('flush_bowl_02a flush_bowl_02b', 'fan_09a fan_01a', 'pendant_shade_08a pendant_shade_20a', 'pendant_bowl_01a', 'vanity_01a'),
 }
