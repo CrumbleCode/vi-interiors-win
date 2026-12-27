@@ -218,9 +218,33 @@ def clean_doorways(layout, lists, shape):
     for place in of_buildings(str(lists)).get(cutout['model'], ()):
         if math.dist(place[:2], cutout['position'][:2]) < 20:
             more, told = left_over(in_the_map(layout, cutout['model'], place, shape), cutout['boxes'])
+            cut_also(layout, lists, shape)
             cutout['boxes'] += more
             return told
     return []
+
+
+def cut_also(layout, lists, shape):
+    """A building is in two parts or more: its walls, and what is on them. The ironwork and the panels of an old door can be in the second, and would hang in the
+    open doorway. So that is cut too, in the same doorways."""
+    cutout, also = layout['cutout'], []
+    base = PARTS.sub('', cutout['model'])
+    for model in dict.fromkeys((base, *(name + end for name in (base, cutout['model']) for end in ('_dtl', '_details', '_detail')))):
+        for place in of_buildings(str(lists)).get(model, ()) if model != cutout['model'] else ():
+            if math.dist(place[:2], cutout['position'][:2]) > 20:
+                continue
+            try:
+                triangles = in_the_map(layout, model, place, shape)
+            except (FileNotFoundError, KeyError, ValueError):
+                break
+            whole = [box for box in cutout['boxes'] if ((triangles >= np.array(box['low'])) & (triangles <= np.array(box['high']))).all(axis=(1, 2)).any()]
+            boxes = whole + left_over(triangles, cutout['boxes'])[0]
+            if boxes:
+                also.append({'model': model, 'position': [round(v, 4) for v in place[:3]], 'boxes': boxes, **({'rotation': cutout['rotation']} if 'rotation' in cutout else {})})
+            break
+    cutout.pop('also', None)
+    if also:
+        cutout['also'] = also
 
 
 if __name__ == '__main__':

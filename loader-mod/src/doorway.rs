@@ -95,20 +95,32 @@ impl Doorway {
         let Some(distance) = player_distance(host, self.building.position) else { return };
         let swapped = self.swapped.load(Ordering::Relaxed);
         if swapped && distance > HIDE_BEYOND {
-            swap_model(host, REMOVE_MODEL_SWAP, &self.building);
+            self.swap(host, REMOVE_MODEL_SWAP);
             self.swapped.store(false, Ordering::Relaxed);
             host.log(LogLevel::Info, &format!("{name}: the stock building is back"));
             return;
         }
-        if swapped || distance > SHOW_WITHIN || !model_is_loaded(host.title_base(), self.building.cutout.0) {
+        let copies = std::iter::once(self.building.cutout.0).chain(self.building.also.iter().map(|part| part.cutout.0));
+        if swapped || distance > SHOW_WITHIN || !copies.into_iter().all(|copy| model_is_loaded(host.title_base(), copy)) {
             return;
         }
         if !self.emptied.swap(true, Ordering::Relaxed) {
             self.building.hidden.iter().for_each(|prop| hide_prop(host, prop));
         }
-        swap_model(host, CREATE_MODEL_SWAP, &self.building);
+        self.swap(host, CREATE_MODEL_SWAP);
         self.swapped.store(true, Ordering::Relaxed);
         host.log(LogLevel::Info, &format!("{name}: the building is shown with its doorway"));
+    }
+}
+
+impl Doorway {
+    /// Creates or removes the swaps of all parts of the building.
+    fn swap(&self, host: &Host, native: u64) {
+        let building = &self.building;
+        swap_model(host, native, building.position, building.model.0, building.cutout.0);
+        for part in &building.also {
+            swap_model(host, native, part.position, part.model.0, part.cutout.0);
+        }
     }
 }
 
@@ -124,9 +136,9 @@ fn player_distance(host: &Host, place: [f32; 3]) -> Option<f32> {
 }
 
 /// Creates or removes the swap; both take the same values.
-fn swap_model(host: &Host, native: u64, building: &Building) {
-    let [x, y, z] = building.position.map(|v| u64::from(v.to_bits()));
-    let values = [x | y << 32, z, u64::from(SWAP_RADIUS.to_bits()), building.model.0, building.cutout.0, 1];
+fn swap_model(host: &Host, native: u64, position: [f32; 3], model: u64, copy: u64) {
+    let [x, y, z] = position.map(|v| u64::from(v.to_bits()));
+    let values = [x | y << 32, z, u64::from(SWAP_RADIUS.to_bits()), model, copy, 1];
     // SAFETY: the script thread; a 16-byte position, a radius, two model names and a flag.
     unsafe { host.natives().call_void(native, &values) };
 }

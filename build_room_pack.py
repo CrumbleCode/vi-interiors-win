@@ -19,6 +19,7 @@ All but the origin, the cutout's place and the hidden props' are written as if t
 A room is a box, from wall to wall and from floor to ceiling. An opening is where a room can be entered or seen into from outside; its box is flat, and side is the
 way out through it; one between two rooms lies in the middle of the wall between them. An outer door belongs to the doorway it hangs in; a window is only seen through, and stays solid.
 A cutout is a copy of the building's model, NEW_cutout, without the triangles in the boxes: the fake doors and thresholds.
+"also" in it, a list of {"model", "position", "boxes"}, is for the other parts that the building is in, as they can hold what was on the old doors.
 The painted glass in its windows is left out too. A doorway is where the building's collision is cleared, and how far aside its pieces go (doorway_panels.py). The pack only
 defines it. The loader mod has the game show it in place of the building, and opens the building's collision.
 The game draws an interior's own parts from inside, and from outside only through its openings. What shows from outside,
@@ -508,8 +509,13 @@ def own_definitions(browser, stock_parts, models, paths):
     return own
 
 
-def cutout_name(new):
-    return new + '_cutout'
+def cutout_name(new, number=0):
+    return new + '_cutout' + (f'_{number + 1}' if number else '')
+
+
+def cutouts(layout):
+    """Every part of the building that is cut: that of its walls first."""
+    return [layout['cutout'], *layout['cutout'].get('also', ())] if 'cutout' in layout else []
 
 
 def cut_boxes(layout):
@@ -524,9 +530,9 @@ def cut_boxes(layout):
     return boxes
 
 
-def cutout(browser, new, layout, models, members_path):
-    """(archive, definition) of the copy of the building without its fake doors and painted windows."""
-    cut, name = layout['cutout'], cutout_name(new)
+def cutout(browser, new, layout, models, members_path, number=0):
+    """(archive, definition) of the copy of a part of the building without its fake doors and painted windows."""
+    cut, name = cutouts(layout)[number], cutout_name(new, number)
     model = cut['model']
 
     def in_box(points, low, high):
@@ -534,7 +540,8 @@ def cutout(browser, new, layout, models, members_path):
         return ((places >= low) & (places <= high)).all(axis=1)
 
     def change(data, system_size):
-        for low, high, wanted in cut_boxes(layout):
+        boxes = [(box['low'], box['high'], lambda mesh: True) for box in cut['boxes']] if number else cut_boxes(layout)
+        for low, high, wanted in boxes:
             data, removed = building_cut.without_box(data, system_size, lambda points: in_box(points, low, high), wanted)
             if not removed:
                 raise ValueError('nothing of %s to cut out from %s to %s' % (model, low, high))
@@ -570,8 +577,8 @@ def build(browser, new, layout, models, members_path):
         raise ValueError('the models need %d definition files; a map file can load %d' % (len(needs), MOST_DEFINITION_FILES))
     records = [*own.values(), *layout_pack.copy_definitions(browser, copies, models, paths)]
     archives = layout_pack.copy_archives(browser, new, copies, paths)
-    if 'cutout' in layout:
-        archives[cutout_name(new) + '.rpf'], record = cutout(browser, new, layout, models, members_path)
+    for number in range(len(cutouts(layout))):
+        archives[cutout_name(new, number) + '.rpf'], record = cutout(browser, new, layout, models, members_path, number)
         records.append(record)
     lifts = lifts_of(new, layout, parts)
     if lifts:
@@ -584,7 +591,7 @@ def build(browser, new, layout, models, members_path):
 
 def main(new, layout_path, models_path, members_path, out):
     layout = read_room_layout(layout_path)
-    wanted = {item['model'] for item in layout['items']} | {layout[k]['model'] for k in ('cutout',) if k in layout}
+    wanted = {item['model'] for item in layout['items']} | {cut['model'] for cut in cutouts(layout)}
     models = layout_pack.read_models(models_path, wanted)
     pack.write_pack(new, build(rpf9_fs.Browser(), new, layout, models, members_path), out)
 

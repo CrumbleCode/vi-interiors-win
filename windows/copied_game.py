@@ -330,7 +330,9 @@ class Game:
         new, layout = folder.name, room_pack.read_room_layout(ROOT / 'interiors' / (folder.name[4:] + '.json'))
         copies = {name_hash(name): (name, copy) for copy, name in layout_pack.copies_of(new, layout['items']).items()}
         if 'cutout' in layout:
-            copies[name_hash(room_pack.cutout_name(new))] = room_pack.cutout_name(new), layout_pack.Copy(layout['cutout']['model'], None)
+            for number, part in enumerate(room_pack.cutouts(layout)):
+                name = room_pack.cutout_name(new, number)
+                copies[name_hash(name)] = name, layout_pack.Copy(part['model'], None)
         others = {name_hash(new): pack.split_donor(room_pack.SIMPLE_MAP)[1], name_hash(room_pack.definition_name(new)): pack.split_donor(layout_pack.TYPES_TEMPLATE)[1],
                   name_hash(room_pack.interior_name(new)): room_collision.DONOR}
         for path in sorted((folder / 'levels').glob('*.rpf')):
@@ -461,7 +463,7 @@ class Game:
     def build(self, new, layout_path, out):
         layout = room_pack.read_room_layout(layout_path)
         layout['items'] = with_colours([unit_turn(item) for item in layout['items']])
-        wanted = {item['model'] for item in layout['items']} | {layout[k]['model'] for k in ('cutout',) if k in layout}
+        wanted = {item['model'] for item in layout['items']} | {part['model'] for part in room_pack.cutouts(layout)}
         models = layout_pack.read_models(self.models_path, wanted)
         pack.write_pack(new, room_pack.build(self, new, layout, models, self.members_path), out)
 

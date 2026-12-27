@@ -71,6 +71,15 @@ pub struct HiddenProp {
     pub model: Name,
 }
 
+/// Another part of the building, and the pack's copy of it without what was on the old doors.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Part {
+    pub position: [f32; 3],
+    pub model: Name,
+    pub cutout: Name,
+}
+
 /// The stock building an interior is in.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -79,6 +88,8 @@ pub struct Building {
     pub model: Name,
     /// The pack's copy of it, with the doorway.
     pub cutout: Name,
+    #[serde(default)]
+    pub also: Vec<Part>,
     pub panels: Vec<Panel>,
     pub occluders: Vec<Occluder>,
     /// Files made before 0.4.0 have none.

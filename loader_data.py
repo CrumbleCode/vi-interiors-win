@@ -181,7 +181,9 @@ def building(browser, new, layout, members_path):
         if reaching and is_ground:
             raise ValueError('a room is below the ground, which would hide it from outside: raise its floor')
         shapes += reaching
-    return {'position': cut['position'], 'model': name_hash(cut['model']).hex(),
+    also = [{'position': part['position'], 'model': name_hash(part['model']).hex(), 'cutout': name_hash(room_pack.cutout_name(new, number)).hex()}
+            for number, part in enumerate(room_pack.cutouts(layout)) if number]
+    return {**({'also': also} if also else {}), 'position': cut['position'], 'model': name_hash(cut['model']).hex(),
             'cutout': name_hash(room_pack.cutout_name(new)).hex(), 'panels': panels,
             'hidden': [{'position': prop['position'], 'model': model_name(prop['model'])} for prop in layout.get('hidden', [])],
             'occluders': shapes, 'occluder_boxes': [box for file in files for box in occluder_boxes(layout, *file[:3])]}
