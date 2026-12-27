@@ -61,7 +61,7 @@ def till(shops, home, hall, rng, ceiling):
         out.append([model, round(x, 3), round(y, 3), round(z, 3), 0, 0, round(math.sin(math.radians(turn) / 2), 5), round(math.cos(math.radians(turn) / 2), 5)])
     middle, top = 1.6, 0.905
     put(M + 'counter_surf_01a', 1.3, middle)
-    put(P + 'till_01a', 0.95, middle + 0.27, top, 180)
+    put(P + 'till_01a', 0.95, middle - 0.12, top)
     put(P + 'tips_jar_01a', 0.55, middle + 0.05, top)
     put(P + 'sunscreen_row_1m_a', 1.75, middle + 0.12, top, 180)
     put(P + 'books_nautical_01a', 2.3, middle, top, 160)

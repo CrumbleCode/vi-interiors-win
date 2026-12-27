@@ -51,6 +51,7 @@ WALLPAPERS = {
 }
 FLOORING = {'house': 'int_hse_5_gfa_bed_1_floor_1'}     # what the floor of floor_at looks like by itself: models, as above
 PLAIN, CEILING_PAPER = 'plain', 'int_hse_1_gfa_bedroom_1_ceiling'
+LONGEST_CEILING = 19.0                   # and of one sheet of a ceiling
 LONGEST_PAPERED = 9.0                    # metres of one piece of wall: a paper cannot be laid on much more
 SLAB, SLAB_THICK, SLAB_WIDE, SLAB_LONG = 'prefab_sqr_concretewall_square', 0.308, 4.258, 4.101
 FRAME, DOOR_WIDE, DOOR_HIGH = 'mint_doorframe_1m1_01a', 1.22, 2.26
@@ -275,7 +276,7 @@ class Rooms:
             self.sheets(middle, x1, start, end, z, thin, paper)
             return
         way = math.copysign(1, end - start)
-        first = (end - start) * (1 - LAST_SHEET)
+        first = way * min(abs(end - start) * (1 - LAST_SHEET), LONGEST_CEILING)
         for at, length, lift in ((start, abs(first), SHEET_LIFT), (start + first, abs(end - start - first), 0)):
             across, along = (way, 0, 0), (0, way, 0)
             self.add(WALL, (x0 + x1) / 2, at, z + lift, turn_of(across, cross(along, across), along),

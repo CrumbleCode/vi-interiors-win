@@ -133,7 +133,7 @@
   {"model": "prop_am_light_utility_fluoro_02g", "position": [-2498.1046, -6011.0416, 6.6158], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "prop_am_light_utility_fluoro_02g", "position": [-2498.1046, -6007.9166, 6.6158], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "mint_counter_surf_01a", "position": [-2498.4061, -6015.5541, 3.9198], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
-  {"model": "prop_am_till_01a", "position": [-2498.6761, -6015.9041, 4.8248], "rotation": [0.0, 0.0, 0.707107, -0.707107]},
+  {"model": "prop_am_till_01a", "position": [-2498.2861, -6015.9041, 4.8248], "rotation": [0, 0, -0.707107, -0.707107]},
   {"model": "prop_am_tips_jar_01a", "position": [-2498.4561, -6016.3041, 4.8248], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
   {"model": "prop_am_sunscreen_row_1m_a", "position": [-2498.5261, -6015.1041, 4.8248], "rotation": [0.0, 0.0, 0.707107, -0.707107]},
   {"model": "prop_am_books_nautical_01a", "position": [-2498.4061, -6014.5541, 4.8248], "rotation": [0.0, 0.0, 0.819155, -0.573577]},

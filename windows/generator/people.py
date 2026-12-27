@@ -350,6 +350,29 @@ def spots_of(shapes, layout, origin, level, rng):
     return spots, sleepers, floor
 
 
+def over_stairs(shapes, items, origin, low, high):
+    """[[(x, y, z), ...]] of the stairs between two storeys: where one walks over each, from the lowest step to the highest."""
+    out = []
+    for item in items:
+        if '_stairs_' not in item['model'] or (triangles := shapes.placed(item, origin)) is None:
+            continue
+        across = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+        steps = triangles[(across[:, 2] > 0.95 * np.linalg.norm(across, axis=1)) & (np.linalg.norm(across, axis=1) > 0.02)]
+        if not len(steps) or not low - 0.3 < steps[..., 2].min() < low + 0.6 or steps[..., 2].max() < high - 0.6:
+            continue
+        # Its steps are those that are as wide as the most of them: nothing else that lies flat, such as the top of a banister.
+        treads = {}
+        for step in steps:
+            treads.setdefault(round(float(step[..., 2].mean()), 2), []).append(step)
+        ends = {z: (np.min(t, axis=(0, 1)), np.max(t, axis=(0, 1))) for z, t in treads.items() if low + 0.05 < z < high + 0.1}
+        wide = {z: max(b[0] - a[0], b[1] - a[1]) for z, (a, b) in ends.items()}
+        usual = np.median(list(wide.values()))
+        line = [(float(a[0] + b[0]) / 2, float(a[1] + b[1]) / 2, z) for z, (a, b) in sorted(ends.items()) if wide[z] > 0.7 * usual]
+        if len(line) > 5:
+            out.append(line)
+    return out
+
+
 def life(shapes, layout, look, rng, most=3):
     """The mod's file for one home."""
     items, origin = layout['items'], np.array(layout['origin'], dtype=float)
@@ -363,6 +386,7 @@ def life(shapes, layout, look, rng, most=3):
     def number(level, cell, floor):
         return places.setdefault((level, cell), (len(places), world(*floor.middle(cell), level + 1.0)))[0]
 
+    before = None
     for level in levels(items, origin):
         here, count, floor = spots_of(shapes, layout, origin, level, rng)
         sleepers += count
@@ -374,6 +398,26 @@ def life(shapes, layout, look, rng, most=3):
         for kind, does, (x, y, z), front, stand in here:
             spots.append((kind, does, (x, y, z + level), front, number(level, stand, floor)))
         middles += [world(*floor.middle(c), level + 1.0) for c in stands]
+        # From the last place before the stairs to the first one after them.
+        for line in over_stairs(shapes, items, origin, before[0], level) if before and stands and before[2] else ():
+            ends = []
+            for (storey, there, known), near, back in (before, line[0], line[1]), ((level, floor, stands), line[-1], line[-2]):
+                ahead = np.subtract(near[:2], back[:2])
+                foot = np.add(near[:2], 0.45 * ahead / max(0.01, np.linalg.norm(ahead)))
+                region = there.region(known[0])
+                cell = there.nearest(*foot, most=0.9, within=region)
+                if cell is None:
+                    break
+                way = min((w for k in known if (w := there.way(cell, k))), key=len, default=None)
+                if way is None:
+                    break
+                links |= {tuple(sorted((number(storey, p, there), number(storey, q, there)))) for p, q in zip(way, way[1:])}
+                ends.append(number(storey, cell, there))
+            if len(ends) == 2:
+                between = [places.setdefault(('stairs', x, y, z), (len(places), world(x, y, z + 1.0)))[0] for x, y, z in line[1:-1:3]]
+                chain = [ends[0], *between, ends[1]]
+                links |= {tuple(sorted(pair)) for pair in zip(chain, chain[1:])}
+        before = level, floor, stands
     if not spots:
         return None
     beds = [s for s in spots if s[0] == 'bed']
@@ -383,7 +427,7 @@ def life(shapes, layout, look, rng, most=3):
         does = []
         order = [s for s in spots if s[0] != 'bed']
         rng.shuffle(order)
-        # Upstairs there are seldom stairs that one could be led over, so what is done there comes in one go.
+        # What is done upstairs comes in one go: nobody runs up and down all day.
         order.sort(key=lambda s: s[2][2] > 1.5)
         mine = [beds[who]] if who < len(beds) else []
         for kind, scenarios, place, front, stand in mine + order:
@@ -515,9 +559,15 @@ def customers(shapes, layout, name, rng):
     is_bar, staff = bool(places_of(r'mint_bar_01')), None
     tills = places_of(r'_till_\d') or places_of(r'counter_(retail|conv|drinks|barber)|gun_counter|reception_desk')
     if tills:
-        _, at = min(tills, key=lambda one: steps.get(floor.nearest(*one[1][:2], most=1.5), 9e9))
+        item, at = min(tills, key=lambda one: steps.get(floor.nearest(*one[1][:2], most=1.5), 9e9))
+        till = at
         i, k = floor.cell(*at[:2])
         near = [(a, b) for a in range(i - 13, i + 14) for b in range(k - 13, k + 14) if floor.is_free((a, b)) and math.dist((a, b), (i, k)) < 13]
+        if item['model'] == 'prop_am_till_01a':                  # its keys are on the side of who works there
+            q = item['rotation']
+            way = math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] ** 2 + q[2] ** 2))
+            keys = [c for c in near if (floor.middle(c)[0] - at[0]) * math.sin(way) - (floor.middle(c)[1] - at[1]) * math.cos(way) > 0.2]
+            near = keys or near
         if near:
             staff = max(near, key=lambda c: (steps.get(c, 9e3) - 9 * math.dist(c, (i, k)) / 2, c))
             x, y = floor.middle(staff)
@@ -592,6 +642,12 @@ def customers(shapes, layout, name, rng):
                 for k, (item, at) in enumerate(places_of(pattern)[:most]):
                     (x, y, _), front = on(item, at, 0.0, forward)
                     spots.append((does, (x, y, 0.0), towards((x, y), at), (120, 400), STAFF[1 - k % 2]))
+        # In a gym: curls on the benches, and on the mats somebody who warms up.
+        if places_of(r'gym_rack_|punching_bag_'):
+            for k, (item, at) in enumerate(places_of(r'weight_bench_01[bd]')[:3]):
+                spots.append((('sit_bench_curls_rightarm', 'sit_bench_curls_leftarm')[k % 2], *on(item, at, 0.45, 0.3), (120, 400)))
+            for k, (item, at) in enumerate(places_of(r'gym_mat_01a')[:3]):
+                spots.append((('stand_stretch_arms', 'stand_curls_botharmsalternating')[k % 2], (at[0], at[1], at[2] + 0.05), 1.3 * k, (120, 400)))
         mats = places_of(r'yogamat_unrolled')
         for k, (item, at) in enumerate(rng.sample(mats, len(mats))[:max(0, len(mats) - 2)]):
             q = item['rotation']
@@ -606,6 +662,11 @@ def customers(shapes, layout, name, rng):
         cell = floor.nearest(*middle, most=1.3, within=roomy)
         if cell and max(high - low) > 0.5:
             place = floor.middle(cell)
+            if staff is not None:                        # not where only who works there comes
+                back = np.subtract(floor.middle(staff), till[:2])
+                back, there = back / max(0.01, np.linalg.norm(back)), np.subtract(place, till[:2])
+                if 0.1 < there @ back < 1.9 and abs(there[0] * back[1] - there[1] * back[0]) < 2.4:
+                    continue
             # Straight before it, not past its corner.
             if (low[0] - 0.05 < place[0] < high[0] + 0.05 or low[1] - 0.05 < place[1] < high[1] + 0.05) and math.dist(place, way_in[:2]) > 1.4 and (staff is None or math.dist(cell, staff) * CELL > 1.5):
                 looks.append((cell, towards(place, middle), triangles[..., 2].max()))

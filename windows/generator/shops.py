@@ -15,7 +15,7 @@ from pathlib import Path
 
 import rooms as walls
 
-from . import blocks, colours, furnish as homes, plans, row, special, water
+from . import blocks, colours, furnish as homes, plans, row, special, trades, water
 
 AISLE, BEFORE = 1.05, 0.95                               # metres between what stands free, and before a wall
 MOST_THINGS = 420                                        # in a shop of 100 m2; a larger one has more, but not as many for each metre
@@ -449,7 +449,7 @@ def fill_middle(space, options, rng, main, ceiling, most=MOST_THINGS):
             count += 1
     return count
 
-KINDS.update({**special.KINDS, **row.KINDS, **water.KINDS})
+KINDS.update({**special.KINDS, **row.KINDS, **water.KINDS, **trades.KINDS})
 
 
 def gap(a, b):
@@ -476,7 +476,7 @@ def fits(rooms):
     """What a plan costs besides: the windows are for the customers, and nobody wants to be seen on the toilet."""
     cost = 0
     for name, room in rooms.items():
-        for window in room.windows if name != 'shop' else ():
+        for window in room.windows if name != 'shop' and not name.startswith('guest') else ():
             cost += (window.end - window.start) * (9 if name == 'bath' else 2 if name == 'office' else 4) * (1 if window.low < 1.3 else 0.15)
         cost += 30 * len(room.doors) * (name in ('bath', 'office'))
         if name == 'bath':                               # one toilet and a basin: no hall

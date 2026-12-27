@@ -14,7 +14,7 @@ from . import blocks
 
 # Of the room, not in it; and what hangs besides blocks.HANGS.
 SKIP = re.compile(r'wall_partition|concretewall|_floor|^int_(?!.*display)|doorframe|prefab_|light_(?!table|floor)|recessed|ceil|_door_|lod|rub_|'
-                  r'fishing_net|bracket_|shelving_single|key_holder|diplomas|display_phone|clutter_keys|_hang_|hanger')
+                  r'fishing_net|bracket_|shelving_single|key_holder|diplomas|display_phone|clutter_keys|_hang_|hanger|punching_bag|boxing_speedball|gloves_boxing|nautical_map|chart_diving|_oar_|propeller_')
 LIES = re.compile(r'cable')                              # on the wall when it is upright, on a desk when it is flat
 LOW, GAP = 0.12, 0.16                                    # metres: lower things are on the floor; as far can a thing be over what it stands on
 

@@ -361,8 +361,10 @@ impl Natives {
     /// # Safety
     /// As [`Self::call`].
     pub unsafe fn call_void(&self, native: u64, arguments: &[u64]) -> bool {
+        if emptied::takes(native, arguments) {
+            return true;
+        }
         after_load::note(native, arguments);
-        emptied::note(native, arguments);
         // SAFETY: the caller's.
         unsafe { vicehook::call(native, arguments) }.is_some()
     }

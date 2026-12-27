@@ -1,5 +1,6 @@
 """What the map already has in the space of our rooms: the fake rooms behind the windows of shops and trailers, and what stands in a shop
-window. It would show through our own rooms, so the layout names it under "hidden", as upstream does for the lobby of its hotel.
+window. It would show through our own rooms, so the layout names it under "hidden", as upstream does for the lobby of its hotel. So it does with what
+stands before a door that did not open.
 
     fakes.py LISTS LAYOUT.json...        puts "hidden" into these layouts, and tells what was found
 """
@@ -65,11 +66,25 @@ def rooms_of(layout):
     return [(np.array(room['low']) + (INSIDE, INSIDE, 0), np.array(room['high']) - INSIDE) for room in layout['rooms']]
 
 
+def paths_of(layout):
+    """What has to be clear before every outer door: as wide as the door, as far as a step, from the shins to the head."""
+    out = []
+    for o in layout['openings']:
+        if o.get('window') or 'to' in o:
+            continue
+        low, high = np.array(o['low'], float), np.array(o['high'], float)
+        axis, way = {'north': (1, 1), 'south': (1, -1), 'east': (0, 1), 'west': (0, -1)}[o['side']]
+        near, far = sorted((low[axis] + way * 0.65, low[axis] + way * 1.5))
+        low[axis], high[axis], low[2], high[2] = near, far, low[2] + 0.2, low[2] + 1.8
+        out.append((low, high))
+    return out
+
+
 def found(layout, lists):
     """[{"model", "position"}] of what the map has in the rooms of a layout."""
     names, places, sizes = standing(str(lists))
     origin, turn = np.array(layout['origin']), math.radians(layout['heading'])
-    rooms, out = rooms_of(layout), []
+    rooms, paths, out = rooms_of(layout), paths_of(layout), []
     for i in np.flatnonzero((np.abs(places[:, :3] - origin) < (45, 45, 12)).all(axis=1)):
         x, y, z, qz, qw = places[i]
         low, high, own = sizes[i][:3], sizes[i][3:], 2 * math.atan2(qz, qw)
@@ -83,7 +98,8 @@ def found(layout, lists):
         if not fake and FRONT.search(str(names[i])):
             continue
         within = np.any([((points > a) & (points < b)).all(axis=1) for a, b in rooms], axis=0).mean()
-        if within > (0 if fake else MUCH):
+        before = not fake and high[2] - low[2] > 0.6 and np.any([((points > a) & (points < b)).all(axis=1) for a, b in paths], axis=0).any() if paths else False
+        if within > (0 if fake else MUCH) or before:
             out.append({'model': str(names[i]), 'position': [float(v) for v in places[i][:3]]})
     return out
 
