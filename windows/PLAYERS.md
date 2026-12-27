@@ -37,7 +37,7 @@ By hand: put the folder `addon-packs` in `mods` of your build. Put `addon-packs.
 
 There is nothing of the game in this download. At the first start the mod makes the interiors itself, out of the files of your own game:
 load your save, and within a few minutes it says that they are ready. **Start the game again**, and you can walk in. This happens once, and
-again after an update of the mod or a new extension. The interiors take about 90 MB, and 400 MB with all extensions.
+again after an update of the mod or a new extension. The interiors take about 90 MB, and 430 MB with all extensions.
 
 ## In the game
 
