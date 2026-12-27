@@ -7,6 +7,7 @@ usage, from the repo's folder:
 Writes windows/interiors/ID.json. COPIES needs the building's model and the collision files of its region, as c<name>.bin.
 The first four are as in copied_game.py. MODEL has to be on the map once.
 """
+import functools
 import argparse
 import json
 import math
@@ -52,6 +53,7 @@ SEEN_SHUT = {
     'tr_abi_02_house10a': {0: 'a piece of wall beside the front door', 1: 'a piece of wall beside the front door'},
 }
 LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a home on one floor
+MORE_TRIES = 5                                           # times as many plans are tried while the best one still lacks something
 LEAST_DEEP = 6.0                                         # metres that is left of a space that was too large
 MOST_SHOP = 380
 DEEPEST_WINDOW = 0.9
@@ -165,6 +167,33 @@ def largest(low, high, spot, walls, held=None, thin=False):
     return (low, high) if (low < spot).all() and (high > spot).all() else None
 
 
+FAR = 45.0                                               # metres from a door: what is farther is no wall of the room behind it
+
+
+def walls_there(building, start, under, door):
+    """Where walls stand below a height, from the origin of a start and on a grid of 5 cm. Kept, as it is asked for a few times with each door."""
+    known = building.__dict__.setdefault('walls_known', {})
+    key = tuple(np.round((*start['origin'], start.get('heading') or 0, under, *door), 3))
+    if key not in known:
+        known[key] = find_walls(building, start, under, door)
+    return known[key]
+
+
+def find_walls(building, start, under, door):
+    origin = np.array(start['origin'])
+    # Both layouts have the same axes: only the origins differ.
+    points = wall_points(building) + (room_pack.in_layout(start, np.array([building.layout['origin']]))[0] - origin)
+    walls = points[(points[:, 2] > start_interior.ABOVE_FLOOR) & (points[:, 2] < under) & (np.abs(points[:, :2] - door) < FAR).all(axis=1)][:, :2]
+    if getattr(building, 'game', None):                  # nor may it reach into a room that the game itself has there
+        walls = np.vstack([walls, *(place[:, :2] for place in places_in_own_rooms(building.game, start, under, 14))])
+    if not len(walls):
+        return None
+    walls = np.round(walls / 0.05).astype(np.int64)      # as one number each: a large building has millions of them
+    walls = np.unique(walls[:, 0] * 2 ** 32 + walls[:, 1] + 2 ** 31)
+    walls = np.c_[walls >> 32, (walls & 2 ** 32 - 1) - 2 ** 31] * 0.05
+    return walls
+
+
 def empty_box(start, clear, building, heads, above, hold=False, thin=False):
     """As start_interior.py's, which is made for one building at a time and wants a function that upstream took away."""
     opening = start['openings'][0]
@@ -174,14 +203,9 @@ def empty_box(start, clear, building, heads, above, hold=False, thin=False):
     if under < start_interior.LOWEST:
         return None
     ceiling = min(max([start_interior.HIGHEST, *(head + start_interior.OVER_WINDOW for head in heads if head < start_interior.HIGHEST_WINDOW)]), under)
-    # Both layouts have the same axes: only the origins differ.
-    points = wall_points(building) + (room_pack.in_layout(start, np.array([building.layout['origin']]))[0] - origin)
-    walls = points[(points[:, 2] > start_interior.ABOVE_FLOOR) & (points[:, 2] < above + ceiling)][:, :2]
-    if getattr(building, 'game', None):                  # nor may it reach into a room that the game itself has there
-        walls = np.vstack([walls, *(place[:, :2] for place in places_in_own_rooms(building.game, start, above + ceiling, 14))])
-    if not len(walls):
+    walls = walls_there(building, start, above + ceiling, door)
+    if walls is None:
         return None
-    walls = np.unique(np.round(walls / 0.05).astype(int), axis=0) * 0.05
     low, high = walls.min(axis=0) + start_interior.OFF_WALLS, walls.max(axis=0) - start_interior.OFF_WALLS
     low, high = start_interior.behind_doors(start, low, high)
     spot, axis = door - out * start_interior.INSIDE, int(out[1] != 0)
@@ -851,7 +875,9 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
         return 'too large: %.0f m2' % area
     folder, best = HERE / 'work' / 'starts', None
     folder.mkdir(parents=True, exist_ok=True)
-    for number in range(tries):
+    for number in range(tries * MORE_TRIES):
+        if number >= tries and best and not best[3] and not best[5]:
+            break                                        # every room can be reached and has what it needs
         made = make_two(name, model, start, box, ceiling, look, seed + number, folder, height) if height else make(name, model, start, box, ceiling, look, seed + number, folder)
         if made and (best is None or made[0] < best[0]):
             best = made
@@ -909,6 +935,7 @@ def things_on_map(game):
     return found['names'], found['which'], found['places']
 
 
+@functools.lru_cache(maxsize=2)
 def own_rooms(game):
     """[(x, y, z, turn, box)] of every room that the game itself has on the map. They have no name in the list, but their floor is 2 cm below their
     origin, they are as high as a room and one bit of their flags is set."""
