@@ -61,7 +61,7 @@ class Home(Rooms):
     def __init__(self, name):
         super().__init__(name)
         self.path = str(HERE / 'interiors' / (name + '.json'))
-        self.thinner = 1
+        self.thinner, self.outer, self.papered_linings = 1, WALL_THICK, []
 
     def paper_of(self, storey, name, *part):
         """As paper, for a storey that is not there yet: the shell already wants to know."""
@@ -76,6 +76,28 @@ class Home(Rooms):
             self.fit(kind, a - over * (a != hole[1]), b + over * (b != hole[0]), c - over * (c != hole[3]), d + over * (d != hole[2]))
         for a, b, c, d in ((x0, hole[0], y0, y1), (hole[1], x1, y0, y1)):
             self.fit(kind, a - over * (a == x0), b + over * (b == x1), c - over, d + over)
+
+    def outer_wall_with(self, side, start, end, inner, deepest, corner):
+        """As the builder's, but as thick as this home has them."""
+        along, half, kept = 'x' if side in ('north', 'south') else 'y', self.outer / 2, []
+        holes = [self.ways[side]] if side in self.ways else []
+        for opening in sorted((o for o in self.candidates if o['side'] == side), key=lambda o: bool(o.get('window'))):
+            hole = self.opened(opening, along, start, end, inner, holes, deepest)
+            if hole:
+                holes.append(hole)
+                kept.append(opening)
+        corner = self.outer if corner else 0
+        self.thinner = self.outer / WALL_THICK
+        self.pierced(along, start - corner, end + corner, inner + (half if side in ('north', 'east') else -half), self.pairs_as_one(holes + self.lift_doors(side, inner)))
+        self.thinner = 1
+        return kept
+
+    def lining(self, along, hole, inner, glass, sill=True, only_sill=False):
+        """As the builder's, in the paper of the room. Whoever finishes the home puts painted boards in their place."""
+        before = len(self.items)
+        super().lining(along, hole, inner, glass, sill, only_sill)
+        if not only_sill:
+            self.papered_linings += [(self.base, item) for item in self.items[before:]]
 
     def wall(self, *where, **how):
         """An inner wall, as thin as in an American house: boards on both sides of a stud. The builder makes them as thick as the outer ones."""

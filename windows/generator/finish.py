@@ -45,6 +45,7 @@ BEFORE = {
 }
 WIDER, NARROWER, LONGER = 0.2, 0.06, 0.35                 # metres that one of its own size can be wider or narrower than the window with its frame, and go on below it
 MOST = 2 / 3                                             # of the windows that a kind has to fit for a home to have it
+TWO_DEEP = 0.12                                          # metres of wall before the glass that it takes for two sashes, one before the other
 LINING = 0.012                                           # metres that the boards in the window's opening are thick
 
 
@@ -197,7 +198,7 @@ def sashes(home, side, first, last, low, high, glass, kind):
     """Frames with glass, right behind the building's own window, that shows from outside only."""
     first, last, low, high = first - SASH_ROUND, last + SASH_ROUND, low - SASH_ROUND, high + SASH_ROUND
     wide, tall = last - first, high - low
-    kind = 'one' if min(wide, tall) < 0.55 else 'sliding' if kind != 'one' and wide > 1.35 * tall else 'hung' if kind == 'sliding' and tall > 1.35 * wide else kind
+    kind = 'one' if min(wide, tall) < 0.55 or abs(side.at - glass) < TWO_DEEP else 'sliding' if kind != 'one' and wide > 1.35 * tall else 'hung' if kind == 'sliding' and tall > 1.35 * wide else kind
     parts = {'one': ((0, 0, 1, 1, 0),), 'hung': ((0, 0, 1, 0.52, SASH_APART), (0, 0.48, 1, 0.52, 0)), 'sliding': ((0, 0, 0.52, 1, SASH_APART), (0.48, 0, 0.52, 1, 0))}[kind]
     for left, foot, share, height, on in parts:
         x, y = side.place(first + wide * (left + share / 2))
@@ -232,7 +233,7 @@ def before(home, side, first, last, low, high, kind):
 
 def lining(home, side, first, last, low, high, glass, paint):
     """Boards against the four sides of the opening in the wall, as the paper of the room does not go round its corner there."""
-    deep = round(abs(side.at - glass) - SASH_IN - SASH_APART, 2)
+    deep = round(abs(side.at - glass) - walls.OFF_GLASS, 2)
     if deep < 0.02:
         return
     ends = [tuple(way * one for one in side.way) for way in (1, -1)]
@@ -244,6 +245,8 @@ def lining(home, side, first, last, low, high, glass, paint):
 
 def windows(home, how, rng):
     paint, (wide, thick) = how['paint'], how['round']
+    papered = {id(item) for base, item in getattr(home, 'papered_linings', ()) if abs(base - home.base) < 0.1}
+    home.items[:] = [item for item in home.items if id(item) not in papered]
     for _, side, first, last, low, high, glass in windows_of(home):
         sashes(home, side, first, last, low, high, glass, how['sashes'])
         lining(home, side, first, last, low, high, glass, paint)

@@ -26,6 +26,13 @@ class Households(unittest.TestCase):
         sets = [('great', 'bed', 'study'), ('living', 'bed', 'bed2', 'bed3')]
         self.assertEqual(family.rooms(sets, random.Random(1)), sets[1])
 
+    def test_little_cuba_has_its_own_people_and_nobody_elses(self):
+        for name in ('home_ss_20_house_05', 'home_new'):
+            told = story.of(name, 'ss_20_house_05', 'suburb', {'cuba': 11})
+            self.assertIn('cuba', told.household.homes)
+        others = {story.of('home_%d' % n, 'house', 'suburb', {'garden': 3}).called for n in range(200)}
+        self.assertFalse([called for called in others if 'cuba' in story.HOUSEHOLDS[called].homes])
+
 
 if __name__ == '__main__':
     unittest.main()

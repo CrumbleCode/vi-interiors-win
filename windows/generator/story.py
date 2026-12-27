@@ -91,6 +91,16 @@ HOUSEHOLDS = {
     'squatters': Household([who('m_x_aa_homelesseccentric_mixed_mixed_low_00'), who('f_x_aa_vagrant_mixed_mixed_low_00', 'f_x_aa_junkie_mixed_mixed_low_00')], {'poor': 0.1, 'suburb': 0.1}, {'nowhere': 1.6, 'rubbish': 0.3},
                            ('reptiles',), ('worn',), 2, ('dining', 'den', 'study', 'closet'), state=3, manner='hostile'),
 }
+# Those who live in Little Cuba. A quarter is what one sees in its streets, not only round the one house.
+HOUSEHOLDS |= {
+    'cuban couple': Household([who('f_o_aa_genpopcuban_mixed_mixed_mid_00'), who('m_x_aa_genpopcuban_casual_mixed_mid_00')], {'cuba': 3}, {'garden': 1.5, 'leisure': 0.5},
+                              ('dominoes', 'congas', 'needlework', 'records'), ('havana', 'patio'), manner='friendly'),
+    'cuban family': Household([who('f_x_aa_genpopcuban_casual_mixed_mid_00'), who('m_x_aa_genpopcuban_casual_mixed_mid_00'), who('f_o_aa_genpopcuban_mixed_mixed_mid_00')], {'cuba': 3},
+                              {'children': 3, 'dog': 0.5, 'music': 1}, ('congas', 'dominoes', 'football', 'nursery'), ('havana', 'patio'), 3, children=True, manner='friendly'),
+    'cuban grandmother': Household([who('f_o_aa_genpopcuban_mixed_mixed_mid_00')], {'cuba': 2}, {'garden': 3}, ('needlework', 'dominoes', 'records'), ('havana', 'patio'), manner='afraid'),
+    'cuban musician': Household([who('m_x_aa_genpopcuban_casual_mixed_mid_00')], {'cuba': 1.5}, {'music': 4, 'drink': 0.7}, ('congas', 'records', 'dominoes'), ('havana', 'patio'), manner='friendly', state=1),
+}
+QUARTERS = {'cuba': (re.compile(r'flag_nation_cuba|domino_cuban'), 120.0, 9)}           # what tells one, within how many metres, and how many of it at least
 KNOWN = json.loads(Path(__file__).with_name('households.json').read_text())     # those that are decided: they stay, also when the map is read in another way
 MOST_OF_ONE = 5                                          # a sign counts so often at most
 
@@ -124,6 +134,17 @@ def beside(lists, origin, heading, low, high):
     return {sign: len(found) for sign, found in kinds.items() if found}
 
 
+def quarter(lists, x, y):
+    """{quarter: how many things tell it} of the part of the city that a place is in."""
+    blocks, out = on_the_map(str(lists)), {}
+    for called, (words, far, least) in QUARTERS.items():
+        near = [thing for a in range(int((x - far) // 32), int((x + far) // 32) + 1) for b in range(int((y - far) // 32), int((y + far) // 32) + 1) for thing in blocks.get((a, b), ())]
+        count = sum(bool(words.search(name)) and math.hypot(u - x, v - y) < far for name, u, v, _ in near)
+        if count >= least:
+            out[called] = count
+    return out
+
+
 @dataclass
 class Story:
     called: str
@@ -148,9 +169,10 @@ def places_of(name, model, style):
 
 def of(name, model, style, signs, used=None):
     """The story of a home: the same every time for the same home. used: {household: how many there are already}, so that a street is not all of one kind."""
-    if name in KNOWN:
+    here = [quarter for quarter in QUARTERS if quarter in signs]
+    if name in KNOWN and (not here or any(quarter in HOUSEHOLDS[KNOWN[name]].homes for quarter in here)):
         return Story(KNOWN[name], HOUSEHOLDS[KNOWN[name]], signs)
-    rng, places, used = random.Random('story ' + name), places_of(name, model, style), used or {}
+    rng, places, used = random.Random('story ' + name), here or places_of(name, model, style), used or {}
 
     def worth(called):
         one = HOUSEHOLDS[called]

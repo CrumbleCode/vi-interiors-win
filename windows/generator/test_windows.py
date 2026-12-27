@@ -42,7 +42,7 @@ class Lining(unittest.TestCase):
             self.assertLess(item['position'][1] + item['stretch'][0] / 2, 3.4)
 
     def test_a_window_level_with_the_wall_has_none(self):
-        self.assertEqual(self.made(3.05), [])
+        self.assertEqual(self.made(3.04), [])
 
 
 if __name__ == '__main__':

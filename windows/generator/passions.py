@@ -57,6 +57,16 @@ SETS = {
     'football': dict(rooms='living bed', floor=[[P + 'drawers_unit_01e', 0, 0.03, 0, 0], [P + 'football_helmet_jackals_01a', -0.25, 0.28, 0.8, 0], [P + 'orn_football_signed_01a', 0.2, 0.28, 0.8, 0]], wall=[[M + 'poster_sport_01a', 0, 0.02, 1.75, 0]],
                      pictures=[M + 'poster_sport_01b', M + '2d_poster_sport_01a']),
 }
+# What one finds in Little Cuba: a game of dominoes with coffee, and drums with the cigars beside them.
+SETS |= {
+    'dominoes': dict(rooms='living', floor=[[M + 'table_side_01a', 0, 0.42, 0, 0], [P + 'domino_cuban_01a', 0.02, 0.44, 0.574, 0], [P + 'domino_cuban_box_01b', -0.18, 0.2, 0.574, 12],
+                                            [P + 'cup_cafecito_01a', 0.24, 0.22, 0.574, 40], [P + 'cup_cafecito_01a', -0.24, 0.62, 0.574, 200], [P + 'chair_stool_02b', -0.62, 0.42, 0, 0],
+                                            [P + 'chair_stool_02b', 0.62, 0.42, 0, 0], [P + 'orn_rooster_01a', 1.12, 0.33, 0, 20]],
+                     wall=[[P + 'flag_nation_cuba_fix_01a', 0, 0.004, 2.25, 0]], pictures=[]),
+    'congas': dict(rooms='living bed', floor=[[P + 'table_console_06a', 0, 0.3, 0, 0], [P + 'cigarbox_macizo_02a', -0.42, 0.3, 0.801, 8], [P + 'cigarbox_espinosa_01a', -0.18, 0.28, 0.801, -6],
+                                              [P + 'orn_rooster_01a', 0.38, 0.3, 0.801, 15], [P + 'drum_conga_01a', 0.98, 0.32, 0, 0], [P + 'drum_conga_01a', 1.42, 0.38, 0, 60]],
+                   wall=[[M + 'poster_conv_latinx_01a', 0.98, 0.002, 1.65, -90], [M + 'poster_conv_latinx_02a', 1.55, 0.002, 1.65, -90]], pictures=[]),
+}
 SETS['diver']['floor'].pop()
 # How often each is there, by where the home is; one that is not named goes everywhere, once.
 SEA = {'angler': 3, 'lobsters': 2, 'diver': 3, 'surfer': 2, 'hunter': 0, 'golfer': 0.5}
@@ -301,7 +311,7 @@ def main(copies, tables, release, lists, to, *names):
                 break
         else:
             hung = [item for storey in storeys for item, _ in storey.models if re.search(PICTURE, item['model'])]
-            one = next(one for one in order if len(SETS[one]['pictures']) > 1)
+            one = next((one for one in [*order, 'records'] if len(SETS[one]['pictures']) > 1))
             changed = change(hung, SETS[one], rng)
             (Path(to) / f'{name}.json').write_text(interior_files.text_of(layout), encoding='utf-8', newline='\n')
             print(f'{name}: {look}, {one}, NO ROOM, {changed} pictures', flush=True)

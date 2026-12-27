@@ -93,7 +93,12 @@ def wanted_height(model, ground):
     return round(low + (high - low) * random.Random(model).random(), 2)
 
 
-OFF_BITS, A_WALL = 0.18, 0.25                             # metres from what sticks out; what part of a side it takes to be a wall
+# Outer walls as thick as those of a wooden house. Upstream's are of 21 cm and stay 35 from the building's: a small house then has walls like a bunker, and
+# beside a door in a corner there is no place for them, so that front doors stayed shut.
+OUTER_THICK = 0.1
+start_interior.OFF_WALLS, start_interior.OUTER_WALL = 0.16, 0.16
+OFF_BITS, A_WALL = 0.14, 0.25                             # metres from what sticks out; what part of a side it takes to be a wall
+UNDER_ROOF = 0.35                                        # metres
 BY_THE_DOOR = 0.7                                        # metres: a wall of the room is no further than this from its door
 LOWER, WORTH = (0, 0.1, 0.2, 0.3), 0.5                    # metres under the height that suits the house; what part of the floor a metre of height is worth
 
@@ -199,7 +204,7 @@ def empty_box(start, clear, building, heads, above, hold=False, thin=False):
     opening = start['openings'][0]
     out, origin = np.array(start_interior.WAY_OUT[opening['side']]), np.array(start['origin'])
     door = (np.array(opening['low']) + opening['high'])[:2] / 2 - origin[:2]
-    under = survey.EYE + clear['up'] - start_interior.OFF_WALLS - above
+    under = survey.EYE + clear['up'] - UNDER_ROOF - above
     if under < start_interior.LOWEST:
         return None
     ceiling = min(max([start_interior.HIGHEST, *(head + start_interior.OVER_WINDOW for head in heads if head < start_interior.HIGHEST_WINDOW)]), under)
@@ -250,7 +255,7 @@ class Collisions:
                     yield (np.c_[bounds.box_corners(geometry.vertices[box]), np.ones(8)] @ transform)[:, :3]
 
 
-IN_CORNER = 0.2                                          # metres of wall beside an outer door, at least
+IN_CORNER = 0.07                                         # metres of wall beside an outer door, at least
 
 
 def on_edge(opening, box, origin):
@@ -504,6 +509,7 @@ def home_of(interior, name, folder):
     path = folder / (name + '.json')
     path.write_text(json.dumps(interior))
     home = Home(str(path)[:-5])
+    home.outer = OUTER_THICK
     home.path = str(HERE / 'interiors' / (name + '.json'))
     # Upstream's keeps only what is outside, as it makes the frames of single doors itself.
     home.items += [item for item in interior['items'] if item['model'] in {frame[2] for frame in pairs.FRAMES} and not item.get('outside')]
@@ -724,6 +730,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     if not shop:
         corners = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)) - building.layout['origin']
         signs = story.beside(lists, building.layout['origin'], building.layout['heading'], corners.min(axis=0), corners.max(axis=0))
+        signs |= story.quarter(lists, *building.layout['origin'][:2])
         tale = story.of(name, model, style, signs)
         building.painted = building.painted + building.glass
         gates = [(room_pack.turned(building.layout, middle), size) for middle, size in facade.gates_of(building)]

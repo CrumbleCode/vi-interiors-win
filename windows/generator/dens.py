@@ -11,7 +11,8 @@ FOR = {'fisher': ('hobby', 'store'), 'fishing couple': ('hobby', 'guests'), 'div
        'retired couple': ('guests', 'library', 'hobby'), 'widow': ('hobby', 'guests', 'library'), 'family': ('games', 'guests', 'hobby'),
        'poor family': ('store', 'hobby', 'guests'), 'farmers': ('hobby', 'library', 'guests'), 'hunter': ('hobby', 'games', 'store'), 'mechanic': ('hobby', 'fitness', 'store'),
        'drinker': ('games', 'store', 'hobby'), 'friends': ('games', 'fitness', 'hobby'), 'artist': ('hobby', 'library', 'guests'), 'on holiday': ('games', 'guests'),
-       'well off': ('library', 'games', 'fitness')}
+       'well off': ('library', 'games', 'fitness'), 'cuban couple': ('hobby', 'guests', 'library'), 'cuban family': ('games', 'hobby', 'guests'),
+       'cuban grandmother': ('hobby', 'guests'), 'cuban musician': ('hobby', 'games')}
 USUAL = ('library', 'guests', 'hobby', 'store')
 CUES = 0.75                                              # metres round a pool table
 BOXES = tuple(P + 'box_cardboard_' + n for n in ('05a', '04a', '03a', '10a', '13b', '07a', '01a', '02a'))
