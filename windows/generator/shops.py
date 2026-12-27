@@ -546,13 +546,14 @@ def furnish(home, plan, style, rng, ceiling):
         areas.furnish(sys.modules[__name__], home, spaces, style, rng, ceiling)
         areas.doors_of_toilets(home, plan)
         if 'store' in spaces:
-            if look.get('kitchen'):
+            cooks = look.get('kitchen') and 'cook' not in spaces                         # else the kitchen is a room of its own, and this holds what it uses
+            if cooks:
                 stock = only([(s.name, w) for s, r in rooms_for(lists, ('ffd', 'del'), lambda role: not TOILET.search(role)) for w in r.walls], {'goods': KITCHENWARE, 'never': WASHROOM}, 0.15)
             else:
-                stock = [(s.name, w) for s, r in rooms_for(lists, look['back'], STOCK.search) for w in r.walls]
-                stock = only(stock, {'never': look['no_stock']}, 0) if 'no_stock' in look else stock
-            fill_walls(spaces['store'], stock, rng, main, ceiling, 1.05 if look.get('kitchen') else 0.8, len(home.items) + 60 + max(30 if look.get('kitchen') else 0, int(3 * spaces['store'].room.area)))
-            if not look.get('kitchen'):
+                stock = [(s.name, w) for s, r in rooms_for(lists, look['back'] + (('cnv',) if look.get('kitchen') else ()), STOCK.search) for w in r.walls]
+                stock = only(stock, {'never': MOTOR if look.get('kitchen') else look['no_stock']}, 0) if look.get('kitchen') or 'no_stock' in look else stock
+            fill_walls(spaces['store'], stock, rng, main, ceiling, 1.05 if cooks else 0.8, len(home.items) + 60 + max(30 if cooks else 0, int(3 * spaces['store'].room.area)))
+            if not cooks:
                 areas.racks(sys.modules[__name__], spaces['store'], stock, rng, ceiling)
         if 'office' in spaces:
             office = [(s.name, w) for s, r in rooms_for(lists, look['back'] + ('gas',), OFFICE.search) for w in r.walls]

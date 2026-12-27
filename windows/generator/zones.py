@@ -47,7 +47,7 @@ PARTS = {
     'coffee': [(0, ('shop', 'bath')), (60, ('shop', 'cook', 'bath')), (105, ('shop', 'nook', 'cook', 'bath')), (150, ('shop', 'nook', 'cook', 'store', 'bath')),
              (210, ('shop', 'nook', 'party', 'cook', 'store', 'hall', 'gents', 'ladies'))],
     'pizzeria': [(0, ('shop', 'cook')), (70, ('shop', 'cook', 'bath')), (120, ('shop', 'cook', 'store', 'hall', 'gents', 'ladies')),
-              (190, ('shop', 'party', 'games', 'cook', 'store', 'hall', 'gents', 'ladies'))],
+              (170, ('shop', 'party', 'cook', 'store', 'hall', 'gents', 'ladies')), (240, ('shop', 'party', 'games', 'cook', 'store', 'hall', 'gents', 'ladies'))],
     'bar': [(0, ('shop', 'bath')), (75, ('shop', 'store', 'bath')), (110, ('shop', 'games', 'store', 'bath')), (128, ('shop', 'games', 'store', 'hall', 'gents', 'ladies')),
             (210, ('shop', 'games', 'nook', 'store', 'office', 'hall', 'gents', 'ladies'))],
     'corner': [(0, ('shop', 'store')), (60, ('shop', 'store', 'bath')), (120, ('shop', 'store', 'office', 'bath'))],
@@ -73,7 +73,7 @@ OUT_OF_SIZE = {'shop': 60}                              # what twice too large o
 OTHERS = 16
 ELSEWHERE = 60
 COUNTERS = {'pizzeria': 4.4, 'coffee': 5.15, 'icecream': 4.3, 'bar': 4.4}                 # metres of wall that it takes
-DEEP_COUNTER, BESIDE_COUNTER, NO_WALL = 4.3, 1.2, 30     # metres; the second for a door to what is behind; and what it costs without
+DEEP_COUNTER, NO_WALL = 4.3, 30                          # metres; and what it costs without
 OF_KIND = {'clinic': 0.8, 'vet': 0.8, 'agency': 0.8}      # they have many small rooms: a waiting room can be somewhat large
 # Between these there is no wall to speak of.
 OPEN = {('shop', 'nook'), ('shop', 'games'), ('shop', 'party')}
@@ -119,8 +119,9 @@ def cost(kind, rooms):
     return out
 
 
-def counter_wall(kind, room):
-    """What it costs when there is no wall for the long counter: without a window or a door, and with room before it for who works there and who waits."""
+def counter_wall(kind, room, beside=1.2):
+    """What it costs when there is no wall for the long counter: without a window or a door, and with room before it for who works there and who waits.
+    beside: metres more for a door to what is behind, as long as those are not there yet."""
     if kind not in COUNTERS:
         return 0.0
     longest = 0.0
@@ -132,7 +133,7 @@ def counter_wall(kind, room):
         at = low
         for start, end in [*busy, (high, high)]:
             longest, at = max(longest, start - at), max(at, end)
-    return NO_WALL * min(1.0, max(0.0, COUNTERS[kind] + BESIDE_COUNTER - longest))
+    return NO_WALL * min(1.0, max(0.0, COUNTERS[kind] + beside - longest))
 
 
 def entrance(rooms, door):

@@ -11,6 +11,9 @@ from .water import islands, outer_door, turned
 
 def built(shops, home, hall, rng, ceiling, things, wide, deep, high=2.3):
     """A counter that is made here, with what hangs behind it."""
+    things = [one for one in things if one[3] + home.box_of(one[0])[1][2] < ceiling - 0.09]          # a pizza paddle is as long as a man
+    tops = [z + home.box_of(model)[1][2] for model, _, _, z, _ in things]
+    high = min(high, max(tops) + 0.03)                   # as high as it really is, for rooms with a low ceiling
     one = [(home.main, blocks.Piece([(0.0, wide, piece(things, wide, deep, high).parts[0][2])], deep, high, 'made'))]
     if shops.counter(hall, one, rng, home.main, ceiling):
         return

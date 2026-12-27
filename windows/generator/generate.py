@@ -577,7 +577,14 @@ def shop_plan(space, kind, rng):
     if not shops.zones.program(kind, space.area):
         return plans.best_plan(space, rng, names, fits=shops.fits)
     with shops.zones.sized(kind, names):
-        plan = plans.best_plan(space, rng, names, fits=lambda rooms: shops.fits(rooms) + shops.zones.cost(kind, rooms) + shops.zones.entrance(rooms, space.doors[0]))
+        found = []
+        for _ in range(4):                               # only a ready plan has the doors between its rooms, and those can take the wall that the counter needs
+            plan = plans.best_plan(space, rng, names, fits=lambda rooms: shops.fits(rooms) + shops.zones.cost(kind, rooms) + shops.zones.entrance(rooms, space.doors[0]))
+            if plan:
+                found.append((plan.cost + shops.zones.counter_wall(kind, plan.rooms['shop'], 0.0), len(found), plan))
+            if not plan or not shops.zones.counter_wall(kind, plan.rooms['shop'], 0.0):
+                break
+        plan = min(found)[2] if found else None
     if plan:
         shops.zones.open_up(plan, kind)
     return plan
