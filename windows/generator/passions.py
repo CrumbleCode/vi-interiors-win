@@ -63,7 +63,7 @@ SEA = {'angler': 3, 'lobsters': 2, 'diver': 3, 'surfer': 2, 'hunter': 0, 'golfer
 WHERE = {'farm': {'hunter': 3, 'biker': 2, 'radio ham': 2, 'surfer': 0, 'diver': 0, 'lobsters': 0, 'golfer': 0.3},
          'poor': {'hunter': 2, 'biker': 3, 'reptiles': 2, 'angler': 2, 'surfer': 0.3, 'diver': 0, 'lobsters': 0, 'golfer': 0, 'records': 0.5},
          'suburb': {'golfer': 2, 'arcade': 2, 'fitness': 2, 'hunter': 0, 'lobsters': 0, 'diver': 0.5}}
-HANGS = r'mint_(painting|picture|art_|2d_|poster|frame|clock_wall|coathooks|mirror_wall)|_clock_wall'
+HANGS = r'trophy_|mint_(painting|picture|art_|2d_|poster|frame|clock_wall|coathooks|mirror_wall)|_clock_wall'
 PICTURE = r'mint_(painting_low|picture|art_print)'
 KINDS = {'living': r'_sofa_|_tv_stand|_tv_\d', 'bed': r'_bed_(?!crib)|_mattress', 'wet': r'toilet|bath|shower|washing|kitchen|cooker|fridge|_sink'}
 

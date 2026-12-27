@@ -27,6 +27,7 @@ class Space:
     def __init__(self, home, room, rng):
         self.home, self.room, self.rng = home, room, rng
         self.taken, self.clear, self.on_wall = [], [], []            # rectangles: furniture; kept free; [(side, start, end)] of what hangs
+        self.before_wall, self.hung = [], []                         # [(side, start, end, how high)] of what stands there; [(side, start, end, from what height)]
         self.lacks = {}                                              # {what a room of its kind must have and this one has not: how bad that is}
         for door in room.doors:
             self.clear.append(self.strip(door.side, door.start - 0.05, door.end + 0.05, BY_DOOR))
@@ -72,7 +73,7 @@ class Space:
             for i in range(count + 1) if top - low >= wide else ():
                 middle = low + wide / 2 + (top - low - wide) * (i / count if count > 0 else 0.5)
                 start, end = middle - wide / 2, middle + wide / 2
-                if any(w.low < high for w in self.windows(side, start, end)):
+                if any(w.low < high for w in self.windows(side, start, end)) or any(s == side and a < end and b > start and under < high for s, a, b, under in self.hung):
                     continue
                 if self.is_free(self.strip(side, start - beside, end + beside, deep, OFF), self.strip(side, start, end, front, deep + OFF) if front else None):
                     yield side, middle
@@ -82,6 +83,7 @@ class Space:
         backwards = backwards or self.home.is_reversed(model)
         wide, deep, _ = self.size(model)
         self.take(self.strip(side, middle - wide / 2, middle + wide / 2, deep, OFF), self.strip(side, middle - wide / 2, middle + wide / 2, front, deep + OFF) if front else None)
+        self.before_wall.append((side, middle - wide / 2, middle + wide / 2, self.size(model)[2]))
         return self.home.stand(side, self.room.wall(side), middle - self.off_middle(model, side, backwards), model, backwards)
 
     def off_middle(self, model, side, backwards=False):
@@ -107,16 +109,21 @@ class Space:
         return None
 
     def hang(self, models, side, middle, height, wide=None, free=True):
-        """Hangs the first of the models that fits there on the wall, but not before a window or a door."""
-        for model in models:
+        """Hangs the first of the models that fits there on the wall, but not before a window or a door. One that this home has already comes last."""
+        there = {item['model'] for item in self.home.items}
+        for model in sorted(models, key=lambda name: name in there):
             low, high = self.home.box_of(model)
             size = max(high[0] - low[0], high[1] - low[1])
             start, end = middle - size / 2, middle + size / 2
             low, top = self.room.along(side)
             others = [*((d.side, d.start - 0.1, d.end + 0.1) for d in self.room.doors), *((w.side, w.start - 0.1, w.end + 0.1) for w in self.room.windows), *self.on_wall]
+            under = height - (high[2] - self.home.box_of(model)[0][2]) / 2
             if start < low + 0.1 or end > top - 0.1 or (wide and size > wide) or any(s == side and a < end and b > start for s, a, b in others):
                 continue
+            if any(s == side and a < end and b > start and up > under + 0.02 for s, a, b, up in self.before_wall):        # not behind a wardrobe, nor in a cupboard
+                continue
             self.on_wall.append((side, start, end))
+            self.hung.append((side, start, end, under))
             return self.home.hang(side, self.room.wall(side), middle, model, height)
         return None
 
@@ -126,14 +133,15 @@ class Space:
             best = None
             for side in OPPOSITE:
                 low, high = self.room.along(side)
-                busy = [(d.start, d.end) for d in (*self.room.doors, *self.room.windows) if d.side == side] + [(a, b) for s, a, b in self.on_wall if s == side]
+                busy = [(d.start, d.end) for d in (*self.room.doors, *self.room.windows) if d.side == side] + [(a, b) for s, a, b in self.on_wall if s == side] + [(a, b) for s, a, b, up in self.before_wall if s == side and up > height - 0.35]
                 edges = sorted([low, *(v for pair in busy for v in pair), high])
                 for a, b in zip(edges, edges[1:]):
                     if b - a > least and not any(x < (a + b) / 2 < y for x, y in busy) and (best is None or b - a > best[0]):
                         best = b - a, side, (a + b) / 2
             if best is None:
                 return
-            model = self.rng.choice(models)
+            there = {item['model'] for item in self.home.items}
+            model = self.rng.choice([name for name in models if name not in there] or list(models))
             if not self.hang([model], best[1], best[2], height):
                 self.on_wall.append((best[1], best[2] - 0.2, best[2] + 0.2))
 
