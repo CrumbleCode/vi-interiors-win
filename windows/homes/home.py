@@ -22,8 +22,11 @@ import interior_files  # noqa: E402
 from rooms import BACK_TO, FLOOR_LIFT, FLOORS, OFF_WALL, STOREY, WALL_THICK, Rooms, around, upright  # noqa: E402
 import floor_pattern  # noqa: E402
 import rooms as walls  # noqa: E402
+from windows.generator import kept  # noqa: E402
 
 NORTH, EAST, SOUTH, WEST = 180, 90, 0, 270
+HOLED = ('int_con_3b_bathroom_floor_3', 'int_brm_2_floor_tile', 'int_con_1_gfa_bathroom_floor_1', 'int_con_1_gfa_bathroom_floor_6', 'int_con_1_gfa_bed_floor_carpet',
+         'int_hse_2_gfa_bathroom_floor', 'int_hse_5_gfa_grg_1_floor_1')      # floors that are open where the game has a vent; the first in the middle
 HIGHEST_OVER_DOOR = 1.4                                  # metres of wall over a door that can be one piece under another storey
 LAP = 0.03                                               # metres that parts of a floor go under each other
 INNER_WALL = 0.12                                        # metres: boards on both sides of a stud
@@ -80,6 +83,13 @@ class Home(Rooms):
         super().wall(*where, **how)
         self.thinner = 1
 
+    def box_of(self, model):
+        """As the builder's, that reads the whole list again for each home."""
+        boxes = kept.boxes(os.environ['VI_MAPDUMP'])
+        if model not in boxes:
+            raise ValueError('there is no model %s' % model)
+        return boxes[model]
+
     def panel(self, along, start, end, at, low, high, hanging=False, thin=1):
         # Its bare end goes on above it. Under another storey a high one would come up through that floor: then it is two, whose bare ends are in each other.
         if not hanging and round(self.base / walls.STOREY) < self.storeys - 1 and high >= self.ceiling - 0.01 and high - low > HIGHEST_OVER_DOOR:
@@ -119,6 +129,20 @@ class Home(Rooms):
                 off = (-off[1], off[0]) if turned else off
                 self.add(model, x0 + wide * (i + 0.5) / across - off[0], y0 + long * (k + 0.5) / along - off[1], FLOOR_LIFT * self.floors, upright(90 * turned), (*factors, 1))
                 self.items[-1]['laid'] = True
+                if model in HOLED:                       # the same under it, turned round, so that its holes are elsewhere: the pattern is the same there
+                    halves = 2 if model == HOLED[0] else 1
+                    for half in range(halves):
+                        part = own[0] / halves
+                        aside = (half + 0.5) * part - own[0] / 2
+                        aside = (0.0, aside) if turned else (aside, 0.0)
+                        around = 180 if halves == 1 else 0
+                        shift = (middle[0] * factors[0] / halves, middle[1] * factors[1])
+                        shift = (-shift[1], shift[0]) if turned else shift
+                        shift = (-shift[0], -shift[1]) if around else shift
+                        self.add(model, x0 + wide * (i + 0.5) / across + aside[0] - shift[0], y0 + long * (k + 0.5) / along + aside[1] - shift[1],
+                                 FLOOR_LIFT * self.floors - 0.001, upright(90 * turned + around), (factors[0] / halves, factors[1], 1))
+                        self.items[-1]['laid'] = True
+                        self.items[-1]['under'] = True
 
     fit = cover
 
@@ -156,8 +180,9 @@ class Home(Rooms):
             place = [x, y]
             place[1 if side in ('north', 'south') else 0] = face
             self.put(model, *place, middle - (low[2] + high[2]) / 2, turn % 360)
-            return
-        self.against(side, wall, along, model, z=middle - (low[2] + high[2]) / 2, backwards=self.is_reversed(model))
+        else:
+            self.against(side, wall, along, model, z=middle - (low[2] + high[2]) / 2, backwards=self.is_reversed(model))
+        return True
 
     def lamp(self, x, y, model):
         """One that hangs from the ceiling."""

@@ -6,8 +6,9 @@ import math
 import random
 import re
 from dataclasses import dataclass, field
-from functools import lru_cache
 from pathlib import Path
+
+from .kept import kept
 
 ROUND = 9.0                                              # metres round the walls that still belong to a house
 SIGNS = {
@@ -94,7 +95,7 @@ KNOWN = json.loads(Path(__file__).with_name('households.json').read_text())     
 MOST_OF_ONE = 5                                          # a sign counts so often at most
 
 
-@lru_cache(maxsize=1)
+@kept('things_on_the_map', 'levels.placements.tsv')
 def on_the_map(lists):
     """{(x, y) of a block of 32 metres: [(name, x, y, z)]} of the loose things on the map."""
     out = {}

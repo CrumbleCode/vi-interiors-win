@@ -149,6 +149,35 @@ LOOKS = {
 }
 
 
+# Kitchens of the game's own homes (kitchens.py) that go with a look; when none of them fits, any other that is as good.
+OWN_KITCHENS = {'havana': 'pink green white_small', 'modern': 'white bar white_small', 'patio': 'lilac green white', 'family': 'oak white bar',
+                'lodge': 'oak oak_row cabin_row', 'cottage': 'green lilac white_small', 'grandma': 'pink oak lilac',
+                'panelled': 'wood cabin_row trailer motel_row', 'faded': 'motel_green trailer grey', 'worn': 'grey trailer wood'}
+OTHERS = {'suburb': 'white_small oak bar lilac trailer oak_row', 'farm': 'oak oak_row white_small wood cabin_row', 'poor': 'trailer wood oak_row motel_row grey cabin_row'}
+
+
+# What stands in a home with that look: named without the prefix; the rest is as the style has it.
+FURNITURE = {
+    'havana': {'sofa': 'sofa_20a_3s sofa_40a_2s sofa_34a_3s', 'sofa_small': 'sofa_40a_2s', 'armchair': 'sofa_20a_1s chair_arm_05a', 'bed': 'bed_queen_03a bed_double_ornate_01c bed_queen_02a'},
+    'modern': {'sofa': 'sofa_33a_3s sofa_11a_3s sofa_10a_2s', 'sofa_small': 'sofa_18a_2s sofa_10a_2s', 'armchair': 'sofa_33a_1s sofa_10a_1s sofa_11a_1s', 'bed': 'bed_double_nb15b_hotel_01a bed_queen_02a'},
+    'patio': {'sofa': 'sofa_bamboo_01a_3s sofa_34a_3s sofa_11a_3s', 'sofa_small': 'sofa_36a_2s', 'armchair': 'sofa_36a_1s sofa_34a_1s', 'bed': 'bed_queen_03a furnset02_bed_queen_01a bed_queen_02a'},
+    'family': {'sofa': 'sofa_01a_3s sofa_11a_3s sofa_23b_2s', 'sofa_small': 'sofa_24a_2s sofa_23b_2s', 'armchair': 'sofa_01a_1s chair_arm_14a', 'bed': 'bed_queen_02a bed_double_02a bed_double_05a'},
+    'lodge': {'sofa': 'sofa_28a_3s sofa_37a_3s sofa_02a_3s', 'sofa_small': 'sofa_35a_2s sofa_02a_2s', 'armchair': 'sofa_35a_1s chair_arm_14a chair_rocking_01a', 'bed': 'bed_queen_02a bed_double_ornate_01b'},
+    'cottage': {'sofa': 'sofa_03a_3s sofa_22a_2s sofa_02a_3s', 'sofa_small': 'sofa_03a_2s sofa_22a_2s', 'armchair': 'sofa_03a_1s chair_rocking_01a', 'bed': 'furnset02_bed_queen_01a bed_double_ornate_01c'},
+    'grandma': {'sofa': 'sofa_03a_3s sofa_08a_3s', 'sofa_small': 'sofa_03a_2s sofa_08a_2s', 'armchair': 'sofa_03a_1s chair_rocking_01a', 'bed': 'bed_double_ornate_01b furnset02_bed_queen_01a'},
+    'panelled': {'sofa': 'sofa_37a_3s sofa_28a_3s sofa_02a_2s', 'bed': 'bed_queen_04a bed_double_02b'},
+    'faded': {'sofa': 'sofa_08a_3s sofa_31a_2s sofa_02a_2s', 'sofa_small': 'sofa_08a_2s', 'bed': 'bed_double_int101_mot1_01a bed_queen_04a'},
+    'worn': {'sofa': 'sofa_28a_3s sofa_31a_2s sofa_01a_2s', 'bed': 'bed_queen_04a bed_double_int101_mot1_01c'},
+}
+
+
+def own_kitchens(style, chosen, name):
+    """The names of kitchens for a home, best first: not the same one in every home with this look."""
+    own, others = OWN_KITCHENS[chosen].split(), OTHERS[style].split()
+    random.Random('kitchen ' + name).shuffle(own)
+    return list(dict.fromkeys(own + others))
+
+
 def extend(rooms):
     """Makes the looks above known to the builder of rooms."""
     rooms.WALLPAPERS.update(MORE_PAPERS)
@@ -162,7 +191,9 @@ def look_for(style, name, wanted=None):
     look = {**STYLES[style], **looks[chosen]}
     for part in ('papers', 'floors'):                    # rooms that not every home has are as those beside them
         look[part] = {'dining': look[part]['living'], 'den': look[part]['study'], 'closet': look[part]['bed'], 'garage': 'garage' if part == 'floors' else 'plain', **look[part]}
-    return chosen, look
+    furniture = {kind: named(P, models) for kind, models in FURNITURE[chosen].items()}
+    look['bath_mirror'] = [*look['bath_mirror'], M + 'bath_cabinet_02a']
+    return chosen, {**look, **furniture, 'kitchens': own_kitchens(style, chosen, name)}
 
 
 def with_looks(style, wanted, rng):

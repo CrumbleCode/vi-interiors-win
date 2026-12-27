@@ -7,7 +7,7 @@ import numpy as np
 import check
 import rooms as walls
 import start_interior
-from windows.generator import plans
+from windows.generator import lamps, plans
 from windows.homes import home as homes
 
 CLIMB, STAIRS_THICK = walls.STOREY, walls.WALL_THICK + 0.03       # as upstream has it; between the ceiling below and the floor above
@@ -215,6 +215,7 @@ def without_lights(home, stairs):
     a, b, c, d = stairs.hole
     for item in home.items:
         x, y, z = np.subtract(item['position'], home.interior['origin'])
-        if item['model'] == walls.LIGHT and z < walls.STOREY and a - 0.25 < x < b + 0.25 and c - 0.25 < y < d + 0.25:
+        off = 0.8 if 'light_fan' in item['model'] else 0.25
+        if lamps.CEILING.match(item['model']) and z < walls.STOREY and a - off < x < b + off and c - off < y < d + off:
             item['gone'] = True
     home.items[:] = [item for item in home.items if not item.pop('gone', False)]

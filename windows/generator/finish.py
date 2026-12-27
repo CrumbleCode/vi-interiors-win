@@ -126,6 +126,9 @@ def along_the_floor(home, plan, how):
                 at = max(at, last - (BESIDE_HOLE - beside if is_inner else 0))
 
 
+LEDGE = 0.95
+
+
 def round_stairs(home, how):
     """A rail on the low walls round the hole of the stairs, and a board before each end: the builder leaves them bare."""
     paint, half, x0, x1, y0, y1 = how['paint'], walls.PARAPET_THICK / 2, *home.space
@@ -142,6 +145,17 @@ def round_stairs(home, how):
         board(home, *spot(first - 0.012), walls.PARAPET_HIGH + 0.012, way, UP, last - first + 0.024, walls.PARAPET_THICK + 0.05, 0.03, paint)
         for on, out in ((first, -1), (last, 1)):
             board(home, *spot(on + out * 0.006), 0, UP, tuple(out * v for v in way), walls.PARAPET_HIGH, walls.PARAPET_THICK + 0.03, 0.014, paint)
+
+
+def ledges(home, how):
+    """A board on top of each low wall behind a kitchen, and one at each of its ends."""
+    for base, along, first, last, at in getattr(home, 'ledges', ()):
+        if abs(base - home.base) > 0.1:
+            continue
+        spot, way = (lambda on: (on, at)) if along == 'x' else (lambda on: (at, on)), (1, 0, 0) if along == 'x' else (0, 1, 0)
+        board(home, *spot(first - 0.015), LEDGE + 0.012, way, UP, last - first + 0.03, walls.PARAPET_THICK + 0.05, 0.03, how['paint'])
+        for on, out in ((first, -1), (last, 1)):
+            board(home, *spot(on + out * 0.006), 0, UP, tuple(out * v for v in way), LEDGE, walls.PARAPET_THICK + 0.02, 0.014, how['paint'])
 
 
 def windows_of(home):
@@ -228,4 +242,5 @@ def finish(home, plan, called, name):
     along_the_floor(home, plan, how)
     windows(home, how, rng)
     round_stairs(home, how)
+    ledges(home, how)
     switches(home, plan, how, rng)

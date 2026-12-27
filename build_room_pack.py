@@ -71,6 +71,7 @@ INSTANCE_DOORS, DOOR_VALUES_AT = 0x4578D050, 32                    # for each ou
 IDS, FLOATS = 0x08, 0x14                                           # block types of plain values
 SEEN_FROM = 110.0                                                  # metres one with windows is drawn from: further than its building's copy
 WINDOW_ROUND, WINDOW_DEEP = 0.03, 0.06                             # metres round a window in which painted glass is cut out
+BEHIND_GLASS = 0.5                                                  # metres behind a plain pane in which its curtain or board is cut out
 WAY_OUT = {'north': (1, True), 'south': (1, False), 'east': (0, True), 'west': (0, False)}
 DOOR_REACH = 0.5                                                   # metres an outer door's hinge can be from its opening
 WALL_ROOM = 0.3                                                    # metres outside a room for its walls
@@ -518,6 +519,11 @@ def cutouts(layout):
     return [layout['cutout'], *layout['cutout'].get('also', ())] if 'cutout' in layout else []
 
 
+def whatever_is_there(mesh):
+    """For a box in which there may be nothing."""
+    return True
+
+
 def cut_boxes(layout):
     """[(low, high, which meshes)] to cut out of the building: the fake doors, and the painted glass of the windows."""
     boxes = [(box['low'], box['high'], lambda mesh: True) for box in layout['cutout']['boxes'] + ways_out(layout)]
@@ -526,7 +532,14 @@ def cut_boxes(layout):
             continue
         grown = np.full(3, WINDOW_ROUND)
         grown[WAY_OUT[opening['side']][0]] = WINDOW_DEEP
-        boxes.append((np.subtract(opening['low'], grown), np.add(opening['high'], grown), building_cut.is_painted_window))
+        if not opening.get('plain'):
+            boxes.append((np.subtract(opening['low'], grown), np.add(opening['high'], grown), building_cut.is_painted_window))
+            continue
+        boxes.append((np.subtract(opening['low'], grown), np.add(opening['high'], grown), lambda mesh: building_cut.is_painted_window(mesh) or building_cut.is_plain_glass(mesh)))
+        axis, outwards = WAY_OUT[opening['side']]        # and the curtain or the board that is behind it
+        low, high = np.subtract(opening['low'], WINDOW_ROUND), np.add(opening['high'], WINDOW_ROUND)
+        low[axis], high[axis] = (opening['low'][axis] - BEHIND_GLASS, opening['low'][axis] - 0.02) if outwards else (opening['low'][axis] + 0.02, opening['low'][axis] + BEHIND_GLASS)
+        boxes.append((low, high, whatever_is_there))
     return boxes
 
 
@@ -543,7 +556,7 @@ def cutout(browser, new, layout, models, members_path, number=0):
         boxes = [(box['low'], box['high'], lambda mesh: True) for box in cut['boxes']] if number else cut_boxes(layout)
         for low, high, wanted in boxes:
             data, removed = building_cut.without_box(data, system_size, lambda points: in_box(points, low, high), wanted)
-            if not removed:
+            if not removed and wanted is not whatever_is_there:
                 raise ValueError('nothing of %s to cut out from %s to %s' % (model, low, high))
         return data
 

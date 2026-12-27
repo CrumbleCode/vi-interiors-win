@@ -8,9 +8,11 @@ The distances are those of the kitchen and bath trade's planning guidelines (NKB
 """
 import math
 
+import numpy as np
+
 from windows.homes.home import BACK_TO, RUG
 
-from . import garage, plans, squat
+from . import bathrooms, garage, kitchens, lamps, plans, squat
 from .plans import OPPOSITE
 
 INCH = 0.0254
@@ -29,6 +31,7 @@ class Space:
         self.home, self.room, self.rng = home, room, rng
         self.taken, self.clear, self.on_wall = [], [], []            # rectangles: furniture; kept free; [(side, start, end)] of what hangs
         self.before_wall, self.hung = [], []                         # [(side, start, end, how high)] of what stands there; [(side, start, end, from what height)]
+        self.goals = []                                              # rectangles where one must be able to come: before a cooker
         self.lacks = {}                                              # {what a room of its kind must have and this one has not: how bad that is}
         for door in room.doors:
             self.clear.append(self.strip(door.side, door.start - 0.05, door.end + 0.05, BY_DOOR))
@@ -105,8 +108,12 @@ class Space:
             wide, deep, high = self.size(model)
             places = list(self.places(wide, deep, high, front, sides, beside))
             if places:
-                side, middle = min(places, key=lambda at: (price(*at, wide) if price else self.corner(*at, wide)) + self.rng.random() * 0.05)
-                return self.back_to_wall(model, side, middle, front, backwards), side, middle
+                places.sort(key=lambda at: (price(*at, wide) if price else self.corner(*at, wide)) + self.rng.random() * 0.05)
+                for side, middle in places[::max(1, len(places) // 40)][:12]:
+                    use = [self.strip(side, middle - wide / 2, middle + wide / 2, front, deep + OFF)] if front >= 0.5 else []
+                    if kitchens.leaves_a_way(self, [self.strip(side, middle - wide / 2, middle + wide / 2, deep, OFF)], use):
+                        self.goals += use
+                        return self.back_to_wall(model, side, middle, front, backwards), side, middle
         return None
 
     def hang(self, models, side, middle, height, wide=None, free=True):
@@ -204,6 +211,7 @@ def sitting(space, style):
         found = space.add(pick(space, style, 'sofa_small') or pick(space, style, 'sofa'), 0.9, lambda s, m, w: abs(space.corner(s, m, w) - 0.7))
         if found:
             space.hang(pick(space, style, 'painting'), found[1], found[2], 1.75)
+            beside_sofa(space, style, found[1], found[2])
         return
     _, side, middle, apart, stand, sofa, seat, between, at_wall = best
     deep = space.size(stand)[1]
@@ -293,8 +301,19 @@ def origin(space, model, x, y, facing):
 
 
 def cooking(space, style):
-    """A kitchen in one piece with a cooker and a fridge beside it, or else one of loose pieces."""
+    """One of the game's own kitchens; or a kitchen in one piece with a cooker and a fridge beside it; or else one of loose pieces."""
     cooker, fridge = (pick(space, style, kind)[0] for kind in ('cooker', 'fridge'))
+    sets = style.get('sets') or {}
+    named = kitchens.place(space, sets, style.get('kitchens', ()))
+    if named:
+        cabinets = space.taken[-len(sets[named].base):]
+        for kind, model in (('cooker', cooker), ('fridge', fridge)):
+            if kind not in sets[named].has and not space.add([model], AISLE, lambda side, middle, wide: to(space.strip(side, middle - wide / 2, middle + wide / 2, 0.7), cabinets)):
+                space.lacks[kind] = 6
+        for side in OPPOSITE:
+            if space.hang(pick(space, style, 'calendar'), side, sum(space.room.along(side)) / 2, 1.6):
+                break
+        return named
     for block in style.get('kitchen', ()):
         for row in ((fridge, block, cooker), (fridge, cooker, block)):
             spots = [spot for parts in (row, row[::-1]) for spot in in_a_row(space, parts)]
@@ -311,6 +330,11 @@ def cooking(space, style):
             space.hang(pick(space, style, 'calendar'), OPPOSITE[side], sum(space.room.along(OPPOSITE[side])) / 2, 1.6)
             return True
     return loose_kitchen(space, style)
+
+
+def to(rect, others):
+    """How far a rectangle is from the nearest of the others."""
+    return min(max(rect[0] - o[1], o[0] - rect[1], 0) + max(rect[2] - o[3], o[2] - rect[3], 0) for o in others)
 
 
 def in_a_row(space, parts):
@@ -387,7 +411,7 @@ def loose_kitchen(space, style):
 def eating(space, style):
     """A table with chairs in the middle of the free floor."""
     home, room, rng = space.home, space.room, space.rng
-    best = None
+    found = []
     for table in pick(space, style, 'dining_table'):
         wide, deep, _ = space.size(table)
         chair = style['dining_chair'][style['dining_table'].index(table) % len(style['dining_chair'])]
@@ -396,8 +420,9 @@ def eating(space, style):
         for facing in (0, 90):
             for sides, ends in ((((-wide / 4, wide / 4) if long else (0,)), (-1, 1)), (((-wide / 4, wide / 4) if long else (0,)), ()), ((), (-1, 1))):
                 half = [wide / 2 + (depth - 0.18 + 0.35 if ends else 0.3), deep / 2 + (depth - 0.18 + 0.35 if sides else 0.05)]
+                solid = [wide / 2 + (depth - 0.18 if ends else 0), deep / 2 + (depth - 0.18 if sides else 0)]             # the table with its chairs
                 if facing:
-                    half = half[::-1]
+                    half, solid = half[::-1], solid[::-1]
                 if room.wide < 2 * half[0] or room.deep < 2 * half[1]:
                     continue
                 for i in range(13):
@@ -410,15 +435,17 @@ def eating(space, style):
                         seats = 2 * len(sides) + len(ends)
                         near = min((math.hypot(x - w[0], y - w[1]) for w in (((v.middle, room.wall(v.side)) if v.side in ('north', 'south') else (room.wall(v.side), v.middle)) for v in room.windows)), default=3)
                         cost = -0.6 * min(seats, 6) + 0.25 * near + rng.random() * 0.2
-                        if best is None or cost < best[0]:
-                            best = cost, table, chair, x, y, facing, sides, ends, rect
+                        found.append((cost, len(found), table, chair, x, y, facing, sides, ends, (x - solid[0], x + solid[0], y - solid[1], y + solid[1])))
+    best = next((one for one in sorted(found)[:60] if kitchens.leaves_a_way(space, [one[-1]])), None)
     if best is None:
         return False
-    _, table, chair, x, y, facing, sides, ends, rect = best
+    _, _, table, chair, x, y, facing, sides, ends, rect = best
     place = origin(space, table, x, y, facing)
     spot = home.dining(*place, table, chair, ends=ends, sides=sides, facing=facing, plates=pick(space, style, 'plate')[0] if rng.random() < 0.5 else None)
     spot.on(pick(space, style, 'centrepiece')[0], 0, 0)
-    space.take(shrunk(rect, 0.3))
+    space.take(rect)
+    if 'called' in style:
+        lamps.over_table(space, style, x, y)
     return True
 
 
@@ -508,17 +535,17 @@ def working(space, style):
 def bathing(space, style, tub=True):
     """A bath, a toilet and a basin; without the first where nobody lives. A small room has only a few ways to hold all three, so several are tried."""
     home, best = space.home, None
-    before = len(home.items), list(space.taken), list(space.clear), list(space.on_wall)
-    for bath_first, freedom in ((True, 0), (True, 1), (True, 2), (False, 0), (True, 3), (False, 1), (False, 2), (False, 3)):
+    before = len(home.items), list(space.taken), list(space.clear), list(space.on_wall), list(space.goals)
+    for bath_first, freedom in ((True, 0), (True, 1), (True, 2), (False, 0), (True, 3), (False, 1), (False, 2), (False, 3), *(((True, 5), (False, 5)) * 6 if tub else ())):
         found = fixtures(space, style, bath_first, freedom, tub)
         worth = 4 * bool(found['toilet']) + 3 * bool(found['basin']) + 2 * bool(found.get('bath'))
         if best is None or worth > best[0]:
-            best = worth, found, home.items[before[0]:], space.taken, space.clear, space.on_wall
+            best = worth, found, home.items[before[0]:], space.taken, space.clear, space.on_wall, space.goals
         del home.items[before[0]:]
-        space.taken, space.clear, space.on_wall = (list(part) for part in before[1:])
+        space.taken, space.clear, space.on_wall, space.goals = (list(part) for part in before[1:])
         if worth == (9 if tub else 7):
             break
-    _, found, items, space.taken, space.clear, space.on_wall = best
+    _, found, items, space.taken, space.clear, space.on_wall, space.goals = best
     home.items.extend(items)
     space.lacks.update({what: 10 for what in ('toilet', 'basin') if not found[what]})
     if tub:
@@ -533,7 +560,7 @@ def fixtures(space, style, bath_first, freedom, tub=True):
     free = lambda: freedom * 0.6 * rng.random()
 
     def bath():
-        found['bath'] = space.add(pick(space, style, 'bath'), BY_FIXTURE, lambda s, m, w: space.corner(s, m, w) + 0.3 * bool(space.windows(s, m - w / 2, m + w / 2)) + free()) or space.add(style['shower'], BY_FIXTURE)
+        found['bath'] = space.add(pick(space, style, 'bath'), BY_FIXTURE, lambda s, m, w: space.corner(s, m, w) + 0.3 * bool(space.windows(s, m - w / 2, m + w / 2)) + free()) or space.add(style['shower'], BY_FIXTURE) or (bathrooms.shower(space) if 'called' in style else None)
 
     if bath_first and tub:
         bath()
@@ -543,7 +570,8 @@ def fixtures(space, style, bath_first, freedom, tub=True):
         space.home.set(style['toilet_brush'][0], *at_side(space.room, side, 0.15, middle + 0.33 * rng.choice((-1, 1))), 0.02)
     basin = found['basin'] = space.add(pick(space, style, 'basin'), BY_FIXTURE, lambda s, m, w: 2.0 * bool(space.windows(s, m - w / 2, m + w / 2)) + 0.3 * abs(space.corner(s, m, w) - 0.3) + free(), beside=0.1)
     if basin:
-        space.hang(pick(space, style, 'bath_mirror'), basin[1], basin[2], 1.62)
+        if space.hang(pick(space, style, 'bath_mirror'), basin[1], basin[2], 1.62) and 'called' in style:
+            lamps.over_mirror(space, style, basin[1], basin[2])
     if tub and not bath_first:
         bath()
     if found.get('bath'):
@@ -595,6 +623,29 @@ def entrance(space, style, door):
             break
 
 
+SEEN = 0.8, 4.5                                           # metres from the front of a sofa at which a television beside it can be watched
+
+
+def beside_sofa(space, style, side, middle):
+    """A television for a sofa that has no wall straight before it: against another wall, before the sofa and not behind who sits there."""
+    room = space.room
+    x, y = at_side(room, side, 0.9, middle)
+    out = {'west': (1, 0), 'east': (-1, 0), 'south': (0, 1), 'north': (0, -1)}[side]
+
+    def price(at, along, wide):
+        u, v = at_side(room, at, 0.3, along)
+        ahead, aside = (u - x) * out[0] + (v - y) * out[1], abs((u - x) * out[1] + (v - y) * out[0])
+        return 100 if not SEEN[0] < ahead < SEEN[1] or aside > 1.6 * ahead else 0.4 * aside + abs(ahead - 2.4)
+    for stand in pick(space, style, 'tv_stand'):
+        wide, deep, high = space.size(stand)
+        places = sorted((price(at, along, wide), at, along) for at, along in space.places(wide, deep, high, 0.5) if at != side)
+        for cost, at, along in places[:12]:
+            if cost < 100 and kitchens.leaves_a_way(space, [space.strip(at, along - wide / 2, along + wide / 2, deep, OFF)], []):
+                space.back_to_wall(stand, at, along, 0.5).on(pick(space, style, 'tv')[0], 0, 0)
+                return True
+    return False
+
+
 def lounge(space, style):
     """Where they sit, and whether there is a television to sit before."""
     before = len(space.home.items)
@@ -610,9 +661,10 @@ def furnish(home, plan, style, rng, stairs=None):
     for name, (floor, step, behind) in (stairs or {}).items():
         spaces[name].taken.append(floor)
         spaces[name].clear.append(step)
+        spaces[name].goals.append(step)
         spaces[name].on_wall += behind
     for name, space in spaces.items():
-        space.lights()
+        lamps.hang(space, style, name, state)
         for door in space.room.doors:
             if getattr(door, 'outer', False) and state < 3:
                 entrance(space, style, door)
@@ -629,7 +681,7 @@ def furnish(home, plan, style, rng, stairs=None):
             eating(space, style)
         if name == 'kitchen' and state == 3:
             pass
-        elif name == 'kitchen' and not (eating(space, style) or 'dining' in plan.rooms):
+        elif name == 'kitchen' and ('dining' not in plan.rooms or space.room.area > 20) and not eating(space, style) and 'dining' not in plan.rooms:
             space.lacks['table'] = 4
         if name == 'living':
             lounge(space, style)
@@ -641,6 +693,8 @@ def furnish(home, plan, style, rng, stairs=None):
             space.add(pick(space, style, 'armchair'), 0.7)
         if name in ('bath', 'bath2'):
             bathing(space, style)
+            if 'called' in style:
+                bathrooms.dress(space, name)
         if state == 3 and name in ('kitchen', 'bath', 'bath2'):
             squat.rubbish(space, name)
         if name == 'laundry':
@@ -673,11 +727,49 @@ def furnish(home, plan, style, rng, stairs=None):
             space.bare_wall(style['painting_small'], 1.7, count=2)
         if name in ('bed', 'bed2', 'bed3', 'studio'):
             space.bare_wall(style['painting_small'], 1.65)
+        if name in LIVED_IN and state < 2:
+            fill(space, style, name)
     if state in (1, 2):
         for name, space in spaces.items():
             if name in ('bed', 'bed2', 'bed3') and (state == 2 or rng.random() < 0.5) or state == 2 and name in ('living', 'great', 'kitchen'):
                 squat.mess(space, state)
     return spaces
+
+
+LIVED_IN = {'living', 'great', 'den', 'study', 'bed', 'bed2', 'bed3', 'dining', 'hall', 'kitchen'}
+EMPTY, LARGE = 0.68, 13.0                                # what part of a floor may be bare; and the square metres from which on that is looked at
+MORE = {'living': 'armchair bookcase drawers plant armchair bookcase', 'den': 'armchair bookcase plant', 'study': 'bookcase armchair drawers plant bookcase',
+        'dining': 'drawers plant bookcase', 'hall': 'drawers plant', 'kitchen': 'plant drawers'}
+MORE['great'] = MORE['living']
+MORE.update(dict.fromkeys(('bed', 'bed2', 'bed3'), 'armchair drawers bookcase plant'))
+
+
+def bare(space):
+    """What part of the floor has nothing on it."""
+    room = space.room
+    x, y = np.meshgrid(np.arange(room.x0 + 0.05, room.x1, 0.1), np.arange(room.y0 + 0.05, room.y1, 0.1))
+    free = np.ones(x.shape, dtype=bool)
+    for a, b, c, d in space.taken:
+        free &= ~((x > a) & (x < b) & (y > c) & (y < d))
+    return free.mean()
+
+
+def fill(space, style, name):
+    """More along the walls of a large room that looks empty, one thing after another, for as long as there is a way left."""
+    if space.room.area < LARGE:
+        return
+    for kind in MORE[name].split():
+        if bare(space) < EMPTY:
+            return
+        found = space.add(pick(space, style, kind), 0.6 if kind == 'armchair' else 0.3)
+        if not found:
+            continue
+        if kind == 'bookcase':
+            space.home.books(found[0], (0.42, 0.72))
+        if kind in ('bookcase', 'drawers'):
+            found[0].on(space.rng.choice(style['chest_thing']), 0, 0)
+            if kind == 'drawers':
+                space.hang(pick(space, style, 'painting_small'), found[1], found[2], 1.7)
 
 
 def cannot_reach(plan, spaces, start, goal=None):

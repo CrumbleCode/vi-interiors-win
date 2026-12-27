@@ -34,7 +34,7 @@ import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
 from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
-from windows.generator import colours, doors as doorways, dressing, facade, fakes, finish, furnish, garage, inner_doors, pairs, plans, reveals, settle, shops, storeys, story, styles  # noqa: E402
+from windows.generator import colours, doors as doorways, dressing, facade, fakes, finish, furnish, garage, inner_doors, kitchens, pairs, plans, reveals, settle, shops, storeys, story, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -52,6 +52,7 @@ SEEN_SHUT = {
     'tr_abi_02_house10a': {0: 'a piece of wall beside the front door', 1: 'a piece of wall beside the front door'},
 }
 LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a home on one floor
+LEAST_DEEP = 6.0                                         # metres that is left of a space that was too large
 MOST_SHOP = 380
 DEEPEST_WINDOW = 0.9
 TWO_DOORS, PARTED = 2.6, 1.9                             # metres between the middles of two outer doors in one wall, at least; and when their old leaves go away from each other
@@ -90,7 +91,81 @@ def wanted_height(model, ground):
     return round(low + (high - low) * random.Random(model).random(), 2)
 
 
-def empty_box(start, clear, building, heads, above):
+OFF_BITS, A_WALL = 0.18, 0.25                             # metres from what sticks out; what part of a side it takes to be a wall
+BY_THE_DOOR = 0.7                                        # metres: a wall of the room is no further than this from its door
+LOWER, WORTH = (0, 0.1, 0.2, 0.3), 0.5                    # metres under the height that suits the house; what part of the floor a metre of height is worth
+
+
+def best_box(start, clear, building, heads, above, openings):
+    """The empty box at the height that suits the house, or a little lower where a beam or the eaves would take much of the floor, or the way to a door."""
+    highest, best = start_interior.HIGHEST, None
+    try:
+        for less in LOWER:
+            if highest - less < min(highest, 2.4):
+                break
+            start_interior.HIGHEST = highest - less
+            # The largest; where a part of the house sticks out with the door in it, that part; and those with thinner walls, for a door in a corner.
+            for hold, thin in ((False, False), (True, False), (False, True), (True, True)):
+                found = empty_box(start, clear, building, heads, above, hold, thin)
+                if found is None:
+                    continue
+                (x0, y0), (x1, y1) = found[:2]
+                shut = [on_edge(one, (x0, x1, y0, y1), np.array(start['origin'])) is None for one in openings]
+                worth = not shut[0], -sum(shut), (x1 - x0) * (y1 - y0) * (1 - WORTH * less)
+                if best is None or worth > best[0]:
+                    best = worth, found
+                if not any(shut):
+                    break
+    finally:
+        start_interior.HIGHEST = highest
+    return best and best[1]
+
+
+def largest(low, high, spot, walls, held=None, thin=False):
+    """The largest box within low and high with the spot in it: OFF_WALLS from what is a wall along it, and OFF_BITS from what only sticks out somewhere.
+    None if there is none. thin: OFF_BITS from walls too, for a door that is in the corner of a house. held: (axis, which way is out, how far in the wall on that side may come), for one that stays by its door."""
+    off, cell = OFF_BITS, 0.05
+    away = walls - spot
+    phase = (away[0, 1] + cell / 2) % cell - cell / 2    # the points are on a grid
+    rows = np.round((away[:, 1] - phase) / cell).astype(int)
+    # How far the box reaches to each side when it goes so many rows down, or up: what is nearest in any of those rows.
+    down, up = int(max(0, (spot[1] - low[1] + off) / cell)) + 1, int(max(0, (high[1] - spot[1] + off) / cell)) + 1
+
+    def reach(sign, count):
+        west, east = np.full(count + 1, low[0] - spot[0]), np.full(count + 1, high[0] - spot[0])
+        k = rows * sign
+        here = (k >= 0) & (k <= count)
+        left = here & (away[:, 0] < 0)
+        np.maximum.at(west, k[left], away[left, 0] + off)
+        right = here & (away[:, 0] >= 0)
+        np.minimum.at(east, k[right], away[right, 0] - off)
+        return np.maximum.accumulate(west), np.minimum.accumulate(east)
+    (west_down, east_down), (west_up, east_up) = reach(-1, down), reach(1, up)
+    # With an edge as far as may be before row n, the rows up to n - 1 are in the way.
+    south = np.maximum(phase - np.arange(down + 1) * cell + off, low[1] - spot[1])
+    north = np.minimum(phase + np.arange(up + 1) * cell - off, high[1] - spot[1])
+    west = np.maximum(west_down[np.maximum(np.arange(down + 1) - 1, 0)][:, None], west_up[np.maximum(np.arange(up + 1) - 1, 0)][None])
+    east = np.minimum(east_down[np.maximum(np.arange(down + 1) - 1, 0)][:, None], east_up[np.maximum(np.arange(up + 1) - 1, 0)][None])
+    fits = (west < 0) & (east > 0) & (south < 0)[:, None] & (north > 0)[None]
+    if held:
+        axis, out, limit = held
+        edge = ((east if out > 0 else west) if axis == 0 else (north[None] if out > 0 else south[:, None])) + spot[axis]
+        fits = fits & ((edge - limit) * out >= 0)
+    if not fits.any():
+        return None
+    area = np.where(fits, (east - west) * (north[None] - south[:, None]), -1)
+    i, k = np.unravel_index(area.argmax(), area.shape)
+    low, high = np.array([west[i, k] + spot[0], south[i] + spot[1]]), np.array([east[i, k] + spot[0], north[k] + spot[1]])
+    for axis in range(0 if thin else 2):
+        beside = (walls[:, 1 - axis] > low[1 - axis]) & (walls[:, 1 - axis] < high[1 - axis])
+        for edge, out in ((low, -1), (high, 1)):
+            near = walls[beside & ((walls[:, axis] - edge[axis]) * out > -0.01) & ((walls[:, axis] - edge[axis]) * out < start_interior.OFF_WALLS)]
+            if len(np.unique(np.round(near[:, 1 - axis] / 0.1))) * 0.1 > A_WALL * (high - low)[1 - axis]:
+                edge[axis] = (near[:, axis] * out).min() * out - out * start_interior.OFF_WALLS
+    return (low, high) if (low < spot).all() and (high > spot).all() else None
+
+
+def empty_box(start, clear, building, heads, above, hold=False, thin=False):
     """As start_interior.py's, which is made for one building at a time and wants a function that upstream took away."""
     opening = start['openings'][0]
     out, origin = np.array(start_interior.WAY_OUT[opening['side']]), np.array(start['origin'])
@@ -102,20 +177,17 @@ def empty_box(start, clear, building, heads, above):
     # Both layouts have the same axes: only the origins differ.
     points = wall_points(building) + (room_pack.in_layout(start, np.array([building.layout['origin']]))[0] - origin)
     walls = points[(points[:, 2] > start_interior.ABOVE_FLOOR) & (points[:, 2] < above + ceiling)][:, :2]
+    if getattr(building, 'game', None):                  # nor may it reach into a room that the game itself has there
+        walls = np.vstack([walls, *(place[:, :2] for place in places_in_own_rooms(building.game, start, above + ceiling, 14))])
     if not len(walls):
         return None
     walls = np.unique(np.round(walls / 0.05).astype(int), axis=0) * 0.05
     low, high = walls.min(axis=0) + start_interior.OFF_WALLS, walls.max(axis=0) - start_interior.OFF_WALLS
     low, high = start_interior.behind_doors(start, low, high)
-    spot = door - out * start_interior.INSIDE
-    while True:
-        walls = walls[((walls > low) & (walls < high)).all(axis=1)]
-        if not len(walls):
-            return *start_interior.behind_doors(start, low, high), ceiling
-        try:
-            low, high = start_interior.without(low, high, spot, walls[((walls - spot) ** 2).sum(axis=1).argmin()])
-        except SystemExit:
-            return None
+    spot, axis = door - out * start_interior.INSIDE, int(out[1] != 0)
+    held = axis, out[axis], door[axis] - out[axis] * BY_THE_DOOR
+    found = largest(low, high, spot, walls, held if hold else None, thin)
+    return found and (*start_interior.behind_doors(start, *found), ceiling)
 
 
 class Collisions:
@@ -154,6 +226,9 @@ class Collisions:
                     yield (np.c_[bounds.box_corners(geometry.vertices[box]), np.ones(8)] @ transform)[:, :3]
 
 
+IN_CORNER = 0.2                                          # metres of wall beside an outer door, at least
+
+
 def on_edge(opening, box, origin):
     """Whether an outer door is in a wall of the box: (side, start, end) in its metres, or None."""
     x0, x1, y0, y1 = box
@@ -165,7 +240,7 @@ def on_edge(opening, box, origin):
     beyond = (low[through] + high[through]) / 2 - wall
     if side in ('west', 'south'):
         beyond = -beyond
-    if not 0 <= beyond < DEEPEST_WINDOW or low[along] < first + 0.25 or high[along] > last - 0.25:
+    if not 0 <= beyond < DEEPEST_WINDOW or low[along] < first + IN_CORNER or high[along] > last - IN_CORNER:
         return None
     return side, float(low[along]), float(high[along])
 
@@ -203,6 +278,19 @@ def on_a_floor(up, storey):
     return abs(up) < 0.15 or bool(storey) and abs(up - storey) < 0.12
 
 
+def not_too_large(low, high, side):
+    """The part by the front door of a space that is larger than a home may be: the wall across from the door comes nearer."""
+    axis = 0 if side in ('west', 'east') else 1
+    most = (MOST_AREA - 0.5) / (high - low)[1 - axis]
+    low, high = np.array(low, float), np.array(high, float)
+    if high[axis] - low[axis] > most >= LEAST_DEEP:
+        if side in ('west', 'south'):
+            high[axis] = low[axis] + most
+        else:
+            low[axis] = high[axis] - most
+    return low, high
+
+
 def starts_of(building, doors, own_places, shut=(), storey=0):
     """[(area, how many doors, start, box, ceiling, their numbers)]: the empty space behind each of the building's fake doors. shut: the numbers of
     those that stay as they are. storey: for a home of two, how high the lower one is; the ceiling is then that of the upper one."""
@@ -228,10 +316,12 @@ def starts_of(building, doors, own_places, shut=(), storey=0):
         clear = first.clear()
         for chosen in ([first, *others], [first]) if others else ([first],):
             start = survey.start_of_interior(chosen, [w for w in windows if not any(start_interior.in_door(w, d.opening) for d in chosen)])
-            found = empty_box(start, clear, building, [o['high'][2] - floor - storey for o in start['openings'] if o.get('window')], storey)
+            found = best_box(start, clear, building, [o['high'][2] - floor - storey for o in start['openings'] if o.get('window')], storey, [d.opening for d in chosen])
             if found is None:
                 continue
             low, high, ceiling = found
+            if getattr(building, 'game', None):
+                low, high = not_too_large(low, high, first.opening['side'])
             box, origin = (float(low[0]), float(high[0]), float(low[1]), float(high[1])), np.array(start['origin'])
             if any(on_edge(d.opening, box, origin) is None for d in chosen):
                 if len(chosen) > 1:                      # those that are elsewhere stay shut
@@ -244,12 +334,13 @@ def starts_of(building, doors, own_places, shut=(), storey=0):
                     continue
             area = (box[1] - box[0]) * (box[3] - box[2])
             out.append((area, len([o for o in start['openings'] if not o.get('window')]), start, box, float(ceiling), [d.number for d in chosen]))
-    return sorted(out, key=lambda one: (-round(math.log(one[0]) / 0.03), -one[1], -one[0]))          # one more door is worth 3 % of the room
+    return sorted(out, key=lambda one: (-round(math.log(one[0] * (1 + 0.15 * (one[1] - 1))) / 0.03), -one[1], -one[0]))          # one more door is worth 15 % of the room
 
 
-def start_with_doors(building, doors, own_places, collisions, things=None, storey=0):
+def start_with_doors(building, doors, own_places, collisions, things=None, storey=0, alone=False):
     """(the largest start of which every outer door can be used, {number of a door that stays shut: why}), or why there is none."""
-    why, problems = dict(SEEN_SHUT.get(building.cutout['model'], {})), []
+    shut_by_hand = SEEN_SHUT.get(building.cutout['model'], {})
+    why, problems = {} if alone else dict(shut_by_hand), []
     while True:
         starts = [one for one in starts_of(building, doors, own_places, set(why), storey) if one[0] >= (storeys.LEAST_FLOOR if storey else LEAST_AREA)]
         for found in starts:
@@ -268,6 +359,13 @@ def start_with_doors(building, doors, own_places, collisions, things=None, store
             why.update({numbers[one]: reason for one, reason in refused.items()})
             break
         else:
+            # A door may be refused for what is in the way of rooms that suit another door too: each by itself, with rooms of its own.
+            found = [] if alone or len(doors) < 2 else [(start_with_doors(building, [door], own_places, collisions, things, storey, True), number)
+                                                        for number, door in enumerate(doors) if number not in shut_by_hand]
+            found = [(one, number) for one, number in found if not isinstance(one, str)]
+            if found:
+                (best, _), number = max(found, key=lambda one: one[0][0][0])
+                return (*best[:5], [number]), {other: reason for other, reason in why.items() if other != number}
             reasons = ['door %d: %s' % one for one in why.items()] + list(dict.fromkeys(problems))
             return 'no room behind its %d doors' % len(doors) + (' (%s)' % '; '.join(reasons) if reasons else '')
 
@@ -593,17 +691,21 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         corners = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)) - building.layout['origin']
         signs = story.beside(lists, building.layout['origin'], building.layout['heading'], corners.min(axis=0), corners.max(axis=0))
         tale = story.of(name, model, style, signs)
+        building.painted = building.painted + building.glass
         gates = [(room_pack.turned(building.layout, middle), size) for middle, size in facade.gates_of(building)]
         plans.CHOOSER.append(tale.rooms)
         if tale.household.looks and not wanted:
             style, wanted = styles.with_looks(style, tale.household.looks, random.Random('look ' + name))
     called, look = styles.look_for(style, name, wanted)
-    look, scheme = colours.paint({**look, 'called': called, 'story': tale, 'gates': [] if shop else gates}, called, name, start_interior.rooms)
+    look, scheme = colours.paint({**look, 'called': called, 'story': tale, 'plain': bool(not shop and building.glass), 'gates': [] if shop else gates}, called, name, start_interior.rooms)
     if shop:
         called, most = shop, 1
         look = {**look, **shops.look(shop, name, start_interior.rooms), 'shop': shop, 'lists': str(Path(game.members_path).parent)}
+    else:
+        look = {**look, 'sets': kitchens.read(Path(game.members_path).parent, check.Shapes(game))}
     collisions = Collisions(game)
     survey.solid_pieces = collisions.pieces
+    building.game = None if shop else game
     if not shop:
         size = np.ptp(room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)), axis=0)
         start_interior.HIGHEST = max(start_interior.LOWEST, wanted_height(model, float(size[0] * size[1])))
@@ -711,8 +813,13 @@ def ready(game, name, home, plan, space, look, scheme, box, height):
         cover_floors(home, one, look, shapes, box, hole)
     doorways.sills(home.interior)
     pairs.cover(home.interior)
+    if look.get('plain'):
+        for opening in home.interior['openings']:
+            if opening.get('window'):
+                opening['plain'] = True
     home.interior['items'] = home.items
     if look.get('story'):
+        pairs.front_doors(home.items, look.get('called'), look['story'].state, look['story'].called, name)
         home.interior['household'] = {'kind': look['story'].called, 'state': look['story'].state, 'manner': look['story'].household.manner}
         if look['story'].state > 1:
             for item in home.items:
@@ -826,16 +933,21 @@ def own_rooms(game):
 
 def has_own_room(game, start, box, height):
     """Whether the game has a room of its own in the space of a start."""
+    for place in places_in_own_rooms(game, start, height):
+        if ((place[:, 0] > box[0]) & (place[:, 0] < box[1]) & (place[:, 1] > box[2]) & (place[:, 1] < box[3])).any():
+            return True
+    return False
+
+
+def places_in_own_rooms(game, start, height, count=6):
+    """Points all over each room of the game itself that is near, from the origin of a start."""
     around = {**start, 'rooms': []}
     for x, y, z, turn, (x0, y0, _, x1, y1, top) in own_rooms(game):
         if abs(x - start['origin'][0]) > 60 or abs(y - start['origin'][1]) > 60 or not -2 < z - start['origin'][2] < height:
             continue
-        across, along = (np.linspace(a + 0.4, b - 0.4, 6) if b - a > 1.2 else np.array([(a + b) / 2]) for a, b in ((x0, x1), (y0, y1)))
+        across, along = (np.linspace(a + 0.4, b - 0.4, count) if b - a > 1.2 else np.array([(a + b) / 2]) for a, b in ((x0, x1), (y0, y1)))
         points = np.array([[x + a * math.cos(turn) - b * math.sin(turn), y + a * math.sin(turn) + b * math.cos(turn), z] for a in across for b in along])
-        place = room_pack.in_layout(around, points) - start['origin']
-        if ((place[:, 0] > box[0]) & (place[:, 0] < box[1]) & (place[:, 1] > box[2]) & (place[:, 1] < box[3])).any():
-            return True
-    return False
+        yield room_pack.in_layout(around, points) - start['origin']
 
 
 def game_of(copies, tables, release, lists):

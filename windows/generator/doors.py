@@ -477,7 +477,7 @@ def in_front(layout, things):
         way = Way(layout, doorway)
         before = (way.middle[way.across] - place[:, way.across]) * way.inward
         found = (before > FRONT[0]) & (before < FRONT[1]) & (np.abs(place[:, way.along] - way.middle[way.along]) < BESIDE) & (np.abs(place[:, 2] - way.level) < 1)
-        stand = [name for name in names[which[near[found]]] if not name.startswith('#') and not re.search('_mat_|_rug_|carpet|_decal|litter', name)]
+        stand = [name for name in names[which[near[found]]] if not name.startswith('#') and not re.search('_mat_|_rug_|carpet|_decal|litter|_fakeint_', name)]
         if stand:
             out[number] = str(stand[0])
     return out

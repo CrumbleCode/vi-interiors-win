@@ -2,6 +2,7 @@
 from its zero, as a large front door is often one shape with the wall round it: a few by hand, those of shops by find_pairs.py, from the building's shape."""
 import json
 import math
+import random
 from pathlib import Path
 
 import numpy as np
@@ -120,6 +121,23 @@ def joined(openings):
         else:
             out.append(opening)
     return out
+
+
+# Front doors, all with the same hinge and 1.1 m wide, by the look of a home; and those of people who have or make something of their own.
+FRONT = {'havana': '06a 12a', 'modern': '06a 01a', 'patio': '12a 01a', 'family': '01a 06a', 'lodge': '12a 04a', 'cottage': '01a 04a', 'grandma': '01a 06a',
+         'panelled': '04a 02a', 'faded': '02a 04a', 'worn': '07a 02a'}
+OWN = {'artist': 'willie_01a', 'surfers': 'willie_01a'}
+RUN_DOWN = '07a 17a', '16a'                              # in a bad state; and where squatters live
+
+
+def front_doors(items, called, state, household, name):
+    """Other models for the outer doors of a home than the one door that every home had: the same for all of its single doors."""
+    rng = random.Random('front door ' + name)
+    kinds = (RUN_DOWN[state - 2] if state > 1 else FRONT.get(called, '07a')).split()
+    kind = OWN[household] if household in OWN and rng.random() < 0.6 and state < 2 else rng.choice(kinds)
+    for item in items:
+        if item.get('door') and item['model'] == start_interior.DOOR:
+            item['model'] = 'prop_am_door_res_%s_l' % kind
 
 
 def items(opening, floor):

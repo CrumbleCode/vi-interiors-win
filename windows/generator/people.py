@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import generate, story, styles
+from . import finish, generate, story, styles
 
 check = generate.check
 
@@ -78,6 +78,14 @@ def model_key(name):
     return (end(first) + end(second)) & MASK
 
 
+INNER_DOOR = re.compile(r'mint_door_\d+\w_1m1_')
+
+
+def is_board(item):
+    """Whether it is a painted board of finish.py: in a pack it is a metre for each 1 of its stretch, not as large as the model it is named after."""
+    return 'stretch' in item and min(item['stretch']) < 0.08 and item['model'] == finish.PAINTED
+
+
 class Floor:
     """Where one can walk: a raster of what stands between the shins and the head."""
 
@@ -94,6 +102,8 @@ class Floor:
         wide, long = self.size
         stands, ground, tall = np.zeros((long, wide), bool), np.zeros((long, wide), bool), np.zeros((long, wide), bool)
         for item, triangles in placed:
+            if INNER_DOOR.match(item['model']) or is_board(item):               # one pushes it open; and nobody trips over a skirting board
+                continue
             if check.is_floor(item['model']) or lies_flat(item['model'], triangles):
                 ground |= check.heights(triangles, self.low, self.size, CELL) > -0.2
                 continue
@@ -223,6 +233,9 @@ def turned(angle):
     return (angle + math.pi) % (2 * math.pi) - math.pi
 
 
+IN_SOFA, IN_CHAIR = 0.30, 0.34                           # metres behind the front edge that one sits
+
+
 def things(floor, items, origin):
     """What can be done at every piece: (kind, scenarios with their hours, place, direction)."""
     out = []
@@ -248,27 +261,29 @@ def things(floor, items, origin):
             top = float(np.median(top[np.isfinite(top)])) - z if np.isfinite(top).any() else usual
             return top if abs(top - usual) < 0.2 else usual
 
-        if re.match(r'sofa_\d', name):
+        if re.match(r'(sofa_(\d+\w_1s|foam)|chair_arm_\d)', name):
+            deep = -front_edge(floor, item, origin, ahead) - IN_CHAIR
+            out.append(('sit', [('sit_armchair_bored', DAY), ('sit_armchair_drink', EVENING), ('sit_armchair_filenails', DAY)], at(deep, 0, seat(0.44, deep)), front))
+        elif re.match(r'sofa_(\d|bamboo)', name):
             small = name.endswith('_2s')
             aside = 0.32 if small else 0.62
-            up = seat(0.46, 0.15, aside)
+            deep = -front_edge(floor, item, origin, ahead) - IN_SOFA           # the zero of one sofa is at its back, that of another in its middle
+            up = seat(0.46, deep, aside)
             for part, where in (('left', aside), ('right', -aside)):
                 does = [(f'sit_sofa_{part}side_drink', EVENING), (f'sit_sofa_{part}side_bored', DAY), (f'sit_sofa_{part}side', DAY)]
                 if part == 'right' and tv:
                     does.insert(0, ('sit_sofa_rightside_watchtv', ANY))
-                out.append(('sit', does, at(0.19, where, up), front))
+                out.append(('sit', does, at(deep, where, up), front))
             if not small:
-                out.append(('sit', [('sit_sofa_middle_watchtv', ANY)] if tv else [('sit_sofa_middle', DAY)], at(0.19, 0, up), front))
-        elif re.match(r'chair_arm_\d', name):
-            out.append(('sit', [('sit_armchair_bored', DAY), ('sit_armchair_drink', EVENING), ('sit_armchair_filenails', DAY)], at(0.16, 0, seat(0.44, 0.16)), front))
+                out.append(('sit', [('sit_sofa_middle_watchtv', ANY)] if tv else [('sit_sofa_middle', DAY)], at(deep, 0, up), front))
         elif re.match(r'chair_wood_\d', name):
             out.append(('table', [('sit_chair_attable_eat_handheldfood', (7, 21)), ('sit_chair_attable_read_book', DAY),
-                                  ('sit_chair_attable_drink', DAY), ('sit_chair_attable_cellphone', DAY)], at(-0.24, 0, 0.44), front))
-        elif re.match(r'bed_(twin|double|queen|king|single)', name):
+                                  ('sit_chair_attable_drink', DAY), ('sit_chair_attable_cellphone', DAY)], at(-0.04, 0, 0.44), front))
+        elif re.match(r'(furnset02_)?bed_(twin|double|queen|king|single)', name):
             wide = 0.0 if 'twin' in name or 'single' in name else 0.42
             for aside in {wide, -wide}:
                 out.append(('bed', [('lying_ground_sleep_pillow', NIGHT)], at(0.96, aside, 0.61), front))
-            out.append(('rest', [('sit_bed_watchtv', DAY)], at(0.41, wide, 0.61), front))
+            out.append(('rest', [('sit_bed_watchtv', DAY)], at(0.56, wide, 0.61), front))
         elif re.match(r'homeless_bed_0[123]|rub_mattress', name):                             # lies along the wall
             out.append(('bed', [('lying_ground_sleep_pillow', NIGHT)], at(0.0, 0.0, 0.2), front + math.pi / 2))
         elif re.match(r'rubbish_mattress_', name):
@@ -394,6 +409,9 @@ def life(shapes, layout, look, rng, most=3):
         return places.setdefault((level, cell), (len(places), world(*floor.middle(cell), level + 1.0)))[0]
 
     before = None
+    apart = [(np.array(room['low']) - origin - 0.2, np.array(room['high']) - origin + 0.2) for room in layout['rooms'][1:]]           # a garage has no way in
+    items = [i for i in items if not any((low <= at).all() and (at <= high).all() for low, high in apart for at in [np.array(i['position']) - origin])]
+    layout = {**layout, 'items': items}
     for level in levels(items, origin):
         here, count, floor = spots_of(shapes, layout, origin, level, rng)
         sleepers += count

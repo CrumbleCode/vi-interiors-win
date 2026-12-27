@@ -11,6 +11,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 import interior_files  # noqa: E402
+from windows.generator.kept import kept  # noqa: E402
 
 KEPT = Path(__file__).resolve().parent.parent / 'work' / 'standing.npz'
 LOOSE = ('prop_am_', 'mint_', 'gmt_', 'prefab_')
@@ -115,7 +116,7 @@ def hide(layout, lists):
 PARTS = re.compile(r'_(dtl|details|detail)(?=(_cln)?$)')      # of a building that is in two models: the walls in the one, what is on them in the other
 
 
-@functools.lru_cache(maxsize=4)
+@kept('parts_of_buildings', 'levels.placements.tsv')
 def of_buildings(lists):
     """{model: its places} of all that is in two parts or could be."""
     out = {}

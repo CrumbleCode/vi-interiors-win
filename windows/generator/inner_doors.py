@@ -11,7 +11,9 @@ LEAF_WIDE, LEAF_THICK = 1.1, 0.12
 SHUT = {'bed': 0.25, 'bed2': 0.35, 'bed3': 0.35, 'bath': 0.3, 'bath2': 0.45, 'laundry': 0.5, 'closet': 0.5, 'garage': 0.85, 'study': 0.3, 'den': 0.15}     # how often
 AJAR = 0.2
 OPEN, HALF = (82, 98), (25, 60)                          # degrees
-DOORS = {}                                               # {look: models}, from what one saw of them in the game
+DOORS = {name: ['mint_door_%s_1m1_xx_b' % one for one in kinds.split()] for name, kinds in {
+    'havana': '28a 31a', 'modern': '42a 41a 15a', 'patio': '27a 31a', 'family': '26a 31a', 'lodge': '17a 16a 37a', 'cottage': '39a 28a', 'grandma': '26a 28a',
+    'panelled': '30a 44a', 'faded': '44a 26a', 'worn': '25a 44a'}.items()}               # as one saw them in the game: of wood, with panels, plain, worn
 MISSING = 0.45                                           # of the doors of a squat
 
 
@@ -23,6 +25,7 @@ def hang(home, plan, spaces, called, state, name):
     """After the furniture: a door that would hit some swings the other way, or stays shut."""
     rng = random.Random(f'inner doors {name} {home.base}')
     model = random.Random('inner doors ' + name).choice(DOORS.get(called, (walls.LEAF,)))
+    model = 'mint_door_25a_1m1_xx_b' if state == 3 else model
     made = []
     for along, _, _, at, middles in plan.walls:
         for middle in middles:

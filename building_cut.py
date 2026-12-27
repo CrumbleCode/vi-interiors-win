@@ -36,6 +36,14 @@ def is_painted_window(mesh):
     return PAINTED_ROOM_STREAM in mesh.streams
 
 
+PLAIN_GLASS = {'colour0', 'colour1', 'normal', 'texcoord0', 'texcoord1'}
+
+
+def is_plain_glass(mesh):
+    """Whether it is a pane without a room behind it, as many a house has with a curtain or a dark board there."""
+    return set(mesh.streams) == PLAIN_GLASS
+
+
 def without_box(data, system_size, is_inside, wanted=lambda mesh: True):
     """(the model's bytes, how many triangles were removed). is_inside: for (n, 3) points of the model, n answers;
     wanted: which meshes to take from."""

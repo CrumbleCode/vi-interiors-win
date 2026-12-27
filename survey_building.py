@@ -152,6 +152,7 @@ class Building:
         meshes = [m for lod, _, _, m in rpf9_model.drawable_meshes(rpf9_model.Resource(content, system_size)) if lod == 0]
         self.triangles = np.concatenate([self.corners(m) for m in meshes])
         self.painted = [self.corners(m) for m in meshes if building_cut.is_painted_window(m)]
+        self.glass = [self.corners(m) for m in meshes if building_cut.is_plain_glass(m)]
         self.low, self.high = self.triangles.min(axis=(0, 1)), self.triangles.max(axis=(0, 1))
         self.heading = round(heading_of(self.triangles), 4)
         self.layout = {'origin': [float(v) for v in (self.low + self.high) / 2], 'heading': self.heading}
