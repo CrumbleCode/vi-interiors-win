@@ -79,6 +79,17 @@ def wall_points(building, spacing=0.06):
     return building.points
 
 
+HIGH = (('trailer|motel', 2.25, 2.4), ('cabin|shack|slum', 2.35, 2.5), ('lrghouse|villa|mansion', 3.15, 3.5), ('frm|farm|orc_|ranch|rural|cottage', 2.45, 2.7), ('floating', 2.45, 2.65))
+BY_GROUND = ((130, 2.4, 2.5), (290, 2.45, 2.65), (420, 2.55, 2.8), (560, 2.75, 3.05), (math.inf, 2.9, 3.3))               # with its porches and eaves
+
+
+def wanted_height(model, ground):
+    """How high somebody who built such a house would have made its rooms: low in a trailer, high in a villa, and in between by the square metres of ground that
+    the house takes. The same for a house every time. A window that comes higher still raises the ceiling, and what is above it can keep it lower."""
+    low, high = next(((low, high) for words, low, high in HIGH if re.search(words, model)), None) or next((low, high) for most, low, high in BY_GROUND if ground <= most)
+    return round(low + (high - low) * random.Random(model).random(), 2)
+
+
 def empty_box(start, clear, building, heads, above):
     """As start_interior.py's, which is made for one building at a time and wants a function that upstream took away."""
     opening = start['openings'][0]
@@ -551,6 +562,9 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     collisions = Collisions(game)
     survey.solid_pieces = collisions.pieces
     building = survey.find_building(None, model, str(Path(game.members_path).parent))
+    if not shop:
+        size = np.ptp(room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)), axis=0)
+        start_interior.HIGHEST = max(start_interior.LOWEST, wanted_height(model, float(size[0] * size[1])))
     taken = interior_in(building, name)
     if taken:
         return 'has an interior already: ' + taken
