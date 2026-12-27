@@ -193,7 +193,6 @@
   {"model": "prop_am_table_console_06a", "position": [-2177.8915, -5819.2694, 4.0545], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "prop_am_light_table_urn_07a", "position": [-2177.8915, -5818.8694, 4.8565], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "prop_am_basket_wicker_01b", "position": [-2177.8915, -5819.6194, 4.8555], "rotation": [0, 0, 0.65605903, -0.75470958], "tint": 15},
-  {"model": "mint_painting_low_02g", "position": [-2177.6465, -5819.2694, 5.7935], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "prop_am_light_floor_torchiere_02a", "position": [-2182.6998, -5820.7775, 4.0485], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "veg_pot_birdofparadise_sml_01", "position": [-2178.9307, -5820.5795, 4.0525], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "mint_painting_low_01a", "position": [-2180.9401, -5816.0085, 5.7465], "rotation": [0, 0, 0.0, 1.0]},
@@ -252,9 +251,9 @@
   {"model": "int_con_3b_bathroom_floor_3", "position": [-2181.4298, -5812.6625, 4.0485], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.46667, 0.25641, 1]},
   {"model": "int_con_3b_bathroom_floor_3", "position": [-2179.7548, -5812.6625, 4.0485], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.44444, 0.25641, 1]},
   {"model": "int_con_3b_bathroom_floor_3", "position": [-2178.0321, -5812.6625, 4.0485], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.50904, 0.25641, 1]},
-  {"model": "prop_am_golf_bag_01a", "position": [-2172.8552, -5820.5526, 4.0465], "rotation": [0.0, 0.0, 1.0, 0.0]},
-  {"model": "prop_am_drawers_unit_01e", "position": [-2173.7552, -5820.8026, 4.0465], "rotation": [0.0, 0.0, 1.0, 0.0]},
-  {"model": "prop_am_trophy_business_01a", "position": [-2173.5552, -5820.5326, 4.8465], "rotation": [0.0, 0.0, 1.0, 0.0]},
-  {"model": "prop_am_ld_trophy_momoney_02a", "position": [-2173.9052, -5820.5326, 4.8465], "rotation": [0.0, 0.0, 1.0, 0.0]}
+  {"model": "prop_am_drawers_unit_01e", "position": [-2177.2452, -5819.5126, 4.0465], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "prop_am_football_helmet_jackals_01a", "position": [-2176.9952, -5819.7626, 4.8465], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "prop_am_orn_football_signed_01a", "position": [-2176.9952, -5819.3126, 4.8465], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "mint_poster_sport_01a", "position": [-2177.2552, -5819.5126, 5.7965], "rotation": [0.0, 0.0, 0.707107, 0.707107]}
  ]
 }

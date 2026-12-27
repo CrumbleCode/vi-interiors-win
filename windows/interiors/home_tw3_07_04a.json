@@ -253,9 +253,7 @@
   {"model": "int_con_3b_bathroom_floor_3", "position": [-3159.4997, 3871.4831, 23.4523], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.49022, 0.27694, 1]},
   {"model": "int_con_3b_bathroom_floor_3", "position": [-3154.3762, 3873.9824, 23.4463], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.51111, 0.27621, 1]},
   {"model": "int_con_3b_bed1_floor_3", "position": [-3155.1512, 3877.1631, 23.4503], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.7337, 0.13333, 1]},
-  {"model": "prop_am_golf_bag_01a", "position": [-3154.2612, 3876.463, 23.4423], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "prop_am_drawers_unit_01e", "position": [-3154.0112, 3875.563, 23.4423], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "prop_am_trophy_business_01a", "position": [-3154.2812, 3875.763, 24.2423], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "prop_am_ld_trophy_momoney_02a", "position": [-3154.2812, 3875.413, 24.2423], "rotation": [0.0, 0.0, -0.707107, 0.707107]}
+  {"model": "prop_am_table_side_02a", "position": [-3157.7012, 3876.863, 23.4423], "rotation": [0.0, 0.0, 0.0, 1.0]},
+  {"model": "prop_am_sewing_01a", "position": [-3157.7012, 3876.863, 23.4423], "rotation": [0.0, 0.0, 0.0, 1.0]}
  ]
 }

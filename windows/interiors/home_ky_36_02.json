@@ -357,7 +357,6 @@
   {"model": "mint_frame_photo_04h", "position": [-2377.838, -5574.547, 11.4352], "rotation": [0, 0, 0.76604444, -0.64278761]},
   {"model": "prop_am_drawers_unit_01a", "position": [-2377.449, -5571.929, 10.8312], "rotation": [0, 0, 0.70710678, -0.70710678], "tint": 14},
   {"model": "prop_am_light_table_urn_08a", "position": [-2377.648, -5571.929, 11.4322], "rotation": [0, 0, 0.70710678, -0.70710678]},
-  {"model": "mint_painting_low_02g", "position": [-2377.46, -5573.153, 12.5722], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "mint_rug_12a", "position": [-2379.129, -5573.1495, 10.8452], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "prop_am_wardrobe_01a", "position": [-2378.156, -5577.3834, 10.8352], "rotation": [0, 0, 1.0, 0.0], "tint": 7},
   {"model": "prop_am_drawers_unit_01e", "position": [-2380.5343, -5571.2918, 10.8312], "rotation": [0, 0, 0.0, 1.0], "tint": 14},
@@ -398,9 +397,9 @@
   {"model": "int_con_3b_bathroom_floor_3", "position": [-2373.0093, -5580.4531, 10.8332], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.51111, 0.27557, 1]},
   {"model": "int_con_1_gfa_bathroom_floor_6", "position": [-2376.6093, -5578.2156, 10.8312], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.48718, 0.61131, 1]},
   {"model": "int_con_1_gfa_bathroom_floor_6", "position": [-2379.9343, -5577.9656, 10.8272], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.5641, 0.4092, 1]},
-  {"model": "prop_am_drawers_unit_01e", "position": [-2372.5503, -5572.1778, 10.8752], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "prop_am_tank_scuba_01b", "position": [-2372.7703, -5573.0278, 10.8752], "rotation": [0.0, 0.0, -0.573576, 0.819152]},
-  {"model": "prop_am_tank_scuba_01a", "position": [-2372.6803, -5573.2778, 10.8752], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "prop_am_trophy_fish_01a", "position": [-2372.5503, -5572.1778, 12.6252], "rotation": [0.0, 0.0, -1.0, 0.0]}
+  {"model": "prop_am_drawers_unit_01e", "position": [-2377.1303, -5573.2778, 10.8752], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "prop_am_tank_scuba_01b", "position": [-2376.9103, -5572.4278, 10.8752], "rotation": [0.0, 0.0, 0.819152, 0.573576]},
+  {"model": "prop_am_tank_scuba_01a", "position": [-2377.0003, -5572.1778, 10.8752], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "prop_am_trophy_fish_01a", "position": [-2377.1303, -5573.2778, 12.6252], "rotation": [0.0, 0.0, 0.0, 1.0]}
  ]
 }

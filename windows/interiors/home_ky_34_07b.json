@@ -170,8 +170,7 @@
   {"model": "mint_sink_unit_04a", "position": [-2184.3929, -5480.7901, 3.8605], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "mint_mat_bathroom_small_01a", "position": [-2185.2479, -5479.464, 3.8745], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "int_con_3b_bed1_floor_3", "position": [-2187.6896, -5478.33, 3.8645], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.72842, 0.13333, 1]},
-  {"model": "prop_am_guitar_amp_01a", "position": [-2186.2303, -5486.7001, 3.8545], "rotation": [0.0, 0.0, 1.0, 0.0]},
-  {"model": "prop_am_guitar_bracket_01a", "position": [-2186.2303, -5486.9201, 5.8245], "rotation": [0.0, 0.0, 1.0, 0.0]},
-  {"model": "prop_am_guitar_electric_01a", "position": [-2186.2303, -5486.8201, 5.4545], "rotation": [0.0, 0.0, 1.0, 0.0]}
+  {"model": "mint_table_side_01a", "position": [-2190.5503, -5485.0301, 3.8545], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "prop_am_chess_01a", "position": [-2190.5503, -5485.0301, 4.4245], "rotation": [0.0, 0.0, 0.707107, 0.707107]}
  ]
 }

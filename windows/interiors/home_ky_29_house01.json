@@ -326,9 +326,7 @@
   {"model": "int_con_1_gfa_bathroom_floor_6", "position": [-1848.8668, -5377.238, 5.3554], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.48718, 0.60631, 1]},
   {"model": "int_con_3b_bed1_floor_2", "position": [-1842.8418, -5376.688, 5.3494], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.38043, 0.13333, 1]},
   {"model": "int_con_3b_bed1_floor_2", "position": [-1840.2918, -5376.688, 5.3494], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.7337, 0.13333, 1]},
-  {"model": "prop_am_drawers_unit_01e", "position": [-1840.4978, -5381.734, 5.3974], "rotation": [0.0, 0.0, 1.0, 0.0]},
-  {"model": "prop_am_tank_scuba_01b", "position": [-1841.3478, -5381.514, 5.3974], "rotation": [0.0, 0.0, 0.984808, -0.173648]},
-  {"model": "prop_am_tank_scuba_01a", "position": [-1841.5978, -5381.604, 5.3974], "rotation": [0.0, 0.0, 1.0, 0.0]},
-  {"model": "prop_am_trophy_fish_01a", "position": [-1840.4978, -5381.734, 7.1474], "rotation": [0.0, 0.0, 0.707107, 0.707107]}
+  {"model": "prop_am_bed_crib_01a", "position": [-1840.6978, -5381.264, 5.3974], "rotation": [0.0, 0.0, 0.707107, -0.707107]},
+  {"model": "mint_toy_teddy_large_01a", "position": [-1841.9478, -5381.164, 5.3974], "rotation": [0.0, 0.0, 1.0, 0.0]}
  ]
 }

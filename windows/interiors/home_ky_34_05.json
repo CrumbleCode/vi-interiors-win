@@ -271,9 +271,7 @@
   {"model": "mint_frame_photo_01a", "position": [-2201.9458, -5501.9572, 4.861], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "mint_licenceplates_wall_01a", "position": [-2201.9298, -5506.7422, 4.853], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "int_con_3b_bed1_floor_3", "position": [-2203.3565, -5500.1567, 3.155], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.72753, 0.13333, 1]},
-  {"model": "prop_am_toolbox_05a", "position": [-2200.2453, -5500.5567, 3.153], "rotation": [0.0, 0.0, 0.0, 1.0]},
-  {"model": "prop_am_ld_motorbike_engine_tw10_01a", "position": [-2200.2453, -5500.5367, 4.103], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
-  {"model": "mint_helmet_scooter_wall_01a", "position": [-2200.6453, -5500.1067, 5.103], "rotation": [0.0, 0.0, 0.0, 1.0]},
-  {"model": "mint_helmet_scooter_wall_01d", "position": [-2199.8453, -5500.1067, 5.103], "rotation": [0.0, 0.0, 0.0, 1.0]}
+  {"model": "mint_table_side_01a", "position": [-2200.7453, -5500.4867, 3.153], "rotation": [0.0, 0.0, 0.0, 1.0]},
+  {"model": "prop_am_chess_01a", "position": [-2200.7453, -5500.4867, 3.723], "rotation": [0.0, 0.0, 0.0, 1.0]}
  ]
 }

@@ -298,7 +298,7 @@
   {"model": "int_con_3b_bed1_floor_3", "position": [-3072.2868, -6410.1283, 5.9606], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.32102, 0.18297, 1]},
   {"model": "int_con_3b_bed1_floor_3", "position": [-3072.6525, -6404.6528, 5.9526], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.36685, 0.13333, 1]},
   {"model": "int_con_3b_bed1_floor_3", "position": [-3070.1275, -6404.6528, 5.9526], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.7337, 0.13333, 1]},
-  {"model": "prop_am_arcade_game_02a", "position": [-3068.9374, -6405.6088, 5.9486], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "prop_am_arcade_game_04a", "position": [-3068.9374, -6406.3888, 5.9486], "rotation": [0.0, 0.0, -0.707107, 0.707107]}
+  {"model": "prop_am_painting_easel_02a", "position": [-3071.7274, -6409.1088, 5.9486], "rotation": [0.0, 0.0, 0.991445, -0.130526]},
+  {"model": "mint_canvas_artisan_01b", "position": [-3071.7574, -6408.9888, 7.2788], "rotation": [0.0, 0.0, 0.991445, -0.130526]}
  ]
 }

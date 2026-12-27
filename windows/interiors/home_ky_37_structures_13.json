@@ -186,11 +186,10 @@
   {"model": "prop_am_table_console_06a", "position": [-2306.1617, -5580.9675, 3.3967], "rotation": [0, 0, 0.0, 1.0], "tint": 14},
   {"model": "prop_am_light_table_urn_08a", "position": [-2306.5617, -5580.9675, 4.1987], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_orn_bowl_safehouse_01a", "position": [-2305.8117, -5580.9675, 4.1977], "rotation": [0, 0, 0.06975647, 0.99756405]},
-  {"model": "mint_painting_low_02b", "position": [-2306.1617, -5580.7235, 5.1357], "rotation": [0, 0, 0.0, 1.0]},
+  {"model": "mint_2d_poster_game_retro_02a", "position": [-2306.1617, -5580.7235, 5.1357], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_light_floor_lamp_01a", "position": [-2306.5757, -5585.7878, 3.3907], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "veg_pot_birdofparadise_sml_01", "position": [-2301.2752, -5584.9239, 3.3987], "rotation": [0, 0, 0.70710678, -0.70710678]},
-  {"model": "mint_painting_low_03a", "position": [-2303.0387, -5586.0458, 5.0882], "rotation": [0, 0, 1.0, 0.0]},
-  {"model": "mint_painting_low_03b", "position": [-2300.9242, -5584.3174, 5.0887], "rotation": [0, 0, 0.70710678, -0.70710678]},
+  {"model": "mint_2d_poster_game_retro_03a", "position": [-2300.9242, -5584.3174, 5.0887], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "prop_am_light_flush_bowl_02a", "position": [-2305.3618, -5579.0572, 6.0787], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_light_flush_bowl_02a", "position": [-2302.3821, -5579.0572, 6.0787], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_cooker_01b", "position": [-2306.5197, -5580.4575, 3.3947], "rotation": [0, 0, 1.0, 0.0]},
@@ -237,9 +236,7 @@
   {"model": "prop_am_wardrobe_01a", "position": [-2295.9717, -5581.963, 3.3947], "rotation": [0, 0, 0.70710678, -0.70710678], "tint": 23},
   {"model": "mint_painting_low_03d", "position": [-2298.5525, -5579.4824, 5.0387], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "int_con_3b_bed1_floor_3", "position": [-2297.0017, -5577.8098, 3.3907], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.59783, 0.15, 1]},
-  {"model": "prop_am_table_side_02a", "position": [-2306.3991, -5585.0362, 3.3887], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
-  {"model": "prop_am_sewing_01a", "position": [-2306.3991, -5585.0362, 3.3887], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
-  {"model": "prop_am_mannequin_06a", "position": [-2306.4991, -5584.2862, 3.3887], "rotation": [0.0, 0.0, 0.766044, 0.642788]},
-  {"model": "prop_am_basket_wicker_01a", "position": [-2306.5691, -5583.8162, 3.3887], "rotation": [0.0, 0.0, 0.707107, 0.707107]}
+  {"model": "prop_am_arcade_game_02a", "position": [-2301.9991, -5585.9262, 3.3887], "rotation": [0.0, 0.0, 1.0, 0.0]},
+  {"model": "prop_am_arcade_game_04a", "position": [-2302.7791, -5585.9262, 3.3887], "rotation": [0.0, 0.0, 1.0, 0.0]}
  ]
 }

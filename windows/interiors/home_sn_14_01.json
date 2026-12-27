@@ -290,8 +290,9 @@
   {"model": "veg_pot_birdofparadise_sml_01", "position": [-1172.9512, 1378.6731, 4.3026], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "prop_am_clock_wall_01b", "position": [-1169.8114, 1378.9591, 5.8011], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "mint_poster_music_03a", "position": [-1171.6824, 1373.4344, 6.0726], "rotation": [0, 0, 1.0, 0.0]},
-  {"model": "prop_am_drum_kit_01a", "position": [-1171.5842, 1377.6989, 4.3006], "rotation": [0.0, 0.0, 0.0, 1.0]},
-  {"model": "prop_am_chair_stool_02b", "position": [-1171.5842, 1378.4789, 4.3006], "rotation": [0.0, 0.0, 0.0, 1.0]},
-  {"model": "mint_poster_music_06b", "position": [-1171.5842, 1378.8889, 6.0006], "rotation": [0.0, 0.0, 0.0, 1.0]}
+  {"model": "prop_am_drawers_unit_01e", "position": [-1166.4942, 1374.4789, 4.3006], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "prop_am_football_helmet_jackals_01a", "position": [-1166.7442, 1374.7289, 5.1006], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "prop_am_orn_football_signed_01a", "position": [-1166.7442, 1374.2789, 5.1006], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "mint_poster_sport_01a", "position": [-1166.4842, 1374.4789, 6.0506], "rotation": [0.0, 0.0, -0.707107, 0.707107]}
  ]
 }

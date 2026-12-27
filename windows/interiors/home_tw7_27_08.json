@@ -198,7 +198,7 @@
   {"model": "prop_am_drawers_unit_01f", "position": [-4849.8908, -3065.212, 3.9131], "rotation": [0, 0, 0.70710678, 0.70710678], "tint": 6},
   {"model": "mint_frame_photo_04h", "position": [-4849.6013, -3065.472, 4.9631], "rotation": [0, 0, 0.76604444, 0.64278761]},
   {"model": "mint_mirror_wall_s_02a", "position": [-4849.8408, -3065.222, 5.6051], "rotation": [0, 0, 0.70710678, 0.70710678]},
-  {"model": "mint_painting_low_03a", "position": [-4848.3404, -3065.686, 5.5546], "rotation": [0, 0, 1.0, 0.0]},
+  {"model": "mint_2d_poster_sport_05a", "position": [-4848.3404, -3065.686, 5.5546], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "prop_am_light_flush_bowl_02a", "position": [-4852.0051, -3060.6282, 6.5951], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_light_flush_bowl_02a", "position": [-4848.5151, -3060.6282, 6.5951], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "mint_mat_door_res_01a", "position": [-4847.1901, -3060.6091, 3.9351], "rotation": [0, 0, 0.70710678, 0.70710678]},
@@ -231,9 +231,6 @@
   {"model": "mint_painting_low_03a", "position": [-4851.4208, -3062.9504, 5.6046], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "int_con_1_gfa_bathroom_floor_6", "position": [-4853.5501, -3064.3312, 3.9111], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.25641, 1.03947, 1]},
   {"model": "int_con_1_gfa_bathroom_floor_6", "position": [-4853.5501, -3058.817, 3.9071], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.25641, 0.48504, 1]},
-  {"model": "prop_am_table_console_06a", "position": [-4850.2002, -3058.6778, 3.9051], "rotation": [0.0, 0.0, 0.0, 1.0]},
-  {"model": "prop_am_terrarium_reptile_01a", "position": [-4850.2002, -3058.6778, 4.7061], "rotation": [0.0, 0.0, 0.0, 1.0]},
-  {"model": "prop_am_drawers_unit_01i", "position": [-4849.1002, -3058.3278, 3.9051], "rotation": [0.0, 0.0, 0.0, 1.0]},
-  {"model": "prop_am_terrarium_reptile_02a", "position": [-4849.1002, -3058.5678, 4.6051], "rotation": [0.0, 0.0, 0.0, 1.0]}
+  {"model": "prop_am_exercise_bike_01a", "position": [-4848.9002, -3064.9578, 3.9051], "rotation": [0.0, 0.0, 1.0, 0.0]}
  ]
 }

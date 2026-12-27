@@ -200,7 +200,8 @@ def places(shapes, storey, wanted, openings):
                 half = np.array([abs(ax) * (right - left) / 2 + abs(dx) * deep / 2, abs(ay) * (right - left) / 2 + abs(dy) * deep / 2])
                 if any(np.all(np.abs(np.asarray(d) - middle) < half + 0.75) or math.dist(d, np.clip(d, middle - half, middle + half)) < DOOR for d in storey.doors):
                     continue
-                if (high > 0.95 or over) and any(np.all(low < middle + half + 0.4) and np.all(high_ > middle - half - 0.4) for low, high_ in openings):
+                round_ = np.where([abs(dx), abs(dy)], 1.0, 0.25)      # a window is at the outside of the wall, which can be thick
+                if (high > 0.95 or over) and any(np.all(low < middle + half + round_) and np.all(high_ > middle - half - round_) for low, high_ in openings):
                     continue
                 corner = sum(bool((one := count(full, a, a, 0.1, min(deep, 0.4))) and one[0] == one[1]) for a in (left - 2 * CELL, right + 2 * CELL))
                 out.append((kind - 0.4 * corner, side, (x, y), turn))

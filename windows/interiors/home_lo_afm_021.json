@@ -306,8 +306,9 @@
   {"model": "mint_2d_poster_sport_02a", "position": [-3572.5903, 3987.3291, 54.2378], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "int_con_3b_bed1_floor_2", "position": [-3576.9033, 3976.7079, 52.5938], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.40761, 0.25, 1]},
   {"model": "int_con_3b_bed1_floor_2", "position": [-3575.814, 3984.4011, 52.5978], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.32028, 0.17881, 1]},
-  {"model": "prop_am_exercise_bike_01a", "position": [-3576.9932, 3986.3269, 52.5878], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
-  {"model": "mint_yogamat_unrolled_01a", "position": [-3577.2732, 3987.6769, 52.5868], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
-  {"model": "mint_2d_poster_sport_04a", "position": [-3577.6632, 3987.2269, 54.2878], "rotation": [0.0, 0.0, 0.707107, 0.707107]}
+  {"model": "prop_am_golf_bag_01a", "position": [-3572.9132, 3987.7269, 52.5878], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "prop_am_drawers_unit_01e", "position": [-3572.6632, 3986.8269, 52.5878], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "prop_am_trophy_business_01a", "position": [-3572.9332, 3987.0269, 53.3878], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "prop_am_ld_trophy_momoney_02a", "position": [-3572.9332, 3986.6769, 53.3878], "rotation": [0.0, 0.0, -0.707107, 0.707107]}
  ]
 }

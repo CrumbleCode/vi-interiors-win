@@ -326,7 +326,6 @@
   {"model": "prop_am_light_floor_torchiere_02a", "position": [-2657.9825, 4257.3824, 22.2303], "rotation": [0, 0, 0.70710678, -0.70710678], "tint": 1},
   {"model": "veg_pot_birdofparadise_sml_01", "position": [-2665.9445, 4257.1605, 22.2303], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "mint_poster_music_02a", "position": [-2666.2955, 4255.302, 23.9223], "rotation": [0, 0, 0.70710678, 0.70710678]},
-  {"model": "mint_poster_music_03a", "position": [-2657.8145, 4256.2324, 23.9223], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "prop_am_light_flush_bowl_02a", "position": [-2665.1307, 4261.0212, 24.9123], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_bed_double_02a", "position": [-2663.954, 4261.1988, 22.2263], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "prop_am_drawers_unit_01h", "position": [-2663.954, 4259.9618, 22.2263], "rotation": [0, 0, 0.70710678, -0.70710678], "tint": 5},
@@ -368,8 +367,9 @@
   {"model": "int_con_3b_bathroom_floor_3", "position": [-2662.277, 4263.2108, 22.2243], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.48933, 0.25641, 1]},
   {"model": "int_con_3b_bed1_floor_3", "position": [-2664.8027, 4263.2358, 22.2243], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.55693, 0.15, 1]},
   {"model": "int_con_3b_bed1_floor_3", "position": [-2659.0775, 4263.2608, 22.2263], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.7337, 0.13333, 1]},
-  {"model": "prop_am_drum_kit_01a", "position": [-2659.0576, 4253.6607, 22.2223], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "prop_am_chair_stool_02b", "position": [-2658.2776, 4253.6607, 22.2223], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "mint_poster_music_06b", "position": [-2657.8676, 4253.6607, 23.9223], "rotation": [0.0, 0.0, -0.707107, 0.707107]}
+  {"model": "prop_am_table_console_06a", "position": [-2658.2376, 4255.8607, 22.2223], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "prop_am_terrarium_reptile_01a", "position": [-2658.2376, 4255.8607, 23.0233], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "prop_am_drawers_unit_01i", "position": [-2657.8876, 4254.7607, 22.2223], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "prop_am_terrarium_reptile_02a", "position": [-2658.1276, 4254.7607, 22.9223], "rotation": [0.0, 0.0, -0.707107, 0.707107]}
  ]
 }

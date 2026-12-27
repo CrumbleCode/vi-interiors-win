@@ -226,9 +226,8 @@
   {"model": "int_con_1_gfa_bed_floor_carpet", "position": [-3060.9795, 3884.5186, 21.7452], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.19753, 0.49108, 1]},
   {"model": "int_con_1_gfa_bed_floor_carpet", "position": [-3060.4295, 3886.0075, 21.7412], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.12346, 0.40392, 1]},
   {"model": "int_con_1_gfa_bed_floor_carpet", "position": [-3062.5295, 3886.0825, 21.7412], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.2716, 0.3451, 1]},
-  {"model": "prop_am_toolbox_05a", "position": [-3068.9805, 3880.2925, 21.7392], "rotation": [0.0, 0.0, 1.0, 0.0]},
-  {"model": "prop_am_ld_motorbike_engine_tw10_01a", "position": [-3068.9805, 3880.2725, 22.6892], "rotation": [0.0, 0.0, 0.707107, -0.707107]},
-  {"model": "mint_helmet_scooter_wall_01a", "position": [-3068.5805, 3879.8425, 23.6892], "rotation": [0.0, 0.0, 1.0, 0.0]},
-  {"model": "mint_helmet_scooter_wall_01d", "position": [-3069.3805, 3879.8425, 23.6892], "rotation": [0.0, 0.0, 1.0, 0.0]}
+  {"model": "prop_am_guitar_amp_01a", "position": [-3068.2105, 3884.4425, 21.7392], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "prop_am_guitar_bracket_01a", "position": [-3067.9905, 3884.4425, 23.7092], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "prop_am_guitar_electric_01a", "position": [-3068.0905, 3884.4425, 23.3392], "rotation": [0.0, 0.0, -0.707107, 0.707107]}
  ]
 }

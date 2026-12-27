@@ -187,11 +187,10 @@
   {"model": "mint_frame_photo_04h", "position": [-5187.7852, -3221.5492, 6.6128], "rotation": [0, 0, 0.64278761, -0.76604444], "tint": 6},
   {"model": "mint_mirror_wall_m_06a", "position": [-5187.5252, -3221.7992, 7.4028], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "mint_toy_teddy_large_01b", "position": [-5187.9762, -3226.2905, 5.7088], "rotation": [0, 0, 0.70710678, -0.70710678]},
-  {"model": "mint_painting_low_03a", "position": [-5187.5442, -3224.4603, 7.3523], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "int_con_3b_bed1_floor_3", "position": [-5188.5052, -3221.4242, 5.7068], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.57065, 0.15, 1]},
-  {"model": "prop_am_drawers_unit_01e", "position": [-5191.6539, -3221.3592, 5.7028], "rotation": [0.0, 0.0, 0.0, 1.0]},
-  {"model": "prop_am_football_helmet_jackals_01a", "position": [-5191.9039, -3221.6092, 6.5028], "rotation": [0.0, 0.0, 0.0, 1.0]},
-  {"model": "prop_am_orn_football_signed_01a", "position": [-5191.4539, -3221.6092, 6.5028], "rotation": [0.0, 0.0, 0.0, 1.0]},
-  {"model": "mint_poster_sport_01a", "position": [-5191.6539, -3221.3492, 7.4528], "rotation": [0.0, 0.0, 0.0, 1.0]}
+  {"model": "prop_am_drawers_unit_01e", "position": [-5187.6639, -3225.2492, 5.7028], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "prop_am_football_helmet_jackals_01a", "position": [-5187.9139, -3224.9992, 6.5028], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "prop_am_orn_football_signed_01a", "position": [-5187.9139, -3225.4492, 6.5028], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "mint_poster_sport_01a", "position": [-5187.6539, -3225.2492, 7.4528], "rotation": [0.0, 0.0, -0.707107, 0.707107]}
  ]
 }

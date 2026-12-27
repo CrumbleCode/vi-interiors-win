@@ -438,12 +438,8 @@
   {"model": "int_con_1_gfa_bathroom_floor_6", "position": [-1651.4944, 3475.9003, 34.178], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.25641, 0.47515, 1]},
   {"model": "int_con_1_gfa_bathroom_floor_6", "position": [-1647.1194, 3481.3125, 34.176], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.4359, 0.32336, 1]},
   {"model": "int_con_3b_bed1_floor_2", "position": [-1644.1694, 3481.4625, 34.172], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.61141, 0.16667, 1]},
-  {"model": "prop_am_painting_easel_02a", "position": [-1643.7445, 3474.7122, 30.27], "rotation": [0.0, 0.0, -0.608761, 0.793353]},
-  {"model": "mint_canvas_artisan_01b", "position": [-1643.8645, 3474.6822, 31.6002], "rotation": [0.0, 0.0, -0.608761, 0.793353]},
-  {"model": "mint_canvas_artisan_01a", "position": [-1643.2245, 3473.7622, 30.7202], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "mint_canvas_artisan_01b", "position": [-1643.3245, 3473.6122, 30.7202], "rotation": [0.0, 0.0, -0.669131, 0.743145]},
-  {"model": "prop_am_paint_brushes_01a", "position": [-1643.4245, 3472.9622, 30.84], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "mint_table_side_01a", "position": [-1643.4845, 3472.9622, 30.27], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "mint_art_canvas_02c", "position": [-1643.1445, 3473.7122, 32.02], "rotation": [0.0, 0.0, -0.707107, 0.707107]}
+  {"model": "prop_am_table_console_05a", "position": [-1643.4445, 3480.4122, 30.27], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "mint_ham_radio_setup_01a", "position": [-1643.4445, 3480.4122, 31.0715], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
+  {"model": "prop_am_chair_stool_02b", "position": [-1643.9745, 3480.4122, 30.27], "rotation": [0.0, 0.0, -0.707107, 0.707107]}
  ]
 }

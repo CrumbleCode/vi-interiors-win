@@ -263,7 +263,6 @@
   {"model": "mint_mat_door_res_01a", "position": [-2259.5906, -5596.0075, 3.7393], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "mint_mat_entrance_06a", "position": [-2272.7506, -5596.0072, 3.7313], "rotation": [0, 0, 0.70710678, -0.70710678], "tint": 11},
   {"model": "mint_painting_low_06a", "position": [-2261.4833, -5596.8896, 5.4313], "rotation": [0, 0, 1.0, 0.0]},
-  {"model": "mint_frame_photo_01a", "position": [-2261.3378, -5595.2325, 5.3593], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_light_flush_bowl_02a", "position": [-2270.7595, -5593.106, 6.3993], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_cooker_01b", "position": [-2273.1486, -5594.6725, 3.7113], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "prop_am_pot_02c", "position": [-2272.7381, -5594.5425, 4.6313], "rotation": [0, 0, 0.70710678, 0.70710678]},
@@ -316,9 +315,9 @@
   {"model": "veg_pot_birdofparadise_sml_01", "position": [-2263.8509, -5591.5905, 3.7213], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_clock_wall_01b", "position": [-2261.3378, -5594.9845, 5.2098], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "mint_frame_photo_02c", "position": [-2264.829, -5593.106, 5.4093], "rotation": [0, 0, 0.70710678, 0.70710678]},
-  {"model": "prop_am_drawers_unit_01e", "position": [-2259.3284, -5593.8575, 3.7093], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "prop_am_football_helmet_jackals_01a", "position": [-2259.5784, -5593.6075, 4.5093], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "prop_am_orn_football_signed_01a", "position": [-2259.5784, -5594.0575, 4.5093], "rotation": [0.0, 0.0, -0.707107, 0.707107]},
-  {"model": "mint_poster_sport_01a", "position": [-2259.3184, -5593.8575, 5.4593], "rotation": [0.0, 0.0, -0.707107, 0.707107]}
+  {"model": "prop_am_drawers_unit_01e", "position": [-2260.7184, -5594.8475, 3.7093], "rotation": [0.0, 0.0, 1.0, 0.0]},
+  {"model": "prop_am_football_helmet_jackals_01a", "position": [-2260.4684, -5594.5975, 4.5093], "rotation": [0.0, 0.0, 1.0, 0.0]},
+  {"model": "prop_am_orn_football_signed_01a", "position": [-2260.9184, -5594.5975, 4.5093], "rotation": [0.0, 0.0, 1.0, 0.0]},
+  {"model": "mint_poster_sport_01a", "position": [-2260.7184, -5594.8575, 5.4593], "rotation": [0.0, 0.0, 1.0, 0.0]}
  ]
 }

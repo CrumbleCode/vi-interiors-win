@@ -277,11 +277,11 @@
   {"model": "prop_am_table_console_06a", "position": [-4797.5462, -3157.3561, 6.4336], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_light_table_urn_07a", "position": [-4797.9462, -3157.3561, 7.2356], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_orn_bowl_safehouse_01a", "position": [-4797.1962, -3157.3561, 7.2346], "rotation": [0, 0, 0.06975647, 0.99756405]},
-  {"model": "mint_painting_low_02a", "position": [-4797.5462, -3157.1221, 8.1791], "rotation": [0, 0, 0.0, 1.0]},
+  {"model": "mint_poster_music_03a", "position": [-4797.5462, -3157.1221, 8.1791], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_light_floor_torchiere_02a", "position": [-4798.7889, -3157.2651, 6.4336], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "veg_pot_birdofparadise_sml_01", "position": [-4795.0351, -3165.4881, 6.4416], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "mint_frame_photo_02c", "position": [-4793.6594, -3160.3856, 8.1296], "rotation": [0, 0, 0.70710678, -0.70710678]},
-  {"model": "mint_painting_low_03d", "position": [-4798.9619, -3159.1703, 8.1296], "rotation": [0, 0, 0.70710678, 0.70710678]},
+  {"model": "mint_poster_music_02a", "position": [-4798.9619, -3159.1703, 8.1296], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "prefab_am_wall_partition_04c", "position": [-4802.2034, -3161.4583, 9.7296], "rotation": [0, 0, 0.0, 1.0], "paper": "int_con_1_gfa_bathroom_wall_1", "stretch": [0.02333, 0.5, 1.01775], "tint": 36},
   {"model": "prefab_am_wall_partition_04c", "position": [-4802.2034, -3161.3523, 9.7296], "rotation": [0, 0, 0.0, 1.0], "paper": "int_hse_4_gfa_bth_1_wall_tile", "stretch": [0.02333, 0.5, 1.01775]},
   {"model": "prefab_am_wall_partition_04c", "position": [-4801.5234, -3161.4583, 11.9896], "rotation": [0, 0, 0.0, 1.0], "paper": "int_con_1_gfa_bathroom_wall_1", "stretch": [0.20333, 0.5, 0.3072], "tint": 36},
@@ -419,13 +419,8 @@
   {"model": "int_con_3b_bathroom_floor_3", "position": [-4800.2694, -3157.2801, 9.7336], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.49247, 0.25641, 1]},
   {"model": "int_con_3b_bed1_floor_3", "position": [-4797.8484, -3157.2301, 9.7356], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.58424, 0.13333, 1]},
   {"model": "int_con_3b_bed1_floor_3", "position": [-4794.9234, -3157.2301, 9.7356], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.7337, 0.13333, 1]},
-  {"model": "prop_am_guitar_amp_01a", "position": [-4801.8994, -3168.0528, 9.7296], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
-  {"model": "prop_am_guitar_acoustic_01a", "position": [-4802.0094, -3167.4328, 9.7326], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
-  {"model": "prop_am_crate_plastic_vinyl_01a", "position": [-4801.8194, -3166.8528, 9.7296], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
-  {"model": "prop_am_microphone_stand_02a", "position": [-4801.7494, -3166.3028, 9.7296], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
-  {"model": "prop_am_guitar_bracket_01a", "position": [-4802.1194, -3168.0528, 11.6996], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
-  {"model": "prop_am_guitar_electric_01a", "position": [-4802.0194, -3168.0528, 11.3296], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
-  {"model": "prop_am_guitar_bracket_01a", "position": [-4802.1194, -3167.4528, 11.6996], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
-  {"model": "prop_am_guitar_electric_02a", "position": [-4802.0194, -3167.4528, 11.3296], "rotation": [0.0, 0.0, 0.707107, 0.707107]}
+  {"model": "prop_am_drum_kit_01a", "position": [-4797.7434, -3163.8302, 6.4296], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "prop_am_chair_stool_02b", "position": [-4798.5234, -3163.8302, 6.4296], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "mint_poster_music_06b", "position": [-4798.9334, -3163.8302, 8.1296], "rotation": [0.0, 0.0, 0.707107, 0.707107]}
  ]
 }

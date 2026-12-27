@@ -281,7 +281,7 @@
   {"model": "prop_am_books_nautical_01a", "position": [-5683.5816, -95.6689, 6.5851], "rotation": [0, 0, 0.9961947, -0.08715574]},
   {"model": "prop_am_drawers_unit_01h", "position": [-5680.7611, -96.0584, 5.9851], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "prop_am_light_table_urn_08a", "position": [-5680.7606, -95.8589, 6.5861], "rotation": [0, 0, 1.0, 0.0]},
-  {"model": "mint_painting_low_02c", "position": [-5682.0861, -96.0404, 7.7241], "rotation": [0, 0, 1.0, 0.0]},
+  {"model": "mint_licenceplates_wall_01a", "position": [-5682.0861, -96.0404, 7.7241], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "mint_rug_11a", "position": [-5682.0861, -94.3784, 5.9991], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "prop_am_wardrobe_01a", "position": [-5678.6166, -91.7554, 5.9871], "rotation": [0, 0, 0.70710678, -0.70710678], "tint": 8},
   {"model": "prop_am_drawers_unit_01c", "position": [-5684.0862, -96.0584, 5.9851], "rotation": [0, 0, 1.0, 0.0]},
@@ -297,9 +297,9 @@
   {"model": "int_con_3b_bed1_floor_2", "position": [-5687.3216, -91.2284, 2.6771], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.36685, 0.16667, 1]},
   {"model": "int_con_3b_bed1_floor_2", "position": [-5685.4731, -91.2284, 2.6771], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.36603, 0.16667, 1]},
   {"model": "int_con_3b_bed1_floor_2", "position": [-5689.6466, -92.2534, 5.9791], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.78804, 0.25, 1]},
-  {"model": "prop_am_golf_bag_01a", "position": [-5689.5425, -95.6698, 2.6751], "rotation": [0.0, 0.0, 1.0, 0.0]},
-  {"model": "prop_am_drawers_unit_01e", "position": [-5690.4425, -95.9198, 2.6751], "rotation": [0.0, 0.0, 1.0, 0.0]},
-  {"model": "prop_am_trophy_business_01a", "position": [-5690.2425, -95.6498, 3.4751], "rotation": [0.0, 0.0, 1.0, 0.0]},
-  {"model": "prop_am_ld_trophy_momoney_02a", "position": [-5690.5925, -95.6498, 3.4751], "rotation": [0.0, 0.0, 1.0, 0.0]}
+  {"model": "prop_am_toolbox_05a", "position": [-5682.8526, -91.5844, 5.9751], "rotation": [0.0, 0.0, 0.0, 1.0]},
+  {"model": "prop_am_ld_motorbike_engine_tw10_01a", "position": [-5682.8526, -91.5644, 6.9251], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
+  {"model": "mint_helmet_scooter_wall_01a", "position": [-5683.2526, -91.1344, 7.9251], "rotation": [0.0, 0.0, 0.0, 1.0]},
+  {"model": "mint_helmet_scooter_wall_01d", "position": [-5682.4526, -91.1344, 7.9251], "rotation": [0.0, 0.0, 0.0, 1.0]}
  ]
 }

@@ -282,7 +282,7 @@
   {"model": "prop_am_table_console_08a", "position": [-2247.5621, -5527.0941, 2.9118], "rotation": [0, 0, 0.70710678, -0.70710678], "tint": 5},
   {"model": "prop_am_light_table_urn_07a", "position": [-2247.7516, -5526.6941, 3.6628], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "prop_am_radio_01a", "position": [-2247.7516, -5527.4441, 3.6618], "rotation": [0, 0, 0.65605903, -0.75470958], "tint": 1},
-  {"model": "mint_painting_low_02c", "position": [-2247.5801, -5527.0941, 4.6528], "rotation": [0, 0, 0.70710678, -0.70710678]},
+  {"model": "mint_poster_surf_01c", "position": [-2247.5801, -5527.0941, 4.6528], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "prop_am_light_floor_torchiere_02a", "position": [-2255.0824, -5526.7452, 2.9078], "rotation": [0, 0, 0.70710678, 0.70710678], "tint": 1},
   {"model": "veg_pot_birdofparadise_sml_01", "position": [-2248.957, -5529.4236, 2.9098], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "mint_frame_photo_02c", "position": [-2252.3242, -5525.6374, 4.6038], "rotation": [0, 0, 0.0, 1.0]},
@@ -334,6 +334,6 @@
   {"model": "int_con_1_gfa_bed_floor_carpet", "position": [-2258.4837, -5525.7316, 2.9138], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.32099, 0.33333, 1]},
   {"model": "int_con_1_gfa_bed_floor_carpet", "position": [-2256.1587, -5522.6916, 2.9078], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.20988, 0.6, 1]},
   {"model": "int_con_1_gfa_bed_floor_carpet", "position": [-2247.8587, -5522.5666, 2.9058], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.18519, 0.50196, 1]},
-  {"model": "prop_am_surfboard_03a", "position": [-2258.7541, -5528.157, 2.9038], "rotation": [0.0, 0.0, 0.707107, 0.707107]}
+  {"model": "prop_am_surfboard_03a", "position": [-2248.3341, -5525.837, 2.9038], "rotation": [0.0, 0.0, 0.0, 1.0]}
  ]
 }

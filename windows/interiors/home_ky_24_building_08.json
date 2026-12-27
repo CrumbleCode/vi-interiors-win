@@ -156,7 +156,6 @@
   {"model": "prop_am_light_floor_lamp_01a", "position": [-3150.0312, -6686.7711, 2.0416], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "veg_pot_birdofparadise_sml_01", "position": [-3154.1349, -6686.6851, 2.0456], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "mint_frame_photo_02c", "position": [-3153.6929, -6682.4041, 3.7476], "rotation": [0, 0, 0.0, 1.0]},
-  {"model": "mint_frame_photo_01a", "position": [-3150.6583, -6687.0521, 3.7396], "rotation": [0, 0, 1.0, 0.0]},
-  {"model": "prop_am_surfboard_03a", "position": [-3156.7052, -6682.5982, 2.0396], "rotation": [0.0, 0.0, 0.0, 1.0]}
+  {"model": "mint_frame_photo_01a", "position": [-3150.6583, -6687.0521, 3.7396], "rotation": [0, 0, 1.0, 0.0]}
  ]
 }

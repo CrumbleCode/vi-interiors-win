@@ -211,9 +211,7 @@
   {"model": "int_con_1_gfa_bed_floor_carpet", "position": [-1545.0775, -723.0851, 3.0356], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.20988, 0.50212, 1]},
   {"model": "int_con_1_gfa_bed_floor_carpet", "position": [-1544.9525, -720.2648, 3.0356], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.19753, 0.59644, 1]},
   {"model": "int_con_3b_bed1_floor_3", "position": [-1550.2469, -715.1503, 3.0376], "rotation": [0, 0, 0.0, 1.0], "stretch": [0.38346, 0.18333, 1]},
-  {"model": "prop_am_drawers_unit_01e", "position": [-1547.9513, -715.0353, 3.0316], "rotation": [0.0, 0.0, 0.0, 1.0]},
-  {"model": "prop_am_football_helmet_jackals_01a", "position": [-1548.2013, -715.2853, 3.8316], "rotation": [0.0, 0.0, 0.0, 1.0]},
-  {"model": "prop_am_orn_football_signed_01a", "position": [-1547.7513, -715.2853, 3.8316], "rotation": [0.0, 0.0, 0.0, 1.0]},
-  {"model": "mint_poster_sport_01a", "position": [-1547.9513, -715.0253, 4.7816], "rotation": [0.0, 0.0, 0.0, 1.0]}
+  {"model": "mint_table_side_01a", "position": [-1548.2513, -715.4053, 3.0316], "rotation": [0.0, 0.0, 0.0, 1.0]},
+  {"model": "prop_am_chess_01a", "position": [-1548.2513, -715.4053, 3.6016], "rotation": [0.0, 0.0, 0.0, 1.0]}
  ]
 }
