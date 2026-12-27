@@ -101,7 +101,7 @@ start_interior.OFF_WALLS, start_interior.OUTER_WALL = 0.16, 0.16
 OFF_BITS, A_WALL = 0.14, 0.25                             # metres from what sticks out; what part of a side it takes to be a wall
 UNDER_ROOF = 0.35                                        # metres
 BY_THE_DOOR = 0.7                                        # metres: a wall of the room is no further than this from its door
-LOWER, WORTH = (0, 0.1, 0.2, 0.3), 0.5                    # metres under the height that suits the house; what part of the floor a metre of height is worth
+LOWER, WORTH = (0, 0.1, 0.2, 0.3, 0.4), 0.5                    # metres under the height that suits the house; what part of the floor a metre of height is worth
 
 
 def best_box(start, clear, building, heads, above, openings):
@@ -418,6 +418,18 @@ def in_order(found, seconds):
     start = {**start, 'openings': [*(outer[n] for n in order), *(o for o in start['openings'] if o.get('window'))], 'doorways': [start['doorways'][n] for n in order],
              'cutout': {**start['cutout'], 'boxes': [start['cutout']['boxes'][n] for n in order]}}
     return area, count, start, box, ceiling, [numbers[n] for n in order]
+
+
+def by_front(chosen, points):
+    """A start with the door that looks most like the front door first: the counter, and all that a customer sees, goes by that one. points: of every door of the building."""
+    (area, count, start, box, ceiling, numbers), why = chosen
+    outer = [o for o in start['openings'] if not o.get('window')]
+    if len(outer) < 2 or len(numbers) != len(outer) or max(numbers) >= len(points):
+        return chosen
+    order = sorted(range(len(outer)), key=lambda n: -points[numbers[n]])
+    start = {**start, 'openings': [*(outer[n] for n in order), *(o for o in start['openings'] if o.get('window'))], 'doorways': [start['doorways'][n] for n in order],
+             'cutout': {**start['cutout'], 'boxes': [start['cutout']['boxes'][n] for n in order]}}
+    return (area, count, start, box, ceiling, [numbers[n] for n in order]), why
 
 
 def storey_heights(building, doors):
@@ -820,6 +832,8 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         chosen = start_with_doors(building, every, game.own_places, collisions, things_on_map(game))
     if isinstance(chosen, str):
         return chosen
+    if shop and not part:
+        chosen = by_front(chosen, front.scores(building.layout, doors, Path(game.members_path).parent))
     if part:
         chosen = only_part(chosen, *part[1:])
         start = chosen[0][2]                             # the first door is that of the shop itself

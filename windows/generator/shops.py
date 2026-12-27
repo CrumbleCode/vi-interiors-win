@@ -15,7 +15,7 @@ from pathlib import Path
 
 import rooms as walls
 
-from . import areas, blocks, colours, corner, furnish as homes, plans, row, special, trades, water, zones
+from . import areas, blocks, colours, corner, furnish as homes, plans, row, special, taproom, trades, water, zones
 
 AISLE, BEFORE = 1.05, 0.95                               # metres between what stands free, and before a wall
 MOST_THINGS = 420                                        # in a shop of 100 m2; a larger one has more, but not as many for each metre
@@ -457,7 +457,7 @@ def decent(items):
     return [item for item in items if not NOT_HERE.search(item['model'])]
 
 
-KINDS.update({**special.KINDS, **row.KINDS, **water.KINDS, **trades.KINDS, **corner.KINDS})
+KINDS.update({**special.KINDS, **row.KINDS, **water.KINDS, **trades.KINDS, **corner.KINDS, **taproom.KINDS})
 
 
 def gap(a, b):

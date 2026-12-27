@@ -41,7 +41,7 @@ PARTS = {
              (210, ('shop', 'nook', 'party', 'cook', 'store', 'hall', 'gents', 'ladies'))],
     'pizzeria': [(0, ('shop', 'cook')), (70, ('shop', 'cook', 'bath')), (120, ('shop', 'cook', 'store', 'hall', 'gents', 'ladies')),
               (190, ('shop', 'party', 'games', 'cook', 'store', 'hall', 'gents', 'ladies'))],
-    'bar': [(0, ('shop', 'bath')), (75, ('shop', 'store', 'bath')), (110, ('shop', 'games', 'store', 'bath')), (150, ('shop', 'games', 'store', 'hall', 'gents', 'ladies')),
+    'bar': [(0, ('shop', 'bath')), (75, ('shop', 'store', 'bath')), (110, ('shop', 'games', 'store', 'bath')), (128, ('shop', 'games', 'store', 'hall', 'gents', 'ladies')),
             (210, ('shop', 'games', 'nook', 'store', 'office', 'hall', 'gents', 'ladies'))],
     'corner': [(0, ('shop', 'store')), (60, ('shop', 'store', 'bath')), (120, ('shop', 'store', 'office', 'bath'))],
 }

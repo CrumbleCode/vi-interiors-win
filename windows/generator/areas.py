@@ -6,7 +6,7 @@ things are mended, the way to the toilets. Each has its own light, so that one s
 import re
 
 from . import blocks, furnish as homes, plans
-from .special import M, P, along, free_middle, piece
+from .special import M, P, along, free_middle, middle, piece
 
 POOL = [[P + 'pool_table_01a', 0, 0, 0, 0], [P + 'pool_chalk_01a', 0.68, 0.95, 0.80, 20]]          # as it is made its long way is y
 HANGS = {'games': P + 'light_pendant_barn_01b', 'nook': P + 'light_pendant_drum_01a', 'party': P + 'light_pendant_bowl_01a'}
@@ -22,6 +22,41 @@ def lamps(space, model, apart):
             home.put(model, room.x0 + room.wide * (i + 0.5) / across, room.y0 + room.deep * (k + 0.5) / along_, home.ceiling - top - 0.005, 0)
 
 
+CUE = 0.95                                               # metres round a pool table for who plays; the way to a door can go through that
+
+
+def rect_of(x, y, wide, deep, more=0.0):
+    return x - wide / 2 - more, x + wide / 2 + more, y - deep / 2 - more, y + deep / 2 + more
+
+
+def pool(space, things, wide, deep):
+    """A pool table as near to the middle as leaves room for a cue all round, with its own lamp over it. Whether there is room."""
+    room, best = space.room, None
+    for i in range(31):
+        for k in range(31):
+            x, y = room.x0 + room.wide * i / 30, room.y0 + room.deep * k / 30
+            rect, around = rect_of(x, y, wide, deep), rect_of(x, y, wide, deep, CUE)
+            if around[0] < room.x0 or around[1] > room.x1 or around[2] < room.y0 or around[3] > room.y1:
+                continue
+            if any(homes.meets(around, other) for other in space.taken) or any(homes.meets(rect, other) for other in space.clear):
+                continue
+            off = abs(i - 15) + abs(k - 15)
+            if best is None or off < best[0]:
+                best = off, x, y, around
+    if best is None:
+        return False
+    _, x, y, _ = best
+    middle(space, things, wide, deep, (x, y))
+    space.taken[-1] = rect_of(x, y, wide, deep)          # one walks round it
+    space.clear.append(rect_of(x, y, wide, deep, 0.6))
+    lamp = P + 'light_pendant_pooltable_02a'
+    low, high = space.home.box_of(lamp)
+    hangs = space.home.ceiling - high[2] - 0.005
+    if hangs + low[2] > 1.45:                            # else one hits it with the head
+        space.home.put(lamp, x, y, hangs, 0 if wide > deep else 90)
+    return True
+
+
 def games(shops, space, kind, rng):
     room = space.room
     lamps(space, HANGS['games'], 3.2)
@@ -29,9 +64,10 @@ def games(shops, space, kind, rng):
     if drink and min(room.wide, room.deep) >= 3.6:       # a cue needs room to be drawn back
         flat = room.wide >= room.deep
         table = POOL if not flat else [[m, -y, x, z, turn + 90] for m, x, y, z, turn in POOL]
-        free_middle(space, table, *((4.4, 3.1) if flat else (3.1, 4.4)))
+        pool(space, table, *((2.95, 1.65) if flat else (1.65, 2.95)))
     machines = ['arcade_game_hunting_01a'] if drink else ['arcade_game_01a', 'arcade_game_02a', 'arcade_game_03a', 'arcade_game_04a']
-    row = piece([[P + model, 0.42 + 0.82 * k, 0.05, 0, 180] for k, model in enumerate(machines)], 0.05 + 0.82 * len(machines), 1.4 if not drink else 1.1, 1.9)
+    back = [space.home.box_of(P + model)[1][1] for model in machines]                  # they do not all have it at 0
+    row = piece([[P + model, 0.42 + 0.82 * k, 0.05 + max(0.0, back[k]), 0, 180] for k, model in enumerate(machines)], 0.05 + 0.82 * len(machines), 1.4 if not drink else 1.1, 1.9)
     music = piece([[P + 'jukebox_01a', 0.5, 0.42, 0, 180]], 1.0, 1.0, 1.7)
     darts = piece([[P + 'dartboard_01a', 0.6, 0.02, 1.73, 180]], 1.2, 0.3, 2.0)
     along(shops, space, [row, music] + [darts] * drink, rng, high=2.1)
