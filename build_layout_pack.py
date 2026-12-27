@@ -25,6 +25,7 @@ from pres_decode import BLOCK_DEF, BLOCKS_PTR, ParsedResource, VIRTUAL_BASE
 from rpf9_namehash import name_hash
 from rpf9_rename import joaat
 import solid_copy
+import floor_pattern
 import wall_paper
 
 TEMPLATE = 'levels/levels/americas/map/environment/island_01/city/virginia_keys/vk_metadata/#4e67d114f7fe7ad6'
@@ -134,10 +135,12 @@ def archetype_files(layout, models):
 
 def is_copied(item):
     """Whether an item needs a model of our own."""
-    return item['stretch'] != NO_STRETCH or 'paper' in item
+    return item['stretch'] != NO_STRETCH or 'paper' in item or 'laid' in item
 
 
 def copy_for(item):
+    if 'laid' in item:                                   # a floor whose pattern keeps its size
+        return Copy(item['model'], tuple(item['stretch']), None, tuple(round(v % wall_paper.FLAT_TILE, 3) for v in item['position']), tuple(item['rotation']))
     if 'paper' not in item:
         return Copy(item['model'], tuple(item['stretch']))
     place = tuple(round(v % wall_paper.FLAT_TILE, 3) for v in item.get('paper_at', item['position']))
@@ -178,10 +181,16 @@ def model_archives(browser, copies, paths):
         members = []
         for copy, name in wanted:
             table, member = copied_model(browser, folder, copy.model, name, lambda data, system_size, copy=copy:
-                                         solid_copy.stretched(data, system_size, copy.stretch))
+                                         sized(data, system_size, copy))
             members.append(papered_member(browser, member, table, copy, paths[copy.paper, MODEL_VERSION]) if copy.paper else member)
         archives.append(pack.archive(table, members))
     return archives
+
+
+def sized(data, system_size, copy):
+    """A model at a copy's size; with its pattern at its own size when the copy says where it lies, and has no paper."""
+    made = solid_copy.stretched(data, system_size, copy.stretch)
+    return floor_pattern.lay(data, made, system_size, copy.place, [rotated(copy.rotation, axis) for axis in AXES]) if copy.place and not copy.paper else made
 
 
 def papered_member(browser, member, table, copy, donor_path):

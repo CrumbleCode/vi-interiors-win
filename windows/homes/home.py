@@ -19,7 +19,8 @@ for name in ('OPENVI', 'RPF9_GAME', 'RPF9_EXE', 'RPF9_KEYBANK', 'RPF9_CRYPT_CFG'
 sys.path.insert(0, str(HERE))
 import copied_game  # noqa: E402, F401: does without what only upstream's tools need
 import interior_files  # noqa: E402
-from rooms import BACK_TO, OFF_WALL, STOREY, Rooms, around  # noqa: E402
+from rooms import BACK_TO, FLOOR_LIFT, FLOORS, OFF_WALL, STOREY, Rooms, around, upright  # noqa: E402
+import floor_pattern  # noqa: E402
 
 NORTH, EAST, SOUTH, WEST = 180, 90, 0, 270
 HALF_WALL = 0.106
@@ -67,6 +68,25 @@ class Home(Rooms):
             self.fit(kind, a - over * (a != hole[1]), b + over * (b != hole[0]), c - over * (c != hole[3]), d + over * (d != hole[2]))
         for a, b, c, d in ((x0, hole[0], y0, y1), (hole[1], x1, y0, y1)):
             self.fit(kind, a - over * (a == x0), b + over * (b == x1), c - over, d + over)
+
+    def cover(self, kind, x0, x1, y0, y1):
+        """One floor from wall to wall, whose tiles or planks keep their size. In place of the builder's, which lays pieces of a fixed size over each other: there
+        the pattern jumped at every seam. A long room gets more than one, side by side, and the pattern goes on from one to the next."""
+        model, middle, size = FLOORS[kind][0]
+        wide, long = x1 - x0, y1 - y0
+        turned = (long > wide) != (size[1] > size[0])
+        across, along = (math.ceil(length / floor_pattern.LARGEST) for length in (wide, long))
+        self.floors += 1
+        for i in range(across):
+            for k in range(along):
+                own = (long / along, wide / across) if turned else (wide / across, long / along)
+                factors = own[0] / size[0], own[1] / size[1]
+                off = middle[0] * factors[0], middle[1] * factors[1]
+                off = (-off[1], off[0]) if turned else off
+                self.add(model, x0 + wide * (i + 0.5) / across - off[0], y0 + long * (k + 0.5) / along - off[1], FLOOR_LIFT * self.floors, upright(90 * turned), (*factors, 1))
+                self.items[-1]['laid'] = True
+
+    fit = cover
 
     def patch(self, kind, x0, x1, y0, y1):
         """A piece of floor over a place that check.py finds bare."""

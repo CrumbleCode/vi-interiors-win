@@ -112,9 +112,6 @@ MORE_FLOORS = {
     'beige': [(TRAILER + 'bed_floor_3', (0, 0), (3.62, 5.98))],
     'garage': [('int_hse_5_gfa_grg_1_floor_1', (0, 0), (5.34, 8.2)), ('int_brm_3_ba_floor_concrete', (0, 0), (5.174, 4.2))],
 }
-# Those that can be made to any size, and what takes the place of the others where no whole piece fits: they have a collision of their own.
-TO_SIZE = ('cuban', 'diamond', 'ceramic', 'grey')
-INSTEAD = {'garage': 'grey', 'clay': 'ceramic', 'walnut': 'grey', 'cherry': 'grey', 'beige': 'grey', 'wood': 'grey'}
 # Kitchens in one piece, with their sink and what hangs over it.
 KITCHENS = {'long': [M + 'kitchen_01a'], 'white': [M + 'office_kitchen_02a', M + 'office_kitchen_05a'], 'shelves': [M + 'office_kitchen_04a'], 'small': [M + 'office_kitchen_03a']}
 
@@ -156,9 +153,6 @@ def extend(rooms):
     """Makes the looks above known to the builder of rooms."""
     rooms.WALLPAPERS.update(MORE_PAPERS)
     rooms.FLOORS.update(MORE_FLOORS)
-    for kind in TO_SIZE:
-        model, _, size = MORE_FLOORS[kind][0]
-        rooms.MADE_TO_SIZE[kind] = model, size
 
 
 def look_for(style, name, wanted=None):

@@ -34,7 +34,7 @@ import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
 from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
-from windows.generator import colours, doors as doorways, dressing, fakes, furnish, pairs, plans, reveals, settle, shops, storeys, styles  # noqa: E402
+from windows.generator import colours, doors as doorways, dressing, facade, fakes, furnish, pairs, plans, reveals, settle, shops, storeys, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -350,14 +350,7 @@ def walls_and_floors(home, plan, look, box):
     for along, first, last, at, middles in plan.walls:
         home.wall(along, first, last, at, middles)
     for room in plan.rooms.values():
-        kind = look['floors'][room.name]
-        for choice in dict.fromkeys((kind, styles.INSTEAD.get(kind, kind))):
-            before = len(home.items)
-            try:
-                home.floor(choice, *grown(room, box))
-                break
-            except ValueError:
-                del home.items[before:]
+        home.floor(look['floors'][room.name], *grown(room, box))
 
 
 def inside_of(plan, door):
@@ -422,8 +415,9 @@ def cover_floors(home, plan, look, shapes, box, hole=None):
         for x0, x1, y0, y1, _ in places:
             room = min(plan.rooms.values(), key=lambda r: math.hypot(max(r.x0 - (x0 + x1) / 2, 0, (x0 + x1) / 2 - r.x1), max(r.y0 - (y0 + y1) / 2, 0, (y0 + y1) / 2 - r.y1)))
             kind, whole = look['floors'][room.name], grown(room, box)
-            # Pieces have notches of their own, so what is still bare after two rounds gets one of another kind.
-            home.patch(styles.INSTEAD.get(kind, kind) if number < 2 else ('cuban', 'ceramic')[number - 2], max(x0 - 0.35, whole[0] - 0.05), min(x1 + 0.35, whole[1] + 0.05), max(y0 - 0.35, whole[2] - 0.05), min(y1 + 0.35, whole[3] + 0.05))
+            # The same floor again: its pattern goes on from the one below, so nobody sees where it begins. It has notches too, so each round reaches further.
+            more = 0.35 + 0.25 * number
+            home.patch(kind, max(x0 - more, whole[0] - 0.05), min(x1 + more, whole[1] + 0.05), max(y0 - more, whole[2] - 0.05), min(y1 + more, whole[3] + 0.05))
         if not places:
             break
 
@@ -569,6 +563,9 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     if taken:
         return 'has an interior already: ' + taken
     doors = pairs.doors_of(building, model) + survey.doors_of(None, building.archive, building.layout, building.low, building.high)
+    if not shop:                                         # the front door often has no collision of its own, and only shows
+        doors = pairs.whole(doors)
+        doors += facade.doors_of(building, doors)
     if not doors:
         return 'no fake door'
     doors = pairs.whole(doors)
