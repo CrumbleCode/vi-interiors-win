@@ -13,14 +13,17 @@ from windows.homes import home as homes
 CLIMB, STAIRS_THICK = walls.STOREY, walls.WALL_THICK + 0.03       # as upstream has it; between the ceiling below and the floor above
 HEIGHTS = 2.95, 4.35                                      # metres that a storey can be
 LEAST_FLOOR, LEAST_CEILING, LEAST_WINDOWS = 36, 2.3, 2    # square metres of each storey; metres; windows upstairs
-LANDING = 2.32, 2.75                                      # metres across: the hole of the stairs, its low wall and the way past it
+LANDING = 2.2, 2.6                                        # metres across: the hole of the stairs, its low wall and the way past it
 STEP_OFF, STEP_ON = 1.05, 0.95                            # metres to walk on before the top step and before the first one
 LONG, WIDE = walls.STAIRS_LONG + walls.STAIRS_END, 2 * walls.STAIRS_HALF
-UPSTAIRS = [(0, ('bed', 'bath', 'hall')), (52, ('bed', 'bed2', 'bath', 'hall')), (78, ('bed', 'bed2', 'bed3', 'bath', 'hall')),
-            (118, ('bed', 'bed2', 'bed3', 'bath', 'bath2', 'study', 'hall'))]
-DOWNSTAIRS = [(0, ('great',)), (46, ('great', 'bath', 'laundry')), (64, ('living', 'kitchen', 'bath', 'laundry')), (92, ('living', 'kitchen', 'bath', 'laundry', 'hall')),
-              (112, ('living', 'kitchen', 'study', 'bath', 'laundry', 'hall'))]
-HOLDS_STAIRS = {'living': 0, 'great': 0, 'hall': 1, 'study': 8}    # what stairs cost in a room downstairs
+UPSTAIRS = [(0, ('bed', 'bath', 'hall')), (48, ('bed', 'bed2', 'bath', 'hall'), ('bed', 'study', 'bath', 'hall'), ('bed', 'bath', 'closet', 'hall')),
+            (74, ('bed', 'bed2', 'bed3', 'bath', 'hall'), ('bed', 'bed2', 'bath', 'bath2', 'hall'), ('bed', 'bed2', 'bath', 'closet', 'hall')),
+            (100, ('bed', 'bed2', 'bed3', 'bath', 'bath2', 'hall'), ('bed', 'bed2', 'bath', 'bath2', 'closet', 'study', 'hall'), ('bed', 'bed2', 'den', 'bath', 'bath2', 'hall')),
+            (125, ('bed', 'bed2', 'bed3', 'bath', 'bath2', 'study', 'hall'), ('bed', 'bed2', 'bed3', 'bath', 'bath2', 'closet', 'hall'))]
+DOWNSTAIRS = [(0, ('great',)), (42, ('great', 'bath', 'laundry'), ('living', 'kitchen')), (60, ('living', 'kitchen', 'bath', 'laundry'), ('great', 'bath', 'study'), ('living', 'kitchen', 'dining')),
+              (85, ('living', 'kitchen', 'dining', 'bath', 'laundry'), ('great', 'den', 'bath', 'laundry'), ('living', 'kitchen', 'study', 'bath')),
+              (108, ('living', 'kitchen', 'dining', 'den', 'bath', 'laundry'), ('living', 'kitchen', 'study', 'dining', 'bath', 'laundry'), ('great', 'dining', 'den', 'bath', 'laundry'))]
+HOLDS_STAIRS = {'living': 0, 'great': 0, 'hall': 1, 'dining': 4, 'den': 5, 'study': 8}    # what stairs cost in a room downstairs
 PLANS, ABOVE, BELOW = 10, 5000, 6000                     # plans of the upper storey that are tried, and how often one is looked for there and below
 WAYS = {'east': (1, 0), 'west': (-1, 0), 'north': (0, 1), 'south': (0, -1)}
 
@@ -51,10 +54,6 @@ def heights_of(windows, levels, floor, up):
         sills = [w['low'][2] - floor - height for w in above]
         out.append((-1.0 * len(below) - 1.0 * len(above) - 4 * (near < 0.1) + 1.5 * max(0, 0.45 - min(sills)) + abs(height - CLIMB) * 0.8, float(round(height, 2))))
     return [height for _, height in sorted(out)]
-
-
-def names_for(area, programs):
-    return next(names for least, names in reversed(programs) if area >= least)
 
 
 class Stairs:
@@ -152,7 +151,8 @@ def two_plans(below, above, rng):
     """(cost, plan of the lower storey, that of the upper one, the stairs) for two boxes that lie over each other, or None."""
     found = []
     above.hall_width = LANDING
-    names = names_for(above.area, UPSTAIRS)
+    names = plans.program(above.area, rng, UPSTAIRS)
+    downstairs = plans.program(below.area, rng, DOWNSTAIRS)
 
     def landing(rooms):
         return 0 if any(all_open(rooms, stairs) for stairs in stairs_in(rooms['hall'], above)) else None
@@ -174,7 +174,7 @@ def two_plans(below, above, rng):
         def room_for(rooms, stairs=stairs):
             name = next((n for n, room in rooms.items() if n in HOLDS_STAIRS and within(stairs.hole, room) and within(stairs.step_on, room)), None)
             return None if name is None else HOLDS_STAIRS[name]
-        lower = plans.best_plan(below, rng, names_for(below.area, DOWNSTAIRS), BELOW, fits=room_for,
+        lower = plans.best_plan(below, rng, downstairs, BELOW, fits=room_for,
                                 shut=lambda rooms, stairs=stairs: {n: shut_off(room, stairs.hole) for n, room in rooms.items() if within(stairs.hole, room)})
         if lower and (best is None or cost + lower.cost < best[0]):
             best = cost + lower.cost, lower, upper, stairs

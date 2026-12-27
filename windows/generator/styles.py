@@ -159,7 +159,10 @@ def look_for(style, name, wanted=None):
     """(name of the look, everything of the style with that look) for a home: always the same for the same home."""
     looks = LOOKS[style]
     chosen = wanted or random.Random('look ' + name).choice(sorted(looks))
-    return chosen, {**STYLES[style], **looks[chosen]}
+    look = {**STYLES[style], **looks[chosen]}
+    for part in ('papers', 'floors'):                    # rooms that not every home has are as those beside them
+        look[part] = {'dining': look[part]['living'], 'den': look[part]['study'], 'closet': look[part]['bed'], **look[part]}
+    return chosen, look
 
 
 def style_for(model):

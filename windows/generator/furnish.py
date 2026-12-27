@@ -561,6 +561,12 @@ def washing(space, style):
     space.add(style['laundry_basket'], 0)
 
 
+def closet(space, style):
+    """To walk into: wardrobes, chests of drawers and a basket along its walls."""
+    for kind in ('wardrobe', 'drawers', 'wardrobe', 'laundry_basket'):
+        space.add(pick(space, style, kind), 0.55 if kind != 'laundry_basket' else 0)
+
+
 def passing(space, style):
     """A hall: narrow, so mostly things on the walls."""
     if min(space.room.wide, space.room.deep) > 1.9:
@@ -617,7 +623,7 @@ def furnish(home, plan, style, rng, stairs=None):
         if name == 'great':
             lounge(space, style)
             eating(space, style)
-        if name == 'kitchen' and not eating(space, style):
+        if name == 'kitchen' and not (eating(space, style) or 'dining' in plan.rooms):
             space.lacks['table'] = 4
         if name == 'living':
             lounge(space, style)
@@ -631,9 +637,21 @@ def furnish(home, plan, style, rng, stairs=None):
             bathing(space, style)
         if name == 'laundry':
             washing(space, style)
+        if name == 'dining':
+            if not eating(space, style):
+                space.lacks['table'] = 4
+            board(space, style)
+            space.add(pick(space, style, 'plant'), 0)
+            space.bare_wall(style['painting'], 1.65, count=2)
+        if name == 'den':
+            lounge(space, style)
+            space.add(pick(space, style, 'floor_lamp'), 0)
+            space.bare_wall(style['painting_small'], 1.65, count=2)
+        if name == 'closet':
+            closet(space, style)
         if name == 'hall':
             passing(space, style)
-        if name in ('living', 'great', 'study'):
+        if name in ('living', 'great', 'study', 'den'):
             shelf = space.add(pick(space, style, 'bookcase'), 0.6)
             if shelf:
                 home.books(shelf[0], (0.42, 0.72))

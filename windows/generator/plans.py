@@ -17,7 +17,8 @@ from dataclasses import dataclass, field
 THICK = 0.12                                             # of an inner wall: home.INNER_WALL
 DOOR, BESIDE_DOOR = 1.22, 0.14                           # a doorway with its frame, and the least wall beside it
 OFF_WINDOW = 0.18                                        # metres an inner wall ends beside a window
-HALL_WIDTH = 1.25, 1.55
+HALL_WIDTH = 1.05, 1.4
+LONG_HALL = 5.5                                          # metres; a longer one costs
 TRIES = 40000
 
 
@@ -29,35 +30,43 @@ class Kind:
     longest: float                                       # the longer side at most so many times the shorter
     window: float = 0                                    # what it costs to have none
     ends: bool = True                                    # no way through it to other rooms
+    most: float = 1e9                                    # square metres: nobody builds one that is larger, but a larger other room
 
 
 KINDS = {
-    'great': Kind(0.45, 17, 3.2, 2.3, 9, False),         # living room and kitchen in one
+    'great': Kind(0.45, 17, 3.2, 2.3, 9, False, 75),         # living room and kitchen in one
     'studio': Kind(0.80, 14, 2.6, 3.2, 9, False),
-    'living': Kind(0.27, 13, 3.1, 2.0, 9, False),
-    'kitchen': Kind(0.18, 8, 2.3, 2.2, 3, False),        # with a table to eat at
-    'bed': Kind(0.17, 9, 2.7, 1.8, 9, False),            # a way through it only to its own bathroom
-    'bed2': Kind(0.13, 7.5, 2.5, 1.9, 7),
-    'bed3': Kind(0.11, 7, 2.4, 1.9, 6),
-    'bath': Kind(0.07, 3.6, 1.65, 2.4, 0.3),
-    'bath2': Kind(0.05, 3.2, 1.6, 2.4, 0.2),
-    'laundry': Kind(0.04, 2.6, 1.5, 2.6, 0),
-    'study': Kind(0.09, 6.5, 2.3, 2.0, 3),
-    'hall': Kind(0.05, 1.6, 1.2, 9, 0, False),
+    'living': Kind(0.27, 13, 3.1, 2.0, 9, False, 48),
+    'kitchen': Kind(0.18, 8, 2.3, 2.2, 3, False, 26),        # with a table to eat at
+    'bed': Kind(0.17, 9, 2.7, 1.8, 9, False, 28),            # a way through it only to its own bathroom
+    'bed2': Kind(0.13, 7.5, 2.5, 1.9, 7, True, 19),
+    'bed3': Kind(0.11, 7, 2.4, 1.9, 6, True, 17),
+    'bath': Kind(0.07, 3.6, 1.65, 2.2, 0.3, True, 7.5),
+    'bath2': Kind(0.05, 3.2, 1.6, 2.2, 0.2, True, 6),
+    'laundry': Kind(0.04, 2.6, 1.5, 2.4, 0, True, 6.5),
+    'study': Kind(0.09, 6.5, 2.3, 2.0, 3, True, 17),
+    'dining': Kind(0.11, 8.5, 2.7, 1.8, 4, False, 24),
+    'den': Kind(0.14, 10, 2.9, 1.9, 3, True, 32),        # to sit, play or drink in: what it is for goes with who lives there
+    'closet': Kind(0.03, 2.2, 1.35, 2.2, 0, True, 6),    # to walk into, from the large bedroom
+    'hall': Kind(0.05, 1.6, 1.05, 9, 0, False),
     # Of a shop: where its customers come, and what is behind it.
     'shop': Kind(0.70, 24, 4.0, 2.6, 3, False),
     'store': Kind(0.17, 5, 1.9, 2.8, 0, False),
     'office': Kind(0.09, 5.5, 2.1, 2.0, 0),
 }
-# Square metres from which a home has these rooms.
+# Square metres from which a home has these rooms: one of these sets, so that not all homes of a size are alike.
 PROGRAMS = [
     (0, ('studio',)),
     (20, ('studio', 'bath')),
     (38, ('great', 'bed', 'bath')),
-    (60, ('great', 'bed', 'bed2', 'bath', 'hall')),
-    (84, ('living', 'kitchen', 'bed', 'bed2', 'bath', 'hall')),
-    (112, ('living', 'kitchen', 'bed', 'bed2', 'bed3', 'bath', 'laundry', 'hall')),
-    (140, ('living', 'kitchen', 'bed', 'bed2', 'bed3', 'bath', 'bath2', 'laundry', 'study', 'hall')),
+    (58, ('great', 'bed', 'bed2', 'bath', 'hall'), ('great', 'bed', 'study', 'bath', 'hall'), ('living', 'kitchen', 'bed', 'bath', 'hall'), ('great', 'bed', 'bath', 'laundry', 'closet')),
+    (84, ('living', 'kitchen', 'bed', 'bed2', 'bath', 'hall'), ('great', 'bed', 'bed2', 'bath', 'bath2', 'laundry', 'hall'), ('great', 'bed', 'study', 'bath', 'laundry', 'hall'),
+     ('living', 'kitchen', 'dining', 'bed', 'bath', 'hall')),
+    (112, ('living', 'kitchen', 'bed', 'bed2', 'bed3', 'bath', 'laundry', 'hall'), ('great', 'bed', 'bed2', 'den', 'bath', 'bath2', 'laundry', 'hall'),
+     ('living', 'kitchen', 'dining', 'bed', 'bed2', 'bath', 'bath2', 'hall'), ('great', 'bed', 'bed2', 'study', 'bath', 'bath2', 'closet', 'hall')),
+    (145, ('living', 'kitchen', 'bed', 'bed2', 'bed3', 'bath', 'bath2', 'laundry', 'study', 'hall'), ('living', 'kitchen', 'dining', 'den', 'bed', 'bed2', 'bath', 'bath2', 'laundry', 'hall'),
+     ('great', 'dining', 'den', 'bed', 'bed2', 'bath', 'bath2', 'closet', 'laundry', 'hall')),
+    (185, ('living', 'kitchen', 'dining', 'den', 'bed', 'bed2', 'bed3', 'bath', 'bath2', 'laundry', 'hall'), ('great', 'dining', 'den', 'study', 'bed', 'bed2', 'bath', 'bath2', 'closet', 'laundry', 'hall')),
 ]
 NEVER = 1000
 KEEP = 'keep'                                            # for best_plan: give the rooms before they have doors
@@ -69,7 +78,9 @@ LINKS = {
     ('kitchen', 'laundry'): 0, ('kitchen', 'living'): 0, ('kitchen', 'hall'): 0.7, ('kitchen', 'bath'): 4, ('kitchen', 'study'): 2,
     ('hall', 'bed'): 0, ('hall', 'bed2'): 0, ('hall', 'bed3'): 0, ('hall', 'bath'): 0, ('hall', 'bath2'): 1.5, ('hall', 'laundry'): 0.3, ('hall', 'study'): 0,
     ('hall', 'kitchen'): 0.8, ('hall', 'living'): 0, ('hall', 'great'): 0,
-    ('bed', 'bath2'): 0, ('studio', 'bath'): 0,
+    ('bed', 'bath2'): 0, ('studio', 'bath'): 0, ('bed', 'closet'): 0, ('hall', 'closet'): 3,
+    ('living', 'dining'): 0, ('kitchen', 'dining'): 0, ('great', 'dining'): 0.2, ('hall', 'dining'): 0.6, ('dining', 'kitchen'): 0, ('dining', 'living'): 0, ('dining', 'hall'): 0.8,
+    ('dining', 'laundry'): 3, ('dining', 'den'): 0.5, ('living', 'den'): 0.2, ('great', 'den'): 0.2, ('hall', 'den'): 0,
     ('shop', 'store'): 0, ('store', 'bath'): 0, ('store', 'office'): 0, ('shop', 'bath'): 1.5, ('shop', 'office'): 1, ('store', 'shop'): 0,
 }
 ENTRY = {'shop': 0, 'living': 0, 'great': 0, 'studio': 0, 'hall': 0.5, 'kitchen': 3}         # what an outer door costs in a room; else BAD_ENTRY
@@ -144,8 +155,9 @@ class Plan:
     links: list                                          # (room, the one further in)
 
 
-def program(area):
-    return next(rooms for least, rooms in reversed(PROGRAMS) if area >= least)
+def program(area, rng, programs=None):
+    """The rooms of a home of so many square metres."""
+    return rng.choice(next(sets for least, *sets in reversed(programs or PROGRAMS) if area >= least))
 
 
 def cut_apart(box, names, rect, rng, walls, out):
@@ -229,10 +241,10 @@ def evaluate(box, rooms, entry=None):
     for name, room in rooms.items():
         kind, short, long = KINDS[name], min(room.wide, room.deep), max(room.wide, room.deep)
         if name == 'hall':
-            cost += 40 * max(0, kind.across - short) + 5 * room.area / total + 2 * max(0, short - box.hall_width[1])
+            cost += 40 * max(0, kind.across - short) + 5 * room.area / total + 2 * max(0, short - box.hall_width[1]) + 1.5 * max(0, long - LONG_HALL)
             continue
         cost += 25 * max(0, kind.across - short) + 6 * max(0, 1 - room.area / kind.least) + 5 * max(0, long / short - kind.longest)
-        cost += 3 * math.log(room.area / (kind.share / share * total)) ** 2
+        cost += 3 * math.log(room.area / (kind.share / share * total)) ** 2 + 14 * max(0, room.area / kind.most - 1)
         cost += 0 if room.windows else kind.window
     names = list(rooms)
     entries = []
@@ -254,7 +266,7 @@ def openings_in(room, openings, box):
 
 def best_plan(box, rng, names=None, tries=TRIES, entry=None, fits=None, shut=None):
     """entry: as for evaluate. fits: gives what rooms cost besides, None when they will not do. shut: gives {room: [(side, start, end)]}, where no door can be."""
-    names, best = names or program(box.area), None
+    names, best = names or program(box.area, rng), None
     for _ in range(tries if len(names) > 1 else 1):
         walls, rooms = [], {}
         if not cut_apart(box, names, (box.x0, box.x1, box.y0, box.y1), rng, walls, rooms):

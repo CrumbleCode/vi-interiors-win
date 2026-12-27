@@ -497,14 +497,14 @@ def grown(room, box):
 
 
 NAMES = {'great': 'living room with kitchen', 'studio': 'one room to live, cook and sleep in', 'living': 'living room', 'kitchen': 'kitchen', 'bath': 'bathroom', 'laundry': 'laundry',
-         'study': 'study', 'hall': 'hall'}
+         'study': 'study', 'hall': 'hall', 'dining': 'dining room', 'den': 'den', 'closet': 'walk-in closet'}
 
 
 def rooms_of(plan):
     beds = sum(name in ('bed', 'bed2', 'bed3') for name in plan.rooms)
     parts = [NAMES[name] for name in ('great', 'studio', 'living', 'kitchen') if name in plan.rooms]
     parts += ['a bedroom' if beds == 1 else '%d bedrooms' % beds] if beds else []
-    parts += [NAMES[name] for name in ('bath', 'laundry', 'study') if name in plan.rooms]
+    parts += [NAMES[name] for name in ('dining', 'den', 'bath', 'laundry', 'study', 'closet') if name in plan.rooms]
     return ', '.join(parts)
 
 
