@@ -11,8 +11,8 @@ import numpy as np
 from start_interior import INSIDE, OUTER_WALL, WAY_OUT
 from rooms import THROUGH
 
-NARROW, SHORT, LEAST, LONGEST = 1.5, 1.1, 3.0, 9.0       # metres that it is wide, and long, at least; square metres; and metres that it is long at most
-CELL = 0.1
+NARROW, SHORT, LEAST, LONGEST = 1.4, 1.1, 3.0, 9.0       # metres that it is wide, and long, at least; square metres; and metres that it is long at most
+CELL, CORNER = 0.1, 0.08                                  # metres; the second: of wall that stays beside the way in
 AT_DOOR = 0.6                                            # metres between its edge and a door that is still in it
 
 
@@ -75,7 +75,7 @@ def find(walls, box, opening, largest):
             continue
         # The way in is as wide as the part itself, so nothing may be between the two over that stretch.
         between = walls[((walls[:, axis] - edge) * out > -0.25) & ((near - walls[:, axis]) * out > -0.1)][:, other]
-        stretch = free_stretch(between, max(low[other], box[2 * other]), min(high[other], box[2 * other + 1]), spot[other])
+        stretch = free_stretch(between, max(low[other], box[2 * other] + CORNER), min(high[other], box[2 * other + 1] - CORNER), spot[other])
         if stretch is None or stretch[1] - stretch[0] < NARROW or not stretch[0] < spot[other] < stretch[1]:
             continue
         low[other], high[other] = stretch

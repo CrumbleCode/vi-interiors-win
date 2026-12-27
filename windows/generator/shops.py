@@ -45,6 +45,7 @@ KINDS.update({
     'clinic': {'name': 'clinic', 'from': ('hsp',), 'floors': ('grey', 'ceramic'), 'paints': (0, 1, 36, 6, 43), 'back': ('hsp', 'cnv'), 'never': SOLD},
     'agency': {'name': 'office', 'from': ('off',), 'floors': ('grey', 'wood', 'walnut'), 'paints': (6, 36, 7, 47), 'back': ('off', 'cnv'), 'never': SOLD},
 })
+KINDS['vet'] = {**KINDS['clinic'], 'name': 'animal clinic'}
 KINDS['outdoor'] = {**KINDS['tackle'], 'name': 'outfitter', 'back': ('cnv', 'clt')}         # boats and tents to hire, and what one wears there
 KITCHENWARE = re.compile(r'grill|fryer|sink|fridge_com|prep_|oven|hood|flattop|dough|kitchen|cooker|stove|tray_rack|rack_tray|mop|broom|bucket|dish|knife|chopping|dispenser_soap|dispenser_towel|flyer|food_box|bin_|storage_shelf|mat_rubber|box_cardboard|gate_retail')
 for _kind in ('food', 'cafe'):
@@ -502,7 +503,7 @@ def look(kind, name, rooms):
     for room, number in (('shop', paint), ('store', plain), ('office', rng.choice((7, 36, 47, 6))), *KINDS[kind].get('papers', {}).items()):
         papers[room] = 'paint %d' % number
         rooms.WALLPAPERS[papers[room]] = '%s%s%d' % (colours.PLASTER, colours.SIGN, number)
-    return {'papers': {**papers, **{name: 'white_tiles' for name in ('bath', 'bath2', 'gents', 'ladies', 'cook')}, **{name: papers['shop'] for name in ('nook', 'games', 'party', 'hall')}, 'bench': papers['store']}, 'floors': {'shop': floor, 'store': 'ceramic', 'office': 'grey' if kind in ('agency', 'clinic', 'jeweller') else 'ceramic', **{name: 'diamond' for name in ('bath', 'bath2', 'gents', 'ladies')}, **{name: floor for name in ('nook', 'games', 'party', 'hall')}, 'cook': 'ceramic', 'bench': 'ceramic', **KINDS[kind].get('more_floors', {})}}
+    return {'papers': {**papers, **{name: 'white_tiles' for name in ('bath', 'bath2', 'gents', 'ladies', 'cook', 'kennel')}, **{name: papers['shop'] for name in ('nook', 'games', 'party', 'hall', 'exam', 'exam2')}, **{name: papers['office'] for name in ('desks', 'desks2', 'meeting')}, 'bench': papers['store']}, 'floors': {'shop': floor, 'store': 'ceramic', 'office': 'grey' if kind in ('agency', 'clinic', 'jeweller') else 'ceramic', **{name: 'diamond' for name in ('bath', 'bath2', 'gents', 'ladies')}, **{name: floor for name in ('nook', 'games', 'party', 'hall', 'desks', 'desks2', 'meeting')}, **{name: 'ceramic' for name in ('exam', 'exam2', 'kennel')}, 'cook': 'ceramic', 'bench': 'ceramic', **KINDS[kind].get('more_floors', {})}}
 
 
 DOORS = ['prop_am_door_com_' + n for n in ('03f_l', '06c_l', '05a_l', '09a_l', '09c_l', '25a_l')]          # as wide as that of a home, and hung on the same side
@@ -560,7 +561,7 @@ def furnish(home, plan, style, rng, ceiling):
     import sys
     areas.furnish(sys.modules[__name__], home, spaces, style, rng, ceiling)
     areas.doors_of_toilets(home, plan)
-    behind = SOLD if style['shop'] in ('agency', 'clinic') else MOTOR if style['shop'] in ('food', 'cafe') else look['never'] if look.get('goods') else None
+    behind = SOLD if style['shop'] in ('agency', 'clinic', 'vet') else MOTOR if style['shop'] in ('food', 'cafe') else look['never'] if look.get('goods') else None
     for name, space in spaces.items():
         if name in zones.OTHERS_OF:
             continue
@@ -570,9 +571,9 @@ def furnish(home, plan, style, rng, ceiling):
             if style['shop'] == 'bar':
                 counters = [(main, bar(rng, units, ceiling)) for units in (3, 4, 5, 6) if units * 1.2 < 0.62 * max(space.room.wide, space.room.deep)]
                 stands = [one for one in stands if 'pool_table' in str(one[1].parts)] + [(main, table(rng)) for _ in range(int(space.room.area / 13))]
-            if style['shop'] in ('agency', 'clinic'):
+            if style['shop'] in ('agency', 'clinic', 'vet'):
                 real = rng.sample(blocks.desks(lists), 14)
-                counters = [(main, desk(one, rng, 0.35, 1 if style['shop'] == 'clinic' else 2)) for one in real[:6]]
+                counters = [(main, desk(one, rng, 0.35, 1 if style['shop'] in ('clinic', 'vet') else 2)) for one in real[:6]]
                 if style['shop'] == 'agency':
                     stands = [one for one in stands if not re.search('trolley|turnstile|server|bin_|crate|cleaner|ladder|cone_|wetfloor|paint|barrier', str(one[1].parts))] + [(main, desk(one, rng)) for one in real[6:6 + int(space.room.area / 14)]]
             if not counters:                             # its rooms have none that stands by itself

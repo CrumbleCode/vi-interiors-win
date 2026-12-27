@@ -140,11 +140,56 @@ def cook(shops, space, kind, rng, style, ceiling):
     shops.fill_walls(space, real, rng, '', ceiling, 1.05, len(home.items) + 90)
 
 
+def exam(shops, space, kind, rng, second=False):
+    """Where somebody is looked over: a table to lie on, a sink, a cabinet, and a chair for who came along."""
+    shops.lights(space, 'panel')
+    across = space.room.wide > space.room.deep
+    table = [P + ('table_massage_01a' if kind == 'vet' else 'bed_medical_01b'), 0, 0, 0, 0]
+    around = [table, [P + 'cart_medical_02a', -0.92, 0.85, 0, 90], [P + 'surgical_tray_01a', -0.92, 0.85, 1.035, 90]]
+    free_middle(space, [[m, -y, x, z, t + 90] for m, x, y, z, t in around] if across else around, 2.4, 2.4)
+    poster = [M + '2d_calendar_animal_0%da' % (4 if second else 1), 0.4, 0.02, 1.6, 180] if kind == 'vet' else [M + 'wall_poster_medical_01' + ('b' if second else 'a'), 0.4, 0.02, 1.65, 180]
+    along(shops, space, [piece([[M + 'sink_unit_medical_01a', 1.14, 0.02, 0, 180]], 1.7, 0.7, 2.25), piece([[M + 'storage_medical_01a', 0.57, 0.3, 0, 180]], 1.15, 0.6, 2.1),
+                         piece([[P + 'chair_waiting_01a', 0.4, 0.45, 0, 180], poster], 0.8, 0.8, 2.0), piece([[P + 'bin_medical_01a', 0.3, 0.3, 0, 0]], 0.6, 0.6, 0.6)], rng)
+
+
+def kennel(shops, space, kind, rng):
+    """Animals that stay the night: cages in a row, two high, their food and a sink."""
+    shops.lights(space, 'tube')
+    row = lambda n: piece([[P + 'cage_pet_01a', 0.35 + 0.62 * k, 0.4, 0.42 * high, 180] for k in range(n) for high in range(3)], 0.1 + 0.62 * n, 0.8, 1.35)
+    large = piece([[P + 'cage_animal_l_02a', 0.75, 0.55, 0, 90], [P + 'bed_animal_m_01a', 2.0, 0.5, 0, 0], [P + 'dog_bowl_01a', 1.75, 1.0, 0, 0]], 2.5, 1.15, 1.0)
+    food = piece([[P + 'animal_feedbag_01a', 0.25, 0.25, 0, 0], [P + 'animal_feedbag_01a', 0.62, 0.27, 0, 15], [P + 'littertray_pet_01a', 1.15, 0.3, 0, 0]], 1.5, 0.6, 0.5)
+    along(shops, space, [large, row(4), row(3), piece([[M + 'sink_unit_medical_01a', 1.14, 0.02, 0, 180]], 1.7, 0.7, 2.25), food], rng)
+
+
+def desks(shops, space, kind, rng, style, most):
+    """Real desks of the game's offices, one behind the other, and cabinets."""
+    shops.lights(space, 'panel')
+    real = rng.sample(blocks.desks(style['lists']), 16)
+    shops.fill_middle(space, [('made', shops.desk(one, rng, visitors=0)) for one in real], rng, 'made', space.home.ceiling, len(space.home.items) + most)
+    cabinet = piece([[P + 'cabinet_filing_01a', 0.3, 0.03, 0, 180], [P + 'cabinet_filing_03b', 0.85, 0.03, 0, 180]], 1.15, 0.7, 1.5)
+    along(shops, space, [cabinet, piece([['veg_pot_corn_int_02', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9)], rng)
+
+
+def meeting(shops, space, kind, rng):
+    shops.lights(space, 'panel')
+    long = [[P + 'table_dining_08a', 0, 0, 0, 0]] + [[P + 'chair_office_01a', x, y, 0, turn + rng.uniform(-20, 20)] for x in (-1.0, 0, 1.0) for y, turn in ((0.95, 0), (-0.95, 180))]
+    long += [[P + 'cup_coffee_01a', 0.5, 0.2, 0.752, 40], [P + 'clutter_paper_01a', -0.6, -0.1, 0.752, 12]]
+    turned = [[m, -y, x, z, turn + 90] for m, x, y, z, turn in long]
+    free_middle(space, long, 3.4, 2.9) or free_middle(space, turned, 2.9, 3.4)
+    along(shops, space, [piece([[P + 'whiteboard_01a', 1.05, 0.02, 0, 180]], 2.1, 0.2, 2.2), piece([['veg_pot_bamboo_int_02', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9)], rng)
+
+
 def furnish(shops, home, spaces, style, rng, ceiling):
     kind, done = style['shop'], []
     for name, space in spaces.items():
         if name in ('games', 'nook', 'party', 'bench'):
             globals()[name](shops, space, kind, rng)
+        elif name in ('exam', 'exam2'):
+            exam(shops, space, kind, rng, name == 'exam2')
+        elif name in ('kennel', 'meeting'):
+            globals()[name](shops, space, kind, rng)
+        elif name in ('desks', 'desks2'):
+            desks(shops, space, kind, rng, style, int(5 * space.room.area))
         elif name == 'cook':
             cook(shops, space, kind, rng, style, ceiling)
         elif name == 'hall':

@@ -160,14 +160,14 @@ def pizzeria(shops, home, spaces, rng, ceiling):
     games = piece([[P + 'arcade_game_01a', 0.4, 0.05, 0, 180], [P + 'arcade_game_02a', 1.2, 0.05, 0, 180], [P + 'arcade_game_03a', 2.0, 0.05, 0, 180], [P + 'jukebox_01a', 3.0, 0.42, 0, 180]], 3.55, 1.5, 1.9)
     drinks = piece([[P + 'drink_dispenser_bigchug_01a', 0.4, 0.04, 0, 180], [P + 'drink_dispenser_slushsquatch_01a', 1.12, 0.04, 0, 180]], 1.5, 1.1, 1.9)
     along(shops, hall, [welcome], rng, door=outer_door(hall.room))
-    along(shops, hall, [games, drinks], rng)
+    along(shops, hall, [drinks] if 'games' in spaces else [games, drinks], rng)
     along(shops, hall, shops.booths(rng, max(4, int(hall.room.area / 20)), 'mint_ffl_tables_04a'), rng)
     count, want = 0, hall.room.area / 11
     family = [[P + 'table_dining_08a', 0, 0, 0, 0]] + [[P + 'chair_wood_09b', x, y, 0, turn + rng.uniform(-9, 9)] for x in (-1.0, 0, 1.0) for y, turn in ((0.78, 0), (-0.78, 180))]
     family += [[model, x + a, y * (0.25 - 0.12 * bool(a)), 0.752, 0] for x in (-1.0, 0, 1.0) for y in (1, -1) if rng.random() < 0.8 for model, a in ((P + 'plate_food_empty_01a', 0), (P + 'glass_tumbler_01a', 0.2))]
     family += [[P + 'food_box_pizza_01a', -0.5, 0.0, 0.752, 12], [P + 'food_box_pizza_01a', 0.5, 0.02, 0.752, -8], [P + 'caddy_condiment_01a', 0, 0, 0.752, 0]]
     for near in ((0.35, 0.5), (0.7, 0.35)):
-        if hall.room.area > 90:
+        if hall.room.area > 90 and 'party' not in spaces:
             free_middle(hall, family, 3.6, 2.7, near) or free_middle(hall, turned(family), 2.7, 3.6, near)
     for near in sorted(((x, y) for x in (0.15, 0.32, 0.5, 0.68, 0.85) for y in (0.15, 0.32, 0.5, 0.68, 0.85)), key=lambda p: rng.random()):
         set_ = seats(rng, P + 'table_dining_09a', P + 'chair_wood_09b', rng.choice((2, 4, 4)), 0.72, slices(rng)) + [[P + 'caddy_condiment_02a', 0.02, 0, 0.752, 0]]
@@ -204,7 +204,8 @@ def cafe(shops, home, spaces, rng, ceiling):
     lounge = piece([[P + 'sofa_24a_2s', 1.1, 0.06, 0, 180], [P + 'table_coffee_12a', 1.1, 1.6, 0, 0], [P + 'cup_coffee_01a', 0.95, 1.5, 0.452, 40], [P + 'plate_cake_01a', 1.25, 1.7, 0.452, 0], [P + 'sofa_20a_1s', 2.75, 1.45, 0, 95], [P + 'light_floor_lamp_01a', 2.55, 0.4, 0, 0], [P + 'sign_neon_coffee_01a', 1.1, 0.04, 1.75, 180]], 3.3, 2.2, 2.5)
     books = piece([[P + 'shelf_book_01a', 0.55, 0.02, 0, 180], [P + 'shelf_book_01a', 1.6, 0.02, 0, 180], [P + 'books_nautical_01a', 0.5, 0.2, 0.92, 180], [P + 'sack_coffee_01c', 1.65, 0.25, 0.92, 175], [M + 'chalkboard_bar_03a', 1.07, 0.02, 1.75, 180]], 2.15, 0.5, 2.25)
     sacks = piece([[P + 'sack_coffee_01a', 0.38, 0.35, 0, 180], [P + 'sack_coffee_01c', 1.05, 0.35, 0, 170], [P + 'sack_coffee_01d', 1.85, 0.35, 0, 185]], 2.35, 0.65, 0.75)
-    along(shops, hall, [lounge], rng, door=outer_door(hall.room))
+    if 'nook' not in spaces:
+        along(shops, hall, [lounge], rng, door=outer_door(hall.room))
     along(shops, hall, [books, sacks], rng)
     along(shops, hall, shops.booths(rng, max(2, int(hall.room.area / 34)), 'mint_ffl_tables_04b'), rng)
     from_real(shops, home, hall, rng, ceiling, 60, 0, 'neon|crate|broom|mop|bin_|sink|fryer|grill', 0.7)

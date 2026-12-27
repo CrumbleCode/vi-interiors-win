@@ -526,7 +526,7 @@ def shop_plan(space, kind, rng):
     return plan
 
 
-WAY_HIGH = 2.1
+WAY_HIGH, DOORSTEP = 2.1, 0.2                            # metres: how high the way counts as in a plan; how much higher or lower than the floor the old door may hang
 
 
 def add_annex(home, plan, look, box, start, ceiling):
@@ -557,14 +557,27 @@ def add_annex(home, plan, look, box, start, ceiling):
     return begin
 
 
-def with_annex(building, chosen, doors, front_door, collisions, things):
+def with_annex(building, chosen, doors, points, collisions, things):
+    """(the start with a front door in a part that sticks out, that part), or (what it was, None). points: how much each door looks like the front door; one is
+    only looked for that does so more than all that open already."""
+    opened = max((points[number] for number in chosen[0][5] if number < len(points)), default=-99.0)
+    for number in sorted(range(len(points)), key=lambda one: -points[one]):
+        if points[number] <= opened + 0.2:
+            break
+        chosen, found = annex_with(building, chosen, doors, number, collisions, things)
+        if found:
+            return chosen, found
+    return chosen, None
+
+
+def annex_with(building, chosen, doors, front_door, collisions, things):
     """(the start with the front door in a part that sticks out, that part), or (what it was, None) when the front door opens already or is in no such part."""
     (area, count, start, box, ceiling, numbers), why = chosen
-    if front_door is None or front_door in numbers or front_door in getattr(building, 'shut_by_hand', {}):
+    if front_door in numbers or front_door in getattr(building, 'shut_by_hand', {}):
         return chosen, None
     door, origin = survey.Door(building, *doors[front_door], start), np.array(start['origin'])
     low, high = (np.array(door.opening[end], float) - origin for end in ('low', 'high'))
-    if abs(low[2]) > 0.15 or door.beside(things[1]).any():
+    if abs(low[2]) > DOORSTEP or door.beside(things[1]).any():
         return chosen, None
     middle, wide = ((low + high) / 2)[:2], float(max((high - low)[:2]))
     walls_ = walls_there(building, start, ceiling, middle)
@@ -878,7 +891,8 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         by_hand = {id(doors[number][0]): why for number, why in SEEN_SHUT.get(building.cutout['model'], {}).items() if number < len(doors)}
         building.shut_by_hand = {number: by_hand[id(door[0])] for number, door in enumerate(shown) if id(door[0]) in by_hand}
         doors = shown
-    front_door = front.best(building.layout, doors, Path(game.members_path).parent)
+    points = front.scores(building.layout, doors, Path(game.members_path).parent)
+    front_door = max(range(len(points)), key=lambda one: points[one]) if points else None
     if part:
         doors = [min(doors, key=lambda one: math.dist(one[0][:2], place)) for place in part[0]]
     below = None if shop else lambda home: garage_below(game, name, model, building, doors, collisions, look, scheme, seed, home)
@@ -887,7 +901,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         chosen = with_front_door(building, doors, front_door, game.own_places, collisions, things_on_map(game), storey)
         if not isinstance(chosen, str) and chosen[0][0] <= MOST_AREA:
             height = storey
-            chosen, out = with_annex(building, chosen, doors, front_door, collisions, (things_on_map(game), game.own_places))
+            chosen, out = with_annex(building, chosen, doors, points, collisions, (things_on_map(game), game.own_places))
             made = build(game, name, model, building, chosen, height, {**look, 'annex': out}, scheme, called, seed, tries, quiet, below)
             if made:
                 return made
@@ -915,13 +929,13 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     if isinstance(chosen, str):
         return chosen
     if shop and not part:
-        chosen = by_front(chosen, front.scores(building.layout, doors, Path(game.members_path).parent))
+        chosen = by_front(chosen, points)
     if part:
         chosen = only_part(chosen, *part[1:])
         start = chosen[0][2]                             # the first door is that of the shop itself
         turn = lambda o: 9e9 if o.get('window') else math.dist(room_pack.turned(start, [(a + b) / 2 for a, b in zip(o['low'], o['high'])])[:2], part[0][0])
         start['openings'].sort(key=turn)
-    chosen, out = (chosen, None) if part else with_annex(building, chosen, doors, front_door, collisions, (things_on_map(game), game.own_places))
+    chosen, out = (chosen, None) if part else with_annex(building, chosen, doors, points, collisions, (things_on_map(game), game.own_places))
     return build(game, name, model, building, chosen, 0, {**look, 'annex': out}, scheme, called, seed, tries, quiet, below) or 'no plan for %.0f m2' % chosen[0][0]
 
 
@@ -1016,6 +1030,34 @@ def ready(game, name, home, plan, space, look, scheme, box, height):
     return shapes, floors
 
 
+PRIVATE = ('bath', 'bath2', 'closet', 'gents', 'ladies')
+
+
+def wrong_door(plan, start):
+    """The number among the outer doors of a start of one that comes out in a room where nobody comes in, None when there is none or it is the only door."""
+    outer = [o for o in start['openings'] if not o.get('window')]
+    if len(outer) < 2:
+        return None
+    origin = start['origin']
+    for name in PRIVATE:
+        for door in plan.rooms[name].doors if name in plan.rooms else ():
+            if not getattr(door, 'outer', False):
+                continue
+            for number, opening in enumerate(outer):
+                axis = 0 if opening['side'] in ('north', 'south') else 1
+                if opening['side'] == door.side and abs((opening['low'][axis] + opening['high'][axis]) / 2 - origin[axis] - door.middle) < 0.05:
+                    return number
+    return None
+
+
+def without_door(start, number):
+    """A start with one outer door less: that one stays as the building has it."""
+    outer = [o for o in start['openings'] if not o.get('window')]
+    keep_ = [n for n in range(len(outer)) if n != number]
+    return {**start, 'openings': [*(outer[n] for n in keep_), *(o for o in start['openings'] if o.get('window'))], 'doorways': [start['doorways'][n] for n in keep_],
+            'cutout': {**start['cutout'], 'boxes': [start['cutout']['boxes'][n] for n in keep_]}}
+
+
 def build(game, name, model, building, chosen, height, look, scheme, called, seed, tries, quiet, below=None):
     """Makes the home and writes it. Gives a line about it; None when no plan was found. height: of the lower of two storeys, 0 for one."""
     (area, _, start, box, ceiling, _), why = chosen
@@ -1037,6 +1079,12 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
             best = made
     if best is None:
         return None
+    wrong = wrong_door(best[2][0] if height else best[2], start)
+    if wrong is not None and tries:                      # better one door less than one into a bathroom
+        less = without_door(start, wrong)
+        other = build(game, name, model, building, ((area, chosen[0][1] - 1, less, box, ceiling, []), {**why, 'more': 'it would come out in a bathroom'}), height, look, scheme, called, seed, tries, quiet, below)
+        if other:
+            return other
     cost, home, plan, shut, space, lacks = best
     shapes, floors = ready(game, name, home, plan, space, look, scheme, box, height)
     more = below(home) if below else ''
@@ -1053,7 +1101,7 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
             print(plans.drawing(around, one) + '\n')
     return called + ': cost %.1f, %.0f m2%s, ceiling %.2f, %d doors, %d windows, %s%s' % (
         cost, area, ' twice, %.2f m high' % height if height else '', ceiling, len(floors[0][1].doors), sum(len(around.windows) for _, around, _ in floors), ' / '.join(' '.join(one.rooms) for one, _, _ in floors),
-        ', NOT REACHED: ' + ' '.join(shut) if shut else '') + (', LACKS: ' + ', '.join(lacks) if lacks else '') + more + ''.join(', door %d stays shut: %s' % one for one in why.items())
+        ', NOT REACHED: ' + ' '.join(shut) if shut else '') + (', LACKS: ' + ', '.join(lacks) if lacks else '') + more + ''.join(', door %s stays shut: %s' % one for one in why.items())
 
 
 
