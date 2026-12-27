@@ -30,7 +30,7 @@ OWN = r'cushion|bed_|rug|mat_entrance|basket|mug|plate|bowl|teddy|towel|bin|radi
 
 def scheme(living, kitchen, beds, bath, cloth, accents, bedding, wood):
     return {'great': living, 'living': living, 'studio': living, 'study': living, 'hall': living, 'kitchen': kitchen, 'laundry': kitchen,
-            'bed': beds[0], 'bed2': beds[1], 'bed3': beds[2], 'bath': bath, 'bath2': bath, 'dining': kitchen, 'den': beds[1], 'closet': beds[0], 'cloth': cloth, 'accents': accents, 'bedding': bedding, 'wood': wood}
+            'bed': beds[0], 'bed2': beds[1], 'bed3': beds[2], 'bath': bath, 'bath2': bath, 'dining': kitchen, 'den': beds[1], 'closet': beds[0], 'garage': 0, 'cloth': cloth, 'accents': accents, 'bedding': bedding, 'wood': wood}
 
 
 SCHEMES = {

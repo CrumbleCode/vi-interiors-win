@@ -34,7 +34,7 @@ import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
 from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
-from windows.generator import colours, doors as doorways, dressing, facade, fakes, finish, furnish, pairs, plans, reveals, settle, shops, storeys, story, styles  # noqa: E402
+from windows.generator import colours, doors as doorways, dressing, facade, fakes, finish, furnish, garage, inner_doors, pairs, plans, reveals, settle, shops, storeys, story, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -198,6 +198,11 @@ def part_leaves(doors):
                     d.doorway['aside'] = [round(math.copysign(abs(v), w), 4) if v else 0.0 for v, w in zip(d.doorway['aside'], way)]
 
 
+def on_a_floor(up, storey):
+    """Whether a door so much higher than another is on the same floor, or on the one above."""
+    return abs(up) < 0.15 or bool(storey) and abs(up - storey) < 0.12
+
+
 def starts_of(building, doors, own_places, shut=(), storey=0):
     """[(area, how many doors, start, box, ceiling, their numbers)]: the empty space behind each of the building's fake doors. shut: the numbers of
     those that stay as they are. storey: for a home of two, how high the lower one is; the ceiling is then that of the upper one."""
@@ -218,7 +223,7 @@ def starts_of(building, doors, own_places, shut=(), storey=0):
                 others.append(survey.Door(building, *other, first.layout))
                 others[-1].number = k
         others = [other for n, other in enumerate(others) if not any(too_near(other, one) for one in (first, *others[:n]))]
-        others = [other for other in others if not other.beside(own_places).any() and abs(other.opening['low'][2] - first.opening['low'][2]) < 0.15]
+        others = [other for other in others if not other.beside(own_places).any() and on_a_floor(other.opening['low'][2] - first.opening['low'][2], storey)]
         part_leaves([first, *others])
         clear = first.clear()
         for chosen in ([first, *others], [first]) if others else ([first],):
@@ -251,19 +256,30 @@ def start_with_doors(building, doors, own_places, collisions, things=None, store
             _, _, start, (x0, x1, y0, y1), ceiling, numbers = found
             x, y, z = start['origin']
             layout = {**start, 'rooms': [{'low': [x + x0, y + y0, z], 'high': [x + x1, y + y1, z + storey + ceiling]}]}
+            seconds = []
             try:
-                refused = doorways.refused(layout, lambda _, where: [(key.hex(), resource) for key, resource in collisions.reaching(*loader_data.world_box(layout, where))], things)
+                refused = doorways.refused(layout, lambda _, where: [(key.hex(), resource) for key, resource in collisions.reaching(*loader_data.world_box(layout, where))], things, seconds)
             except ValueError as problem:                # what fills the building cannot be taken out of these rooms
                 problems.append(str(problem))
                 continue
             if not refused:
-                return found, why
+                return in_order(found, seconds), why
             # Those stay as the game has them. The others may have less room behind them, so it is all looked for again.
             why.update({numbers[one]: reason for one, reason in refused.items()})
             break
         else:
             reasons = ['door %d: %s' % one for one in why.items()] + list(dict.fromkeys(problems))
             return 'no room behind its %d doors' % len(doors) + (' (%s)' % '; '.join(reasons) if reasons else '')
+
+
+def in_order(found, seconds):
+    """A start with the doors that one comes in by before those to a balcony, and those of the ground floor before those above."""
+    area, count, start, box, ceiling, numbers = found
+    outer = [o for o in start['openings'] if not o.get('window')]
+    order = sorted(range(len(outer)), key=lambda n: (abs(outer[n]['low'][2] - start['origin'][2]) > 0.8, n in seconds, bool(outer[n].get('pair')), n))
+    start = {**start, 'openings': [*(outer[n] for n in order), *(o for o in start['openings'] if o.get('window'))], 'doorways': [start['doorways'][n] for n in order],
+             'cutout': {**start['cutout'], 'boxes': [start['cutout']['boxes'][n] for n in order]}}
+    return area, count, start, box, ceiling, [numbers[n] for n in order]
 
 
 def storey_heights(building, doors):
@@ -291,20 +307,33 @@ def openings_of(start, box):
         else:
             middle, half = (first + last) / 2, (last - first) / 2 + pairs.BESIDE if opening.get('pair') else plans.DOOR / 2
             door = plans.Opening(side, middle - half, middle + half)
-            door.outer = True
+            door.up = opening['low'][2] - origin[2]
+            door.outer = abs(door.up) < 0.8              # the others are to a balcony
             doors.append(door)
     return doors, windows
 
 
-def make(name, model, start, box, ceiling, look, seed, folder):
+def gates_of(look, start, box):
+    """The garage doors of the building that are in the outer walls of these rooms, on the ground floor. A small house needs that room to live in."""
+    out = []
+    if (box[1] - box[0]) * (box[3] - box[2]) < garage.LEAST_HOUSE and not look.get('only garage'):
+        return out
+    for place, size in look.get('gates', ()):
+        middle = room_pack.in_layout(start, np.array([place]))[0] - start['origin']
+        if abs(middle[2] - size[2] / 2) < 0.7 and (gate := garage.opening_of(middle, size, *box)):
+            out.append(gate)
+    return out
+
+
+def make(name, model, start, box, ceiling, look, seed, folder, names=None):
     """(cost, home, plan) of one try; None when it did not work out."""
     rng = random.Random('%s %d' % (name, seed))
     doors, windows = openings_of(start, box)
     if not doors:
         return None
-    space = plans.Box(*box, doors, [w for w in windows if w.high < ceiling + 0.05])
+    space = plans.Box(*box, doors, [w for w in windows if w.high < ceiling + 0.05], gates=gates_of(look, start, box))
     fixed = shops.KINDS[look['shop']].get('plan') if 'shop' in look else None
-    plan = fixed(space, rng) if fixed else plans.best_plan(space, rng, shops.program(space.area, look['shop']) if 'shop' in look else None, fits=shops.fits if 'shop' in look else None)
+    plan = fixed(space, rng) if fixed else plans.best_plan(space, rng, shops.program(space.area, look['shop']) if 'shop' in look else names, fits=shops.fits if 'shop' in look else None)
     if plan is None:
         return None
     interior = interior_of(name, start, describe(plan, look.get('shop')))
@@ -318,6 +347,8 @@ def make(name, model, start, box, ceiling, look, seed, folder):
     spaces = shops.furnish(home, plan, look, rng, ceiling) if 'shop' in look else furnish.furnish(home, plan, look, rng)
     if 'shop' not in look:
         finish.finish(home, plan, look.get('called'), name)
+        garage.doors(home, plan, name)
+        inner_doors.hang(home, plan, spaces, look.get('called'), look['story'].state, name)
     shut = furnish.cannot_reach(plan, spaces, inside_of(plan, doors[0]))
     if fixed:                                            # units that one walks into from the street, each through its own door
         shut = [n for n in shut if all(n in furnish.cannot_reach(plan, spaces, inside_of(plan, door)) for door in doors[1:])]
@@ -325,7 +356,7 @@ def make(name, model, start, box, ceiling, look, seed, folder):
     return price_of(plan, spaces, shut), home, plan, shut, space, lacks
 
 
-def interior_of(name, start, description):
+def interior_of(name, start, description, height=0):
     """The interior file before it has rooms."""
     opening = start['openings'][0]
     out = np.array([*start_interior.WAY_OUT[opening['side']], 0])
@@ -334,7 +365,7 @@ def interior_of(name, start, description):
     facing_in = math.radians(start['heading'] + start_interior.rooms.WALL_TURN[opening['side']])
     return {'name': name, 'author': 'the generator of the Windows version', 'description': description,
             'outside': [round(v, 2) for v in (*spot, (facing_in + math.pi) % (2 * math.pi) - math.pi)], **start, 'openings': [one for o in start['openings'] for one in pairs.split(o)],
-            'rooms': [], 'items': [item for o in start['openings'] if not o.get('window') for item in pairs.items(o, floor)]}
+            'rooms': [], 'items': [item for o in start['openings'] if not o.get('window') for item in pairs.items(o, pairs.floor_at(floor, o, height))]}
 
 
 def home_of(interior, name, folder):
@@ -378,12 +409,13 @@ def make_two(name, model, start, box, ceiling, look, seed, folder, height):
             high.append(plans.Opening(window.side, window.start, window.end, window.low - height, window.high - height))
     if not doors or len(high) < storeys.LEAST_WINDOWS:
         return None
-    spaces_below, spaces_above = plans.Box(*box, doors, low), plans.Box(*box, [], high)
+    spaces_below = plans.Box(*box, [d for d in doors if d.outer], low, gates=gates_of(look, start, box))
+    spaces_above = plans.Box(*box, [d for d in doors if not d.outer], high)
     found = storeys.two_plans(spaces_below, spaces_above, rng)
     if found is None:
         return None
     _, lower, upper, stairs = found
-    home = home_of(interior_of(name, start, 'A home of two storeys, made by the generator: %s; upstairs %s.' % (rooms_of(lower), rooms_of(upper))), name, folder)
+    home = home_of(interior_of(name, start, 'A home of two storeys, made by the generator: %s; upstairs %s.' % (rooms_of(lower), rooms_of(upper)), height), name, folder)
     x0, x1, y0, y1 = box
     for number, plan in enumerate((lower, upper)):
         for room in plan.rooms.values():
@@ -398,6 +430,8 @@ def make_two(name, model, start, box, ceiling, look, seed, folder, height):
         holds = next(n for n, room in plan.rooms.items() if storeys.within(stairs.hole, room))
         spaces = furnish.furnish(home, plan, look, rng, {holds: (stairs.hole, stairs.step_off if number else stairs.step_on, storeys.shut_off(plan.rooms[holds], stairs.hole))})
         finish.finish(home, plan, look.get('called'), name)
+        garage.doors(home, plan, name)
+        inner_doors.hang(home, plan, spaces, look.get('called'), look['story'].state, name)
         away = furnish.cannot_reach(plan, spaces, begin, end)
         cost += price_of(plan, spaces, away)
         shut += [('upstairs ' if number else '') + room for room in away]
@@ -497,14 +531,14 @@ def grown(room, box):
 
 
 NAMES = {'great': 'living room with kitchen', 'studio': 'one room to live, cook and sleep in', 'living': 'living room', 'kitchen': 'kitchen', 'bath': 'bathroom', 'laundry': 'laundry',
-         'study': 'study', 'hall': 'hall', 'dining': 'dining room', 'den': 'den', 'closet': 'walk-in closet'}
+         'study': 'study', 'hall': 'hall', 'dining': 'dining room', 'den': 'den', 'closet': 'walk-in closet', 'garage': 'garage'}
 
 
 def rooms_of(plan):
     beds = sum(name in ('bed', 'bed2', 'bed3') for name in plan.rooms)
     parts = [NAMES[name] for name in ('great', 'studio', 'living', 'kitchen') if name in plan.rooms]
     parts += ['a bedroom' if beds == 1 else '%d bedrooms' % beds] if beds else []
-    parts += [NAMES[name] for name in ('dining', 'den', 'bath', 'laundry', 'study', 'closet') if name in plan.rooms]
+    parts += [NAMES[name] for name in ('dining', 'den', 'bath', 'laundry', 'study', 'closet', 'garage') if name in plan.rooms]
     return ', '.join(parts)
 
 
@@ -559,11 +593,12 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         corners = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)) - building.layout['origin']
         signs = story.beside(lists, building.layout['origin'], building.layout['heading'], corners.min(axis=0), corners.max(axis=0))
         tale = story.of(name, model, style, signs)
+        gates = [(room_pack.turned(building.layout, middle), size) for middle, size in facade.gates_of(building)]
         plans.CHOOSER.append(tale.rooms)
         if tale.household.looks and not wanted:
             style, wanted = styles.with_looks(style, tale.household.looks, random.Random('look ' + name))
     called, look = styles.look_for(style, name, wanted)
-    look, scheme = colours.paint({**look, 'called': called, 'story': tale}, called, name, start_interior.rooms)
+    look, scheme = colours.paint({**look, 'called': called, 'story': tale, 'gates': [] if shop else gates}, called, name, start_interior.rooms)
     if shop:
         called, most = shop, 1
         look = {**look, **shops.look(shop, name, start_interior.rooms), 'shop': shop, 'lists': str(Path(game.members_path).parent)}
@@ -577,19 +612,20 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         return 'has an interior already: ' + taken
     doors = pairs.doors_of(building, model) + survey.doors_of(None, building.archive, building.layout, building.low, building.high)
     if not shop:                                         # the front door often has no collision of its own, and only shows
-        doors = pairs.whole(doors)
+        doors = facade.with_wide(building, pairs.whole(doors))
         doors += facade.doors_of(building, doors)
     if not doors:
         return 'no fake door'
     doors = pairs.whole(doors)
     if part:
         doors = [min(doors, key=lambda one: math.dist(one[0][:2], place)) for place in part[0]]
+    below = None if shop else lambda home: garage_below(game, name, model, building, doors, collisions, look, scheme, seed, home)
     height = 0
     for storey in storey_heights(building, doors)[:2] if most > 1 else ():
         chosen = start_with_doors(building, doors, game.own_places, collisions, things_on_map(game), storey)
         if not isinstance(chosen, str) and chosen[0][0] <= MOST_AREA:
             height = storey
-            made = build(game, name, model, building, chosen, height, look, scheme, called, seed, tries, quiet)
+            made = build(game, name, model, building, chosen, height, look, scheme, called, seed, tries, quiet, below)
             if made:
                 return made
     storeys.set_height(storeys.CLIMB)
@@ -610,29 +646,61 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         start = chosen[0][2]                             # the first door is that of the shop itself
         turn = lambda o: 9e9 if o.get('window') else math.dist(room_pack.turned(start, [(a + b) / 2 for a, b in zip(o['low'], o['high'])])[:2], part[0][0])
         start['openings'].sort(key=turn)
-    return build(game, name, model, building, chosen, 0, look, scheme, called, seed, tries, quiet) or 'no plan for %.0f m2' % chosen[0][0]
+    return build(game, name, model, building, chosen, 0, look, scheme, called, seed, tries, quiet, below) or 'no plan for %.0f m2' % chosen[0][0]
 
 
-def build(game, name, model, building, chosen, height, look, scheme, called, seed, tries, quiet):
-    """Makes the home and writes it. Gives a line about it; None when no plan was found. height: of the lower of two storeys, 0 for one."""
-    (area, _, start, box, ceiling, _), why = chosen
-    x, y, z = start['origin']
-    taken = interior_in(building, name, (start, {'low': [x + box[0], y + box[2], z], 'high': [x + box[1], y + box[3], z + height + ceiling]}))
-    if taken:
-        return 'has an interior already: ' + taken
-    if has_own_room(game, start, box, height + ceiling):
-        return 'has an interior already: one of the game itself'
-    if area > (MOST_SHOP if 'shop' in look else MOST_AREA):
-        return 'too large: %.0f m2' % area
-    folder, best = HERE / 'work' / 'starts', None
-    folder.mkdir(parents=True, exist_ok=True)
-    for number in range(tries):
-        made = make_two(name, model, start, box, ceiling, look, seed + number, folder, height) if height else make(name, model, start, box, ceiling, look, seed + number, folder)
-        if made and (best is None or made[0] < best[0]):
-            best = made
-    if best is None:
-        return None
-    cost, home, plan, shut, space, lacks = best
+def garage_below(game, name, model, building, doors, collisions, look, scheme, seed, home):
+    """Makes the garage that is under a home, or beside it, with a door of its own: a room that is not joined to the others. Says what it did."""
+    interior, said = home.interior, []
+    for place, size in look['gates']:
+        middle = room_pack.in_layout(building.layout, np.array([place]))[0]
+        foot = room_pack.in_layout(interior, np.array([place]))[0][2] - size[2] / 2
+        if any(room['low'][2] - 0.7 < foot < room['high'][2] - 0.7 and garage.beside(room_pack.in_layout(interior, np.array([place]))[0], room) for room in interior['rooms']):
+            continue                                     # it is a room of the home
+        level = [door for door in doors if abs(door[0][2] - door[1][2] / 2 - middle[2] + size[2] / 2) < 0.4]
+        highest, start_interior.HIGHEST = start_interior.HIGHEST, min(3.1, size[2] + 0.3)
+        try:
+            chosen = start_with_doors(building, level, game.own_places, collisions, things_on_map(game))
+        finally:
+            start_interior.HIGHEST = highest
+        if isinstance(chosen, str):
+            said.append('no garage: ' + chosen)
+            continue
+        (area, _, start, box, ceiling, _), _ = chosen
+        its = {**look, 'gates': [(place, size)], 'only garage': True}
+        if not gates_of(its, start, box) or not garage.fits(None, None, box) or area > garage.LARGEST:
+            said.append('no garage: %.0f m2 behind its side door, %s' % (area, 'too large' if area > garage.LARGEST else 'the garage door is elsewhere'))
+            continue
+        storeys.set_height(storeys.CLIMB)
+        folder = HERE / 'work' / 'starts'
+        made = [one for n in range(3) if (one := make(name + '_garage', model, start, box, ceiling, its, seed + n, folder, ('garage', 'laundry') if area > 45 else ('garage',)))]
+        if not made:
+            continue
+        _, its_home, plan, shut, space, _ = min(made, key=lambda one: one[0])
+        ready(game, name + '_garage', its_home, plan, space, its, scheme, box, 0)
+        join(home, its_home)
+        said.append('a garage of %.0f m2' % area)
+    return ''.join(', ' + one for one in said)
+
+
+def join(home, other):
+    """Puts the rooms of another interior in the same building with those of a home, as rooms with doors of their own."""
+    into, its = home.interior, other.interior
+    shift = room_pack.in_layout(into, np.array([its['origin']]))[0] - its['origin']
+
+    def moved(one):
+        return {**one, **{end: [round(float(v), 4) for v in np.add(one[end], shift)] for end in ('low', 'high', 'position') if end in one}}
+    first = len(into['rooms'])
+    into['rooms'] += [{**moved(room), **({'floors': [moved(floor) for floor in room['floors']]} if 'floors' in room else {})} for room in its['rooms']]
+    into['openings'] += [{**moved(opening), 'room': opening['room'] + first} for opening in its['openings']]
+    into['cutout']['boxes'] = [*into['cutout']['boxes'], *(moved(box) for box in its['cutout']['boxes'])]
+    into['doorways'] = [*into['doorways'], *(moved(doorway) for doorway in its['doorways'])]
+    home.items += [moved(item) for item in other.items]
+    into['items'] = home.items
+
+
+def ready(game, name, home, plan, space, look, scheme, box, height):
+    """What is left to do when a plan is chosen: floors without gaps, colours, what lies on the furniture, and everything as high as it stands. (shapes, floors)"""
     floors = ((plan[0], space[0], None), (plan[1], space[1], plan[2].hole)) if height else ((plan, space, None),)
     shapes = check.Shapes(game)
     shapes.ready({item['model'] for item in home.items})
@@ -660,6 +728,31 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     for number in range(len(floors)):
         flatten(home.interior, shapes, number * height)
         set_on_floor(home.interior, shapes, number * height)
+    return shapes, floors
+
+
+def build(game, name, model, building, chosen, height, look, scheme, called, seed, tries, quiet, below=None):
+    """Makes the home and writes it. Gives a line about it; None when no plan was found. height: of the lower of two storeys, 0 for one."""
+    (area, _, start, box, ceiling, _), why = chosen
+    x, y, z = start['origin']
+    taken = interior_in(building, name, (start, {'low': [x + box[0], y + box[2], z], 'high': [x + box[1], y + box[3], z + height + ceiling]}))
+    if taken:
+        return 'has an interior already: ' + taken
+    if has_own_room(game, start, box, height + ceiling):
+        return 'has an interior already: one of the game itself'
+    if area > (MOST_SHOP if 'shop' in look else MOST_AREA):
+        return 'too large: %.0f m2' % area
+    folder, best = HERE / 'work' / 'starts', None
+    folder.mkdir(parents=True, exist_ok=True)
+    for number in range(tries):
+        made = make_two(name, model, start, box, ceiling, look, seed + number, folder, height) if height else make(name, model, start, box, ceiling, look, seed + number, folder)
+        if made and (best is None or made[0] < best[0]):
+            best = made
+    if best is None:
+        return None
+    cost, home, plan, shut, space, lacks = best
+    shapes, floors = ready(game, name, home, plan, space, look, scheme, box, height)
+    more = below(home) if below else ''
     fakes.hide(home.interior, Path(game.members_path).parent)
     if home.interior.get('cutout'):
         fakes.right_part(home.interior, Path(game.members_path).parent, shapes.of)
@@ -673,7 +766,7 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
             print(plans.drawing(around, one) + '\n')
     return called + ': cost %.1f, %.0f m2%s, ceiling %.2f, %d doors, %d windows, %s%s' % (
         cost, area, ' twice, %.2f m high' % height if height else '', ceiling, len(floors[0][1].doors), sum(len(around.windows) for _, around, _ in floors), ' / '.join(' '.join(one.rooms) for one, _, _ in floors),
-        ', NOT REACHED: ' + ' '.join(shut) if shut else '') + (', LACKS: ' + ', '.join(lacks) if lacks else '') + ''.join(', door %d stays shut: %s' % one for one in why.items())
+        ', NOT REACHED: ' + ' '.join(shut) if shut else '') + (', LACKS: ' + ', '.join(lacks) if lacks else '') + more + ''.join(', door %d stays shut: %s' % one for one in why.items())
 
 
 

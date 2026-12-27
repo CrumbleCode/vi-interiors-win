@@ -14,6 +14,7 @@ CLIMB, STAIRS_THICK = walls.STOREY, walls.WALL_THICK + 0.03       # as upstream 
 HEIGHTS = 2.95, 4.35                                      # metres that a storey can be
 LEAST_FLOOR, LEAST_CEILING, LEAST_WINDOWS = 36, 2.3, 2    # square metres of each storey; metres; windows upstairs
 LANDING = 2.2, 2.6                                        # metres across: the hole of the stairs, its low wall and the way past it
+LOOSE = 6                                                # what it costs when stairs stand free in a room
 STEP_OFF, STEP_ON = 1.05, 0.95                            # metres to walk on before the top step and before the first one
 LONG, WIDE = walls.STAIRS_LONG + walls.STAIRS_END, 2 * walls.STAIRS_HALF
 UPSTAIRS = [(0, ('bed', 'bath', 'hall')), (48, ('bed', 'bed2', 'bath', 'hall'), ('bed', 'study', 'bath', 'hall'), ('bed', 'bath', 'closet', 'hall')),
@@ -23,7 +24,7 @@ UPSTAIRS = [(0, ('bed', 'bath', 'hall')), (48, ('bed', 'bed2', 'bath', 'hall'), 
 DOWNSTAIRS = [(0, ('great',)), (42, ('great', 'bath', 'laundry'), ('living', 'kitchen')), (60, ('living', 'kitchen', 'bath', 'laundry'), ('great', 'bath', 'study'), ('living', 'kitchen', 'dining')),
               (85, ('living', 'kitchen', 'dining', 'bath', 'laundry'), ('great', 'den', 'bath', 'laundry'), ('living', 'kitchen', 'study', 'bath')),
               (108, ('living', 'kitchen', 'dining', 'den', 'bath', 'laundry'), ('living', 'kitchen', 'study', 'dining', 'bath', 'laundry'), ('great', 'dining', 'den', 'bath', 'laundry'))]
-HOLDS_STAIRS = {'living': 0, 'great': 0, 'hall': 1, 'dining': 4, 'den': 5, 'study': 8}    # what stairs cost in a room downstairs
+HOLDS_STAIRS = {'garage': 3, 'living': 0, 'great': 0, 'hall': 1, 'dining': 4, 'den': 5, 'study': 8}    # what stairs cost in a room downstairs
 PLANS, ABOVE, BELOW = 10, 5000, 6000                     # plans of the upper storey that are tried, and how often one is looked for there and below
 WAYS = {'east': (1, 0), 'west': (-1, 0), 'north': (0, 1), 'south': (0, -1)}
 
@@ -147,12 +148,30 @@ def all_open(rooms, stairs):
     return True
 
 
+def by_wall(room, stairs):
+    """Whether the stairs go up along a wall of the room, as they do in nearly every house."""
+    a, b, c, d = stairs.hole
+    gaps = (c - room.y0, room.y1 - d) if stairs.ahead[0] else (a - room.x0, room.x1 - b)
+    return min(gaps) < 0.12
+
+
+def beside(stairs):
+    """Where a wall would be right beside the stairs, as plans.Box.lines has it."""
+    a, b, c, d = stairs.hole
+    half = plans.THICK / 2 + 0.01
+    return [('x', c - half), ('x', d + half)] if stairs.ahead[0] else [('y', a - half), ('y', b + half)]
+
+
 def two_plans(below, above, rng):
     """(cost, plan of the lower storey, that of the upper one, the stairs) for two boxes that lie over each other, or None."""
     found = []
     above.hall_width = LANDING
     names = plans.program(above.area, rng, UPSTAIRS)
     downstairs = plans.program(below.area, rng, DOWNSTAIRS)
+    if 'den' in names and 'den' in downstairs:           # one is enough
+        names = tuple('study' if name == 'den' and 'study' not in names else name for name in names if name != 'den' or 'study' not in names)
+    if below.gates:
+        downstairs += ('garage',)
 
     def landing(rooms):
         return 0 if any(all_open(rooms, stairs) for stairs in stairs_in(rooms['hall'], above)) else None
@@ -162,8 +181,10 @@ def two_plans(below, above, rng):
             if all_open(cut[1], stairs):
                 found.append((cut[0], len(found), stairs, cut))
     best = None
-    for cost, _, stairs, cut in sorted(found, key=lambda one: one[:2])[:3 * PLANS]:
+    for cost, _, stairs, cut in sorted(found, key=lambda one: (one[0] + (0 if by_wall(above, one[2]) else 2), one[1]))[:3 * PLANS]:
         if any(meets(before(below, door, 1.25), part) for door in below.doors for part in (stairs.hole, stairs.step_on)):
+            continue
+        if any(meets(before(above, door, 1.1), part) for door in above.doors for part in (stairs.hole, stairs.step_off)):
             continue
         cost += sum(2.5 for w in below.windows if meets(before(below, w, 0.5, 0), stairs.hole))
         rooms = {name: plans.Room(name, r.x0, r.x1, r.y0, r.y1, list(r.doors), list(r.windows)) for name, r in cut[1].items()}      # doors_in adds doors to them
@@ -173,7 +194,8 @@ def two_plans(below, above, rng):
 
         def room_for(rooms, stairs=stairs):
             name = next((n for n, room in rooms.items() if n in HOLDS_STAIRS and within(stairs.hole, room) and within(stairs.step_on, room)), None)
-            return None if name is None else HOLDS_STAIRS[name]
+            return None if name is None else HOLDS_STAIRS[name] + (0 if by_wall(rooms[name], stairs) else LOOSE)
+        below.lines = beside(stairs)
         lower = plans.best_plan(below, rng, downstairs, BELOW, fits=room_for,
                                 shut=lambda rooms, stairs=stairs: {n: shut_off(room, stairs.hole) for n, room in rooms.items() if within(stairs.hole, room)})
         if lower and (best is None or cost + lower.cost < best[0]):

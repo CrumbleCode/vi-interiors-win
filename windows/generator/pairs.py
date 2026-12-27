@@ -149,16 +149,25 @@ def items(opening, floor):
             for leaf, sign in (('_l', -1), ('_r', 1))]
 
 
+def floor_at(ground, opening, height=0):
+    """The floor that a door is on. height: of a storey, when that is known; else the door's own foot says it for one that is not on the ground floor."""
+    up = opening['low'][2] - ground
+    if abs(up) < 0.8:
+        return ground
+    return ground + round(up / height) * height if height else opening['low'][2]
+
+
 def cover(interior):
     """Makes the openings of single doors as large as the new door and its frame. The game draws a door only within its opening, for somebody inside, and
     the old door could be smaller or hang lower: there was light over the new one. Gives how many changed. After the walls: they go by the old size."""
-    changed, floor = 0, interior['origin'][2]
+    changed, ground = 0, interior['origin'][2]
     for opening in interior['openings']:
         if opening.get('window') or opening.get('pair') or 'to' in opening:
             continue
         axis = 0 if opening['side'] in ('north', 'south') else 1
         middle, half = (opening['low'][axis] + opening['high'][axis]) / 2, rooms.DOOR_WIDE / 2
         before = [*opening['low'], *opening['high']]
+        floor = floor_at(ground, opening)
         opening['low'][axis], opening['high'][axis] = round(min(opening['low'][axis], middle - half), 4), round(max(opening['high'][axis], middle + half), 4)
         opening['low'][2], opening['high'][2] = round(min(opening['low'][2], floor), 4), round(max(opening['high'][2], floor + rooms.SILL + rooms.DOOR_HIGH - 0.02), 4)
         changed += before != [*opening['low'], *opening['high']]

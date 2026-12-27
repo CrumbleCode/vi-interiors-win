@@ -41,13 +41,14 @@ KINDS = {
     'bed': Kind(0.17, 9, 2.7, 1.8, 9, False, 28),            # a way through it only to its own bathroom
     'bed2': Kind(0.13, 7.5, 2.5, 1.9, 7, True, 19),
     'bed3': Kind(0.11, 7, 2.4, 1.9, 6, True, 17),
-    'bath': Kind(0.07, 3.6, 1.65, 2.2, 0.3, True, 7.5),
+    'bath': Kind(0.07, 4.0, 1.7, 2.2, 0.3, True, 7.5),
     'bath2': Kind(0.05, 3.2, 1.6, 2.2, 0.2, True, 6),
     'laundry': Kind(0.04, 2.6, 1.5, 2.4, 0, True, 6.5),
     'study': Kind(0.09, 6.5, 2.3, 2.0, 3, True, 17),
     'dining': Kind(0.11, 8.5, 2.7, 1.8, 4, False, 24),
     'den': Kind(0.14, 10, 2.9, 1.9, 3, True, 32),        # to sit, play or drink in: what it is for goes with who lives there
     'closet': Kind(0.03, 2.2, 1.35, 2.2, 0, True, 6),    # to walk into, from the large bedroom
+    'garage': Kind(0.24, 15, 3.0, 2.8, 0, False, 48),
     'hall': Kind(0.05, 1.6, 1.05, 9, 0, False),
     # Of a shop: where its customers come, and what is behind it.
     'shop': Kind(0.70, 24, 4.0, 2.6, 3, False),
@@ -69,6 +70,7 @@ PROGRAMS = [
     (185, ('living', 'kitchen', 'dining', 'den', 'bed', 'bed2', 'bed3', 'bath', 'bath2', 'laundry', 'hall'), ('great', 'dining', 'den', 'study', 'bed', 'bed2', 'bath', 'bath2', 'closet', 'laundry', 'hall')),
 ]
 CHOOSER = []
+GARAGE = 20                                              # square metres that are not for living, where there is one
 NEVER = 1000
 KEEP = 'keep'                                            # for best_plan: give the rooms before they have doors
 # What a door from a room to one further in costs.
@@ -82,11 +84,13 @@ LINKS = {
     ('bed', 'bath2'): 0, ('studio', 'bath'): 0, ('bed', 'closet'): 0, ('hall', 'closet'): 3,
     ('living', 'dining'): 0, ('kitchen', 'dining'): 0, ('great', 'dining'): 0.2, ('hall', 'dining'): 0.6, ('dining', 'kitchen'): 0, ('dining', 'living'): 0, ('dining', 'hall'): 0.8,
     ('dining', 'laundry'): 3, ('dining', 'den'): 0.5, ('living', 'den'): 0.2, ('great', 'den'): 0.2, ('hall', 'den'): 0,
+    ('hall', 'garage'): 0, ('kitchen', 'garage'): 0, ('laundry', 'garage'): 0, ('living', 'garage'): 1, ('great', 'garage'): 0.3, ('den', 'garage'): 1, ('garage', 'laundry'): 0,
+    ('studio', 'garage'): 0.5, ('garage', 'studio'): 0.5, ('garage', 'hall'): 0, ('garage', 'kitchen'): 0.5, ('garage', 'great'): 1, ('garage', 'living'): 2, ('garage', 'den'): 1, ('garage', 'bath'): 3,
     ('shop', 'store'): 0, ('store', 'bath'): 0, ('store', 'office'): 0, ('shop', 'bath'): 1.5, ('shop', 'office'): 1, ('store', 'shop'): 0,
 }
-ENTRY = {'shop': 0, 'living': 0, 'great': 0, 'studio': 0, 'hall': 0.5, 'kitchen': 3}         # what an outer door costs in a room; else BAD_ENTRY
-GRAND = {'kitchen': 25, 'laundry': 25, 'great': 5}         # as ENTRY, but with doors of two leaves
-BACK_DOOR = {'shop': 0, 'store': 0, 'kitchen': 0, 'laundry': 0, 'great': 0, 'living': 1, 'hall': 0, 'studio': 0}
+ENTRY = {'shop': 0, 'living': 0, 'great': 0, 'studio': 0, 'hall': 0.5, 'kitchen': 3, 'garage': 8}         # what an outer door costs in a room; else BAD_ENTRY
+GRAND = {'kitchen': 2, 'laundry': 25, 'great': 0, 'bed': 0}         # as ENTRY, but with doors of two leaves
+BACK_DOOR = {'garage': 0, 'dining': 0, 'den': 1, 'bed': 2, 'bed2': 2, 'bed3': 3, 'study': 1, 'shop': 0, 'store': 0, 'kitchen': 0, 'laundry': 0, 'great': 0, 'living': 1, 'hall': 0, 'studio': 0}
 BAD_ENTRY = 60
 
 
@@ -113,6 +117,8 @@ class Box:
     doors: list
     windows: list
     hall_width: tuple = HALL_WIDTH
+    gates: list = field(default_factory=list)            # garage doors, that stay shut: behind them is the garage
+    lines: list = field(default_factory=list)            # [(along, at)]: where a wall would be welcome, as beside stairs
 
     @property
     def area(self):
@@ -128,6 +134,7 @@ class Room:
     y1: float
     doors: list = field(default_factory=list)            # Openings in its own walls, the outer doors too
     windows: list = field(default_factory=list)
+    gates: list = field(default_factory=list)
 
     @property
     def wide(self):
@@ -181,6 +188,8 @@ def cut_apart(box, names, rect, rng, walls, out):
         at = low + width + THICK / 2 if groups[0] == ['hall'] else high - width - THICK / 2
     else:
         at = low + (high - low) * shares[0] / sum(shares) * rng.uniform(0.8, 1.25)
+    if box.lines and (wanted := [line for way, line in box.lines if way == along and low + 1.2 < line < high - 1.2]) and rng.random() < 0.4:
+        at = rng.choice(wanted)
     at = clear_of_openings(box, along, at, rect)
     if at is None or not low + 1.2 < at < high - 1.2:
         return False
@@ -195,7 +204,7 @@ def clear_of_openings(box, along, at, rect):
     x0, x1, y0, y1 = rect
     ends = [side for side, reaches in ((('south', y0 == box.y0), ('north', y1 == box.y1)) if along == 'y' else (('west', x0 == box.x0), ('east', x1 == box.x1)))
             if reaches]
-    taken = [(o.start - OFF_WINDOW - THICK / 2, o.end + OFF_WINDOW + THICK / 2) for o in (*box.windows, *box.doors) if o.side in ends]
+    taken = [(o.start - OFF_WINDOW - THICK / 2, o.end + OFF_WINDOW + THICK / 2) for o in (*box.windows, *box.doors, *box.gates) if o.side in ends]
     for _ in range(4):
         hit = next((t for t in taken if t[0] < at < t[1]), None)
         if hit is None:
@@ -255,8 +264,10 @@ def evaluate(box, rooms, entry=None):
         if name is None:
             return NEVER * 9, []
         entries.append(name)
-        cost += (ENTRY if number == 0 else BACK_DOOR).get(name, BAD_ENTRY)
+        cost += (ENTRY if number == 0 and entry is None else BACK_DOOR).get(name, BAD_ENTRY)
         cost += GRAND.get(name, 0) if door.end - door.start > 1.5 else 0
+    if box.gates:
+        cost += 40 * sum(not any(gate in room.gates for name, room in rooms.items() if name == 'garage') for gate in box.gates)
     links, price = link(rooms, entry or entries[0])
     return cost + price, links
 
@@ -268,13 +279,13 @@ def openings_in(room, openings, box):
 
 def best_plan(box, rng, names=None, tries=TRIES, entry=None, fits=None, shut=None):
     """entry: as for evaluate. fits: gives what rooms cost besides, None when they will not do. shut: gives {room: [(side, start, end)]}, where no door can be."""
-    names, best = names or program(box.area, rng), None
+    names, best = names or (program(box.area - GARAGE, rng) + ('garage',) if box.gates and box.area > 2 * GARAGE else program(box.area, rng)), None
     for _ in range(tries if len(names) > 1 else 1):
         walls, rooms = [], {}
         if not cut_apart(box, names, (box.x0, box.x1, box.y0, box.y1), rng, walls, rooms):
             continue
         for room in rooms.values():
-            room.doors, room.windows = openings_in(room, box.doors, box), openings_in(room, box.windows, box)
+            room.doors, room.windows, room.gates = (openings_in(room, some, box) for some in (box.doors, box.windows, box.gates))
         more = fits(rooms) if fits else 0
         if more is None:
             continue

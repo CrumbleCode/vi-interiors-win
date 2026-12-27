@@ -5,6 +5,7 @@ door that is a bit larger than the opening, or a whole side of the house that is
 as upstream does, and of the wall the end is pulled back as far as the door post: a box is stored as four of its corners, so two of them move.
 """
 import math
+import re
 
 import numpy as np
 
@@ -30,14 +31,28 @@ BODY, KNEE, HEAD, GAP = 0.27, 0.45, 1.7, 0.1             # half the width of som
 BESIDE, FRONT = 0.55, (-0.3, 1.3)                       # what stands this near the line one walks along, and so far before the door, is in the way
 ROUND_HOUSE, COARSE, ON_LEGS = 14.0, 0.25, 1.8           # looking for a way to the ground: how far to look, in steps of so much; what is this much above the rest is a balcony
 NICHE, LINTEL = 0.7, 0.04                                # a wall that goes on no further than this beside the doorway can go up, to so far above the door
+YARD = 0.8                                               # metres: the least that is of any use before a door that is not the one to come in by
 REACH = 0.7                                             # how far a side of the house may go on beyond the rooms when it is taken away
+
+
+def floor_of(layout, doorway):
+    """How high the floor is that a doorway leads to: that of the rooms, or of a storey above or a room below them that has a door of its own."""
+    own = doorway['low'][2] + survey.THRESHOLD_DEEP + survey.ROUND_LEAF
+    return layout['origin'][2] if abs(own - layout['origin'][2]) < 0.8 else own
+
+
+def room_of(layout, doorway):
+    """The room that a doorway leads to: the nearest that has its floor there."""
+    middle, level = (np.array(doorway['low'], float) + doorway['high']) / 2, floor_of(layout, doorway) + 0.5
+    rooms = [room for room in layout['rooms'] if 'low' in room]
+    return min(rooms, key=lambda room: sum(max(low - v, 0, v - high) for v, low, high in zip((*middle[:2], level), room['low'], room['high'])))
 
 
 class Way:
     """The way in through one doorway, in the layout's coordinates."""
 
     def __init__(self, layout, doorway):
-        room = layout['rooms'][0]
+        room, level = room_of(layout, doorway), floor_of(layout, doorway)
         low, high = np.array(doorway['low'], float), np.array(doorway['high'], float)
         self.doorway, self.middle = doorway, (low + high) / 2
         self.across = 1 if high[0] - low[0] > high[1] - low[1] else 0       # the axis one walks along
@@ -52,7 +67,7 @@ class Way:
         self.low[self.along] -= free
         self.high[self.along] += free
         self.low[self.across], self.high[self.across] = sorted((wall - self.inward * BEFORE, wall + self.inward * BEHIND))
-        self.low[2], self.high[2] = layout['origin'][2] + LOW, layout['origin'][2] + HIGH
+        self.level, self.low[2], self.high[2] = level, level + LOW, level + HIGH
         self.room = room['low'][self.along], room['high'][self.along]
         counts = [81 if axis == self.across else 13 for axis in range(3)]
         self.points = np.stack(np.meshgrid(*(np.linspace(self.low[a], self.high[a], counts[a]) for a in range(3))), -1).reshape(-1, 3)
@@ -61,13 +76,14 @@ class Way:
 def sills(layout):
     """Adds the floor between the rooms and the outer doors. The rooms begin where all walls are clear, which can be 80 cm behind a door, and of a
     building that is one block inside nothing is left there: one fell through the ground."""
-    room = layout['rooms'][0]
-    room.pop('floors', None)
-    level, made = layout['origin'][2], []
+    for room in layout['rooms']:
+        room.pop('floors', None)
+    count = 0
     for doorway in layout['doorways']:
         if 'aside' not in doorway:
             continue
-        way = Way(layout, doorway)
+        way, room = Way(layout, doorway), room_of(layout, doorway)
+        level = way.level
         wall = room['low' if way.inward > 0 else 'high'][way.across]
         ends = sorted((float(way.middle[way.across]) - way.inward * OUTSIDE, wall))
         if ends[1] - ends[0] - OUTSIDE < FLOOR_BEYOND:
@@ -75,10 +91,9 @@ def sills(layout):
         low, high = [0.0, 0.0, level - THICK], [0.0, 0.0, level]
         low[way.across], high[way.across] = ends
         low[way.along], high[way.along] = float(way.middle[way.along]) - way.post - 0.1, float(way.middle[way.along]) + way.post + 0.1
-        made.append({'low': [round(v, 4) for v in low], 'high': [round(v, 4) for v in high]})
-    if made:
-        room['floors'] = made
-    return len(made)
+        room.setdefault('floors', []).append({'low': [round(v, 4) for v in low], 'high': [round(v, 4) for v in high]})
+        count += 1
+    return count
 
 
 def axes_of(corners):
@@ -127,7 +142,7 @@ def cleared(pieces, way, piece):
         if near.sum() == 2 and np.ptp(ups[near]) < 0.05:
             return [(owned[near], steps(pieces, np.array([0, 0, way.top + LINTEL - ups[near].mean()])))]
     _, sides = axes_of(corners)
-    long = sides[np.argmax(np.linalg.norm(sides, axis=1))]
+    long = sides[np.argmax(np.abs(sides[:, way.along]))]     # not the longest: a wall over two storeys is higher than it is wide
     if abs(long[way.along]) < 0.995 * np.linalg.norm(long):
         return None
     left, right = way.middle[way.along] - way.post - low, high - way.middle[way.along] - way.post
@@ -306,7 +321,7 @@ def outside(layout, files):
     where nothing is found: that is the bare ground, which is in none of these files, so there the game has to say it (windows/README.md)."""
     found = []
     for doorway in (d for d in layout['doorways'] if 'aside' in d):
-        way, level = Way(layout, doorway), layout['origin'][2]
+        way, level = Way(layout, doorway), floor_of(layout, doorway)
         low, high = way.middle.copy(), way.middle.copy()
         low[way.along] -= POST
         high[way.along] += POST
@@ -346,7 +361,7 @@ def way_up(layout, files, level_outside):
     level_outside: what outside() says. What stands there as a thing of its own, a plant or a car, is in none of these files."""
     found = []
     for doorway, first in zip((d for d in layout['doorways'] if 'aside' in d), level_outside):
-        way, level = Way(layout, doorway), layout['origin'][2]
+        way, level = Way(layout, doorway), floor_of(layout, doorway)
         low, high = way.middle.copy(), way.middle.copy()
         low[way.along] -= WIDE + 0.5
         high[way.along] += WIDE + 0.5
@@ -388,7 +403,8 @@ def way_up(layout, files, level_outside):
 def way_down(layout, files, number):
     """What is wrong with a doorway that is on a balcony or a roof: nobody on the street can get there. None when one can walk far enough from it, over
     stairs too, or when what shuts it off is on the ground: over a fence one can climb."""
-    way, level = Way(layout, [d for d in layout['doorways'] if 'aside' in d][number]), layout['origin'][2]
+    way = Way(layout, [d for d in layout['doorways'] if 'aside' in d][number])
+    level = way.level
     low, high = way.middle - ROUND_HOUSE, way.middle + ROUND_HOUSE
     low[2], high[2] = level - 9, level + 2.4
     triangles, count = triangles_in(layout, files, low, high), int(2 * ROUND_HOUSE / COARSE)
@@ -405,8 +421,10 @@ def way_down(layout, files, number):
             points = points_on(some[start:start + 4000])
             cells = np.floor((points[:, :2] - way.middle[:2] + ROUND_HOUSE) / COARSE).astype(int)
             kept = ((cells >= 0) & (cells < count)).all(axis=1)
-            for x, y, z in np.unique(np.c_[cells[kept], np.round(points[kept, 2] / step).astype(int)], axis=0).tolist():
-                found.setdefault((x, y), set()).add(z * step)
+            # One number for each: a list of those is sorted 50 times as fast as one of rows.
+            z = np.round(points[kept, 2] / step).astype(np.int64)
+            for one in np.unique(((cells[kept, 0] * count + cells[kept, 1]).astype(np.int64) << 32) + z + (1 << 31)).tolist():
+                found.setdefault(divmod(one >> 32, count), set()).add(((one & 0xFFFFFFFF) - (1 << 31)) * step)
         return {cell: np.array(sorted(heights)) for cell, heights in found.items()}
     tops, solid = by_cell(triangles[flat], 0.05), by_cell(triangles, 0.1)
 
@@ -458,30 +476,35 @@ def in_front(layout, things):
     for number, doorway in enumerate(d for d in layout['doorways'] if 'aside' in d):
         way = Way(layout, doorway)
         before = (way.middle[way.across] - place[:, way.across]) * way.inward
-        found = (before > FRONT[0]) & (before < FRONT[1]) & (np.abs(place[:, way.along] - way.middle[way.along]) < BESIDE) & (np.abs(place[:, 2] - layout['origin'][2]) < 1)
-        stand = [name for name in names[which[near[found]]] if not name.startswith('#') and '_mat_' not in name]
+        found = (before > FRONT[0]) & (before < FRONT[1]) & (np.abs(place[:, way.along] - way.middle[way.along]) < BESIDE) & (np.abs(place[:, 2] - way.level) < 1)
+        stand = [name for name in names[which[near[found]]] if not name.startswith('#') and not re.search('_mat_|_rug_|carpet|_decal|litter', name)]
         if stand:
             out[number] = str(stand[0])
     return out
 
 
-def refused(layout, files, things=None):
+def refused(layout, files, things=None, seconds=None):
     """{number of the outer door: why nobody can come in there}, before the building is opened. The layout needs its rooms, not their contents.
-    files: what gives the collision files of the game in a box, by name. things: as for in_front."""
+    files: what gives the collision files of the game in a box, by name. things: as for in_front. seconds: a list that gets the numbers of doors to a
+    balcony or a closed yard: those are good doors for somebody who is inside already, as long as there is another one to come in by."""
     boxes = [*layout['doorways'], *room_pack.spaces(layout)]
     whole = {'low': np.min([box['low'] for box in boxes], axis=0), 'high': np.max([box['high'] for box in boxes], axis=0)}
     moved = [{'file': name, 'part': list(part), 'shift': shift, 'corners': [[corner, *place] for corner, place in corners.items()]}
              for name, resource in files(layout, whole) for part, shift, corners in doorway_panels.panels(layout, resource)]
     out = {number: '%d pieces stay in the way' % left for number, left in clear(layout, {'building': {'panels': moved}}, files)}
-    level = outside(layout, files)
+    level, closed = outside(layout, files), {}
     for number, (z, far) in enumerate(zip(level, way_up(layout, files, level))):
         if z is not None and z < -DROP:
             out[number] = '%.2f m above what is outside' % -z
         elif far < AWAY:
-            out.setdefault(number, 'shut off from outside after %.1f m' % far)
+            (closed if far >= YARD else out).setdefault(number, 'shut off from outside after %.1f m' % far)
     for number, name in (in_front(layout, things) if things else {}).items():
         out.setdefault(number, name + ' stands before it')
     for number in range(len(level)):
-        if number not in out and (why := way_down(layout, files, number)):
-            out[number] = why
+        if number not in out and number not in closed and (why := way_down(layout, files, number)):
+            closed[number] = why
+    if seconds is not None and any(number not in out and number not in closed for number in range(len(level))):
+        seconds += [number for number in closed if number not in out]
+    else:
+        out = {**closed, **out}
     return out

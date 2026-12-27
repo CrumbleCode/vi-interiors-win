@@ -14,7 +14,7 @@ from .blocks import spun, times
 
 HERE = Path(__file__).resolve().parents[1]
 THING = re.compile(r'(mint|prop_am)_')
-FURNITURE = re.compile(r'^(mint|prop_am)_.*(sofa|chair_arm|armchair|_bed_|drawers_unit|table_(side|coffee|console|dining|bed)|desk_|tv_stand|sideboard|shelf_book|bookcase|kitchen|ottoman|sink_unit|counter)')
+FURNITURE = re.compile(r'^(mint|prop_am)_.*(sofa|chair_arm|armchair|_bed_|drawers_unit|table_(side|coffee|console|dining|bed)|desk_|tv_stand|sideboard|shelf_book|bookcase|kitchen|ottoman|sink_unit|counter|garage_shelf|workbench|shelf_metal_(11|16)a|tool_table)')
 NOT_FURNITURE = re.compile(r'lod|cushion|pillow|blanket|light_|poster|painting|bedside_lamp|fan_desk|phone_desk|lamp_desk')
 # Not in anybody's home: what belongs to a mission or to the player, what a room has of itself, and what is for sale.
 NEVER = re.compile(r'lod|erotic|adult|condom|dildo|weapon|_gun_|ammo|grenade|explosive|_drug|cocaine|meth_|heroin|money|cash|_gold_|_rob_|safe_|_mis_|csc|_ld_|toiletroll|sofa|chair|_door|window|shelf_wall|debris|dirt|stain|decal|blood|'
@@ -84,7 +84,7 @@ SOFT = re.compile(r'sofa|chair_arm|armchair|_bed_')
 ON_SOFT = re.compile(r'cushion|pillow|blanket|throw|magazine|tv_remote|game_controller|book_|headphones|laptop|tablet_|towel|newspaper')
 # What the generator itself puts on furniture at one fixed place: the game's own things come instead.
 OURS = re.compile(r'cushion|pillow|magazine|cup_mug|tv_remote|orn_|bowl_|books?_|frame_photo|basket_wicker|radio_|vase|clock_|candle|plant_|plate|laptop|game_|toy_teddy_01')
-FEW = {'sofa': 4, 'chair_arm': 1, 'armchair': 1, 'table_coffee': 6, 'drawers': 5, 'table_side': 3, 'console': 5, 'desk': 6}
+FEW = {'sofa': 4, 'chair_arm': 1, 'armchair': 1, 'table_coffee': 6, 'drawers': 5, 'table_side': 3, 'console': 5, 'desk': 6, 'garage_shelf': 4, 'shelf_metal': 7, 'workbench': 7}
 
 
 def leans(thing):
@@ -157,7 +157,7 @@ def dress(items, lists, rng):
     own, went, came = Dressing(lists), 0, 0
     for base in [item for item in items if FURNITURE.search(item['model']) and not NOT_FURNITURE.search(item['model'])]:
         model, turn = base['model'], base['rotation']
-        if model not in own.boxes or abs(turn[0]) + abs(turn[1]) > 0.02 or 'stretch' in base or re.search('kitchen|sink|counter|tv_stand|dining|shelf', model):
+        if model not in own.boxes or abs(turn[0]) + abs(turn[1]) > 0.02 or 'stretch' in base or re.search('kitchen|sink|counter|tv_stand|dining|shelf_(book|wall)|bookcase', model):
             continue
         soft, box, back = SOFT.search(model), own.boxes[model], (-turn[0], -turn[1], -turn[2], turn[3])
         lying = []

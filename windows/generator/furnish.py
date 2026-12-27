@@ -10,7 +10,7 @@ import math
 
 from windows.homes.home import BACK_TO, RUG
 
-from . import plans
+from . import garage, plans, squat
 from .plans import OPPOSITE
 
 INCH = 0.0254
@@ -606,6 +606,7 @@ def lounge(space, style):
 def furnish(home, plan, style, rng, stairs=None):
     """Furnishes all rooms. Gives {name: Space}. stairs: {name of the room they are in: (their floor, that where one steps on or off, the walls behind them)}."""
     spaces = {name: Space(home, room, rng) for name, room in plan.rooms.items()}
+    state = style['story'].state if style.get('story') else 0
     for name, (floor, step, behind) in (stairs or {}).items():
         spaces[name].taken.append(floor)
         spaces[name].clear.append(step)
@@ -613,8 +614,10 @@ def furnish(home, plan, style, rng, stairs=None):
     for name, space in spaces.items():
         space.lights()
         for door in space.room.doors:
-            if getattr(door, 'outer', False):
+            if getattr(door, 'outer', False) and state < 3:
                 entrance(space, style, door)
+        if state == 3 and squat.furnish(space, style, name):
+            continue
         if name == 'studio' and not sleeping(space, style, name):      # first: it is the largest thing
             space.lacks['bed'] = 25
         if name in ('great', 'kitchen', 'studio') and cooking(space, style) is False:
@@ -624,7 +627,9 @@ def furnish(home, plan, style, rng, stairs=None):
         if name == 'great':
             lounge(space, style)
             eating(space, style)
-        if name == 'kitchen' and not (eating(space, style) or 'dining' in plan.rooms):
+        if name == 'kitchen' and state == 3:
+            pass
+        elif name == 'kitchen' and not (eating(space, style) or 'dining' in plan.rooms):
             space.lacks['table'] = 4
         if name == 'living':
             lounge(space, style)
@@ -636,8 +641,12 @@ def furnish(home, plan, style, rng, stairs=None):
             space.add(pick(space, style, 'armchair'), 0.7)
         if name in ('bath', 'bath2'):
             bathing(space, style)
+        if state == 3 and name in ('kitchen', 'bath', 'bath2'):
+            squat.rubbish(space, name)
         if name == 'laundry':
             washing(space, style)
+        if name == 'garage':
+            garage.furnish(space, style)
         if name == 'dining':
             if not eating(space, style):
                 space.lacks['table'] = 4
@@ -664,6 +673,10 @@ def furnish(home, plan, style, rng, stairs=None):
             space.bare_wall(style['painting_small'], 1.7, count=2)
         if name in ('bed', 'bed2', 'bed3', 'studio'):
             space.bare_wall(style['painting_small'], 1.65)
+    if state in (1, 2):
+        for name, space in spaces.items():
+            if name in ('bed', 'bed2', 'bed3') and (state == 2 or rng.random() < 0.5) or state == 2 and name in ('living', 'great', 'kitchen'):
+                squat.mess(space, state)
     return spaces
 
 

@@ -1,0 +1,78 @@
+"""The doors between the rooms of a home. They swing both ways and are never locked; some are open, some stand ajar, and some are shut. Rooms that people live in
+together are open to each other. A door hangs 55 cm beside the middle of its frame and has its hinge at its own zero, as the game hangs them."""
+import math
+import random
+
+import rooms as walls
+
+from . import plans
+
+LEAF_WIDE, LEAF_THICK = 1.1, 0.12
+SHUT = {'bed': 0.25, 'bed2': 0.35, 'bed3': 0.35, 'bath': 0.3, 'bath2': 0.45, 'laundry': 0.5, 'closet': 0.5, 'garage': 0.85, 'study': 0.3, 'den': 0.15}     # how often
+AJAR = 0.2
+OPEN, HALF = (82, 98), (25, 60)                          # degrees
+DOORS = {}                                               # {look: models}, from what one saw of them in the game
+MISSING = 0.45                                           # of the doors of a squat
+
+
+def private(name):
+    return name in SHUT
+
+
+def hang(home, plan, spaces, called, state, name):
+    """After the furniture: a door that would hit some swings the other way, or stays shut."""
+    rng = random.Random(f'inner doors {name} {home.base}')
+    model = random.Random('inner doors ' + name).choice(DOORS.get(called, (walls.LEAF,)))
+    made = []
+    for along, _, _, at, middles in plan.walls:
+        for middle in middles:
+            beside = {}                                  # the room on each side: -1 the west or south, 1 the east or north
+            for room_name, space in spaces.items():
+                room = space.room
+                low, high, near, far = (room.x0, room.x1, room.y0, room.y1) if along == 'x' else (room.y0, room.y1, room.x0, room.x1)
+                if low < middle < high:
+                    for side, face in ((1, near), (-1, far)):
+                        if abs(face - at) < plans.THICK:
+                            beside[side] = room_name
+            wanted = [side for side in beside if private(beside[side])]
+            if len(beside) < 2 or not wanted or (state == 3 and rng.random() < MISSING):
+                continue
+            inner = max(wanted, key=lambda side: SHUT[beside[side]])
+            shut = rng.random() < SHUT[beside[inner]]
+            ways = [(side, end) for side in (inner, -inner) for end in rng.sample((-1, 1), 2)]
+            angle = 0.0
+            side, end = ways[0]
+            if not shut:
+                chosen = next((way for way in sorted(ways, key=lambda way: (way[0] != inner, -corner(spaces[beside[way[0]]].room, along, middle, way[1]))) if free(spaces[beside[way[0]]], along, at, middle, *way)), None)
+                if chosen:
+                    side, end = chosen
+                    angle = rng.uniform(*(HALF if rng.random() < AJAR else OPEN))
+            put(home, model, along, at, middle, side, end, angle)
+            made.append((beside[inner], round(angle)))
+    return made
+
+
+def corner(room, along, middle, end):
+    """How near the hinge is to a corner of the room: there the open door stands before a wall, out of the way."""
+    low, high = (room.x0, room.x1) if along == 'x' else (room.y0, room.y1)
+    return -min(3.0, high - middle if end > 0 else middle - low)
+
+
+def free(space, along, at, middle, side, end):
+    """Whether nothing stands where the door opens: a quarter of a circle, taken as its square."""
+    hinge = middle + end * walls.LEAF_HINGE
+    a, b = sorted((hinge + end * LEAF_THICK, hinge - end * 0.55))
+    c, d = sorted((at + side * plans.THICK / 2, at + side * (plans.THICK / 2 + LEAF_WIDE)))
+    rect = (a, b, c, d) if along == 'x' else (c, d, a, b)
+    return not any(rect[0] < o[1] and rect[1] > o[0] and rect[2] < o[3] and rect[3] > o[2] for o in space.taken)
+
+
+def put(home, model, along, at, middle, side, end, angle):
+    """end: at which end of the doorway its hinge is; side: which way it opens, so many degrees."""
+    hinge = middle + end * walls.LEAF_HINGE
+    if along == 'x':                                     # shut it goes from its hinge to the other end
+        facing = (0 if end < 0 else 180) + angle * side * -end
+        home.put(model, hinge, at, 0, facing % 360)
+    else:
+        facing = (90 if end < 0 else 270) + angle * side * end
+        home.put(model, at, hinge, 0, facing % 360)

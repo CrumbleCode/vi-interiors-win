@@ -591,7 +591,7 @@ class Rooms:
         low, high = ([v - o for v, o in zip(opening[end_of], self.interior['origin'])] for end_of in ('low', 'high'))
         glass, low[2], high[2] = low[1 - axis], round(low[2] - self.base, 6), round(high[2] - self.base, 6)
         if not opening.get('window'):
-            if self.base or abs(glass - inner) > DEEPEST_WINDOW:
+            if abs(low[2]) > 0.8 or abs(glass - inner) > DEEPEST_WINDOW:
                 return None
             if opening.get('pair'):
                 return Hole(low[axis] - BESIDE_LEAF, high[axis] + BESIDE_LEAF, 0, high[2])

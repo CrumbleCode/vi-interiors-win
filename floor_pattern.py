@@ -10,6 +10,7 @@ from wall_paper import GEOMETRIES_AT, VERTEX_DATA_AT, VERTEX_FORMAT_AT
 SLOTS = 4                                                # a vertex has up to so many pairs of texture coordinates
 SHORT, FLOAT = 0x26, 0x10                                # two 16-bit numbers; two floats
 MOST_OFF = 0.06                                          # of a tile that a corner can be off the pattern
+LAYER = 0.0005                                           # metres that something lies above the floor itself
 LARGEST = 11.0                                           # metres of a piece: the numbers reach 8 tiles of 1.5 metres
 
 
@@ -19,6 +20,13 @@ def pattern_of(places, coordinates):
     found = np.linalg.lstsq(points, coordinates, rcond=None)[0]
     is_flat = np.abs(found[:2]).max() < 1e-3
     return None if is_flat or np.abs(points @ found - coordinates).max() > MOST_OFF else found[:2]
+
+
+def bare(data, system_size):
+    """The floor without what lies on it as a layer of its own, a millimetre higher: vents and spots of paint, that would be pressed flat along with it."""
+    import building_cut                                  # which needs wall_paper.py, that needs this one's package
+    tops = [np.asarray(mesh.positions)[:, 2].max() for lod, _, _, mesh in rpf9_model.drawable_meshes(rpf9_model.Resource(data, system_size)) if lod == 0]
+    return building_cut.without_box(data, system_size, lambda points: points[:, 2] > min(tops) + LAYER)[0] if max(tops) > min(tops) + LAYER else data
 
 
 def lay(stock, copy, system_size, position, turn):

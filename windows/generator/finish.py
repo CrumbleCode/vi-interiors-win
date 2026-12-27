@@ -117,13 +117,31 @@ def round_doors(home, plan, how):
 
 def along_the_floor(home, plan, how):
     paint, (high, thick), beside = how['paint'], how['floor'], how['round'][0]
-    for room in plan.rooms.values():
-        for side in sides_of(room):
+    for name, room in plan.rooms.items():
+        for side in sides_of(room) if name != 'garage' else ():
             at = side.first
             for first, last, is_inner in [*doorways(home, plan, side), (side.last + beside, side.last + beside, True)]:
                 end = min(first + (BESIDE_HOLE - beside if is_inner else 0), side.last)
                 board(home, *side.place(at, thick / 2), high / 2, side.way, side.facing, end - at, high, thick, paint)
                 at = max(at, last - (BESIDE_HOLE - beside if is_inner else 0))
+
+
+def round_stairs(home, how):
+    """A rail on the low walls round the hole of the stairs, and a board before each end: the builder leaves them bare."""
+    paint, half, x0, x1, y0, y1 = how['paint'], walls.PARAPET_THICK / 2, *home.space
+    for base, side, a, b, c, d in getattr(home, 'low_walls', ()):
+        beside = {'west': a - x0, 'east': x1 - b, 'south': c - y0, 'north': y1 - d}[side]
+        if abs(base - home.base) > 0.1 or beside <= walls.PARAPET_THICK:
+            continue
+        lengthwise = side in ('west', 'east')
+        at = {'west': a - half, 'east': b + half, 'south': c - half, 'north': d + half}[side]
+        first, last = (max(c, y0), min(d, y1)) if lengthwise else (max(a, x0), min(b, x1))
+        first, last = first - 2 * half, last + 2 * half
+        spot = (lambda on: (at, on)) if lengthwise else (lambda on: (on, at))
+        way = (0, 1, 0) if lengthwise else (1, 0, 0)
+        board(home, *spot(first - 0.012), walls.PARAPET_HIGH + 0.012, way, UP, last - first + 0.024, walls.PARAPET_THICK + 0.05, 0.03, paint)
+        for on, out in ((first, -1), (last, 1)):
+            board(home, *spot(on + out * 0.006), 0, UP, tuple(out * v for v in way), walls.PARAPET_HIGH, walls.PARAPET_THICK + 0.03, 0.014, paint)
 
 
 def windows_of(home):
@@ -209,4 +227,5 @@ def finish(home, plan, called, name):
     round_doors(home, plan, how)
     along_the_floor(home, plan, how)
     windows(home, how, rng)
+    round_stairs(home, how)
     switches(home, plan, how, rng)

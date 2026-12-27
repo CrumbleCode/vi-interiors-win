@@ -161,7 +161,7 @@ def look_for(style, name, wanted=None):
     chosen = wanted or random.Random('look ' + name).choice(sorted(looks))
     look = {**STYLES[style], **looks[chosen]}
     for part in ('papers', 'floors'):                    # rooms that not every home has are as those beside them
-        look[part] = {'dining': look[part]['living'], 'den': look[part]['study'], 'closet': look[part]['bed'], **look[part]}
+        look[part] = {'dining': look[part]['living'], 'den': look[part]['study'], 'closet': look[part]['bed'], 'garage': 'garage' if part == 'floors' else 'plain', **look[part]}
     return chosen, look
 
 

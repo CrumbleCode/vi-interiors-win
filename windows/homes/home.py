@@ -21,8 +21,11 @@ import copied_game  # noqa: E402, F401: does without what only upstream's tools 
 import interior_files  # noqa: E402
 from rooms import BACK_TO, FLOOR_LIFT, FLOORS, OFF_WALL, STOREY, WALL_THICK, Rooms, around, upright  # noqa: E402
 import floor_pattern  # noqa: E402
+import rooms as walls  # noqa: E402
 
 NORTH, EAST, SOUTH, WEST = 180, 90, 0, 270
+HIGHEST_OVER_DOOR = 1.4                                  # metres of wall over a door that can be one piece under another storey
+LAP = 0.03                                               # metres that parts of a floor go under each other
 INNER_WALL = 0.12                                        # metres: boards on both sides of a stud
 HALF_WALL = INNER_WALL / 2
 RUG = 0.03
@@ -78,7 +81,27 @@ class Home(Rooms):
         self.thinner = 1
 
     def panel(self, along, start, end, at, low, high, hanging=False, thin=1):
+        # Its bare end goes on above it. Under another storey a high one would come up through that floor: then it is two, whose bare ends are in each other.
+        if not hanging and round(self.base / walls.STOREY) < self.storeys - 1 and high >= self.ceiling - 0.01 and high - low > HIGHEST_OVER_DOOR:
+            middle = (low + high) / 2
+            super().panel(along, start, end, at, low, middle, False, thin * self.thinner)
+            super().panel(along, start, end, at, middle, high, True, thin * self.thinner)
+            return
         super().panel(along, start, end, at, low, high, hanging, thin * self.thinner)
+
+    def parapets(self, hole, up):
+        """As the builder's, and it remembers where they are: their tops and ends are bare (finish.py)."""
+        super().parapets(hole, up)
+        self.low_walls = [(self.base, side, *hole) for side in ('west', 'east', 'south', 'north') if side != up]
+
+    def floor(self, kind, x0, x1, y0, y1):
+        """As the builder's, but the parts beside the hole of the stairs go a little under each other: there was a line of light between them."""
+        hole = self.holes.get(round(self.base / walls.STOREY))
+        x0, x1, y0, y1 = x0 - walls.UNDER_WALL, x1 + walls.UNDER_WALL, y0 - walls.UNDER_WALL, y1 + walls.UNDER_WALL
+        for a, b, c, d in walls.around(x0, x1, y0, y1, hole) if hole else [(x0, x1, y0, y1)]:
+            if hole and (a, b) == (max(x0, hole[0]), min(x1, hole[1])):
+                a, b = max(x0, a - LAP), min(x1, b + LAP)
+            self.cover(kind, a, b, c, d)
 
     def cover(self, kind, x0, x1, y0, y1):
         """One floor from wall to wall, whose tiles or planks keep their size. In place of the builder's, which lays pieces of a fixed size over each other: there

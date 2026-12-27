@@ -191,6 +191,8 @@ def sized(data, system_size, copy):
     """A model at a copy's size; with its pattern at its own size when the copy says where it lies, and has no paper."""
     if copy.paper and not copy.holes:
         data = wall_paper.whole(data, system_size)
+    if copy.place and not copy.paper:
+        data = floor_pattern.bare(data, system_size)
     made = solid_copy.stretched(data, system_size, copy.stretch)
     return floor_pattern.lay(data, made, system_size, copy.place, [rotated(copy.rotation, axis) for axis in AXES]) if copy.place and not copy.paper else made
 

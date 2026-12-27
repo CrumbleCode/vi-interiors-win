@@ -228,7 +228,7 @@ def things(floor, items, origin):
     out = []
     tv = any(re.search(r'_am_tv_\d', i['model']) for i in items)
     for item in items:
-        name = re.sub(r'^(prop_am|mint)_', '', item['model'])
+        name = re.sub(r'^(prop_am|mint|prefab_am)_', '', item['model'])
         x, y, z = (a - b for a, b in zip(item['position'], origin))
         z -= floor.level
         if not -0.15 < z < 0.6:
@@ -269,6 +269,12 @@ def things(floor, items, origin):
             for aside in {wide, -wide}:
                 out.append(('bed', [('lying_ground_sleep_pillow', NIGHT)], at(0.96, aside, 0.61), front))
             out.append(('rest', [('sit_bed_watchtv', DAY)], at(0.41, wide, 0.61), front))
+        elif re.match(r'homeless_bed_0[123]|rub_mattress', name):                             # lies along the wall
+            out.append(('bed', [('lying_ground_sleep_pillow', NIGHT)], at(0.0, 0.0, 0.2), front + math.pi / 2))
+        elif re.match(r'rubbish_mattress_', name):
+            out.append(('bed', [('lying_ground_sleep_pillow', NIGHT)], at(0.0, 0.0, 0.21), front))
+        elif re.match(r'rub_sofa_0', name):
+            out += [('sit', [('sit_sofa_leftside_bored', DAY), ('sit_sofa_leftside_drink', EVENING)], at(0.1, 0.5, 0.44), front), ('sit', [('sit_sofa_rightside_drink', EVENING), ('sit_sofa_rightside_bored', DAY)], at(0.1, -0.5, 0.44), front)]
         elif re.match(r'bench_pew_', name):
             for aside in (-0.6, 0.0, 0.6):
                 out.append(('pew', [('sit_bench_bored', DAY), ('sit_bench_interested_left', DAY), ('sit_bench_interested_right', DAY)], at(0.05, aside, 0.45), front))
