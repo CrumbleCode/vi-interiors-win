@@ -117,6 +117,8 @@ struct Person {
     lost: u32,
     /// Where they were last seen to move, and for how long they have not.
     still: (Place, f64),
+    /// Another mod has them, or had them until a moment ago.
+    lent: bool,
     /// They fought: the game, or another mod, has them for good.
     fought: bool,
 }
@@ -245,7 +247,7 @@ fn household(name: &str, file: &Value) -> Option<Household> {
     let person = |value: &Value| {
         let acts = value.get("does")?.as_array()?.iter().map(act).collect::<Option<Vec<_>>>()?;
         let model = code(value.get("model")?)?;
-        (!acts.is_empty()).then_some(Person { model, acts, phase: Phase::Away, ped: [0; 2], act: 0, seconds: 0.0, refused: 0, restarted: 0, lost: 0, still: ([0.0; 3], 0.0), fought: false })
+        (!acts.is_empty()).then_some(Person { model, acts, phase: Phase::Away, ped: [0; 2], act: 0, seconds: 0.0, refused: 0, restarted: 0, lost: 0, still: ([0.0; 3], 0.0), lent: false, fought: false })
     };
     let people = file.get("people")?.as_array()?.iter().map(person).collect::<Option<Vec<_>>>()?;
     Some(Household { name: name.into(), middle: place(file.get("middle")?)?, places, links, exits, people, here: false, empty: false })
@@ -506,7 +508,7 @@ impl Person {
                 ped.delete();
             }
         }
-        (self.ped, self.refused, self.restarted, self.lost, self.fought) = ([0; 2], 0, 0, 0, false);
+        (self.ped, self.refused, self.restarted, self.lost, self.lent, self.fought) = ([0; 2], 0, 0, 0, false, false);
         self.to(Phase::Away);
     }
 
@@ -704,7 +706,12 @@ impl Household {
             let person = &mut self.people[at];
             person.seconds += passed;
             if given_away && person.ped != [0; 2] {
+                person.lent = true;
                 continue;
+            }
+            if person.lent && person.phase != Phase::LeftAlone {
+                // Given back: on with the day after a while, and not before the player's eyes.
+                person.to(Phase::LeftAlone);
             }
             let floors = (places[person.acts[person.act].stand][2] - you[2]).abs();
             if person.phase == Phase::Away && floors < FLOOR_NEAR {
@@ -758,6 +765,9 @@ impl Household {
                         }
                         person.seconds = 0.0;
                         let now = ped.at();
+                        if person.lent && apart(you, now) < EARSHOT {
+                            continue;
+                        }
                         if ped.says(IS_PED_FLEEING, &[]) || nearest_way(places, links, now).is_none_or(|(point, _)| apart(point, now) > ON_THE_WAY / 2.0) {
                             continue;
                         }
@@ -766,6 +776,7 @@ impl Household {
                             ped.call::<1>(CLEAR_PED_TASKS_IMMEDIATELY, &[1, 1]);
                             ped.walk_to(*steps.last().unwrap_or(&now));
                             log::debug(&format!("{name}: person {at} goes on with the day"));
+                            person.lent = false;
                             person.to(Phase::Walking(steps));
                         }
                     }

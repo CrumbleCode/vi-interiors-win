@@ -111,7 +111,8 @@ every building. Who flees runs over those to the nearest outer door, and is the 
 you is the game's, or your mod's, for good.
 
 `ViInteriorPeopleYours(index, 1)` gives the people of a building to your mod: from then on this one gives them nothing to do. They still come and go with the player.
-Call it before you give them something to do yourself, for as long as that takes. It needs Api 5.
+Call it before you give them something to do yourself, for as long as that takes. Who was doing something keeps doing it, and who was walking goes as far as the next
+turn and stands there. After `ViInteriorPeopleYours(index, 0)` they go on with the day when the player is more than 30 metres away. It needs Api 5.
 
 ### Which buildings there are
 
