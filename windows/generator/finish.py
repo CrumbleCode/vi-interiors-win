@@ -1,0 +1,212 @@
+"""The finishing of a home: sashes with glass in its windows and something to close them with, boards round doors and windows and along the floor, switches and
+sockets. What it is of, and in what state, goes with the look of the home."""
+import math
+import random
+
+import rooms as walls
+
+from . import colours, plans
+
+UP = (0, 0, 1)
+SASH, SASH_WIDE, SASH_HIGH = 'mint_win_secglass_1m9_1m1_01a', 1.9, 1.099                 # a frame with clear glass, its origin at the middle of its foot
+SASH_ROUND, SASH_IN, SASH_APART = 0.03, 0.035, 0.03      # metres it goes on behind the wall's edge; from the building's own window; and one sash before the other
+LENGTHS = 4.0, 2.0, 1.0, 0.5, 0.25                       # boards are made in these only, and go over each other: few models for many boards
+SHORTEST = 0.06
+BESIDE_HOLE = 0.015                                      # metres of a frame that the boards round it cover
+SWITCH_HIGH, CLEAR = 1.2, 0.35                             # metres; both have their height in their model
+
+PAINTED = colours.PLASTER                                # what the boards are made of: panel.py makes it at any size, and it takes a paint
+WHITES, CREAMS, BROWNS, GREYS = (0, 23, 31), (14, 6, 35), (12, 13, 10), (2, 36, 4)       # of colours.PAINTS
+# How it is done, by what a look is called: the paints of its boards; how high and thick those along the floor are, and how wide and thick those round doors
+# and windows; the sashes, what hangs before the windows, and the switches.
+PLAIN = {'paints': WHITES, 'floor': (0.09, 0.014), 'round': (0.07, 0.016), 'sashes': 'hung', 'before': ('lamellae', 'roller', None), 'switch': 'mint_lightswitch_03a'}
+LOOKS = {
+    'modern': {'paints': (*WHITES, *GREYS), 'floor': (0.12, 0.014), 'round': (0.055, 0.014), 'sashes': 'one', 'before': ('roller', 'lamellae', None)},
+    'havana': {'paints': (*WHITES, *CREAMS), 'floor': (0.14, 0.018), 'round': (0.09, 0.02), 'before': ('lamellae', None, 'curtain')},
+    'patio': {'paints': (*CREAMS, *BROWNS), 'before': ('lamellae', None)},
+    'family': {'floor': (0.11, 0.016), 'before': ('roller', 'lamellae', 'curtain')},
+    'lodge': {'paints': BROWNS, 'floor': (0.12, 0.02), 'round': (0.09, 0.022), 'before': ('roller', None, 'curtain')},
+    'cottage': {'paints': (*WHITES, *CREAMS), 'floor': (0.14, 0.018), 'round': (0.09, 0.02), 'before': ('curtain', None)},
+    'grandma': {'paints': (*CREAMS, *BROWNS), 'floor': (0.1, 0.018), 'round': (0.08, 0.018), 'before': ('curtain', 'roller')},
+    'panelled': {'paints': BROWNS, 'floor': (0.07, 0.012), 'round': (0.05, 0.012), 'sashes': 'sliding', 'before': ('broken', None, 'lamellae')},
+    'faded': {'paints': (*CREAMS, *GREYS), 'floor': (0.07, 0.012), 'round': (0.05, 0.012), 'before': ('broken', 'roller', None)},
+    'worn': {'paints': (*CREAMS, *GREYS, *BROWNS), 'floor': (0.07, 0.012), 'round': (0.05, 0.012), 'before': ('broken', None)},
+}
+# model: (its width, its height, how far its top is above its origin, how far it comes from the wall)
+BEFORE = {
+    'lamellae': (('mint_blind_vertical_1m1_1m2_01a', 1.12, 1.271, 0.079, 0.102), ('mint_blind_vertical_1m9_1m2_01a', 1.93, 1.281, -0.002, 0.065)),
+    'roller': (('mint_ky35_hse1b_rollerblind_down_01a', 1.674, 1.377, 0.604, 0.052),),
+    'broken': (('mint_blind_venetian_low_1m1_01a', 1.094, 1.059, 0.0, 0.041),),
+    'curtain': (('mint_blind_horizontal_2m4_1m4_01b', 2.362, 0.671, 0.0, 0.023),),       # half down, of cloth
+}
+
+
+def style(called):
+    return {**PLAIN, **LOOKS.get(called, {})}
+
+
+def board(home, x, y, z, long_way, flat_way, length, wide, thick, paint):
+    """A board from a place in the direction long_way, with its broad side to flat_way: of pieces of the usual lengths, that go over each other."""
+    if length < SHORTEST:
+        return
+    size = next((one for one in LENGTHS if one <= length), length)
+    count = math.ceil(round(length / size, 4))
+    for i in range(count):
+        on = (length - size) * i / max(count - 1, 1)
+        home.add(PAINTED, x + long_way[0] * on, y + long_way[1] * on, z + long_way[2] * on, walls.turn_of(walls.cross(flat_way, long_way), flat_way, long_way), (wide, thick, size))
+        home.items[-1]['tint'] = paint
+
+
+class Side:
+    """One side of a room: a line along x or y, and the way from it into the room."""
+
+    def __init__(self, along, at, first, last, into):
+        self.along, self.at, self.first, self.last, self.into = along, at, first, last, into
+
+    def place(self, on, off=0.0):
+        return (on, self.at + self.into * off) if self.along == 'x' else (self.at + self.into * off, on)
+
+    @property
+    def way(self):
+        return (1, 0, 0) if self.along == 'x' else (0, 1, 0)
+
+    @property
+    def facing(self):
+        return (0, self.into, 0) if self.along == 'x' else (self.into, 0, 0)
+
+    @property
+    def turned(self):
+        """For what is made with its back to the north."""
+        return {('x', -1): 0, ('x', 1): 180, ('y', 1): 90, ('y', -1): 270}[self.along, self.into]
+
+
+def sides_of(room):
+    return [Side('x', room.y0, room.x0, room.x1, 1), Side('x', room.y1, room.x0, room.x1, -1), Side('y', room.x0, room.y0, room.y1, 1), Side('y', room.x1, room.y0, room.y1, -1)]
+
+
+def doorways(home, plan, side):
+    """[(first, last, whether it is an inner door)] of the doorways in a side of a room."""
+    out, half = [], plans.DOOR / 2
+    for along, _, _, at, middles in plan.walls:
+        if along == side.along and abs(abs(at - side.at) - plans.THICK / 2) < 0.02:
+            out += [(m - half, m + half, True) for m in middles if side.first - half < m < side.last + half]
+    origin, axis = home.interior['origin'], 0 if side.along == 'x' else 1
+    for opening in home.interior['openings']:
+        if opening.get('window') or 'to' in opening or abs(opening['low'][2] - origin[2] - home.base) > 1 or (opening['side'] in ('north', 'south')) != (axis == 0):
+            continue
+        if (opening['side'] in ('north', 'east')) != (side.into < 0) or abs(opening['low'][1 - axis] - origin[1 - axis] - side.at) > walls.DEEPEST_WINDOW:
+            continue
+        first, last = (opening[end][axis] - origin[axis] for end in ('low', 'high'))
+        if last > side.first and first < side.last:
+            out.append((min(first, (first + last) / 2 - half), max(last, (first + last) / 2 + half), False))
+    return sorted(out)
+
+
+def round_doors(home, plan, how):
+    paint, (wide, thick) = how['paint'], how['round']
+    for room in plan.rooms.values():
+        for side in sides_of(room):
+            for first, last, is_inner in doorways(home, plan, side):
+                if not is_inner:
+                    continue
+                off, high = thick / 2, walls.DOOR_HIGH - BESIDE_HOLE
+                for x in (first + BESIDE_HOLE - wide / 2, last - BESIDE_HOLE + wide / 2):
+                    board(home, *side.place(x, off), 0, UP, side.facing, high, wide, thick, paint)
+                board(home, *side.place(first + BESIDE_HOLE - wide, off), high + wide / 2, side.way, side.facing, last - first - 2 * BESIDE_HOLE + 2 * wide, wide, thick, paint)
+
+
+def along_the_floor(home, plan, how):
+    paint, (high, thick), beside = how['paint'], how['floor'], how['round'][0]
+    for room in plan.rooms.values():
+        for side in sides_of(room):
+            at = side.first
+            for first, last, is_inner in [*doorways(home, plan, side), (side.last + beside, side.last + beside, True)]:
+                end = min(first + (BESIDE_HOLE - beside if is_inner else 0), side.last)
+                board(home, *side.place(at, thick / 2), high / 2, side.way, side.facing, end - at, high, thick, paint)
+                at = max(at, last - (BESIDE_HOLE - beside if is_inner else 0))
+
+
+def windows_of(home):
+    """[(opening, side of the room, first, last, low, high, where the glass is)] of the storey that everything goes into now."""
+    origin, out = home.interior['origin'], []
+    x0, x1, y0, y1 = home.space
+    for opening in home.interior['openings']:
+        low, high = ([v - o for v, o in zip(opening[end], origin)] for end in ('low', 'high'))
+        if not opening.get('window') or opening.get('glass') or 'way' in opening or not home.base < low[2] < home.base + home.ceiling:
+            continue
+        axis = 0 if opening['side'] in ('north', 'south') else 1
+        at, into = {'west': (x0, 1), 'east': (x1, -1), 'south': (y0, 1), 'north': (y1, -1)}[opening['side']]
+        out.append((opening, Side('xy'[axis], at, *((x0, x1) if axis == 0 else (y0, y1)), into), low[axis], high[axis], low[2] - home.base, high[2] - home.base, low[1 - axis]))
+    return out
+
+
+def sashes(home, side, first, last, low, high, glass, kind):
+    """Frames with glass, right behind the building's own window, that shows from outside only."""
+    first, last, low, high = first - SASH_ROUND, last + SASH_ROUND, low - SASH_ROUND, high + SASH_ROUND
+    wide, tall = last - first, high - low
+    kind = 'one' if min(wide, tall) < 0.55 else 'sliding' if kind != 'one' and wide > 1.35 * tall else 'hung' if kind == 'sliding' and tall > 1.35 * wide else kind
+    parts = {'one': ((0, 0, 1, 1, 0),), 'hung': ((0, 0, 1, 0.52, SASH_APART), (0, 0.48, 1, 0.52, 0)), 'sliding': ((0, 0, 0.52, 1, SASH_APART), (0.48, 0, 0.52, 1, 0))}[kind]
+    for left, foot, share, height, on in parts:
+        x, y = side.place(first + wide * (left + share / 2))
+        place = glass + side.into * (SASH_IN + on)
+        x, y = (x, place) if side.along == 'x' else (place, y)
+        home.add(SASH, x, y, low + tall * foot, walls.upright(side.turned))
+        home.items[-1]['scale'] = [round(wide * share / SASH_WIDE, 5), round(tall * height / SASH_HIGH, 5)]
+
+
+def before(home, side, first, last, low, high, kind):
+    wide, tall = last - first + 0.1, high - low + 0.08
+    model, own_wide, own_tall, top, off = min(BEFORE[kind], key=lambda one: abs(math.log(wide / one[1])))
+    down = min(0.5 * tall, own_tall) if kind == 'curtain' else tall
+    factors = wide / own_wide, down / own_tall
+    home.add(model, *side.place((first + last) / 2, off * factors[0] + 0.022), high + 0.04 - top * factors[1], walls.upright(side.turned))
+    home.items[-1]['scale'] = [round(factors[0], 5), round(factors[1], 5)]
+
+
+def windows(home, how, rng):
+    paint, (wide, thick) = how['paint'], how['round']
+    for _, side, first, last, low, high, glass in windows_of(home):
+        sashes(home, side, first, last, low, high, glass, how['sashes'])
+        off = thick / 2
+        for x in (first - wide / 2, last + wide / 2):
+            board(home, *side.place(x, off), low - wide, UP, side.facing, high - low + 2 * wide, wide, thick, paint)
+        board(home, *side.place(first, off), high + wide / 2, side.way, side.facing, last - first, wide, thick, paint)
+        board(home, *side.place(first, off), low - wide / 2, side.way, side.facing, last - first, wide, thick, paint)
+        board(home, *side.place(first - wide - 0.02, 0.03), low + 0.011, side.way, UP, last - first + 2 * wide + 0.04, 0.06, 0.022, paint)       # the sill
+        kind = how['closed'] if rng.random() < 0.85 else None
+        if kind and high - low > 0.6:
+            before(home, side, first, last, low, high, kind)
+
+
+def is_free(home, x, y, z):
+    """Whether nothing hangs or stands just there, as far as one can tell from where things are."""
+    place = home.place(x, y, z + home.base)
+    return all(math.dist(item['position'], place) > CLEAR for item in home.items if item['model'] not in (walls.WALL, SASH, PAINTED))
+
+
+def switches(home, plan, how, rng):
+    for name, room in plan.rooms.items():
+        sides = sides_of(room)
+        for side in sides:
+            for first, last, _ in doorways(home, plan, side)[:1]:
+                for x in rng.sample((first - 0.2, last + 0.2), 2):
+                    if side.first + 0.08 < x < side.last - 0.08 and is_free(home, *side.place(x), SWITCH_HIGH):
+                        home.add(how['switch'], *side.place(x, 0.002), 0, walls.upright(side.turned))
+                        break
+        for side in rng.sample(sides, 2):
+            for _ in range(6):
+                x = rng.uniform(side.first + 0.3, side.last - 0.3)
+                if all(x < first - 0.2 or x > last + 0.2 for first, last, _ in doorways(home, plan, side)):
+                    home.add('mint_socket_wall_01a', *side.place(x, 0.002), 0, walls.upright(side.turned))
+                    break
+
+
+def finish(home, plan, called, name):
+    """Everything of the storey that things go into now; after its furniture."""
+    how, rng = style(called), random.Random(f'finish {name} {home.base}')
+    how['paint'] = random.Random('boards ' + name).choice(how['paints'])
+    how['closed'] = random.Random('windows ' + name).choice(how['before'])       # one home has one kind
+    round_doors(home, plan, how)
+    along_the_floor(home, plan, how)
+    windows(home, how, rng)
+    switches(home, plan, how, rng)

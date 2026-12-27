@@ -75,8 +75,8 @@ def plaster_of(data, system_size):
 def whole(data, system_size):
     """The wall without the holes that are painted on it: loose pieces that lie just before its plaster."""
     import building_cut                                  # which needs this file itself
-    face = max(np.abs(np.asarray(rpf9_model.geometry_mesh(resource, geometry).positions)[:, THICKNESS]).max() for resource, geometry in plaster_geometries(data, system_size))
-    return building_cut.without_box(data, system_size, lambda points: np.abs(points[:, THICKNESS]) > face + BEFORE)[0]
+    faces = np.concatenate([np.abs(np.asarray(rpf9_model.geometry_mesh(resource, geometry).positions)[:, THICKNESS]) for resource, geometry in plaster_geometries(data, system_size)])
+    return building_cut.without_box(data, system_size, lambda points: np.abs(points[:, THICKNESS]) > faces.max() + BEFORE)[0]
 
 
 def plaster_geometries(data, system_size):

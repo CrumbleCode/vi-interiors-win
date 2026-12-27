@@ -34,7 +34,7 @@ import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
 from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
-from windows.generator import colours, doors as doorways, dressing, facade, fakes, furnish, pairs, plans, reveals, settle, shops, storeys, styles  # noqa: E402
+from windows.generator import colours, doors as doorways, dressing, facade, fakes, finish, furnish, pairs, plans, reveals, settle, shops, storeys, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -316,6 +316,8 @@ def make(name, model, start, box, ceiling, look, seed, folder):
     reveals.close(home)
     walls_and_floors(home, plan, look, box)
     spaces = shops.furnish(home, plan, look, rng, ceiling) if 'shop' in look else furnish.furnish(home, plan, look, rng)
+    if 'shop' not in look:
+        finish.finish(home, plan, look.get('called'), name)
     shut = furnish.cannot_reach(plan, spaces, inside_of(plan, doors[0]))
     if fixed:                                            # units that one walks into from the street, each through its own door
         shut = [n for n in shut if all(n in furnish.cannot_reach(plan, spaces, inside_of(plan, door)) for door in doors[1:])]
@@ -395,6 +397,7 @@ def make_two(name, model, start, box, ceiling, look, seed, folder, height):
         walls_and_floors(home, plan, look, box)
         holds = next(n for n, room in plan.rooms.items() if storeys.within(stairs.hole, room))
         spaces = furnish.furnish(home, plan, look, rng, {holds: (stairs.hole, stairs.step_off if number else stairs.step_on, storeys.shut_off(plan.rooms[holds], stairs.hole))})
+        finish.finish(home, plan, look.get('called'), name)
         away = furnish.cannot_reach(plan, spaces, begin, end)
         cost += price_of(plan, spaces, away)
         shut += [('upstairs ' if number else '') + room for room in away]
@@ -549,7 +552,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     storeys.set_height(storeys.CLIMB)
     styles.extend(start_interior.rooms)
     called, look = styles.look_for(style or styles.style_for(model), name, wanted)
-    look, scheme = colours.paint(look, called, name, start_interior.rooms)
+    look, scheme = colours.paint({**look, 'called': called}, called, name, start_interior.rooms)
     if shop:
         called, most = shop, 1
         look = {**look, **shops.look(shop, name, start_interior.rooms), 'shop': shop, 'lists': str(Path(game.members_path).parent)}
