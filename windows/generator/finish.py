@@ -227,8 +227,11 @@ def switches(home, plan, how, rng):
         sides = sides_of(room)
         for side in sides:
             glass = glass_in(home, side, SWITCH_HIGH)
-            for first, last, _ in doorways(home, plan, side)[:1]:
+            ways = doorways(home, plan, side)
+            for first, last, _ in ways[:1]:
                 for x in rng.sample((first - 0.2, last + 0.2), 2):
+                    if any(a - 0.1 < x < b + 0.1 for a, b, _ in ways):
+                        continue                         # on the other leaf of a pair
                     if side.first + 0.08 < x < side.last - 0.08 and not any(a < x < b for a, b in glass) and is_free(home, *side.place(x), SWITCH_HIGH):
                         home.add(how['switch'], *side.place(x, 0.002), 0, walls.upright(side.turned))
                         break

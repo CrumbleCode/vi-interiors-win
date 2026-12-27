@@ -18,6 +18,7 @@ from .plans import OPPOSITE
 INCH = 0.0254
 AISLE, WAY, TABLE_TO_WALL, BY_BED, BY_DOOR, BY_FIXTURE, SOFA_TO_TABLE = (round(n * INCH, 2) for n in (42, 36, 32, 24, 36, 21, 17))
 STEP = 0.05
+PAST_BED = 0.8                                           # metres to walk through between its foot and the wall
 BESIDE_TOILET = 0.2                                      # metres of room at each side of it
 OFF = 0.02                                               # metres between furniture and the wall
 CEILING_LIGHT, WITHOUT_WINDOW = 14.0, 7.0                # square metres for each light, and in a room that gets no daylight
@@ -477,6 +478,9 @@ def sleeping(space, style, name):
                 faces_door = any(d.side == OPPOSITE[side] and d.start < middle < d.end for d in room.doors)
                 cost = order * 0.15 + (2 - tables) * 1.0 + (2 - sum(free)) * 0.4 + 0.8 * bool(space.windows(side, middle - wide / 2, middle + wide / 2)) + 0.4 * faces_door + rng.random() * 0.2
                 cost += 0.3 * min(space.corner(side, middle, wide), 1) if tables < 2 else 0
+                past = (room.deep if side in ('north', 'south') else room.wide) - deep
+                if past < PAST_BED:                      # it would cut the room in two: with its head to a short wall, or a smaller one
+                    cost += 1.5 + 2.5 * (PAST_BED - past)
                 if best is None or cost < best[0]:
                     best = cost, bed, side, middle, table, sides[:tables]
     if best is None:

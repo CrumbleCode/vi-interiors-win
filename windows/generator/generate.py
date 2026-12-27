@@ -44,7 +44,6 @@ THICK = plans.THICK
 # {model: {number of a door: what was seen in the game}}
 SEEN_SHUT = {
     'ss_20_house_08': {0: 'somebody who walks in stops at the threshold'},
-    'ky_36_house_02': {4: 'a hose stands before it'},
     'tr_abi_02_house5a': {1: 'a generator stands before it'},
     'ky_27b_housestilt_031': {3: 'a piece of wall beside the sliding door'},
     'tw7_19_01': {1: 'a piece of wall beside the front door'},
