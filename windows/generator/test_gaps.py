@@ -26,6 +26,16 @@ class Fill(unittest.TestCase):
         self.assertEqual((gaps.fill(layout, BOXES.__getitem__, random.Random(1)), len(layout['items'])), (0, 1))
 
 
+    def test_a_house_of_parts_gets_nothing_outside_them(self):
+        layout = self.layout(9.0)
+        low, high = layout['rooms'][0]['low'], layout['rooms'][0]['high']
+        layout['rooms'][0]['boxes'] = [{'low': low, 'high': [102.0, *high[1:]]}, {'low': [102.0, 204.0, 5.0], 'high': high}]     # an L that is narrow all along
+        gaps.fill(layout, BOXES.__getitem__, random.Random(1))
+        for item in layout['items']:
+            x, y = item['position'][0] - 100, item['position'][1] - 200
+            self.assertTrue(x < 2.4 or y > 3.6, item)
+
+
 class OffTheBack(unittest.TestCase):
     def test_only_what_is_over_the_back_goes(self):
         sofa = {'model': 'prop_am_sofa_40a_2s', 'position': [2.0, 3.0, 0.0], 'rotation': [0, 0, 0, 1]}

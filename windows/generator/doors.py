@@ -401,7 +401,9 @@ def shrunk(layout, pieces, orders):
         moves.append(pieces.moved([int(corner)], shift))
     left = in_boxes(pieces, [(low + INSIDE, high - INSIDE) for low, high in boxes], places, np.nonzero(hanging)[0])
     if left:
-        raise ValueError('%d pieces between two walls go through the rooms' % len(left))
+        origin = np.array(layout['origin'], float)
+        where = sorted({tuple(v for end in (places[pieces.owned[piece]].min(axis=0), places[pieces.owned[piece]].max(axis=0)) for v in np.round(end - origin, 1).tolist()) for piece in left})
+        raise ValueError('%d pieces between two walls go through the rooms: from and to %s' % (len(left), where[:6]))
     orders[hanging] = doorway_panels.LEAVE
     return moves
 

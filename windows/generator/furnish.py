@@ -13,7 +13,7 @@ import numpy as np
 
 from windows.homes.home import BACK_TO, RUG
 
-from . import bathrooms, dens, garage, kitchens, lamps, plans, squat, touches
+from . import bathrooms, dens, garage, kitchens, lamps, luxury, plans, squat, touches
 from .plans import OPPOSITE
 
 INCH = 0.0254
@@ -823,6 +823,7 @@ def furnish(home, plan, style, rng, stairs=None):
             space.lacks['bed'] = 25
         if name in ('great', 'kitchen', 'studio') and cooking(space, style) is False:
             space.lacks['kitchen'] = 25
+        has_island = bool(style.get('villa')) and state < 2 and luxury_in(space, name)
         if name == 'studio':
             eating(space, style)
         if name == 'great':
@@ -831,6 +832,8 @@ def furnish(home, plan, style, rng, stairs=None):
                 eating(space, style)
         if name == 'kitchen' and state == 3:
             pass
+        elif name == 'kitchen' and has_island and 'dining' in plan.rooms:
+            pass                                         # one eats at the island, or in the dining room
         elif name == 'kitchen' and ('dining' not in plan.rooms or space.room.area > 20) and not eating(space, style) and 'dining' not in plan.rooms:
             space.lacks['table'] = 4
         if name == 'living':
@@ -893,6 +896,19 @@ def furnish(home, plan, style, rng, stairs=None):
     if mess >= squat.SOME:
         squat.lived_in(spaces, mess, style['story'].yard, rng)
     return spaces
+
+
+def luxury_in(space, name):
+    """The large free-standing things of a villa, before the ordinary furniture takes the floor. Gives whether there is a kitchen island."""
+    if name == 'kitchen':
+        return luxury.island(space)
+    if name in ('living', 'great') and space.room.area > 34:
+        luxury.piano(space)
+    if name == 'den':
+        luxury.bar(space)
+    if name in ('hall', 'living', 'great'):
+        luxury.art(space, 2 if space.room.area > 30 else 1)
+    return False
 
 
 LIVED_IN = {'den', 'living', 'great', 'study', 'bed', 'bed2', 'bed3', 'dining', 'hall', 'kitchen'}

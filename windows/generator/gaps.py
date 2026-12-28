@@ -15,11 +15,18 @@ LOOSE = re.compile(r'laptop|notebook|sketchbook|controller|_books?_|magazine|_cu
 OVER_SEAT = 0.68                                         # metres above the floor: higher than any seat or arm of a chair
 
 
-def bare(layout, box_of, low, high):
-    """(radius, x, y) of the largest circle of bare floor within a rectangle, from the origin of the layout."""
+def bare(layout, box_of, low, high, parts=()):
+    """(radius, x, y) of the largest circle of bare floor within a rectangle, from the origin of the layout. parts: the (low, high) that there is floor in, of a house
+    that is not one rectangle."""
     xs, ys = np.arange(low[0], high[0], CELL), np.arange(low[1], high[1], CELL)
     x, y = np.meshgrid(xs, ys, indexing='ij')
     free = np.minimum.reduce([x - low[0], high[0] - x, y - low[1], high[1] - y])
+    if parts:
+        floor = np.logical_or.reduce([(x > a[0]) & (x < b[0]) & (y > a[1]) & (y < b[1]) for a, b in parts])
+        edge = ~floor & (np.roll(floor, 1, 0) | np.roll(floor, -1, 0) | np.roll(floor, 1, 1) | np.roll(floor, -1, 1))     # just outside it
+        for u, v in zip(x[edge], y[edge]):
+            free = np.minimum(free, np.hypot(x - u, y - v))
+        free = np.where(floor, free, 0.0)
     for item in layout['items']:
         if item.get('outside') and not item.get('door') or FLAT.search(item['model']) and 'partition' not in item['model'] or abs(item['rotation'][0]) + abs(item['rotation'][1]) > 0.02:
             continue
@@ -60,11 +67,12 @@ def fill(layout, box_of, rng):
     """Changes the layout. Gives how many places to sit it got."""
     room, origin = layout['rooms'][0], layout['origin']
     low, high = ([v - o for v, o in zip(room[end], origin)] for end in ('low', 'high'))
+    parts = [tuple([v - o for v, o in zip(box[end], origin)] for end in ('low', 'high')) for box in room.get('boxes', ()) if abs(box['low'][2] - room['low'][2]) < 0.5]
     models = sorted({item['model'] for item in layout['items']})
     chairs, tables = [m for m in models if SEAT.search(m)] or CHAIRS, [m for m in models if TABLE.search(m) and max(box_of(m)[1][:2]) < 0.6] or TABLES
     done = 0
     while done < MOST:
-        radius, x, y = bare(layout, box_of, low, high)
+        radius, x, y = bare(layout, box_of, low, high, parts)
         if radius < LEAST:
             break
         chair, table, turn = rng.choice(chairs), rng.choice(tables), rng.choice((0, 90)) + rng.uniform(-12, 12)

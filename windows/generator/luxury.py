@@ -1,0 +1,155 @@
+"""What only a villa has: a kitchen island with stools, a grand piano, a bar with a wine rack, art, and a chandelier in the hall that goes up to the roof.
+
+Large things that stand free on the floor. They go into a room before the ordinary furniture does, and only where one can still walk round them.
+"""
+import math
+
+from . import kitchens
+
+P, M = 'prop_am_', 'mint_'
+ROUND = 0.95                                             # metres of floor that stay free round what stands in the middle
+GRID = 13
+ART = [P + 'art_sculpture_01' + letter for letter in 'abcd']
+UNIT, UNIT_DEEP, UNIT_HIGH = M + 'kitchen_units_01a', 0.82, 0.90
+STOOLS = [P + 'chair_stool_' + number for number in ('06a', '13a', '40a')]
+
+
+def free_place(space, wide, deep, near=None, clear=ROUND, beside=None):
+    """(x, y) of the middle of a free place of that size with floor round it, the best by `near`(x, y), or None."""
+    room, found = space.room, []
+    if room.wide < wide + 2 * clear or room.deep < deep + 2 * clear:
+        return None
+    for i in range(GRID):
+        for k in range(GRID):
+            x = room.x0 + clear + wide / 2 + (room.wide - wide - 2 * clear) * i / (GRID - 1)
+            y = room.y0 + clear + deep / 2 + (room.deep - deep - 2 * clear) * k / (GRID - 1)
+            rect = (x - wide / 2, x + wide / 2, y - deep / 2, y + deep / 2)
+            around = (rect[0] - clear, rect[1] + clear, rect[2] - clear, rect[3] + clear)
+            if any(over(around, other) for other in space.taken) or any(over(rect, other) for other in space.clear):
+                continue
+            found.append(((near(x, y) if near else math.hypot(x - (room.x0 + room.x1) / 2, y - (room.y0 + room.y1) / 2)), i, k, x, y, rect))
+    return next(((x, y, rect) for _, _, _, x, y, rect in sorted(found)[:40] if kitchens.leaves_a_way(space, [rect])), None)
+
+
+def over(rect, other):
+    return rect[0] < other[1] - 1e-6 and rect[1] > other[0] + 1e-6 and rect[2] < other[3] - 1e-6 and rect[3] > other[2] + 1e-6
+
+
+def turned(x, y, angle, dx, dy):
+    a = math.radians(angle)
+    return x + dx * math.cos(a) - dy * math.sin(a), y + dx * math.sin(a) + dy * math.cos(a)
+
+
+def island(space):
+    """Units back to back with stools on the side away from the cooker. After the kitchen itself, which it stands before."""
+    room, rng = space.room, space.rng
+    cooks = space.taken[:]                               # what the kitchen took: the island is parallel to the longest of it
+    if not cooks:
+        return False
+    longest = max(cooks, key=lambda r: max(r[1] - r[0], r[3] - r[2]))
+    flat = longest[1] - longest[0] >= longest[3] - longest[2]           # along x
+    cx, cy = (longest[0] + longest[1]) / 2, (longest[2] + longest[3]) / 2
+    for count in (2, 1):
+        long, deep = 1.5 * count, 2 * UNIT_DEEP + 0.45                   # with the stools
+        size = (long, deep) if flat else (deep, long)
+        place = free_place(space, *size, near=lambda x, y: abs((y - cy) if flat else (x - cx)) + 0.7 * abs((x - cx) if flat else (y - cy)), clear=0.9)
+        if not place:
+            continue
+        x, y, rect = place
+        towards = (y < cy) if flat else (x > cx)                         # the cook's side, seen from the island: the local +y
+        angle = (0 if towards else 180) if flat else (-90 if x < cx else 90)
+        put(space, x, y, angle, count)
+        space.take(rect)
+        space.clear.append((rect[0] - 0.8, rect[1] + 0.8, rect[2] - 0.8, rect[3] + 0.8))         # one gets off the stools, and cooks
+        return True
+    return False
+
+
+def put(space, x, y, angle, count):
+    """The island round the middle of its place; its local +y is the side of the cook, the stools are at -y."""
+    home, rng, middle = space.home, space.rng, 0.45 / 2
+    for number in range(count):
+        dx = (number - (count - 1) / 2) * 1.5
+        for back in (0, 180):                            # the model's front is its +y, its back is at 0
+            a, b = turned(x, y, angle, dx, middle)
+            home.put(UNIT, a, b, 0, angle + back)
+    stool = rng.choice(STOOLS)
+    seats = 2 * count
+    for number in range(seats):
+        dx = (number + 0.5) / seats * 1.5 * count - 0.75 * count
+        a, b = turned(x, y, angle, dx, middle - UNIT_DEEP - 0.30)
+        home.put(stool, a, b, 0, angle + 180 + rng.uniform(-9, 9))
+    things = [P + 'bowl_fruit_02a', P + 'vase_08a', P + 'chopping_board_01a']
+    for model, dx in zip(things, (0.0, 0.52 * count, -0.5 * count)):
+        if home.box_of(model) is not None:
+            a, b = turned(x, y, angle, dx, middle + rng.uniform(-0.1, 0.25))
+            home.put(model, a, b, UNIT_HIGH, rng.uniform(0, 360))
+
+
+def piano(space):
+    """A grand piano with its bench, near a window, with the player's face to the room."""
+    windows = [((v.middle, space.room.wall(v.side)) if v.side in ('north', 'south') else (space.room.wall(v.side), v.middle)) for v in space.room.windows]
+    near = (lambda x, y: min(math.hypot(x - a, y - b) for a, b in windows)) if windows else None
+    room, rng = space.room, space.rng
+    place = free_place(space, 2.7, 2.7, near=near, clear=0.6)
+    if not place:
+        return False
+    x, y, rect = place
+    # the player looks to the middle of the room, some way off the square
+    middle = math.degrees(math.atan2((room.y0 + room.y1) / 2 - y, (room.x0 + room.x1) / 2 - x)) - 90
+    angle = 90 * round(middle / 90) + rng.choice((-1, 1)) * rng.uniform(12, 24)
+    px, py = turned(x, y, angle, 0, 0.35)
+    space.home.put(P + 'piano_01a', px, py, 0, angle)
+    bx, by = turned(px, py, angle, 0, -1.42)
+    space.home.put(P + 'piano_bench_01a', bx, by, 0, angle + rng.uniform(-6, 6))
+    space.take(rect)
+    return True
+
+
+def bar(space):
+    """A bar of the owner's own: a counter with stools, and behind it bottles, glasses and a rack with wine."""
+    rng, home = space.rng, space.home
+    for count in (2, 1):
+        long, deep = 1.2 * count, 2.75                   # the wall with bottles, somebody behind it, the counter and the stools
+        places = list(space.places(long + 0.3, deep, 1.9, 0.5))
+        if not places:
+            continue
+        side, middle = min(places, key=lambda at: space.corner(*at, long + 0.3) + rng.random() * 0.05)
+        out = {'south': 0, 'west': -90, 'north': 180, 'east': 90}[side]                       # local +y goes into the room
+        wall = space.room.wall(side)
+        x, y = (middle, wall) if side in ('north', 'south') else (wall, middle)
+        model = M + rng.choice(('bar_01a', 'bar_01b', 'bar_01c'))
+        for number in range(count):
+            dx = (number - (count - 1) / 2) * 1.2
+            a, b = turned(x, y, out, dx, 1.75)
+            home.put(model, a, b, 0, out + 180)
+            for part in (-0.3, 0.3):
+                a, b = turned(x, y, out, dx + part, 2.45)
+                home.put(rng.choice(STOOLS[:1]), a, b, 0, out + rng.uniform(-8, 8))
+            a, b = turned(x, y, out, dx, 0.02)
+            home.put(P + ('bar_fridge_01a' if number % 2 == 0 else 'winerack_01a'), a, b, 0 if number % 2 == 0 else 1.55, out + 180)
+        for dx, thing in ((-0.35, 'ice_cooler_01a'), (0.25, 'glass_stack_01a')):
+            a, b = turned(x, y, out, dx, 1.8)
+            home.put(P + thing, a, b, 1.05, rng.uniform(0, 360))
+        space.take(space.strip(side, middle - long / 2 - 0.15, middle + long / 2 + 0.15, deep, 0.0))
+        return True
+    return False
+
+
+def art(space, count=1):
+    """Sculptures with their back to a wall."""
+    done = 0
+    for model in space.rng.sample(ART, len(ART)):
+        if done < count and space.add([model], 0.3):
+            done += 1
+    return done
+
+
+def chandelier(home, x, y, ceiling, room):
+    """The largest that fits: 2.4 m of air under it, 0.9 m to the walls."""
+    for model in ('light_chandelier_02a', 'light_chandelier_03a', 'light_chandelier_04a', 'light_chandelier_01a'):
+        low, high = home.box_of(P + model)
+        if ceiling + low[2] > 2.4 and min(room.wide, room.deep) > high[0] - low[0] + 1.8:
+            home.put(P + model, x, y, ceiling, 0)
+            return True
+    return False

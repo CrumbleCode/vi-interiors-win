@@ -48,6 +48,7 @@ SEEN_SHUT = {
     'ky_27b_housestilt_031': {3: 'a piece of wall beside the sliding door'},
     'tw7_19_01': {1: 'a piece of wall beside the front door'},
     'ky_41_house_02': {1: 'it is under the roof, without stairs'},
+    'sb_45_house_06': {9: 'a metre above the ground, without steps', 11: 'a metre above the ground, without steps'},
     'ky_41_house_04': {0: 'a piece of wall beside the front door', 1: 'a piece of wall beside the front door'},
     'tr_abi_02_house10a': {0: 'a piece of wall beside the front door', 1: 'a piece of wall beside the front door'},
 }

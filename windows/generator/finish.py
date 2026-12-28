@@ -233,6 +233,8 @@ def windows_of(home):
         low, high = ([v - o for v, o in zip(opening[end], origin)] for end in ('low', 'high'))
         if not opening.get('window') or opening.get('glass') or 'way' in opening or not home.base < low[2] < home.base + home.ceiling:
             continue
+        if hasattr(home, 'space_of'):                    # one whose walls are not those of one rectangle
+            x0, x1, y0, y1 = home.space_of(opening)
         axis = 0 if opening['side'] in ('north', 'south') else 1
         at, into = {'west': (x0, 1), 'east': (x1, -1), 'south': (y0, 1), 'north': (y1, -1)}[opening['side']]
         out.append((opening, Side('xy'[axis], at, *((x0, x1) if axis == 0 else (y0, y1)), into), low[axis], high[axis], low[2] - home.base, high[2] - home.base, low[1 - axis]))
