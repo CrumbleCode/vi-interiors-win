@@ -158,7 +158,7 @@ class Home(Rooms):
         model, middle, size = FLOORS[kind][0]
         wide, long = x1 - x0, y1 - y0
         turned = (long > wide) != (size[1] > size[0])
-        across, along = (math.ceil(length / floor_pattern.LARGEST) for length in (wide, long))
+        across, along = (math.ceil(length / (floor_pattern.LARGEST - 0.7)) for length in (wide, long))
         self.floors += 1
         for i in range(across):
             for k in range(along):

@@ -176,6 +176,35 @@ def fronts_of(building, game, shapes):
     return out
 
 
+def panes_in(layout, part, game, shapes):
+    """How many windows of a layout have their glass in a part of the building."""
+    place = min((one for one in fakes.of_buildings(str(Path(game.members_path).parent)).get(part['model'], ())), key=lambda one: math.dist(one[:2], part['position'][:2]), default=None)
+    shapes.ready([part['model']])
+    if place is None or shapes.members.get(part['model']) is None:
+        return 0
+    content, system_size = game.read_content(None, shapes.members[part['model']])
+    glass = [fakes.in_the_map(layout, part['model'], place, lambda _, mesh=mesh: np.asarray(mesh.positions, float)[:, :3][np.asarray(mesh.triangles)])
+             for lod, _, _, mesh in rpf9_model.drawable_meshes(rpf9_model.Resource(content, system_size))
+             if lod == 0 and (building_cut.is_plain_glass(mesh) or building_cut.is_painted_window(mesh))]
+    if not glass:
+        return 0
+    glass = np.concatenate(glass)
+    return sum(bool(((glass >= np.subtract(o['low'], 0.06)) & (glass <= np.add(o['high'], 0.06))).all(axis=(1, 2)).any()) for o in layout['openings'] if o.get('window'))
+
+
+def windows_first(layout, game, shapes):
+    """The glass of the windows is taken out of the first part of the building only. In some the front door is in the part with the details, and the glass in the
+    walls: then the walls come first."""
+    cut = layout['cutout']
+    if not cut.get('also') or not any(o.get('window') for o in layout['openings']) or panes_in(layout, cut, game, shapes):
+        return False
+    other = max(cut['also'], key=lambda part: panes_in(layout, part, game, shapes))
+    if not panes_in(layout, other, game, shapes):
+        return False
+    layout['cutout'] = {**other, 'also': [{key: value for key, value in cut.items() if key != 'also'}, *(part for part in cut['also'] if part is not other)]}
+    return True
+
+
 def glass_stays(layout, game, shapes):
     """The panes that are not in the part of the building that is cut stay where they are: one looks through them. Gives how many."""
     cut, panes, painted = layout['cutout'], [], []

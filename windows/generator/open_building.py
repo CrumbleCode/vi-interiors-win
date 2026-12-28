@@ -62,6 +62,27 @@ loader_data.occluder_shapes = lambda layout, *file: SHAPES(to_the_glass(layout),
 loader_data.occluder_boxes = lambda layout, *file: BOXES(to_the_glass(layout), *file)
 
 
+
+class Open(list):
+    """Of a doorway with nothing solid in it: no panels to move, and that is no mistake."""
+
+    def __bool__(self):
+        return True
+
+
+PANELS = loader_data.collision_panels
+
+
+def panels_if_any(*about):
+    found = PANELS(*about)
+    if not found:
+        print('NOTHING SOLID in the doorways: walk in to be sure')
+    return found or Open()
+
+
+loader_data.collision_panels = panels_if_any
+
+
 def main(copies, tables, release, lists, name, layout_path, out):
     game, missing = generate.game_of(copies, tables, release, lists), []
     collisions = generate.Collisions(game)

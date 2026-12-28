@@ -311,7 +311,7 @@ def apart(windows, floor=None, least=0.12):
     """Without those that overlap a larger one along their wall at the same height: panes before one another, as of a window with shutters. floor: where
     one stands: glass that goes down into the ground there begins just over it."""
     if floor is not None:
-        windows = [{**w, 'low': [*w['low'][:2], floor + OVER_FLOOR]} if floor - INTO_GROUND < w['low'][2] <= floor and w['high'][2] > floor + 1 else w for w in windows]
+        windows = [{**w, 'low': [*w['low'][:2], floor + OVER_FLOOR], 'pane': w['low'][2]} if floor - INTO_GROUND < w['low'][2] <= floor and w['high'][2] > floor + 1 else w for w in windows]
     kept = []
     for window in sorted(windows, key=lambda w: -float(np.prod(np.sort(np.subtract(w['high'], w['low']))[1:]))):
         along = 1 if window['side'] in ('west', 'east') else 0
@@ -1508,6 +1508,8 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
         for doorway, wall in fakes.clean_doorways(home.interior, Path(game.members_path).parent, shapes.of):
             print(f'{name}: something of the building stays in doorway {doorway}, as {wall} m2 of the wall is part of it')
     open_porch(home.interior)
+    if home.interior.get('cutout'):
+        facade.windows_first(home.interior, game, shapes)
     if home.interior.get('cutout') and 'shop' in look and (count := facade.glass_stays(home.interior, game, shapes)):
         print(f'{name}: {count} windows keep the glass of the building')
     walls_again(game, home.interior)

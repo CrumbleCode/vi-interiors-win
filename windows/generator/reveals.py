@@ -57,7 +57,8 @@ def close(home):
         framed = pairs.frame_of({**opening, 'low': low, 'high': high})
         pair, HALF, model = opening.get('pair') and not framed, framed[0] if framed else walls.DOOR_WIDE / 2, framed[2] if framed else walls.FRAME
         x, y = (middle, glass) if along == 'x' else (glass, middle)
-        frame = min((item for item in home.items if item['model'] == model), key=lambda item: math.dist(item['position'][:2], home.place(x, y, 0)[:2]), default=None)
+        frame = min((item for item in home.items if item['model'] == model and not item.get('outside') and abs(item['position'][2] - home.place(0, 0, base)[2]) < 1),
+                    key=lambda item: math.dist(item['position'][:2], home.place(x, y, 0)[:2]), default=None)
         if not pair and (frame is None or math.dist(frame['position'][:2], home.place(x, y, 0)[:2]) > NEAR):
             continue                                     # a door of another kind, with a frame of its own
         wide_half, tall = ((high[axis] - low[axis]) / 2 + walls.BESIDE_LEAF, high[2]) if opening.get('pair') else (HALF, HIGH)

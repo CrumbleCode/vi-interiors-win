@@ -246,6 +246,14 @@ layout_pack.corners = corners
 layout_pack.stock_definition = stock_definition
 
 
+def cut_boxes(layout, real=room_pack.cut_boxes):
+    """As upstream's, but of glass that goes on under the floor all is cut out, not only what is above it."""
+    return real({**layout, 'openings': [{**o, 'low': [*o['low'][:2], min(o['pane'], o['low'][2])]} if 'pane' in o else o for o in layout['openings']]})
+
+
+room_pack.cut_boxes = cut_boxes
+
+
 def stretch_collision(edit, real=solid_copy.stretch_collision):
     """As upstream's, but also of a model whose collision is of points, as that of the stairs: those are whole steps of a size, from a place. Round parts, as
     its banisters, keep how thick they are."""
