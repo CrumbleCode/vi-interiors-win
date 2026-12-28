@@ -630,8 +630,8 @@ def furnish(home, plan, style, rng, ceiling):
             if look.get('goods'):
                 stands += only([(s.name, i) for s, r in rooms_for(lists, MORE[style['shop']], is_sale) for i in r.islands], {'never': look.get('never'), 'goods': MORE_GOODS.get(style['shop'])})
             counters = only(counters, {'never': look.get('never')}, 0) or only([(shop.name, c) for shop, r in rooms_for(lists, ('clt', 'har', 'elc'), is_sale) for c in r.counters], {'never': look.get('never')}, 0)
-            on, behind = AT_TILL.get(style['shop'], ((), ()))
-            if not (behind and counters_.stand(sys.modules[__name__], space, rng, ceiling, ('long', 'small'), on, behind)) and not counter(space, counters, rng, main, ceiling):
+            on, hung = AT_TILL.get(style['shop'], ((), ()))
+            if not (hung and counters_.stand(sys.modules[__name__], space, rng, ceiling, ('long', 'small'), on, hung)) and not counter(space, counters, rng, main, ceiling):
                 space.lacks['counter'] = 25
             if style['shop'] == 'bar':                   # more of them than one real bar has
                 filled = fill_walls(space, [('made', one) for one in nooks(rng, int((space.room.wide + space.room.deep) * 2 / 2.6))], rng, 'made', ceiling, 1.6, most_things(space.room))

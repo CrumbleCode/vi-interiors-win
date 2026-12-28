@@ -14,7 +14,8 @@ from rooms import THROUGH
 NARROW, SHORT, LEAST, LONGEST = 1.4, 1.1, 3.0, 9.0       # metres that it is wide, and long, at least; square metres; and metres that it is long at most
 CELL, CORNER = 0.1, 0.08                                  # metres; the second: of wall that stays beside the way in
 BEHIND, ENCLOSED, WORTH_IT = 0.5, 0.7, 6.0              # of a part without a door: metres to the wall behind a side, what part of the side that is, and square metres
-NICHE, LEAST_NICHE, BESIDE, BEFORE_GLASS = 0.2, 0.9, 0.35, 0.13      # metres that a niche is deep, and wide, at least; that it goes on beside its windows; and from its wall to the glass
+BEFORE_CASING = 0.06                                     # metres
+NICHE, LEAST_NICHE, BESIDE, BEFORE_GLASS = 0.06, 0.9, 0.35, 0.13      # metres that a niche is deep, and wide, at least; that it goes on beside its windows; and from its wall to the glass
 AT_DOOR = 0.6                                            # metres between its edge and a door that is still in it
 
 
@@ -66,16 +67,17 @@ def niche(walls, box, side, windows):
     axis, out = (0 if side in ('west', 'east') else 1), sum(WAY_OUT[side])
     edge, other = box[2 * axis + (out > 0)], 1 - axis
     near = edge + out * THROUGH
-    for deep in sorted({round(at, 2) for _, _, at in windows}, key=lambda at: (at - edge) * out):
-        face = deep - out * BEFORE_GLASS
+    for start, end, deep in sorted(windows, key=lambda one: one[0] - one[1]):
+        here, widest = [(first, last) for first, last, at in windows if abs(at - deep) < 0.2], (start, end)
+        # As far as the glass, or as the casing that the building has round it.
+        before = [(at - edge) * out for at in walls[(walls[:, other] > widest[0] - CORNER) & (walls[:, other] < widest[1] + CORNER)][:, axis] if (at - edge) * out > 0.02]
+        face = edge + out * min([(deep - edge) * out - BEFORE_GLASS, *(at - BEFORE_CASING for at in before)])
         length = (face - near) * out
         if length < NICHE:
             continue
-        here = [(first, last) for first, last, at in windows if abs(at - deep) < 0.2]
         between = walls[((walls[:, axis] - edge) * out > 0.02) & ((face - walls[:, axis]) * out > 0.02)][:, other]
-        widest = max(here, key=lambda one: one[1] - one[0])
         stretch = free_stretch(between, box[2 * other] + CORNER, box[2 * other + 1] - CORNER, (widest[0] + widest[1]) / 2)
-        inside = [one for one in here if stretch and stretch[0] + CORNER < one[0] and one[1] < stretch[1] - CORNER]
+        inside = [one for one in here if stretch and stretch[0] < (start + end) / 2 < stretch[1] and stretch[0] + CORNER < one[0] and one[1] < stretch[1] - CORNER]
         if inside:
             first, last = max(stretch[0], min(one[0] for one in inside) - BESIDE), min(stretch[1], max(one[1] for one in inside) + BESIDE)
             if last - first > LEAST_NICHE:

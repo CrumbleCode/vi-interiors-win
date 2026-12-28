@@ -1329,9 +1329,9 @@ def in_shape(building, chosen, doors, points, collisions, things, most, make):
     """The home with as many of the parts that stick out as it can have: with one of them its walls can be in the way of the rooms, or no plan fits; and so can what is
     over a ceiling that is higher than usual. make: builds it from a start, its parts, the doors that stay shut, and whether the ceiling may be so high."""
     wrong, before = None, None
-    for count in (range(most, -1, -1) if most else (1, 0)):
-        start, parts = with_annexes(building, chosen, doors, points, collisions, things, count if most else 0, bool(count) or not most)
-        if count:
+    for count in ((*range(most, -1, -1), None) if most else (1, 0)):          # None: without niches as well
+        start, parts = with_annexes(building, chosen, doors, points, collisions, things, (count or 0) if most else 0, bool(count) or not most)
+        if count or most and count is not None:
             start, parts = (with_niches if most else with_bays)(building, start, collisions, things, parts)
         if before is not None and len(parts) >= before:
             continue                                     # the same as what did not work

@@ -95,6 +95,11 @@ class Niches(unittest.TestCase):
         low = found.box(self.ROOM)[2]
         self.assertTrue(-0.9 < low < -0.6, low)
 
+    def test_it_stops_before_the_casing_of_the_window(self):
+        walls = np.vstack([self.WALLS, line(1.5, -0.6, 2.5, -0.6)])
+        low = annex.niche(walls, self.ROOM, 'south', [(1.5, 2.5, -0.9)]).box(self.ROOM)[2]
+        self.assertTrue(-0.6 < low < -0.5, low)
+
     def test_none_where_the_window_is_near_or_a_post_is_before_it(self):
         self.assertIsNone(annex.niche(self.WALLS, self.ROOM, 'south', [(1.5, 2.5, -0.35)]))
         self.assertIsNone(annex.niche(self.WALLS, self.ROOM, 'south', [(5.5, 6.5, -0.9)]))
