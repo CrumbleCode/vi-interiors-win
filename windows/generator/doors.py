@@ -22,6 +22,7 @@ from windows.generator import kept, pairs
 TRIANGLE, BOX = 0, 3
 HALF_WIDE, LOW, HIGH, BEFORE, BEHIND = 0.33, 0.3, 1.75, 1.0, 0.05     # of the space that somebody who walks in needs, round the middle
 POST = 0.5                                              # from the middle of the door to its post
+FRAME = 2.4                                              # metres that such a group measures at most
 DOOR = 2.0                                              # what is not wider than this is a door, not a wall
 ROUND, OVER, UNDER = 0.9, 1.5, 0.6                       # how far outside the rooms a piece of wall may lie that goes with one inside: beside, above, below
 SLIVER, SHRUNK, INSIDE = 0.02, 0.01, 0.06               # metres that are left of a triangle; part that is left of a block; how far into a room something may still come
@@ -134,8 +135,12 @@ def steps(pieces, way):
 def cleared(pieces, way, piece):
     """[(corners, shift)] that take one box out of the way; None if that cannot be done."""
     owned = np.array(pieces.owned[piece])
-    if pieces.kinds[piece] != BOX or np.isin(pieces.flat, owned).sum() != len(owned):
+    if pieces.kinds[piece] != BOX:
         return None
+    if np.isin(pieces.flat, owned).sum() != len(owned):  # it shares a corner with the frame of a window beside it: the few that hang together go together
+        group = together(pieces, piece)
+        kinds = {kind for kind, of_it in zip(pieces.kinds, pieces.owned) if np.isin(of_it, group).any()}
+        return [(group, steps(pieces, way.doorway['aside']))] if kinds == {BOX} and np.ptp(pieces.places[group], axis=0).max() <= FRAME else None
     corners = pieces.places[owned]
     ends = corners[:, way.along]
     low, high = ends.min(), ends.max()
@@ -575,7 +580,7 @@ def way_down(layout, files, number):
     return 'on a balcony, %.1f m above the rest, with no way down' % lower if lower > ON_LEGS else None
 
 
-PUT_AWAY = re.compile(r'_tool_(broom|rake|shovel|spade|hoe|sawhorse|pickaxe|dustpan)|_mop_|mopbucket|_bin_int|_umbrella|_crutch')     # what leans on a door or stands before it is not there any more
+PUT_AWAY = re.compile(r'_chair_arm|_tool_(broom|rake|shovel|spade|hoe|sawhorse|pickaxe|dustpan)|_mop_|mopbucket|_bin_int|_umbrella|_crutch')     # what leans on a door or stands before it is not there any more
 
 
 def put_away(layout, things):

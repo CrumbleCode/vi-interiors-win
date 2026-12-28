@@ -816,7 +816,8 @@ def furnish(home, plan, style, rng, stairs=None):
             eating(space, style)
         if name == 'great':
             lounge(space, style)
-            eating(space, style)
+            if 'dining' not in plan.rooms:               # a home has one table to eat at
+                eating(space, style)
         if name == 'kitchen' and state == 3:
             pass
         elif name == 'kitchen' and ('dining' not in plan.rooms or space.room.area > 20) and not eating(space, style) and 'dining' not in plan.rooms:

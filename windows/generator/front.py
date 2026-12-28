@@ -10,7 +10,7 @@ from windows.generator.kept import kept
 
 STREET = re.compile(r'streetlight|parking_meter|sign_reg_|sign_street|sign_stop|hydrant|traffic_light|bus_stop|mailbox|letterbox|power_?pole|utility_?pole|telegraph|manhole|sign_parking')
 BESIDE = [(re.compile(words), points) for words, points in (
-    (r'mat_door|doormat|mat_entrance|mat_welcome|mat_out', 4), (r'door_?bell|intercom|house_?num|housenum|sign_address', 4),
+    (r'menu_(?!table)', 4), (r'mat_door|doormat|mat_entrance|mat_welcome|mat_out', 4), (r'door_?bell|intercom|house_?num|housenum|sign_address', 4),
     (r'sign_(neon_)?open|sign_closed|opening_hours|open_24|sticker_card|sign_door_(open|push|pull)', 5), (r'awning|canopy', 2),
     (r'light_(wall|ext|porch|exterior|lantern|sconce)|wall_?light|porch_?light', 1), (r'pot_|planter|veg_pot|topiary', 0.7), (r'chair|bench|seat', 0.3),
     (r'wheelie|bin_|trash|rubbish|dumpster|gas_meter|meter_|ac_unit|aircon|_ac_|crate|pallet|barrel|drum_oil', -1.2), (r'no_access|staff|employee|sign_delivery|loading', -6))]
@@ -22,7 +22,7 @@ WIDE, HIGHER = 1.0, 3.0                                  # points for a door of 
 OUTWARD = 0.25
 
 
-@kept('beside_doors', 'levels.placements.tsv')
+@kept('beside_doors_2', 'levels.placements.tsv')
 def signs(lists):
     """{cell: [(x, y, z, whether it is of a street, points beside a door)]}"""
     out = collections.defaultdict(list)

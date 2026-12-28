@@ -1,11 +1,13 @@
 """The doors of a building as one sees them. The survey only knows a door by a block of collision of the size of a leaf, and many front doors have none:
 there the wall goes on behind the door. Here a door is a loose upright piece of the building's model, of the size of a door."""
 import math
+import re
 from pathlib import Path
 
 import numpy as np
 
 import build_room_pack as room_pack  # noqa: E402
+import building_cut
 import rpf9_model
 import survey_building as survey
 from windows.generator import fakes
@@ -122,6 +124,80 @@ def parts_of(building, game, shapes):
     return (np.concatenate(triangles), np.concatenate(stuff)) if triangles else (np.zeros((0, 3, 3)), np.zeros(0, int))
 
 
+SHOP_FRONT = re.compile(r'_(shopfront(_[a-z])?|shop[a-z]|dtl|details?)$')      # models that go with a building and can have the panes of its shop windows
+WIDEST, PIER, TALLEST = 3.2, 0.1, 5.0                    # metres of glass that is one window; half of what stays between two; what is higher is none
+
+
+def fronts_of(building, game, shapes):
+    """[(n, 3, 3) corners in the world] of the plain glass in the models that a building has beside its own."""
+    places, model, out = fakes.of_buildings(str(Path(game.members_path).parent)), building.cutout['model'], []
+    plain = fakes.PARTS.sub('', model)
+    names = [name for name in places if name.startswith(plain + '_') and name != model and SHOP_FRONT.search(name)]
+    shapes.ready(names)
+    for name in names:
+        place = next((one for one in places[name] if math.dist(one[:2], building.cutout['position'][:2]) < 25), None)
+        if place is None or shapes.members.get(name) is None:
+            continue
+        try:
+            content, system_size = game.read_content(None, shapes.members[name])
+        except (FileNotFoundError, KeyError, ValueError):
+            continue
+        for lod, _, _, mesh in rpf9_model.drawable_meshes(rpf9_model.Resource(content, system_size)):
+            if lod == 0 and building_cut.is_plain_glass(mesh):
+                own, turn = np.asarray(mesh.positions, float)[:, :3][np.asarray(mesh.triangles)], 2 * math.atan2(place[3], place[4])
+                out.append(np.stack([own[..., 0] * math.cos(turn) - own[..., 1] * math.sin(turn) + place[0], own[..., 0] * math.sin(turn) + own[..., 1] * math.cos(turn) + place[1], own[..., 2] + place[2]], -1))
+    return out
+
+
+def windows_of(building, layout):
+    """As upstream's, but glass that is wider than a window can be is several, parted where its panes are."""
+    panes = []
+    for corners in building.painted:
+        own = room_pack.in_layout(layout, corners.reshape(-1, 3)).reshape(-1, 3, 3)
+        normals = np.cross(own[:, 1] - own[:, 0], own[:, 2] - own[:, 0])
+        for triangle, normal in zip(own, normals / np.maximum(np.linalg.norm(normals, axis=1), 1e-12)[:, None]):
+            axis = int(np.abs(normal).argmax())
+            if axis < 2 and abs(normal[axis]) > survey.PANE_FACES:
+                panes.append([survey.SIDES[axis, int(np.sign(normal[axis]))], triangle.min(axis=0), triangle.max(axis=0), None])
+    for pane in panes:
+        pane[3] = [(pane[1], pane[2])]
+    windows = []
+    while panes:
+        side, low, high, of_it = panes.pop()
+        beside = next((p for p in panes if p[0] == side and (np.maximum(low, p[1]) - np.minimum(high, p[2]) < survey.PANES_APART).all()), None)
+        if beside is not None:
+            beside[1], beside[2], beside[3] = np.minimum(low, beside[1]), np.maximum(high, beside[2]), beside[3] + of_it
+            continue
+        axis = room_pack.WAY_OUT[side][0]
+        along = 1 - axis
+        for first, last in parted(of_it, along, low[along], high[along]):
+            a, b = low.copy(), high.copy()
+            a[along], b[along] = first, last
+            size = np.delete(b - a, axis)
+            if survey.WINDOW_SIZE[0] <= size.min() and size.max() <= survey.WINDOW_SIZE[1]:
+                a[axis] = b[axis] = (a[axis] + b[axis]) / 2
+                windows.append({'room': 0, 'side': side, **survey.box(a, b), 'window': True})
+    return sorted(windows, key=lambda w: (w['side'], w['low']))
+
+
+def parted(panes, along, low, high):
+    """[(first, last)] of the windows that glass from low to high makes: one, or when it is wider than can be, some as wide as a few of its panes."""
+    if high - low <= survey.WINDOW_SIZE[1]:
+        return [(low, high)]
+    edges = sorted({round(float(end[along]), 2) for pane in panes for end in pane} | {round(float(low), 2), round(float(high), 2)})
+    edges = [edge for edge in edges if all(not (a[along] + 0.02 < edge < b[along] - 0.02) for a, b in panes)]     # where no pane goes on
+    out, start = [], edges[0]
+    while start < edges[-1] - 0.05:
+        end = max((edge for edge in edges if start + 0.05 < edge <= start + WIDEST), default=min(edge for edge in edges if edge > start + 0.05))
+        count = max(1, math.ceil((end - start) / WIDEST - 1e-6))
+        out += [(start + (end - start) * k / count + PIER, start + (end - start) * (k + 1) / count - PIER) for k in range(count)]
+        start = end
+    return out
+
+
+survey.windows_of = windows_of
+
+
 def shown(building, doors, parts):
     """The doors that one sees as a door from outside. The others are only known by their collision: there the wall goes on, or an old door was closed up."""
     triangles, stuff = parts
@@ -178,7 +254,7 @@ def french(building, known):
             if any(not PANE_WIDE[0] < pane['high'][axis] - pane['low'][axis] < PANE_WIDE[1] for pane in (one, other)) or not PANE_HIGH[0] < one['high'][2] - one['low'][2] < PANE_HIGH[1]:
                 continue
             floor = min(floors, key=lambda level: abs(first['low'][2] - level - 0.15), default=None)
-            if floor is None or not 0.03 < first['low'][2] - floor < 0.32:
+            if floor is None or not 0.03 < first['low'][2] - floor < 0.32 or any(HIGHER_SILL[0] < floor - level < 2 for level in floors):   # no door between two floors
                 continue
             middle, size = np.zeros(3), np.full(3, 0.08)
             middle[axis], middle[1 - axis] = (first['low'][axis] + last['high'][axis]) / 2, first['low'][1 - axis]
@@ -187,6 +263,27 @@ def french(building, known):
             if all(np.linalg.norm(middle - at) > SAME for at, _ in (*known, *out)):
                 out.append((middle, size))
     return out
+
+
+KNEE = 0.6                                               # metres that the glass of a window starts above the floor, and that of a door does not
+HIGHER_SILL, IN_A_ROW = (0.3, 1.2), 3                   # metres that such a window is over the foot of the real door, and how many there are at least
+
+
+def not_doors(building, doors):
+    """The doors without those that are narrow windows down to the knee: several of one size, all as high over the foot of the building's lowest door, with a pane in them."""
+    panes, foot = survey.windows_of(building, building.layout), [float(at[2] - size[2] / 2) for at, size in doors]
+
+    def alike(a, b):
+        return np.abs(np.sort(doors[a][1]) - np.sort(doors[b][1])).max() < 0.1 and abs(foot[a] - foot[b]) < 0.12
+
+    def has_pane(number):
+        at, size = doors[number]
+        axis = int(size[1] > size[0])
+        return any(abs((pane['low'][axis] + pane['high'][axis]) / 2 - at[axis]) < 0.1 and abs(pane['low'][1 - axis] - at[1 - axis]) < 0.2
+                   and pane['low'][2] - foot[number] > 0.05 and pane['low'][2] < at[2] and pane['high'][axis] - pane['low'][axis] < size[axis] - 0.1
+                   and any(KNEE < pane['low'][2] - one < 1.5 for one in foot) for pane in panes)
+    return [door for number, door in enumerate(doors)
+            if not (has_pane(number) and HIGHER_SILL[0] < min((foot[number] - one for one in foot if foot[number] - one > 0.12), default=0) < HIGHER_SILL[1] and sum(alike(number, other) for other in range(len(doors))) >= IN_A_ROW)]
 
 
 def gates_of(building):

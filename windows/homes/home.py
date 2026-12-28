@@ -77,6 +77,12 @@ class Home(Rooms):
         for a, b, c, d in ((x0, hole[0], y0, y1), (hole[1], x1, y0, y1)):
             self.fit(kind, a - over * (a == x0), b + over * (b == x1), c - over, d + over)
 
+    def pierced(self, along, start, end, at, holes):
+        for hole in holes:                               # in a low trailer the frame of a door goes up to the ceiling
+            if self.ceiling < hole.high < self.ceiling + 0.08:
+                hole.high = self.ceiling
+        super().pierced(along, start, end, at, holes)
+
     def outer_wall_with(self, side, start, end, inner, deepest, corner):
         """As the builder's, but as thick as this home has them."""
         along, half, kept = 'x' if side in ('north', 'south') else 'y', self.outer / 2, []

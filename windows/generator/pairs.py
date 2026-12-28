@@ -17,6 +17,8 @@ LEAVES = {2.8: 'prop_am_door_res_10a', 2.2: 'prop_am_door_res_08a'}     # by how
 # The middle of the foot of the doorway, what it measures along the wall and through it, and how high its leaves are.
 MEASURED = {
     'tw5_14_lrghouse_03': [((-6.52, 0.80, -4.56), (0.10, 2.08), 2.8)],
+    'ky_24_nautic_store': [((-5.525, 9.687, -4.274), (1.9, 0.10), 2.2)],    # the red ones under Come aboard
+    'ky_49_pizza': [((-4.255, 7.357, -3.994), (1.88, 0.10), 2.2)],           # under the awning; the doors above are those of the staff
 }
 
 
@@ -25,6 +27,11 @@ FOUND = Path(__file__).with_name('pairs.json')           # the same, by find_pai
 FRAMES = ((1.36, 1.3, 'mint_doorframe_2m6_01a', 'prop_am_door_res_12b'), (1.06, 1.0, 'mint_doorframe_2m_01a', 'prop_am_door_res_08a'),
           (0.89, 0.83, 'mint_doorframe_1m65_01a', 'prop_am_door_res_13a'))
 FRAME_FITS, FRAME_HIGH = 0.05, 2.66                      # metres that a frame can be wider than the old doorway; a higher one has leaves without a frame
+
+
+def measured(building, model):
+    """Those by hand."""
+    return [(np.array(building.layout['origin']) + foot + [0, 0, high / 2], np.array([*across, high])) for foot, across, high in MEASURED.get(model, ())]
 
 
 def doors_of(building, model):

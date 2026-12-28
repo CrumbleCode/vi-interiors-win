@@ -101,6 +101,7 @@ start_interior.OFF_WALLS, start_interior.OUTER_WALL = 0.16, 0.16
 OFF_BITS, A_WALL = 0.14, 0.25                             # metres from what sticks out; what part of a side it takes to be a wall
 UNDER_ROOF = 0.35                                        # metres
 BY_THE_DOOR = 0.7                                        # metres: a wall of the room is no further than this from its door
+OVERHEAD = 0.18                                          # what part of the floor it is worth that no window is cut off by the ceiling
 LOWER, WORTH = (0, 0.1, 0.2, 0.3, 0.4), 0.5                    # metres under the height that suits the house; what part of the floor a metre of height is worth
 
 
@@ -113,16 +114,18 @@ def best_box(start, clear, building, heads, above, openings):
                 break
             start_interior.HIGHEST = highest - less
             # The largest; where a part of the house sticks out with the door in it, that part; and those with thinner walls, for a door in a corner.
-            for hold, thin in ((False, False), (True, False), (False, True), (True, True)):
-                found = empty_box(start, clear, building, heads, above, hold, thin)
+            under = [head for head in heads if head + start_interior.OVER_WINDOW <= start_interior.HIGHEST]      # without raising it for a window under the slope of a roof
+            lower = len(under) < len(heads)
+            for hold, thin, tops in ((False, False, heads), *([(False, False, under)] if lower else []), (True, False, heads), (False, True, heads), (True, True, heads)):
+                found = empty_box(start, clear, building, tops, above, hold, thin)
                 if found is None:
                     continue
                 (x0, y0), (x1, y1) = found[:2]
                 shut = [on_edge(one, (x0, x1, y0, y1), np.array(start['origin'])) is None for one in openings]
-                worth = not shut[0], -sum(shut), (x1 - x0) * (y1 - y0) * (1 - WORTH * less)
+                worth = not shut[0], -sum(shut), (x1 - x0) * (y1 - y0) * (1 - WORTH * less - (OVERHEAD if tops is under else 0))
                 if best is None or worth > best[0]:
                     best = worth, found
-                if not any(shut):
+                if not any(shut) and (tops is under or not lower):
                     break
     finally:
         start_interior.HIGHEST = highest
@@ -411,6 +414,15 @@ def with_front_door(building, doors, front_door, *rest, least=FRONT_LEAST):
     return largest if isinstance(found, str) or found[0][0] < least * largest[0][0] else found
 
 
+def or_with_wing(building, chosen, doors, points, front_door, collisions, things):
+    """The start with the front door, or the largest one where that door is in a part that sticks out, when that gives more rooms: so in a house like an L."""
+    largest = start_with_doors(building, doors, things[1], collisions, things[0])
+    if isinstance(largest, str) or front_door in largest[0][5] or largest[0][0] < MORE_ROOM * chosen[0][0]:
+        return chosen
+    whole = [with_annexes(building, one, doors, points, collisions, things)[0][0] for one in (chosen, largest)]
+    return largest if front_door in whole[1][5] and whole[1][0] > 0.9 * whole[0][0] else chosen
+
+
 def in_order(found, seconds):
     """A start with the doors that one comes in by before those to a balcony, and those of the ground floor before those above."""
     area, count, start, box, ceiling, numbers = found
@@ -422,6 +434,9 @@ def in_order(found, seconds):
 
 
 LEAST_PART, MOST_PART = 60, {'renu': 215}                # square metres of a shop in a part of a building; the others at most 300
+WING = 0.45                                             # of the first rectangle, a part with a door that is not the front door: it is one room
+MORE_ROOM = 1.08                                         # times the rooms with the front door in them
+CUSTOMERS = 2.5                                          # points for a glass door of two leaves
 SHOP_LEAST, ALIKE = 0.4, 1.0                             # of the largest rooms, those behind the door of a shop; how much less than the best a door may look like its front
 
 
@@ -647,10 +662,11 @@ def add_annex(home, plan, look, box, start, ceiling, out, called):
 def with_annexes(building, chosen, doors, points, collisions, things, most=3, front_part=True):
     """(the start, its parts that stick out): first the one with the front door in it, then those without a door, one at a side at most. points: how much each door
     looks like the front door; one is only looked for that does so more than all that open already."""
-    parts = []
+    x0, x1, y0, y1 = chosen[0][3]
+    parts, largest_box = [], (x1 - x0) * (y1 - y0)
     opened = max((points[number] for number in chosen[0][5] if number < len(points)), default=-99.0)
     for number in sorted(range(len(points)), key=lambda one: -points[one]) if front_part else ():
-        if points[number] <= opened + 0.2:
+        if points[number] <= opened:
             break
         chosen, found = annex_with(building, chosen, doors, number, collisions, things)
         if found:
@@ -658,10 +674,23 @@ def with_annexes(building, chosen, doors, points, collisions, things, most=3, fr
             break
     while len(parts) < most:
         chosen, found = annex_beside(building, chosen, doors, collisions, things, parts)
+        if not found and front_part:                     # or one with a door of its own, that is not the front door
+            for number in sorted(range(len(points)), key=lambda one: -points[one]):
+                more, found = annex_with(building, chosen, doors, number, collisions, things)
+                if found and (not annex.WORTH_IT < found.area < WING * largest_box or any(touch(found.box(chosen[0][3]), one.box(chosen[0][3])) for one in parts)):
+                    found = None
+                if found:
+                    chosen = more
+                    break
         if not found:
             break
         parts.append(found)
     return chosen, parts
+
+
+def touch(a, b):
+    """Whether two rectangles, (x0, x1, y0, y1), are in one another, or with less than a wall between them."""
+    return a[0] < b[1] + 0.3 and b[0] < a[1] + 0.3 and a[2] < b[3] + 0.3 and b[2] < a[3] + 0.3
 
 
 ROOF_AT_MOST = 6.0                                       # metres over somebody's eyes
@@ -1017,8 +1046,8 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     building = survey.find_building(None, model, lists)
     plans.CHOOSER.clear()
     tale, style = None, style or styles.style_for(model)
-    if not shop or not shops.KINDS[shop].get('plan'):    # the front of a shop is mostly of plain glass too; in a row the walls between the units come against it
-        building.painted = building.painted + building.glass
+    if not shop or not shops.KINDS[shop].get('plan') or shops.KINDS[shop].get('glass'):    # the front of a shop is mostly of plain glass too; in a row the walls between the units come against it
+        building.painted = building.painted + building.glass + (facade.fronts_of(building, game, check.Shapes(game)) if shop else [])
     if not shop:
         corners = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)) - building.layout['origin']
         yard = story.round_house(lists, building.layout['origin'], building.layout['heading'], corners.min(axis=0), corners.max(axis=0))
@@ -1051,10 +1080,18 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     doors += facade.doors_of(building, doors)            # the front door often has no collision of its own, and only shows
     if not shop:
         doors = [one for one in doors if not any(math.dist(one[0], at) < facade.SAME for at, _ in facade.french(building, doors))] + facade.french(building, doors)
+    customers, doors = [], facade.not_doors(building, doors)
+    if shop and not part:                                # they come in by a glass door of two leaves, of which each was found as a door, or as a window
+        near = lambda one, others: any(math.dist(one[0][:2], at[:2]) < 0.75 and abs(one[0][2] - at[2]) < 1 for at, _ in others)
+        customers = [*pairs.measured(building, model), *pairs.of_glass(doors)]
+        customers += [one for one in facade.french(building, doors) if not near(one, customers)]
+        doors = [one for one in doors if not near(one, customers)] + customers
     if not doors:
         return 'no fake door'
     doors = pairs.whole(doors)
     shown = facade.shown(building, doors, facade.parts_of(building, game, check.Shapes(game)))
+    is_customers = lambda door: any(math.dist(door[0], at) < 0.3 for at, _ in customers)
+    shown = [one for one in doors if is_customers(one) or any(one[0] is at for at, _ in shown)] if shown else shown
     if not shown:
         print(name + ': NONE of its doors looks like one from outside')
     elif len(shown) < len(doors) and not quiet:
@@ -1065,6 +1102,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         building.shut_by_hand = {number: by_hand[id(door[0])] for number, door in enumerate(shown) if id(door[0]) in by_hand}
         doors = shown
     points = front.scores(building.layout, doors, Path(game.members_path).parent)
+    points = [one + CUSTOMERS * is_customers(door) for one, door in zip(points, doors)]
     front_door = max(range(len(points)), key=lambda one: points[one]) if points else None
     if part:
         doors = [min(doors, key=lambda one: math.dist(one[0][:2], place)) for place in part[0]]
@@ -1102,6 +1140,8 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
             chosen = start_with_doors(building, glass, game.own_places, collisions, things_on_map(game))
             chosen = None if isinstance(chosen, str) else chosen
     chosen = chosen or with_front_door(building, doors, None if part else front_door, game.own_places, collisions, things_on_map(game))
+    if not shop and not part and not isinstance(chosen, str) and front_door in chosen[0][5]:
+        chosen = or_with_wing(building, chosen, doors, points, front_door, collisions, (things_on_map(game), game.own_places))
     if isinstance(chosen, str) and shown and len(shown) < len(every):    # better by a door that one does not see than not at all; it is told, to be looked at
         print(name + ': NO ROOM behind the doors that one sees, so one that is not seen opens: ' + chosen[:120])
         building.shut_by_hand = SEEN_SHUT.get(building.cutout['model'], {})
@@ -1121,8 +1161,17 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     chosen = ground.lifted(chosen, name)
     if part:
         return build(game, name, model, building, chosen, 0, look, scheme, called, seed, tries, quiet, below) or 'no plan for %.0f m2' % chosen[0][0]
-    return in_shape(building, chosen, doors, points, collisions, (things_on_map(game), game.own_places), 0 if shop else 3, lambda chosen, parts, shut_, high: build(
-        game, name, model, building, chosen, 0, {**look, 'annexes': parts, 'shut_doors': shut_, 'raise': look.get('raise') if high else None}, scheme, called, seed, tries, quiet, below)) or 'no plan for %.0f m2' % chosen[0][0]
+    shaped = lambda chosen: in_shape(building, chosen, doors, points, collisions, (things_on_map(game), game.own_places), 0 if shop else 3, lambda chosen, parts, shut_, high: build(
+        game, name, model, building, chosen, 0, {**look, 'annexes': parts, 'shut_doors': shut_, 'raise': look.get('raise') if high else None}, scheme, called, seed, tries, quiet, below))
+    made = shaped(chosen)
+    if not made and not shop:                            # the rooms behind the front door are too narrow to live in, and others are not
+        others = [start_with_doors(building, doors, game.own_places, collisions, things_on_map(game), must=must) for must in (None, *range(len(doors)))]
+        others = sorted((one for one in others if not isinstance(one, str) and set(one[0][5]) != set(chosen[0][5])), key=lambda one: -one[0][0])
+        for other in others:
+            made = shaped(ground.lifted(other, name))
+            if made:
+                break
+    return made or 'no plan for %.0f m2' % chosen[0][0]
 
 
 def in_shape(building, chosen, doors, points, collisions, things, most, make):
