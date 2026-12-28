@@ -25,8 +25,6 @@ import rooms as walls  # noqa: E402
 from windows.generator import kept  # noqa: E402
 
 NORTH, EAST, SOUTH, WEST = 180, 90, 0, 270
-HOLED = ('int_con_3b_bathroom_floor_3', 'int_brm_2_floor_tile', 'int_con_1_gfa_bathroom_floor_1', 'int_con_1_gfa_bathroom_floor_6', 'int_con_1_gfa_bed_floor_carpet',
-         'int_hse_2_gfa_bathroom_floor', 'int_hse_5_gfa_grg_1_floor_1')      # floors that are open where the game has a vent; the first in the middle
 HIGHEST_OVER_DOOR = 1.4                                  # metres of wall over a door that can be one piece under another storey
 LAP = 0.15                                               # metres that parts of a floor go under each other: a carpet of the game has a notch of 7 cm in its edge
 INNER_WALL = 0.12                                        # metres: boards on both sides of a stud
@@ -170,20 +168,6 @@ class Home(Rooms):
                 off = (-off[1], off[0]) if turned else off
                 self.add(model, x0 + wide * (i + 0.5) / across - off[0], y0 + long * (k + 0.5) / along - off[1], FLOOR_LIFT * self.floors, upright(90 * turned), (*factors, 1))
                 self.items[-1]['laid'] = True
-                if model in HOLED:                       # the same under it, turned round, so that its holes are elsewhere: the pattern is the same there
-                    halves = 2 if model == HOLED[0] else 1
-                    for half in range(halves):
-                        part = own[0] / halves
-                        aside = (half + 0.5) * part - own[0] / 2
-                        aside = (0.0, aside) if turned else (aside, 0.0)
-                        around = 180 if halves == 1 else 0
-                        shift = (middle[0] * factors[0] / halves, middle[1] * factors[1])
-                        shift = (-shift[1], shift[0]) if turned else shift
-                        shift = (-shift[0], -shift[1]) if around else shift
-                        self.add(model, x0 + wide * (i + 0.5) / across + aside[0] - shift[0], y0 + long * (k + 0.5) / along + aside[1] - shift[1],
-                                 FLOOR_LIFT * self.floors - 0.001, upright(90 * turned + around), (factors[0] / halves, factors[1], 1))
-                        self.items[-1]['laid'] = True
-                        self.items[-1]['under'] = True
 
     fit = cover
 

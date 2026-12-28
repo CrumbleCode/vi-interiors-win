@@ -11,7 +11,7 @@ use windows_sys::Win32::System::Memory::{
 };
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
-/// Build 1.0.2.1 of the game.
+/// Build 1.0.2.1 of the game. LarpMoreBetter 0.9 makes a program of its own of it, with the same time stamp, everything in its place, and more behind it.
 const TIME_STAMP: u32 = 0x6AF7_83D4;
 const IMAGE_SIZE: u32 = 184_995_840;
 
@@ -55,7 +55,7 @@ pub fn find() -> Option<usize> {
         if first && kind && info.State == MEM_COMMIT && info.Protect & (PAGE_NOACCESS | PAGE_GUARD) == 0 {
             let mut start = [0u8; 0x1000];
             if read(base, &mut start)
-                && let Some((IMAGE_SIZE, TIME_STAMP, code)) = header(&start)
+                && let Some((IMAGE_SIZE.., TIME_STAMP, code)) = header(&start)
                 && region(base + code as usize).is_some_and(|code| code.State == MEM_COMMIT && code.Protect & RUNS != 0)
             {
                 return Some(base);
@@ -85,6 +85,13 @@ mod tests {
     #[test]
     fn a_header_tells_size_and_stamp() {
         assert_eq!(header(&program(IMAGE_SIZE, TIME_STAMP)), Some((IMAGE_SIZE, TIME_STAMP, 0x1000)));
+    }
+
+    #[test]
+    fn a_program_made_of_the_game_is_the_game() {
+        let is_game = |size| matches!(header(&program(size, TIME_STAMP)), Some((IMAGE_SIZE.., TIME_STAMP, _)));
+        assert!(is_game(IMAGE_SIZE) && is_game(190_074_880)); // as it is, and LarpMoreBetter 0.9.1
+        assert!(!is_game(IMAGE_SIZE - 0x1000));
     }
 
     #[test]

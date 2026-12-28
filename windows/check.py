@@ -11,6 +11,7 @@ import numpy as np
 
 import copied_game
 import rpf9_model  # upstream's, which copied_game puts in the path
+import whole_floor
 
 STEP, FLOOR_STEP = 0.02, 0.05                            # metres between the places that are looked at
 LOOSE, DEEP = 0.025, 0.05                                # metres that a thing may be off what is under it, and in it
@@ -68,6 +69,9 @@ class Shapes:
         shape = self.of(item['model'])
         if shape is None:
             return None
+        part = whole_floor.rectangle_of(item['model']) if item.get('laid') and 'paper' not in item else None
+        if part:                                         # it is made of one rectangle there (whole_floor.py)
+            shape = whole_floor.corners_of(*part)[[[0, 1, 2], [0, 2, 3]]]
         x, y, z, w = item.get('rotation', (0, 0, 0, 1))
         turn = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
                          [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],

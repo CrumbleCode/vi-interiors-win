@@ -36,6 +36,7 @@ import rooms  # noqa: E402
 import rpf9_bounds  # noqa: E402
 import solid_copy  # noqa: E402
 import panel  # noqa: E402
+import whole_floor  # noqa: E402
 from rpf9_namehash import name_hash  # noqa: E402
 from rpf9_rename import joaat  # noqa: E402
 from rpf9_toc import Table  # noqa: E402
@@ -230,6 +231,16 @@ def corners(item, models, real=layout_pack.corners):
     return real({**item, 'model': item.get('made_of', item['model'])}, models)
 
 
+def sized(data, system_size, copy, real=layout_pack.sized):
+    """As upstream's, but a floor that is laid in a room is one whole rectangle, without the notches and the ends that it has in the game."""
+    part = whole_floor.rectangle_of(copy.model) if copy.place and not copy.paper else None
+    if part is None:
+        return real(data, system_size, copy)
+    made = solid_copy.stretched(whole_floor.whole(data, system_size, *part), system_size, copy.stretch)
+    return layout_pack.floor_pattern.lay(layout_pack.floor_pattern.bare(data, system_size), made, system_size, copy.place, [layout_pack.rotated(copy.rotation, axis) for axis in layout_pack.AXES])
+
+
+layout_pack.sized = sized
 layout_pack.read_models, layout_pack.copied_model, layout_pack.definition_record, layout_pack.placed_items = read_models, copied_model, definition_record, placed_items
 layout_pack.corners = corners
 layout_pack.stock_definition = stock_definition
