@@ -53,6 +53,7 @@ SEEN_SHUT = {
 }
 LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a home on one floor
 FRONT_LEAST = 0.6                                        # of the largest rooms there can be, those behind the front door are at least so large
+GOOD = 22                                                # what a plan of rooms may cost before more are tried
 MORE_TRIES = 5                                           # times as many plans are tried while the best one still lacks something
 LEAST_DEEP = 6.0                                         # metres that is left of a space that was too large
 SHOP_HIGH = 3.05                                         # metres: a wall of fridges is 2.9, and a hall with a low ceiling looks like a cellar
@@ -1230,6 +1231,10 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         chosen = start_with_doors(building, every, game.own_places, collisions, things_on_map(game))
     if isinstance(chosen, str):
         return chosen
+    if shop and not part and (most := shops.zones.most_of(shop)) and chosen[0][0] > most and max(chosen[0][5]) < len(points):
+        # Nobody fills so much with what he sells: the rest of the building is not his. The part by the best door.
+        less = beside_own_rooms(game, chosen, max(chosen[0][5], key=lambda one: points[one]), most)
+        chosen = less if less and less[0][0] > LEAST_PART else chosen
     if shop and not part:
         chosen = by_front(chosen, points)
         if shops.KINDS[shop].get('plan'):
@@ -1298,10 +1303,12 @@ def garage_below(game, name, model, building, doors, collisions, look, scheme, s
             continue                                     # it is a room of the home
         level = [door for door in doors if abs(door[0][2] - door[1][2] / 2 - middle[2] + size[2] / 2) < 0.4]
         highest, start_interior.HIGHEST = start_interior.HIGHEST, min(3.1, size[2] + 0.3)
+        by_hand = getattr(building, 'shut_by_hand', {})
+        building.shut_by_hand = {number: by_hand[n] for number, door in enumerate(level) for n in by_hand if n < len(doors) and doors[n] is door and 'under the roof' not in by_hand[n]}
         try:
             chosen = start_with_doors(building, level, game.own_places, collisions, things_on_map(game))
         finally:
-            start_interior.HIGHEST = highest
+            start_interior.HIGHEST, building.shut_by_hand = highest, by_hand
         if isinstance(chosen, str):
             said.append('no garage: ' + chosen)
             continue
@@ -1466,8 +1473,8 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     folder, best = HERE / 'work' / 'starts', None
     folder.mkdir(parents=True, exist_ok=True)
     for number in range(tries * MORE_TRIES):
-        if number >= tries and best and not best[3] and not best[5]:
-            break                                        # every room can be reached and has what it needs
+        if number >= tries and best and not best[3] and not best[5] and (best[0] < GOOD or 'shop' in look or number >= 2 * tries):
+            break                                        # every room can be reached and has what it needs, and the rooms are as those of a real home
         made = make_two(name, model, start, box, ceiling, look, seed + number, folder, height) if height else make(name, model, start, box, ceiling, look, seed + number, folder)
         if made and (best is None or made[0] < best[0]):
             best = made

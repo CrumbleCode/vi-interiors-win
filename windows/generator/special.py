@@ -6,7 +6,7 @@ shops.py asks this for a kind that is here. A thing is [model, x, y, z, turn], x
 """
 import math
 
-from . import blocks, furnish as homes, plans
+from . import blocks, furnish as homes, kitchens, plans
 
 
 def quarter(turn):
@@ -38,6 +38,12 @@ def along(shops, space, pieces, rng, high=2.2, door=None):
         else:
             _, side, start, end = min(places, key=lambda p: (p[0] > 3, rng.random()))
             at = start + 0.02 if rng.random() < 0.5 else end - one.wide - 0.02
+        fits = lambda side, at: kitchens.leaves_a_way(space, [space.strip(side, at, at + one.wide, one.deep)], [])
+        if not fits(side, at):                           # it would shut off a door, or a part of the room
+            side, at = next(((side, at) for _, side, at in sorted(ends, key=lambda end: end[0]) if fits(side, at)), (None, None))
+            if side is None:
+                left.append(one)
+                continue
         shops.Stand(space, side, at, at + one.wide).put(one.things(0, 0), 0.0)
         space.taken.append(space.strip(side, at, at + one.wide, one.deep))
     return left
@@ -319,7 +325,7 @@ def supplies(start, end, deep, levels, kinds, rng):
 
 def free_middle(space, things, wide, deep, near=(0.5, 0.5)):
     """Puts things in the middle of a room, or near another part of it, as near to that as nothing is in their way. Whether there was room."""
-    room, best = space.room, None
+    room, spots = space.room, []
     for i in range(41):
         for k in range(41):
             x, y = room.x0 + room.wide * i / 40, room.y0 + room.deep * k / 40
@@ -327,8 +333,9 @@ def free_middle(space, things, wide, deep, near=(0.5, 0.5)):
             if rect[0] < room.x0 + 0.05 or rect[1] > room.x1 - 0.05 or rect[2] < room.y0 + 0.05 or rect[3] > room.y1 - 0.05 or any(homes.meets(rect, other) for other in (*space.taken, *space.clear)):
                 continue
             off = math.hypot(x - room.x0 - near[0] * room.wide, y - room.y0 - near[1] * room.deep)
-            if best is None or off < best[0]:
-                best = off, x, y
+            spots.append((off, x, y, rect))
+    spots.sort()
+    best = next((spot[:3] for spot in spots[::max(1, len(spots) // 60)] if kitchens.leaves_a_way(space, [spot[3]], [])), None)
     if best:
         middle(space, things, wide, deep, best[1:])
     return bool(best)

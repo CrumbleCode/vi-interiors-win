@@ -2,6 +2,9 @@
 
 Upstream's rooms.py has stairs that climb 3.31 metres. Buildings of the game have storeys of 3 to 4.3 metres, so the stairs are made higher or lower.
 """
+import contextlib
+import dataclasses
+
 import numpy as np
 
 import check
@@ -132,10 +135,13 @@ def shut_off(room, rect):
 def all_open(rooms, stairs):
     """Whether every room upstairs has wall enough on the landing for a door that the stairs are not before."""
     shut = shut_off(rooms['hall'], stairs.hole)
+    through = rooms['den'] if 'den' in rooms and not plans.KINDS['den'].ends else None
     for name, room in rooms.items():
         if name in ('hall', 'bath2'):
             continue
         wall = plans.shared(rooms['hall'], room)
+        if through and name != 'den' and plans.shared(through, room):
+            continue
         if wall is None:
             return False
         side, low, high = wall
@@ -162,26 +168,63 @@ def beside(stairs):
     return [('x', c - half), ('x', d + half)] if stairs.ahead[0] else [('y', a - half), ('y', b + half)]
 
 
+WORK = 1, 1800                                           # as plans.WORK, for each of the many plans that are looked at here
+
+
+LONG_HOUSE = 1.9                                         # times as long as wide: there the landing would go on for the whole length
+FROM_DEN = {('den', 'bed'): 0.6, ('den', 'bed2'): 0.4, ('den', 'bed3'): 0.4, ('den', 'study'): 0.2, ('den', 'bath'): 0.8, ('den', 'laundry'): 0.8}
+
+
+@contextlib.contextmanager
+def through_den(on):
+    """A room to sit in upstairs, from which one goes on to the bedrooms, as large houses have it."""
+    kinds, links = plans.KINDS['den'], dict(plans.LINKS)
+    if on:
+        plans.KINDS['den'] = dataclasses.replace(kinds, ends=False, most=42)
+        plans.LINKS.update(FROM_DEN)
+    try:
+        yield
+    finally:
+        plans.KINDS['den'] = kinds
+        plans.LINKS.clear()
+        plans.LINKS.update(links)
+
+
 def two_plans(below, above, rng):
+    wide, deep = above.x1 - above.x0, above.y1 - above.y0
+    with through_den(max(wide, deep) > LONG_HOUSE * min(wide, deep) and rng.random() < 0.5):
+        return both_plans(below, above, rng)
+
+
+def both_plans(below, above, rng):
     """(cost, plan of the lower storey, that of the upper one, the stairs) for two boxes that lie over each other, or None."""
     found = []
     above.hall_width = LANDING
     names = plans.program(above.area, rng, UPSTAIRS)
     downstairs = plans.program(below.area, rng, DOWNSTAIRS)
+    if not plans.KINDS['den'].ends:                      # upstairs it is, and the one below is a study
+        if 'den' not in names:
+            names = tuple('den' if name == 'study' else name for name in names) if 'study' in names else (*names, 'den')
+        downstairs = tuple('study' if name == 'den' else name for name in downstairs if name != 'den' or 'study' not in downstairs)
     if 'den' in names and 'den' in downstairs:           # one is enough
         names = tuple('study' if name == 'den' and 'study' not in names else name for name in names if name != 'den' or 'study' not in names)
     if below.gates:
         downstairs += ('garage',)
 
     def landing(rooms):
-        return 0 if any(all_open(rooms, stairs) for stairs in stairs_in(rooms['hall'], above)) else None
+        """High, and not impossible, where there are no stairs or a room is not at the landing, so that a plan can become a good one by way of such."""
+        found = stairs_in(rooms['hall'], above)
+        if any(all_open(rooms, stairs) for stairs in found):
+            return 0
+        apart = sum(name not in ('hall', 'bath2') and plans.shared(rooms['hall'], room) is None for name, room in rooms.items())
+        return 100 + 25 * apart + (0 if found else 60 + 10 * max(0.0, LONG + STEP_OFF - max(rooms['hall'].wide, rooms['hall'].deep)))
     for _ in range(PLANS):
-        cut = plans.best_plan(above, rng, names, ABOVE, entry='hall', fits=landing, shut=plans.KEEP)
+        cut = plans.best_plan(above, rng, names, ABOVE, entry='hall', fits=landing, shut=plans.KEEP, work=WORK)
         for stairs in stairs_in(cut[1]['hall'], above) if cut else ():
             if all_open(cut[1], stairs):
                 found.append((cut[0], len(found), stairs, cut))
     best = None
-    for cost, _, stairs, cut in sorted(found, key=lambda one: (one[0] + (0 if by_wall(above, one[2]) else 2), one[1]))[:3 * PLANS]:
+    for cost, _, stairs, cut in sorted(found, key=lambda one: (one[0] + (0 if by_wall(above, one[2]) else 2), one[1]))[:PLANS + 2]:
         if any(meets(before(below, door, 1.25), part) for door in below.doors for part in (stairs.hole, stairs.step_on)):
             continue
         if any(meets(before(above, door, 1.1), part) for door in above.doors for part in (stairs.hole, stairs.step_off)):
@@ -196,7 +239,7 @@ def two_plans(below, above, rng):
             name = next((n for n, room in rooms.items() if n in HOLDS_STAIRS and within(stairs.hole, room) and within(stairs.step_on, room)), None)
             return None if name is None else HOLDS_STAIRS[name] + (0 if by_wall(rooms[name], stairs) else LOOSE)
         below.lines = beside(stairs)
-        lower = plans.best_plan(below, rng, downstairs, BELOW, fits=room_for,
+        lower = plans.best_plan(below, rng, downstairs, BELOW, fits=room_for, work=WORK,
                                 shut=lambda rooms, stairs=stairs: {n: shut_off(room, stairs.hole) for n, room in rooms.items() if within(stairs.hole, room)})
         if lower and (best is None or cost + lower.cost < best[0]):
             best = cost + lower.cost, lower, upper, stairs

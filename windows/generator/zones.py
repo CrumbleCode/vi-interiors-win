@@ -87,6 +87,14 @@ def program(kind, area):
     return next(names for least, names in reversed(PARTS[kind]) if area >= least)
 
 
+def most_of(kind):
+    """How many square metres the parts of such a business can fill; None for a kind without parts."""
+    if kind not in PARTS:
+        return None
+    sizes = sizes_of(kind)
+    return sum(sizes[name][1] for name in PARTS[kind][-1][1])
+
+
 def sizes_of(kind):
     return {**SIZES, **OWN.get(kind, {})}
 

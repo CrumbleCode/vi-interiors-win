@@ -11,6 +11,7 @@ The figures are of American homes:
   bedrooms not to each other nor to the kitchen, one bathroom to what all share; the costs of a plan are in the spirit of Merrell, Schkufza and
   Koltun, Computer-Generated Residential Building Layouts (2010): sizes, shapes, windows, and how one gets to a room.
 """
+import copy
 import math
 from dataclasses import dataclass, field
 
@@ -20,6 +21,9 @@ OFF_WINDOW = 0.18                                        # metres an inner wall 
 HALL_WIDTH = 1.05, 1.4
 LONG_HALL = 5.5                                          # metres; a longer one costs
 TRIES = 40000
+ROUGH = 12                                               # what a plan that was found by chance may cost before it is worked on
+WORK = 3, 4000                                           # how often that is begun anew, and how many changes are tried each time
+WARM, COLD = 9.0, 0.25                                   # how much worse a change may make it, at first and in the end
 
 
 @dataclass
@@ -287,22 +291,130 @@ def openings_in(room, openings, box):
             and room.along(o.side)[0] - 0.01 <= o.start and o.end <= room.along(o.side)[1] + 0.01]
 
 
-def best_plan(box, rng, names=None, tries=TRIES, entry=None, fits=None, shut=None):
-    """entry: as for evaluate. fits: gives what rooms cost besides, None when they will not do. shut: gives {room: [(side, start, end)]}, where no door can be."""
-    names, best = names or (program(box.area - GARAGE, rng) + ('garage',) if box.gates and box.area > 2 * GARAGE else program(box.area, rng)), None
-    for _ in range(tries if len(names) > 1 else 1):
+def tree_of(names, rng):
+    """How a floor is divided, at random: a name, or [the way of the wall, where in its range it is, one side, the other side]."""
+    if len(names) == 1:
+        return names[0]
+    names = list(names)
+    rng.shuffle(names)
+    count = rng.randint(1, len(names) - 1)
+    return [rng.choice('xy'), rng.random(), tree_of(names[:count], rng), tree_of(names[count:], rng)]
+
+
+def names_in(tree):
+    return [tree] if isinstance(tree, str) else names_in(tree[2]) + names_in(tree[3])
+
+
+def cut_as(box, tree, rect, walls, out):
+    """As cut_apart, but the way a tree says."""
+    x0, x1, y0, y1 = rect
+    if isinstance(tree, str):
+        out[tree] = Room(tree, x0, x1, y0, y1)
+        return True
+    along, where, *sides = tree
+    low, high = (x0, x1) if along == 'y' else (y0, y1)
+    if 'hall' in sides:
+        width = box.hall_width[0] + where * (box.hall_width[1] - box.hall_width[0])
+        at = low + width + THICK / 2 if sides[0] == 'hall' else high - width - THICK / 2
+    else:
+        shares = [sum(KINDS[name].share for name in names_in(side)) for side in sides]
+        at = low + (high - low) * shares[0] / sum(shares) * (0.7 + 0.7 * where)
+    at = clear_of_openings(box, along, at, rect)
+    if at is None or not low + 1.2 < at < high - 1.2:
+        return False
+    walls.append((along, *((y0, y1) if along == 'y' else (x0, x1)), at))
+    first = (x0, at - THICK / 2, y0, y1) if along == 'y' else (x0, x1, y0, at - THICK / 2)
+    second = (at + THICK / 2, x1, y0, y1) if along == 'y' else (x0, x1, at + THICK / 2, y1)
+    return cut_as(box, sides[0], first, walls, out) and cut_as(box, sides[1], second, walls, out)
+
+
+def changed(tree, rng):
+    """The tree with one thing about it different: a wall moved or turned, two rooms or two sides in each other's place, or a room put elsewhere."""
+    tree = copy.deepcopy(tree)
+    nodes, todo = [], [tree]
+    while todo:
+        node = todo.pop()
+        nodes.append(node)
+        todo += [side for side in node[2:] if not isinstance(side, str)]
+    leaves = [(node, k) for node in nodes for k in (2, 3) if isinstance(node[k], str)]
+    how, node = rng.random(), rng.choice(nodes)
+    if how < 0.35:
+        node[1] = min(1.0, max(0.0, node[1] + rng.gauss(0, 0.25)))
+    elif how < 0.5:
+        node[0] = 'y' if node[0] == 'x' else 'x'
+    elif how < 0.6:
+        node[2], node[3] = node[3], node[2]
+    elif how < 0.8 or len(leaves) < 4:
+        (a, i), (b, k) = rng.sample(leaves, 2)
+        a[i], b[k] = b[k], a[i]
+    else:
+        node, k = rng.choice(leaves)
+        name, rest = node[k], node[5 - k]
+        if isinstance(rest, str):
+            return changed(tree, rng)
+        node[:] = rest                                   # its neighbour gets its floor
+        spots, todo = [], [tree]
+        while todo:
+            one = todo.pop()
+            spots += [(one, 2), (one, 3)]
+            todo += [side for side in one[2:] if not isinstance(side, str)]
+        at, k = rng.choice(spots)
+        at[k] = [rng.choice('xy'), rng.random(), *((name, at[k]) if rng.random() < 0.5 else (at[k], name))]
+    return tree
+
+
+def worked_on(box, names, rng, judged, best, starts, steps):
+    """A better plan than the best one that chance gave, for a home of so many rooms that chance seldom gives a good one: from a division at random, one
+    change after another is kept when it is no worse, or, at first, not much worse. judged: gives (cost, links) of rooms, or None."""
+    def tried(tree):
         walls, rooms = [], {}
-        if not cut_apart(box, names, (box.x0, box.x1, box.y0, box.y1), rng, walls, rooms):
+        if not cut_as(box, tree, (box.x0, box.x1, box.y0, box.y1), walls, rooms):
+            return None
+        found = judged(rooms)
+        return found and (found[0], rooms, walls, found[1])
+    for _ in range(starts):
+        tree = now = None
+        for _ in range(300):
+            one = tree_of(names, rng)
+            made = tried(one)
+            if made and (now is None or made[0] < now[0]):
+                tree, now = one, made
+        if now is None:
             continue
+        for step in range(steps):
+            one = changed(tree, rng)
+            made = tried(one)
+            if made is None:
+                continue
+            warmth = WARM * (COLD / WARM) ** (step / steps)
+            if made[0] <= now[0] or rng.random() < math.exp((now[0] - made[0]) / warmth):
+                tree, now = one, made
+                if best is None or now[0] < best[0]:
+                    best = now
+    return best
+
+
+def best_plan(box, rng, names=None, tries=TRIES, entry=None, fits=None, shut=None, work=WORK):
+    """work: how much to do on a plan that chance did not make good enough. entry: as for evaluate. fits: gives what rooms cost besides, None when they will not do. shut: gives {room: [(side, start, end)]}, where no door can be."""
+    names, best = names or (program(box.area - GARAGE, rng) + ('garage',) if box.gates and box.area > 2 * GARAGE else program(box.area, rng)), None
+
+    def judged(rooms):
         for room in rooms.values():
             room.doors, room.windows, room.gates = (openings_in(room, some, box) for some in (box.doors, box.windows, box.gates))
         more = fits(rooms) if fits else 0
         if more is None:
-            continue
+            return None
         cost, links = evaluate(box, rooms, entry)
-        cost += more
-        if best is None or cost < best[0]:
-            best = cost, rooms, walls, links
+        return cost + more, links
+    for _ in range(tries if len(names) > 1 else 1):
+        walls, rooms = [], {}
+        if not cut_apart(box, names, (box.x0, box.x1, box.y0, box.y1), rng, walls, rooms):
+            continue
+        found = judged(rooms)
+        if found and (best is None or found[0] < best[0]):
+            best = found[0], rooms, walls, found[1]
+    if len(names) > 3 and (best is None or best[0] > ROUGH):
+        best = worked_on(box, names, rng, judged, best, *work)
     if best is None or best[0] >= NEVER:
         return None
     return best if shut is KEEP else doors_in(box, best, rng, shut(best[1]) if shut else {})
