@@ -123,6 +123,15 @@ LONG, LOW = (1.7, 4.2), 1.2                              # metres of a row; and 
 TOP = 1.7                                                # what stands on it higher than that would touch the ceiling
 
 
+def pile(model, x0, x1, y0, y1, high):
+    """Boxes as the game piles them, from the box round the model."""
+    return blocks.Piece([(0.0, x1 - x0, [[P + model, -x0, -y0, 0, 0, 0, 0, 1]])], y1 - y0, high, 'made')
+
+
+PILES = [pile('box_cardboard_pile_04a', -0.62, 0.66, -0.47, 0.48, 1.66), pile('box_cardboard_pile_02a', -0.73, 0.73, -0.35, 0.34, 0.87), pile('box_cardboard_pile_01a', -0.41, 0.38, -0.53, 0.47, 1.09),
+         pile('box_cardboard_bighouse_stack_02a', -0.67, 0.67, -0.56, 0.54, 1.05)]                          # for a store room that has no space for racks
+
+
 def back_to_back(options, rng, count):
     """Rows for the middle of a store room: two filled racks of the game's own, that stood against a wall, with their backs together. options: [(shop, piece)]."""
     runs, seen = [], set()
@@ -151,7 +160,9 @@ def back_to_back(options, rng, count):
 def racks(shops, space, options, rng, ceiling):
     """Fills the middle of a store room with rows of racks, with room to walk between. Gives how many."""
     rows = back_to_back(options, rng, 12)
-    return shops.fill_middle(space, [('made', one) for one in rows], rng, 'made', ceiling, len(space.home.items) + int(5 * space.room.area)) if min(space.room.wide, space.room.deep) > 4 else 0
+    most = len(space.home.items) + int(5 * space.room.area)
+    placed = shops.fill_middle(space, [('made', one) for one in rows], rng, 'made', ceiling, most) if min(space.room.wide, space.room.deep) > 4 else 0
+    return placed or shops.fill_middle(space, [('made', one) for one in rng.sample(PILES, min(len(PILES), max(1, int(space.room.area / 9))))], rng, 'made', ceiling, most, 0.85)
 
 
 def cook(shops, space, kind, rng, style, ceiling):
