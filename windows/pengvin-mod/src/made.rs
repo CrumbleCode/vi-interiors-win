@@ -287,8 +287,8 @@ fn make_all(folder: &Path, orders: &[Order], copies: &Copies) -> String {
     log::info(&format!("{made} packs are ready for the next start, {failed} are not"));
     match (made, failed) {
         (0, _) => "VI Interiors could not prepare its buildings: see addon-packs.log in its folder".into(),
-        (_, 0) => "VI Interiors is ready. Start the game again to walk into the buildings".into(),
-        _ => format!("VI Interiors has {made} buildings ready for the next start, {failed} failed: see addon-packs.log"),
+        (_, 0) => "VI Interiors is done. Now restart the game: close it and start it again, and the buildings are open".into(),
+        _ => format!("VI Interiors is done with {made} buildings. Now restart the game: close it and start it again. {failed} failed: see addon-packs.log"),
     }
 }
 
@@ -323,11 +323,17 @@ pub unsafe fn frame(frame: u32, seconds: f64, ready: bool) {
     });
 }
 
+/// How long it takes: 205 buildings took 40 seconds on one computer; a slow drive takes longer.
+fn preparing(count: usize) -> String {
+    let long = if count > 60 { "about a minute" } else { "less than a minute" };
+    format!("VI Interiors is preparing {count} buildings, only this once. It takes {long}. You are told when it is time to restart the game")
+}
+
 /// Tells the player, once in the world, that the packs are being made.
 pub fn in_world() {
     let count = ORDERS.lock().unwrap_or_else(|broken| broken.into_inner()).len();
     if count > 0 {
-        say(format!("VI Interiors is preparing {count} buildings. This happens once"), 1);
+        say(preparing(count), 1);
     }
 }
 
@@ -406,7 +412,7 @@ mod tests {
         fs::write(&file, recipe(&[("setup2.xml", "one"), (INTERIOR, "{1}")])).unwrap();
         let orders = tidy(&folder);
         assert_eq!(orders.len(), 1);
-        assert!(make_all(&folder, &orders, &Copies::new()).contains("ready"));
+        assert!(make_all(&folder, &orders, &Copies::new()).contains("restart the game"));
         assert!(!folder.join("pack/int_a").exists(), "the game may still use the old one");
         // The next start.
         assert!(tidy(&folder).is_empty());
