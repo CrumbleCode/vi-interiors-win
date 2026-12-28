@@ -40,10 +40,10 @@ By hand: put the folder `addon-packs` in `mods` of your build. Put `addon-packs.
 ## The first start
 
 There is nothing of the game in this download. At the first start the mod makes the interiors itself, out of the files of your own game:
-load your save, and within a few minutes it says that they are ready. **Start the game again**, and you can walk in. This happens once, and
+load your save, and in about a minute it says that it is done. **Restart the game then: close it and start it again**, and you can walk in. This happens once, and
 again after an update of the mod or a new extension. The interiors take about 90 MB, and 430 MB with all extensions.
 
-If you have Home Invasions too, it may say at that first start that it did not find VI Interiors: there are no buildings yet. That is gone at the second start.
+If you have Home Invasions 0.3.0 too, it may say at that first start that it did not find VI Interiors: there are no buildings yet. Nothing is wrong, and it is gone after the restart.
 
 ## In the game
 

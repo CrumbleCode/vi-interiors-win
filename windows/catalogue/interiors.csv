@@ -3,185 +3,185 @@ int_asylum,mod,other,asylum,-2290.0,-1194.2,4.3,1,-2289.39,-1190.0,4.3,0.0,1,48,
 int_bayou_house,mod,home,house,-2641.36,-2572.74,2.4,2,-2635.81,-2570.71,2.4,329.4,1,101,,2,345000
 int_church,mod,other,church,-1013.49,-1792.82,2.44,2,-1008.62,-1795.14,2.44,250.1,1,314,,6,
 int_farmhouse,mod,home,farmhouse,-2914.28,-1723.89,2.49,1,-2911.72,-1727.38,2.49,191.3,1,80,,2,177000
-int_home_ky_29b_smallhouse_01,mod,home,house,-1950.62,-5470.82,2.96,1,-1945.59,-5473.72,2.96,240.0,1,93,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,599000
-int_home_ky_29b_smallhouse_02,mod,home,house,-1943.54,-5457.58,2.64,1,-1939.0,-5460.12,2.64,240.0,1,92,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,592000
-int_home_ky_33_floating_04,mod,home,floating home,-2081.51,-5743.56,1.2,2,-2075.29,-5747.41,1.2,226.0,1,79,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,779000
-int_home_ky_34_05,mod,home,house,-2202.87,-5503.12,3.15,1,-2198.0,-5504.66,3.15,242.0,1,76,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,488000
-int_home_ky_34_07b,mod,home,house,-2187.71,-5482.26,3.85,1,-2184.33,-5483.89,3.85,242.0,1,60,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,2,385000
-int_home_ky_34_08,mod,home,house,-2240.56,-5565.53,3.53,2,-2242.12,-5569.23,3.53,147.1,1,98,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,634000
-int_home_ky_34_trailer_04,mod,home,trailer,-2241.29,-5511.3,2.58,1,-2235.4,-5516.3,2.58,240.1,1,129,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,168000
-int_home_ky_40_stilthouse_01,mod,home,stilt house,-2216.16,-5865.34,4.91,1,-2212.36,-5867.38,4.91,237.8,1,84,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,827000
-int_home_ky_49_trailer_02,mod,home,trailer,-2931.89,-6553.5,3.09,1,-2929.65,-6557.24,3.09,214.8,1,123,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,160000
-int_home_sn_07_01,mod,home,house,-730.01,1696.86,3.24,1,-729.98,1702.31,3.24,41.0,1,107,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,365000
-int_home_sn_07_05,mod,home,house,-792.25,1638.54,4.24,1,-798.18,1638.62,4.24,130.0,1,109,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,370000
-int_home_sn_12_10,mod,home,house,-836.01,1552.11,3.88,1,-841.93,1552.19,3.88,130.0,1,109,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,370000
-int_home_sn_14_01,mod,home,house,-1169.89,1370.9,4.3,1,-1166.08,1367.29,4.3,270.2,1,111,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,379000
-int_home_sn_14_04,mod,home,house,-1174.33,1445.16,4.55,2,-1172.88,1441.12,4.55,180.0,1,100,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,339000
-int_home_sn_17_04,mod,home,house,-912.82,1463.03,2.97,2,-917.14,1463.7,2.97,60.0,1,100,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,341000
-int_home_tw10_06_02,mod,home,house,-6378.3,4100.35,19.99,4,-6384.05,4101.07,19.99,34.2,1,109,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,369000
-int_home_tw10_07b_04,mod,home,house,-6332.14,4371.64,11.29,1,-6337.03,4372.97,11.29,60.0,1,82,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,278000
-int_home_tw10_07b_05,mod,home,house,-6348.44,4346.35,11.39,3,-6347.25,4341.31,11.39,236.1,1,107,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,364000
-int_home_tw10_07b_08,mod,home,house,-6391.27,4267.45,11.4,2,-6395.4,4268.57,11.4,55.0,1,98,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,335000
-int_home_tw10_07c_01,mod,home,house,-6276.78,4505.94,10.73,1,-6280.04,4510.15,10.73,69.5,1,91,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,309000
-int_home_tw10_07c_11,mod,home,house,-6293.66,4480.33,10.76,3,-6296.04,4484.97,10.76,69.6,1,107,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,363000
-int_home_tw10_08b_01,mod,home,house,-6381.57,4391.36,11.2,3,-6376.89,4393.27,11.2,330.0,1,76,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,258000
-int_home_tw10_08b_02,mod,home,house,-6412.55,4339.71,10.69,1,-6408.0,4342.08,10.69,329.9,1,91,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,309000
-int_home_tw10_08b_04,mod,home,house,-6425.73,4326.36,11.05,1,-6431.33,4324.49,11.05,147.5,1,110,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,373000
-int_home_tw10_08d_cabin_01,mod,home,cabin,-6579.17,4150.67,6.63,2,-6576.87,4147.93,6.63,220.0,1,68,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,101000
-int_home_tw10_10_04,mod,home,house,-6867.43,3789.28,3.0,3,-6870.78,3784.92,3.0,143.0,1,75,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,256000
-int_home_tw10_10b_14,mod,home,house,-6969.81,3691.94,2.8,1,-6966.58,3689.59,2.8,233.9,1,74,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,253000
-int_home_tw10_10d_07,mod,home,house,-6864.78,3727.99,2.69,2,-6862.9,3723.75,2.69,234.0,1,100,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,341000
+int_home_ky_29b_smallhouse_01,mod,home,house,-1950.64,-5470.77,3.09,2,-1954.93,-5466.47,3.09,60.0,1,100,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,648000
+int_home_ky_29b_smallhouse_02,mod,home,house,-1943.52,-5457.59,2.64,1,-1939.0,-5460.12,2.64,240.0,1,96,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,620000
+int_home_ky_33_floating_04,mod,home,floating home,-2081.52,-5743.57,1.21,2,-2085.63,-5737.47,1.19,46.0,1,91,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,894000
+int_home_ky_34_05,mod,home,house,-2202.84,-5503.08,3.15,1,-2198.0,-5504.66,3.15,242.0,1,81,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,526000
+int_home_ky_34_07b,mod,home,house,-2187.63,-5482.32,3.85,4,-2189.85,-5478.6,3.85,62.0,1,66,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 study,1,429000
+int_home_ky_34_08,mod,home,house,-2240.72,-5565.5,3.53,2,-2242.12,-5569.23,3.53,147.1,1,105,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,676000
+int_home_ky_34_trailer_04,mod,home,trailer,-2241.33,-5511.32,2.79,1,-2247.55,-5507.73,2.79,60.1,1,130,1 living room; 1 kitchen; 2 bedroom; 1 den; 1 bathroom; 1 laundry,1,169000
+int_home_ky_40_stilthouse_01,mod,home,stilt house,-2216.23,-5865.3,4.93,3,-2212.36,-5867.38,4.91,237.8,1,89,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,880000
+int_home_ky_49_trailer_02,mod,home,trailer,-2931.84,-6553.57,3.09,1,-2929.65,-6557.24,3.09,214.8,1,130,1 living room; 1 kitchen; 2 bedroom; 1 bathroom; 1 study; 1 walk-in closet,2,169000
+int_home_sn_07_01,mod,home,house,-730.12,1696.98,3.24,5,-729.98,1702.31,3.24,41.0,1,146,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,496000
+int_home_sn_07_05,mod,home,house,-792.33,1638.65,4.24,3,-798.18,1638.62,4.24,130.0,1,132,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,450000
+int_home_sn_12_10,mod,home,house,-836.07,1552.2,3.88,3,-831.6,1547.05,3.88,220.0,1,133,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,1,452000
+int_home_sn_14_01,mod,home,house,-1169.86,1370.99,4.3,5,-1172.68,1362.48,4.3,180.2,1,149,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,506000
+int_home_sn_14_04,mod,home,house,-1174.33,1445.2,4.55,2,-1172.88,1441.12,4.55,180.0,1,104,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,1,355000
+int_home_sn_17_04,mod,home,house,-912.82,1463.03,2.97,2,-917.14,1463.7,2.97,60.0,1,106,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,361000
+int_home_tw10_06_02,mod,home,house,-6378.41,4100.5,19.97,2,-6371.28,4105.49,19.81,304.2,1,112,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,379000
+int_home_tw10_07b_04,mod,home,house,-6332.31,4371.67,11.31,4,-6336.4,4368.34,11.31,150.0,1,83,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,281000
+int_home_tw10_07b_05,mod,home,house,-6348.34,4346.4,11.39,5,-6355.41,4341.03,11.39,146.1,1,143,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,487000
+int_home_tw10_07b_08,mod,home,house,-6391.27,4267.45,11.4,2,-6395.4,4268.57,11.4,55.0,1,105,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,357000
+int_home_tw10_07c_01,mod,home,house,-6276.86,4505.79,10.73,2,-6280.04,4510.15,10.73,69.5,1,101,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,343000
+int_home_tw10_07c_11,mod,home,house,-6293.78,4480.29,10.76,4,-6296.04,4484.97,10.76,69.6,1,139,1 living room; 1 kitchen; 2 bedroom; 1 den; 1 bathroom; 1 laundry,1,473000
+int_home_tw10_08b_01,mod,home,house,-6381.5,4391.3,11.19,3,-6383.55,4387.83,11.19,150.0,1,91,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,310000
+int_home_tw10_08b_02,mod,home,house,-6412.74,4339.72,10.69,2,-6409.35,4333.72,10.69,239.9,1,99,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,336000
+int_home_tw10_08b_04,mod,home,house,-6425.79,4326.29,11.29,1,-6419.93,4322.7,11.29,237.5,1,111,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,379000
+int_home_tw10_08d_cabin_01,mod,home,cabin,-6579.16,4150.63,6.63,2,-6581.47,4153.29,6.63,40.0,1,71,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,107000
+int_home_tw10_10_04,mod,home,house,-6867.45,3789.28,3.0,3,-6870.78,3784.92,3.0,143.0,1,81,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,277000
+int_home_tw10_10b_14,mod,home,house,-6969.86,3691.93,2.83,3,-6966.58,3689.59,2.8,233.9,1,94,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,319000
+int_home_tw10_10d_07,mod,home,house,-6864.78,3727.99,2.69,2,-6862.9,3723.75,2.69,234.0,1,106,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,1,361000
 int_hotel,mod,other,hotel,24.96,1196.98,1.39,5,27.59,1193.17,1.39,195.0,12,11580,,41,
 int_motel,mod,other,motel,-1926.57,3843.12,22.81,15,-1930.84,3844.72,22.81,112.9,1,647,,9,
 int_orchard_house,mod,home,farmhouse,-5867.32,5224.07,68.5,1,-5870.32,5221.07,68.5,135.0,2,210,,3,463000
 int_sn17_house,mod,home,house,-905.05,1501.82,3.42,1,-905.92,1507.09,3.42,42.5,1,93,,2,317000
-int_home_ky_24_building_08,homes,home,house,-3153.04,-6685.52,2.04,2,-3149.9,-6681.55,2.04,305.0,1,42,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,270000
-int_home_ky_27_build_17,homes,home,house,-2175.78,-5260.58,2.5,1,-2181.37,-5265.29,2.5,113.1,1,83,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,534000
-int_home_ky_27b_build_05,homes,home,house,-2238.12,-5348.5,2.12,1,-2240.72,-5352.98,2.12,180.0,1,62,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,400000
-int_home_ky_27b_build_12,homes,home,house,-2196.79,-5308.27,2.81,1,-2196.06,-5304.06,2.81,320.7,1,72,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,464000
-int_home_ky_27b_house_13,homes,home,house,-2210.22,-5352.1,5.24,1,-2218.63,-5347.24,5.24,90.6,1,186,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 study,3,1202000
-int_home_ky_27b_housestilt_03,homes,home,stilt house,-2261.91,-5370.73,6.15,3,-2256.09,-5369.35,6.15,270.1,1,79,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,784000
-int_home_ky_27b_housestilt_031,homes,home,stilt house,-2268.33,-5391.97,4.94,1,-2275.41,-5395.21,4.94,180.0,1,89,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,883000
-int_home_ky_29_house01,homes,home,house,-1846.17,-5379.21,2.1,1,-1847.99,-5376.14,2.1,0.0,2,154,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 2 bedroom,3,992000
-int_home_ky_29b_bd_shell,homes,home,house,-1902.3,-5382.19,3.91,1,-1903.11,-5374.19,3.91,60.0,1,132,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,853000
-int_home_ky_32_build_02,homes,home,house,-1942.45,-5568.66,2.15,1,-1938.02,-5571.33,2.15,240.0,1,84,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,543000
-int_home_ky_32_build_04,homes,home,house,-1928.83,-5544.1,2.2,1,-1930.83,-5546.93,2.2,150.5,2,173,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 3 bedroom,3,1116000
-int_home_ky_32b_build_00,homes,home,house,-1974.61,-5651.93,2.13,1,-1980.28,-5659.86,2.13,149.4,1,109,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,704000
-int_home_ky_32b_build_01,homes,home,house,-1966.14,-5623.33,2.4,1,-1970.29,-5621.73,2.4,60.5,1,122,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,789000
-int_home_ky_32b_build_03,homes,home,house,-1957.27,-5600.26,2.17,1,-1958.62,-5595.89,2.17,60.2,1,77,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,500000
-int_home_ky_33_floating_05,homes,home,floating home,-2071.8,-5737.38,1.18,1,-2064.17,-5741.86,1.18,229.0,1,94,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,932000
-int_home_ky_33_floating_house_01,homes,home,floating home,-2100.77,-5771.84,1.2,3,-2106.93,-5763.64,1.2,45.0,1,118,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,1162000
-int_home_ky_33_floating_house_02,homes,home,floating home,-2094.48,-5761.7,1.19,2,-2102.86,-5755.7,1.19,46.0,1,114,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,1123000
-int_home_ky_34_house_03,homes,home,house,-2215.14,-5513.15,2.97,1,-2216.34,-5510.76,2.97,62.0,1,23,1 studio; 1 bathroom,1,151000
-int_home_ky_34_trailer_03,homes,home,trailer,-2250.63,-5526.19,2.9,1,-2252.98,-5529.73,2.9,150.1,1,123,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,160000
-int_home_ky_34_trailer_yellow,homes,home,trailer,-2194.57,-5430.95,3.17,1,-2190.96,-5430.32,3.17,328.0,1,63,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,82000
-int_home_ky_35_builda_02,homes,home,house,-2246.22,-5432.61,1.93,1,-2243.52,-5437.24,1.93,180.0,1,66,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,424000
-int_home_ky_35_builda_05,homes,home,house,-2318.15,-5487.83,2.26,1,-2325.08,-5490.16,2.26,91.5,1,84,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,543000
-int_home_ky_35_buildb_00,homes,home,house,-2283.65,-5434.29,5.02,1,-2283.42,-5438.58,5.02,180.4,1,86,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,556000
-int_home_ky_35_buildb_01,homes,home,house,-2270.85,-5474.52,5.07,1,-2270.17,-5467.2,5.07,60.0,1,84,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,544000
-int_home_ky_35_buildb_02,homes,home,house,-2302.45,-5465.51,2.07,1,-2302.33,-5468.57,2.07,181.9,1,68,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,441000
-int_home_ky_35_buildb_04,homes,home,house,-2301.04,-5522.87,2.86,1,-2303.92,-5523.75,2.86,90.0,1,59,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,2,383000
-int_home_ky_36_02,homes,home,house,-2378.47,-5577.61,7.08,1,-2376.57,-5584.19,7.08,204.9,2,221,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 3 bedroom,3,1428000
-int_home_ky_37_structures_00,homes,home,house,-2379.69,-5624.86,3.06,1,-2383.53,-5621.08,3.06,57.0,1,67,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,433000
-int_home_ky_37_structures_01,homes,home,house,-2363.53,-5614.9,3.33,1,-2369.79,-5610.82,3.33,58.5,1,130,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,841000
-int_home_ky_37_structures_03,homes,home,house,-2299.95,-5612.4,3.56,1,-2302.22,-5616.09,3.56,152.1,1,124,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,799000
-int_home_ky_37_structures_11,homes,home,house,-2265.54,-5593.74,3.71,2,-2259.19,-5597.45,3.71,241.3,1,129,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,832000
-int_home_ky_37_structures_13,homes,home,house,-2301.68,-5583.11,3.39,1,-2306.95,-5580.57,3.39,64.0,1,92,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,595000
-int_home_ky_37_trailer11b,homes,home,trailer,-2315.03,-5619.06,3.77,1,-2318.67,-5619.01,3.77,150.9,1,25,1 studio; 1 bathroom,1,32000
-int_home_ky_38_01,homes,home,house,-2238.49,-5830.29,2.45,2,-2237.58,-5825.96,2.45,321.3,1,114,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,736000
-int_home_ky_38_02,homes,home,house,-2230.13,-5818.54,2.63,1,-2225.89,-5821.12,2.63,235.2,1,52,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,339000
-int_home_ky_40_03,homes,home,house,-2187.88,-5840.67,6.78,1,-2181.72,-5842.04,6.78,237.6,1,79,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,509000
-int_home_ky_40_build_01,homes,home,house,-2308.14,-5858.13,4.88,1,-2305.24,-5852.72,4.88,320.0,1,79,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,507000
-int_home_ky_40_house_02,homes,home,house,-2245.51,-5889.28,5.32,1,-2245.56,-5894.77,5.32,146.7,1,96,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,618000
-int_home_ky_40_structure_01,homes,home,house,-2177.64,-5817.77,4.05,1,-2183.04,-5815.64,4.05,68.0,1,93,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,599000
-int_home_ky_41_house_02,homes,home,house,-2675.36,-5927.69,2.16,1,-2679.56,-5925.27,2.16,60.7,1,31,1 studio; 1 bathroom,1,201000
-int_home_ky_45_build_01,homes,home,house,-2717.98,-6031.53,4.89,1,-2715.56,-6028.34,4.89,330.0,1,105,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,679000
-int_home_ky_45_house_green003,homes,home,house,-2773.16,-6107.72,6.75,1,-2779.97,-6105.82,6.75,59.1,1,94,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,610000
-int_home_ky_45_structure_01,homes,home,house,-2917.39,-6304.14,2.88,1,-2916.26,-6299.46,2.88,309.8,1,76,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,492000
-int_home_ky_45_structure_10,homes,home,house,-2785.59,-6146.56,5.71,1,-2780.3,-6141.53,5.71,7.5,1,122,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,786000
-int_home_ky_47_build_01,homes,home,house,-2669.69,-6337.95,5.78,3,-2669.95,-6342.69,5.78,140.0,1,98,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,633000
-int_home_ky_47_build_03,homes,home,house,-2715.17,-6389.72,2.88,1,-2711.84,-6383.21,2.88,315.6,1,83,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,538000
-int_home_ky_49_build_04,homes,home,house,-2793.43,-6506.2,5.59,1,-2791.92,-6499.94,5.59,34.0,1,103,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,667000
-int_home_ky_49_build_07,homes,home,house,-2968.93,-6581.44,2.1,1,-2964.99,-6587.71,2.1,212.3,1,125,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,811000
-int_home_ky_51_build_02,homes,home,house,-3051.95,-6406.71,2.26,1,-3056.14,-6412.69,2.26,128.1,1,82,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,530000
-int_home_ky_51_house01,homes,home,house,-3072.53,-6411.91,2.65,1,-3074.13,-6415.16,2.65,123.5,2,154,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 2 bedroom,3,992000
-int_home_lo_afm_021,homes,home,house,-3575.1,3982.79,49.29,1,-3571.8,3983.5,49.29,280.0,2,146,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 2 bedroom,3,496000
-int_home_lo_afm_02_mmfarm,homes,home,farmhouse,-4002.84,3998.87,46.23,1,-4008.58,4001.24,46.23,47.6,1,111,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,244000
-int_home_lo_orc_01_citrus_01,homes,home,farmhouse,-3832.9,3072.84,21.48,3,-3828.01,3070.27,21.48,243.0,1,75,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,166000
-int_home_lo_orc_01_citrus_trailer_01,homes,home,trailer,-3789.53,2961.19,30.59,1,-3784.83,2957.84,30.59,185.2,1,123,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,161000
-int_home_lo_shc_01,homes,home,house,-5599.01,4487.79,16.3,2,-5596.98,4492.25,16.3,335.0,1,109,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,371000
-int_home_lo_slv_02_hc_cabin_01,homes,home,cabin,-4333.47,1912.64,7.92,1,-4333.79,1916.76,7.92,345.0,1,43,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,2,65000
-int_home_lo_spl_01_rural_motel_01,homes,home,motel room,-1225.23,4002.8,46.93,2,-1222.61,3999.87,46.93,203.6,1,112,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,201000
-int_home_lo_spl_02_rural01,homes,home,farmhouse,-2291.84,3345.76,18.3,3,-2288.05,3341.95,18.3,270.0,1,117,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,256000
-int_home_ma_cfm_05_01,homes,home,house,-5685.97,-93.64,2.68,1,-5683.67,-96.04,2.68,223.9,2,144,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 2 bedroom,3,491000
-int_home_ma_sfm_11_frm_02,homes,home,farmhouse,-2928.51,-1674.78,2.96,1,-2923.79,-1674.13,2.96,281.7,1,50,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,2,110000
-int_home_ma_sfm_14_frm,homes,home,farmhouse,-2403.19,-2543.74,2.87,1,-2398.72,-2540.71,2.87,327.0,1,64,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,141000
-int_home_nb_nrb_01_gs01,homes,home,house,-1120.99,6540.34,28.97,1,-1126.3,6538.86,28.97,132.0,1,81,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,276000
-int_home_nb_tpk_0401,homes,home,house,-1116.11,7086.41,28.1,3,-1113.01,7095.72,28.1,358.2,1,149,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 study,3,506000
-int_home_sb_45_house_02a,homes,home,house,1565.93,1184.0,3.84,1,1563.13,1190.68,3.84,0.0,1,157,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 study,3,533000
-int_home_sb_45_house_04,homes,home,house,1584.36,1157.0,4.87,1,1583.17,1161.69,4.87,360.0,2,84,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,2,285000
-int_home_sb_45_house_06,homes,home,house,1595.66,1112.62,6.47,1,1600.01,1116.42,6.47,270.0,2,333,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 2 study; 3 bedroom,3,1131000
-int_home_sb_45_house_08,homes,home,house,1556.3,1114.37,3.98,1,1549.79,1115.78,3.98,95.0,1,89,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,302000
-int_home_sb_45_house_13,homes,home,house,1515.68,1120.36,3.46,1,1513.08,1122.8,3.46,360.0,1,29,1 studio; 1 bathroom,1,99000
-int_home_sn_07_03,homes,home,house,-771.1,1658.26,3.68,1,-774.82,1658.1,3.68,40.0,1,45,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,154000
-int_home_sn_07_06,homes,home,house,-754.11,1616.51,3.16,2,-753.32,1609.57,3.16,130.0,1,112,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,379000
-int_home_sn_10_01,homes,home,house,-745.75,1517.11,2.88,1,-738.2,1520.34,2.88,310.0,1,100,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,341000
-int_home_sn_12_01,homes,home,house,-818.72,1616.3,4.31,2,-824.09,1622.64,4.31,40.0,1,118,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,401000
-int_home_sn_12_03,homes,home,house,-851.68,1588.46,4.45,3,-855.16,1592.69,4.45,40.0,1,75,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,254000
-int_home_sn_13_trailer_25,homes,home,trailer,-664.35,1627.01,2.43,1,-667.2,1625.71,2.43,130.8,1,64,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,83000
-int_home_sn_13_trailer_27,homes,home,trailer,-616.44,1566.14,2.03,1,-618.28,1568.24,2.03,39.2,1,76,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,99000
-int_home_sn_15_03,homes,home,house,-1120.08,1376.24,4.18,1,-1123.1,1371.92,4.18,180.0,1,119,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,404000
-int_home_sn_38_house_010,homes,home,house,-1209.34,840.26,4.85,1,-1214.24,847.91,4.85,90.0,2,347,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 2 study; 3 bedroom,3,1181000
-int_home_ss_20_house_04,homes,home,house,-1265.88,-46.54,2.48,1,-1269.05,-42.23,2.48,35.9,1,46,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,156000
-int_home_ss_20_house_05,homes,home,house,-1285.28,-30.58,2.78,1,-1283.91,-35.65,2.78,215.4,2,167,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 3 bedroom,3,569000
-int_home_ss_20_house_07,homes,home,house,-1306.8,-1.06,1.93,2,-1302.86,1.35,1.93,305.9,2,247,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 2 study; 3 bedroom,3,840000
-int_home_ss_20_house_08,homes,home,house,-1320.3,17.03,2.37,1,-1323.06,10.62,2.37,126.4,1,100,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,342000
-int_home_ss_20_house_11,homes,home,house,-1353.9,67.51,2.6,1,-1352.32,72.31,2.6,301.0,1,114,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,387000
-int_home_ss_22_blue_pitched_house,homes,home,house,-1100.68,143.85,2.87,1,-1101.62,138.38,2.87,180.0,1,83,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,283000
-int_home_ss_25_sklhouse,homes,home,house,-1091.77,-29.68,2.92,1,-1093.6,-24.83,2.92,360.0,1,144,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 study,3,488000
-int_home_ss_27_house_03a,homes,home,house,-1132.96,-167.7,1.32,1,-1133.09,-155.86,1.32,5.0,2,244,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 2 study; 3 bedroom,3,828000
-int_home_ss_27_house_03b,homes,home,house,-1154.27,-169.63,0.53,1,-1151.6,-181.17,0.53,185.0,2,242,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 2 study; 3 bedroom,3,823000
-int_home_ss_34_house_b,homes,home,house,-1276.33,-527.12,3.06,1,-1270.68,-528.77,3.06,205.3,1,101,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,344000
-int_home_ss_34_house_d,homes,home,house,-1253.56,-514.07,2.64,1,-1255.34,-518.96,2.64,115.0,1,72,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,246000
-int_home_ss_40_trailer21,homes,home,trailer,-1548.24,-720.04,3.03,2,-1543.95,-717.84,3.03,259.1,1,73,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,94000
-int_home_ss_63_house_03,homes,home,house,-1763.64,-2126.05,4.42,2,-1757.77,-2124.73,4.42,235.0,1,132,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,449000
-int_home_ss_63_house_08,homes,home,house,-1759.35,-2083.41,4.43,1,-1757.47,-2079.29,4.43,325.0,1,137,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,467000
-int_home_tr_abi_02_house5a,homes,home,house,-6312.88,-6386.27,6.0,2,-6311.43,-6393.03,6.0,201.3,2,221,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 3 bedroom,3,751000
-int_home_tr_abi_02_house7a,homes,home,house,-6274.36,-6414.75,4.55,1,-6268.51,-6417.44,4.55,292.5,1,104,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,354000
-int_home_tw10_02b_05,homes,home,house,-6508.62,2893.52,3.82,1,-6514.19,2894.02,3.82,110.0,1,85,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,288000
-int_home_tw10_02c_08,homes,home,house,-6491.41,3061.89,4.11,1,-6483.44,3059.67,4.11,255.0,1,109,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,369000
-int_home_tw10_07b_07,homes,home,house,-6383.3,4289.38,11.01,1,-6388.09,4287.38,11.01,145.0,1,92,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,314000
-int_home_tw10_07b_house_010,homes,home,house,-6371.32,4307.04,11.44,2,-6378.17,4311.72,11.44,55.0,1,116,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,394000
-int_home_tw10_07c_09,homes,home,house,-6320.84,4404.23,11.31,1,-6329.05,4407.56,11.31,66.6,1,72,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,244000
-int_home_tw10_10_house_06,homes,home,house,-6913.84,3819.33,5.82,1,-6914.7,3825.73,5.82,55.0,1,104,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,353000
-int_home_tw2_05_05,homes,home,house,-2623.65,-3181.82,7.16,1,-2625.23,-3177.66,7.16,358.7,1,102,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,346000
-int_home_tw2_05_09,homes,home,house,-2582.62,-3132.25,8.6,1,-2582.1,-3136.87,8.6,174.6,1,103,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,350000
-int_home_tw2_08_04,homes,home,house,-2428.24,-3244.92,9.79,1,-2427.38,-3235.83,9.79,356.0,1,83,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,282000
-int_home_tw2_22_02,homes,home,house,-2681.33,-3655.18,7.73,2,-2685.19,-3652.56,7.73,84.9,1,102,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,346000
-int_home_tw3_06_house_27b,homes,home,house,-3042.47,4155.3,23.46,1,-3047.38,4156.23,23.46,100.1,1,147,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 study,3,499000
-int_home_tw3_06_trailer_056,homes,home,trailer,-3096.5,4199.11,24.43,1,-3093.72,4199.56,24.43,279.2,1,76,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,98000
-int_home_tw3_07_04a,homes,home,house,-3157.17,3871.71,23.44,1,-3159.08,3866.18,23.44,161.0,1,93,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,315000
-int_home_tw3_07_house_27,homes,home,house,-3223.56,3891.6,25.09,2,-3226.81,3887.83,25.09,160.1,1,148,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 study,3,502000
-int_home_tw3_07_trailer_04,homes,home,trailer,-3300.22,4055.04,28.37,1,-3302.98,4055.08,28.37,89.3,1,74,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,96000
-int_home_tw3_08_03,homes,home,house,-3113.35,4077.37,25.32,4,-3109.56,4073.75,25.32,269.6,1,106,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,361000
-int_home_tw3_08_47,homes,home,house,-3199.6,4073.02,27.75,1,-3199.63,4077.53,27.75,359.4,1,93,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,318000
-int_home_tw3_08_trailer_13,homes,home,trailer,-3107.61,3938.91,22.72,1,-3107.57,3941.72,22.72,359.3,1,76,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,98000
-int_home_tw3_08_trailer_38,homes,home,trailer,-3065.54,3883.04,21.74,2,-3067.82,3886.79,21.74,358.9,1,72,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,93000
-int_home_tw3_08_trailer_42,homes,home,trailer,-3066.32,3913.6,21.94,1,-3067.04,3916.99,21.94,357.4,1,73,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,95000
-int_home_tw3_10_motel_02,homes,home,motel room,-2746.58,4565.92,22.74,1,-2750.81,4564.99,22.74,166.7,1,35,1 studio; 1 bathroom,2,64000
-int_home_tw3_10_motel_03,homes,home,motel room,-2742.54,4579.81,22.76,1,-2745.96,4585.13,22.76,76.8,1,103,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,185000
-int_home_tw3_13_house_5,homes,home,house,-2662.53,4251.53,22.22,1,-2657.68,4252.47,22.22,298.1,1,186,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 study,3,634000
-int_home_tw3_13_house_6,homes,home,house,-2703.88,4324.88,22.24,1,-2710.53,4327.08,22.24,117.6,1,177,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 study,3,603000
-int_home_tw3_15_14,homes,home,house,-2653.0,4395.88,22.28,1,-2645.66,4396.46,22.28,298.4,1,137,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,465000
-int_home_tw4_26_13,homes,home,house,-6799.19,28.77,10.73,1,-6796.4,25.87,10.73,252.5,1,134,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,454000
-int_home_tw4_27_04,homes,home,house,-6587.75,19.86,7.77,1,-6582.1,18.45,7.77,256.0,1,93,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,316000
-int_home_tw4_27_11,homes,home,house,-6610.04,99.39,8.8,1,-6609.49,104.44,8.8,345.0,1,87,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,297000
-int_home_tw4_30,homes,home,house,-6744.23,-59.99,9.21,2,-6742.66,-55.41,9.21,342.3,1,114,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,388000
-int_home_tw4_30_04_house,homes,home,house,-6691.14,-72.02,8.13,2,-6691.54,-76.71,8.13,164.1,1,98,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,333000
-int_home_tw4_30_07,homes,home,house,-6665.94,-78.77,7.63,2,-6664.68,-74.18,7.63,345.3,1,113,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,386000
-int_home_tw4_31_04b,homes,home,house,-6560.63,-97.27,7.23,1,-6557.0,-102.4,7.23,255.3,1,114,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,388000
-int_home_tw5_07_house_a,homes,home,house,-1428.08,2694.43,10.54,2,-1423.98,2699.47,10.54,324.2,1,77,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,262000
-int_home_tw5_12_a,homes,home,house,-1115.53,2650.98,10.4,1,-1113.63,2644.68,10.4,199.8,1,75,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,256000
+int_home_ky_24_building_08,homes,home,house,-3153.13,-6685.46,2.12,2,-3150.48,-6686.99,2.12,215.0,1,50,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,2,320000
+int_home_ky_27_build_17,homes,home,house,-2175.74,-5260.48,2.48,2,-2171.5,-5254.96,2.48,23.1,1,90,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 laundry; 1 study,2,582000
+int_home_ky_27b_build_05,homes,home,house,-2238.08,-5348.44,2.13,3,-2240.72,-5352.98,2.12,180.0,2,128,1 living room; 1 kitchen; 1 dining room; 2 bedroom; 1 bathroom,2,824000
+int_home_ky_27b_build_12,homes,home,house,-2196.73,-5308.37,2.81,2,-2196.06,-5304.06,2.81,320.7,1,76,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 study,1,489000
+int_home_ky_27b_house_13,homes,home,house,-2210.48,-5352.16,5.24,7,-2218.63,-5347.24,5.24,90.6,1,189,1 living room; 1 kitchen; 3 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry,2,1224000
+int_home_ky_27b_housestilt_03,homes,home,stilt house,-2261.94,-5370.79,6.16,2,-2258.2,-5374.7,6.15,180.1,1,85,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,1,837000
+int_home_ky_27b_housestilt_031,homes,home,stilt house,-2266.7,-5391.6,5.05,2,-2259.8,-5389.84,5.05,270.0,1,100,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,986000
+int_home_ky_29_house01,homes,home,house,-1846.17,-5379.24,2.1,1,-1847.99,-5376.14,2.1,0.0,2,166,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 1 garage; 3 bedroom,3,1070000
+int_home_ky_29b_bd_shell,homes,home,house,-1906.35,-5385.66,3.91,4,-1906.63,-5391.94,3.91,240.0,2,126,1 living room; 1 kitchen; 2 bathroom; 1 study; 2 bedroom; 1 den,2,813000
+int_home_ky_32_build_02,homes,home,house,-1945.11,-5572.74,2.27,2,-1948.15,-5567.11,2.27,60.0,1,178,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry; 1 walk-in closet,2,1148000
+int_home_ky_32_build_04,homes,home,house,-1929.71,-5546.36,5.62,3,-1932.73,-5538.1,5.62,330.5,1,189,1 living room; 1 kitchen; 3 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry,2,1224000
+int_home_ky_32b_build_00,homes,home,house,-1971.56,-5649.52,2.2,4,-1977.47,-5650.11,2.2,59.4,2,178,1 living room; 1 kitchen; 1 den; 2 bathroom; 1 laundry; 3 bedroom,2,1152000
+int_home_ky_32b_build_01,homes,home,house,-1966.14,-5623.34,2.4,1,-1970.29,-5621.73,2.4,60.5,1,143,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,924000
+int_home_ky_32b_build_03,homes,home,house,-1955.9,-5597.56,2.17,1,-1958.62,-5595.89,2.17,60.2,1,124,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,799000
+int_home_ky_33_floating_05,homes,home,floating home,-2071.79,-5737.4,1.21,4,-2077.3,-5730.52,1.19,49.0,1,114,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,1131000
+int_home_ky_33_floating_house_01,homes,home,floating home,-2100.85,-5771.94,1.2,4,-2106.93,-5763.64,1.2,45.0,1,128,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,1,1267000
+int_home_ky_33_floating_house_02,homes,home,floating home,-2094.46,-5761.66,1.2,4,-2088.24,-5769.86,1.2,226.0,1,133,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,1313000
+int_home_ky_34_house_03,homes,home,house,-2208.17,-5514.55,3.06,1,-2203.96,-5518.03,3.06,242.0,1,71,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,458000
+int_home_ky_34_trailer_03,homes,home,trailer,-2250.62,-5526.18,2.9,1,-2252.98,-5529.73,2.9,150.1,1,130,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,1,169000
+int_home_ky_34_trailer_yellow,homes,home,trailer,-2194.57,-5431.04,3.17,2,-2190.96,-5430.32,3.17,328.0,1,74,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,2,97000
+int_home_ky_35_builda_02,homes,home,house,-2246.16,-5432.77,1.96,3,-2243.52,-5437.24,1.93,180.0,2,131,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 1 bedroom; 1 study,1,846000
+int_home_ky_35_builda_05,homes,home,house,-2318.11,-5487.73,2.26,4,-2325.08,-5490.16,2.26,91.5,2,170,1 living room; 1 kitchen; 1 dining room; 2 bedroom; 1 den; 1 bathroom,2,1098000
+int_home_ky_35_buildb_00,homes,home,house,-2283.67,-5434.19,5.11,3,-2283.42,-5438.58,5.02,180.4,1,89,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,576000
+int_home_ky_35_buildb_01,homes,home,house,-2271.5,-5476.29,5.12,3,-2273.34,-5483.4,5.12,150.0,1,110,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,712000
+int_home_ky_35_buildb_02,homes,home,house,-2302.24,-5465.55,2.14,1,-2302.33,-5468.57,2.07,181.9,1,52,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,2,339000
+int_home_ky_35_buildb_04,homes,home,house,-2301.04,-5523.03,2.86,1,-2303.92,-5523.75,2.86,90.0,1,66,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,424000
+int_home_ky_36_02,homes,home,house,-2378.43,-5577.55,7.08,7,-2383.36,-5577.98,7.08,114.9,2,236,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 laundry; 2 bedroom; 1 study,1,1525000
+int_home_ky_37_structures_00,homes,home,house,-2379.62,-5624.92,3.06,1,-2383.53,-5621.08,3.06,57.0,1,71,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,461000
+int_home_ky_37_structures_01,homes,home,house,-2363.51,-5614.75,3.33,1,-2369.79,-5610.82,3.33,58.5,1,132,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,851000
+int_home_ky_37_structures_03,homes,home,house,-2299.99,-5612.46,3.56,1,-2302.22,-5616.09,3.56,152.1,1,130,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,842000
+int_home_ky_37_structures_11,homes,home,house,-2265.63,-5593.89,3.71,2,-2259.19,-5597.45,3.71,241.3,1,133,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,859000
+int_home_ky_37_structures_13,homes,home,house,-2301.67,-5583.15,3.52,2,-2297.13,-5587.15,3.52,244.0,1,100,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,1,647000
+int_home_ky_37_trailer11b,homes,home,trailer,-2315.05,-5619.05,3.79,1,-2318.67,-5619.01,3.77,150.9,1,31,1 studio; 1 bathroom,2,41000
+int_home_ky_38_01,homes,home,house,-2238.5,-5830.21,2.6,4,-2236.81,-5836.7,2.6,141.3,1,116,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,750000
+int_home_ky_38_02,homes,home,house,-2230.06,-5818.59,2.63,1,-2225.89,-5821.12,2.63,235.2,1,58,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,372000
+int_home_ky_40_03,homes,home,house,-2187.86,-5840.73,6.79,2,-2188.91,-5835.4,6.77,327.6,1,85,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,547000
+int_home_ky_40_build_01,homes,home,house,-2308.71,-5860.25,2.02,3,-2306.94,-5865.15,2.01,230.0,2,131,1 living room; 1 kitchen; 1 dining room; 2 bedroom; 1 bathroom,2,845000
+int_home_ky_40_house_02,homes,home,house,-2242.09,-5891.21,5.32,2,-2245.56,-5894.77,5.32,146.7,1,155,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry,1,999000
+int_home_ky_40_structure_01,homes,home,house,-2177.61,-5817.81,4.18,2,-2172.78,-5821.52,4.18,248.0,1,101,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,651000
+int_home_ky_41_house_02,homes,home,house,-2678.36,-5928.76,6.45,6,-2682.1,-5932.08,6.45,150.7,2,150,1 living room; 1 kitchen; 1 dining room; 2 bathroom; 1 laundry; 1 study; 2 bedroom; 1 den,1,968000
+int_home_ky_45_build_01,homes,home,house,-2721.79,-6032.38,2.04,3,-2719.2,-6036.9,2.03,240.0,2,131,1 living room; 1 kitchen; 2 bathroom; 1 study; 2 bedroom,2,845000
+int_home_ky_45_house_green003,homes,home,house,-2771.62,-6108.71,2.48,1,-2776.83,-6108.21,2.48,59.1,2,134,1 living room; 1 kitchen; 1 dining room; 1 bedroom; 1 bathroom; 1 study,2,867000
+int_home_ky_45_structure_01,homes,home,house,-2916.83,-6303.66,2.88,1,-2916.26,-6299.46,2.88,309.8,1,65,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 study,1,421000
+int_home_ky_45_structure_10,homes,home,house,-2785.59,-6146.56,5.71,1,-2780.3,-6141.53,5.71,7.5,1,131,1 living room; 1 kitchen; 2 bedroom; 1 den; 1 bathroom; 1 laundry,1,845000
+int_home_ky_47_build_01,homes,home,house,-2673.45,-6338.05,2.92,3,-2671.7,-6342.97,2.92,230.0,2,132,1 living room; 1 kitchen; 1 dining room; 2 bedroom; 1 bathroom,2,850000
+int_home_ky_47_build_03,homes,home,house,-2715.16,-6389.78,2.88,4,-2711.84,-6383.21,2.88,315.6,2,177,1 living room; 1 kitchen; 1 dining room; 2 bathroom; 1 laundry; 2 bedroom; 1 den,2,1142000
+int_home_ky_49_build_04,homes,home,house,-2793.46,-6506.26,5.61,2,-2797.4,-6512.56,5.61,124.0,1,110,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,712000
+int_home_ky_49_build_07,homes,home,house,-2968.9,-6581.48,2.1,1,-2964.99,-6587.71,2.1,212.3,1,133,1 living room; 1 kitchen; 2 bedroom; 1 den; 1 bathroom; 1 laundry,2,859000
+int_home_ky_51_build_02,homes,home,house,-3051.83,-6406.81,2.26,6,-3056.14,-6412.69,2.26,128.1,2,163,1 living room; 1 kitchen; 2 bathroom; 1 study; 2 bedroom; 1 walk-in closet,1,1052000
+int_home_ky_51_house01,homes,home,house,-3072.51,-6411.9,2.65,1,-3074.13,-6415.16,2.65,123.5,2,166,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 1 garage; 2 bedroom,2,1070000
+int_home_lo_afm_021,homes,home,house,-3575.11,3982.86,49.29,2,-3571.8,3983.5,49.29,280.0,2,104,1 living room; 1 kitchen; 2 bathroom; 1 study; 2 bedroom; 1 den,1,355000
+int_home_lo_afm_02_mmfarm,homes,home,farmhouse,-4002.83,3998.79,46.92,1,-3998.83,4002.54,46.92,317.6,2,135,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 2 bedroom,2,298000
+int_home_lo_orc_01_citrus_01,homes,home,farmhouse,-3832.96,3072.72,21.48,3,-3834.77,3069.21,21.48,153.0,1,91,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 study,2,199000
+int_home_lo_orc_01_citrus_trailer_01,homes,home,trailer,-3789.42,2961.24,30.59,1,-3784.83,2957.84,30.59,185.2,1,131,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,1,170000
+int_home_lo_shc_01,homes,home,house,-5598.98,4487.83,16.3,2,-5596.98,4492.25,16.3,335.0,1,112,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,1,379000
+int_home_lo_slv_02_hc_cabin_01,homes,home,cabin,-4333.53,1912.67,7.92,2,-4334.55,1908.95,7.92,165.0,1,49,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,74000
+int_home_lo_spl_01_rural_motel_01,homes,home,motel room,-1225.27,4002.9,46.93,3,-1222.61,3999.87,46.93,203.6,1,124,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,223000
+int_home_lo_spl_02_rural01,homes,home,farmhouse,-2291.83,3345.9,18.16,2,-2293.33,3337.05,18.16,180.0,1,116,1 living room; 1 kitchen; 2 bedroom; 1 den; 1 bathroom; 1 laundry,2,255000
+int_home_ma_cfm_05_01,homes,home,house,-5685.97,-93.61,2.68,1,-5683.67,-96.04,2.68,223.9,2,104,1 living room; 1 kitchen; 1 dining room; 3 bedroom; 1 den; 1 bathroom,3,355000
+int_home_ma_sfm_11_frm_02,homes,home,farmhouse,-2928.63,-1674.53,2.98,1,-2923.6,-1675.23,2.98,281.7,1,60,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 laundry; 1 walk-in closet,1,131000
+int_home_ma_sfm_14_frm,homes,home,farmhouse,-2403.21,-2543.76,2.87,3,-2398.72,-2540.71,2.87,327.0,1,83,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,182000
+int_home_nb_nrb_01_gs01,homes,home,house,-1120.97,6540.26,28.97,1,-1126.3,6538.86,28.97,132.0,1,85,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,290000
+int_home_nb_tpk_0401,homes,home,house,-1116.18,7086.41,28.1,3,-1113.01,7095.72,28.1,358.2,1,150,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry,2,511000
+int_home_sb_45_house_02a,homes,home,house,1565.79,1183.85,3.84,1,1563.13,1190.68,3.84,0.0,1,160,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 study,2,543000
+int_home_sb_45_house_04,homes,home,house,1584.49,1155.45,4.87,2,1583.17,1161.69,4.87,360.0,2,130,1 living room; 1 kitchen; 1 dining room; 1 bedroom; 1 bathroom; 1 study,1,440000
+int_home_sb_45_house_06,homes,home,house,1595.65,1112.61,7.02,2,1595.6,1123.91,7.02,360.0,2,373,1 living room; 1 kitchen; 1 dining room; 2 bathroom; 1 laundry; 1 study; 3 bedroom; 1 den,2,1270000
+int_home_sb_45_house_08,homes,home,house,1556.36,1114.39,4.14,1,1549.79,1115.78,3.98,95.0,1,120,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,407000
+int_home_sb_45_house_13,homes,home,house,1522.69,1130.37,3.96,2,1529.51,1127.94,3.96,270.0,1,103,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,349000
+int_home_sn_07_03,homes,home,house,-772.26,1663.21,3.68,2,-776.55,1668.32,3.68,40.0,1,115,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,391000
+int_home_sn_07_06,homes,home,house,-754.0,1616.6,3.16,3,-753.32,1609.57,3.16,130.0,1,128,1 living room; 1 kitchen; 2 bedroom; 1 den; 1 bathroom; 1 laundry,1,434000
+int_home_sn_10_01,homes,home,house,-745.68,1516.79,2.88,1,-738.2,1520.34,2.88,310.0,1,116,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,394000
+int_home_sn_12_01,homes,home,house,-818.61,1616.18,4.49,1,-813.38,1609.79,4.49,220.0,1,117,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,397000
+int_home_sn_12_03,homes,home,house,-851.65,1588.43,4.45,3,-856.68,1588.16,4.45,130.0,1,91,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,309000
+int_home_sn_13_trailer_25,homes,home,trailer,-664.27,1627.11,2.44,1,-667.36,1632.85,2.32,40.8,1,68,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 laundry; 1 walk-in closet,1,88000
+int_home_sn_13_trailer_27,homes,home,trailer,-616.47,1566.08,2.14,2,-621.51,1559.64,2.03,129.2,1,82,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 study,1,107000
+int_home_sn_15_03,homes,home,house,-1120.03,1376.28,4.6,5,-1128.32,1375.63,4.6,90.0,1,129,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,438000
+int_home_sn_38_house_010,homes,home,house,-1209.31,839.63,4.95,10,-1214.24,847.91,4.85,90.0,2,345,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 laundry; 3 bedroom; 1 study,1,1172000
+int_home_ss_20_house_04,homes,home,house,-1267.66,-47.9,2.48,2,-1269.05,-42.23,2.48,35.9,1,105,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,356000
+int_home_ss_20_house_05,homes,home,house,-1285.29,-30.56,2.78,4,-1283.91,-35.65,2.78,215.4,2,116,1 living room; 1 kitchen; 1 den; 2 bathroom; 1 laundry; 2 bedroom; 1 walk-in closet,1,393000
+int_home_ss_20_house_07,homes,home,house,-1306.79,-1.06,1.93,3,-1302.86,1.35,1.93,305.9,2,265,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 laundry; 3 bedroom; 1 study,1,902000
+int_home_ss_20_house_08,homes,home,house,-1320.25,16.98,2.37,1,-1323.06,10.62,2.37,126.4,1,107,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,364000
+int_home_ss_20_house_11,homes,home,house,-1353.82,67.61,2.6,4,-1352.32,72.31,2.6,301.0,1,116,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,393000
+int_home_ss_22_blue_pitched_house,homes,home,house,-1100.72,143.95,2.84,4,-1095.94,142.3,2.84,270.0,1,103,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,349000
+int_home_ss_25_sklhouse,homes,home,house,-1091.72,-29.77,2.93,3,-1083.32,-29.7,2.93,270.0,1,148,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry; 1 walk-in closet,2,503000
+int_home_ss_27_house_03a,homes,home,house,-1132.91,-167.73,1.32,5,-1131.03,-179.39,1.32,185.0,2,167,1 living room; 1 kitchen; 1 dining room; 2 bathroom; 1 laundry; 2 study; 2 bedroom; 1 walk-in closet,1,566000
+int_home_ss_27_house_03b,homes,home,house,-1154.28,-169.65,1.1,4,-1154.16,-181.35,1.1,185.0,2,145,1 living room; 1 kitchen; 1 dining room; 2 bathroom; 1 laundry; 1 study; 3 bedroom,2,494000
+int_home_ss_34_house_b,homes,home,house,-1277.26,-527.39,3.06,4,-1270.68,-528.77,3.06,205.3,1,117,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,397000
+int_home_ss_34_house_d,homes,home,house,-1253.65,-514.11,2.64,1,-1255.34,-518.96,2.64,115.0,1,77,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,263000
+int_home_ss_40_trailer21,homes,home,trailer,-1548.19,-720.01,3.03,2,-1552.34,-721.63,3.03,79.1,1,78,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,101000
+int_home_ss_63_house_03,homes,home,house,-1763.41,-2126.2,4.42,3,-1762.87,-2132.02,4.42,235.0,1,148,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry,2,502000
+int_home_ss_63_house_08,homes,home,house,-1759.34,-2083.42,4.43,2,-1757.47,-2079.29,4.43,325.0,1,141,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,478000
+int_home_tr_abi_02_house5a,homes,home,house,-6312.87,-6386.27,6.01,5,-6311.43,-6393.03,6.0,201.3,2,234,1 living room; 1 kitchen; 1 dining room; 2 bathroom; 1 laundry; 1 study; 2 bedroom; 1 den,2,797000
+int_home_tr_abi_02_house7a,homes,home,house,-6274.39,-6414.69,4.57,3,-6279.77,-6409.53,4.57,22.5,1,131,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,444000
+int_home_tw10_02b_05,homes,home,house,-6508.68,2893.36,3.82,1,-6514.19,2894.02,3.82,110.0,1,86,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 laundry; 1 study,2,291000
+int_home_tw10_02c_08,homes,home,house,-6491.38,3061.91,3.93,2,-6499.58,3064.06,3.93,75.0,1,115,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,1,392000
+int_home_tw10_07b_07,homes,home,house,-6383.1,4289.32,11.01,2,-6388.09,4287.38,11.01,145.0,1,100,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,1,340000
+int_home_tw10_07b_house_010,homes,home,house,-6371.27,4306.92,11.45,2,-6370.28,4311.15,11.45,325.0,1,117,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,1,398000
+int_home_tw10_07c_09,homes,home,house,-6320.84,4404.12,11.31,1,-6329.05,4407.56,11.31,66.6,1,83,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,282000
+int_home_tw10_10_house_06,homes,home,house,-6913.88,3819.27,5.84,2,-6916.17,3812.61,5.84,145.0,1,110,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,375000
+int_home_tw2_05_05,homes,home,house,-2623.72,-3181.81,7.16,1,-2625.23,-3177.66,7.16,358.7,1,106,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,361000
+int_home_tw2_05_09,homes,home,house,-2582.7,-3132.26,8.6,2,-2584.24,-3127.57,8.6,354.6,1,112,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,381000
+int_home_tw2_08_04,homes,home,house,-2428.21,-3244.81,9.82,2,-2427.38,-3235.83,9.79,356.0,1,98,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,1,332000
+int_home_tw2_22_02,homes,home,house,-2681.3,-3655.11,7.73,2,-2685.19,-3652.56,7.73,84.9,1,105,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,356000
+int_home_tw3_06_house_27b,homes,home,house,-3042.45,4155.26,23.5,2,-3037.92,4156.39,23.46,280.1,1,151,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 garage,2,514000
+int_home_tw3_06_trailer_056,homes,home,trailer,-3096.52,4199.08,24.59,2,-3093.72,4199.56,24.43,279.2,1,83,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 study,1,107000
+int_home_tw3_07_04a,homes,home,house,-3157.14,3871.74,23.57,2,-3153.74,3876.74,23.57,341.0,1,100,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,342000
+int_home_tw3_07_house_27,homes,home,house,-3223.51,3891.58,25.09,2,-3226.81,3887.83,25.09,160.1,1,151,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry,1,515000
+int_home_tw3_07_trailer_04,homes,home,trailer,-3300.19,4055.04,28.39,2,-3298.5,4047.06,28.37,179.3,1,82,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,1,107000
+int_home_tw3_08_03,homes,home,house,-3113.44,4077.31,25.31,4,-3117.2,4073.83,25.31,89.6,1,107,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 laundry; 1 study,2,364000
+int_home_tw3_08_47,homes,home,house,-3199.72,4073.02,27.72,2,-3193.79,4072.85,27.72,269.4,1,98,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,335000
+int_home_tw3_08_trailer_13,homes,home,trailer,-3107.58,3938.91,22.88,2,-3107.57,3941.72,22.72,359.3,1,82,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,107000
+int_home_tw3_08_trailer_38,homes,home,trailer,-3065.53,3883.0,21.74,2,-3067.82,3886.79,21.74,358.9,1,78,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 laundry; 1 walk-in closet,1,101000
+int_home_tw3_08_trailer_42,homes,home,trailer,-3066.46,3913.02,21.94,2,-3067.04,3916.99,21.94,357.4,1,93,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,1,121000
+int_home_tw3_10_motel_02,homes,home,motel room,-2744.43,4562.86,22.86,2,-2740.75,4561.58,22.86,256.7,1,78,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,140000
+int_home_tw3_10_motel_03,homes,home,motel room,-2742.47,4579.86,22.75,3,-2736.72,4584.29,22.75,256.8,1,118,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,213000
+int_home_tw3_13_house_5,homes,home,house,-2662.85,4252.22,22.23,3,-2668.91,4261.05,22.23,28.1,1,190,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry; 1 study; 1 walk-in closet,1,644000
+int_home_tw3_13_house_6,homes,home,house,-2705.52,4328.02,22.4,1,-2710.53,4327.08,22.24,117.6,1,161,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,1,549000
+int_home_tw3_15_14,homes,home,house,-2653.18,4393.43,22.2,1,-2657.03,4387.9,22.18,118.4,1,182,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 study,2,620000
+int_home_tw4_26_13,homes,home,house,-6799.33,28.83,10.5,1,-6803.33,28.01,10.5,72.5,1,139,1 living room; 1 kitchen; 2 bedroom; 1 bathroom; 1 study; 1 walk-in closet,2,472000
+int_home_tw4_27_04,homes,home,house,-6587.78,19.84,7.91,2,-6593.08,22.84,7.91,76.0,1,100,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,342000
+int_home_tw4_27_11,homes,home,house,-6609.95,99.14,8.8,1,-6609.49,104.44,8.8,345.0,1,93,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,1,317000
+int_home_tw4_30,homes,home,house,-6744.32,-59.89,9.21,2,-6742.66,-55.41,9.21,342.3,1,129,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,1,438000
+int_home_tw4_30_04_house,homes,home,house,-6691.22,-72.04,8.13,3,-6685.76,-74.72,8.13,254.1,1,101,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,343000
+int_home_tw4_30_07,homes,home,house,-6666.07,-78.75,7.63,2,-6664.68,-74.18,7.63,345.3,1,127,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,432000
+int_home_tw4_31_04b,homes,home,house,-6560.69,-97.21,6.94,2,-6565.25,-95.82,6.94,75.3,1,128,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,436000
+int_home_tw5_07_house_a,homes,home,house,-1428.07,2694.41,10.54,3,-1423.98,2699.47,10.54,324.2,1,87,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,1,297000
+int_home_tw5_12_a,homes,home,house,-1115.69,2652.51,10.32,3,-1115.91,2657.63,10.32,19.8,1,189,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry; 1 study; 1 walk-in closet,2,644000
 int_home_tw5_14_lrghouse_02,homes,home,mansion,-1677.96,3421.82,29.29,1,-1680.93,3425.09,29.29,0.3,1,46,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,439000
 int_home_tw5_14_lrghouse_03,homes,home,mansion,-1647.75,3474.0,30.27,2,-1652.23,3475.86,30.27,75.5,2,249,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 2 study; 3 bedroom,3,2369000
-int_home_tw7_08_fishhouse,homes,home,house,-5189.28,-3226.5,5.7,1,-5193.86,-3226.32,5.7,125.0,1,80,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,271000
-int_home_tw7_09_07,homes,home,house,-5105.14,-3096.2,2.86,1,-5102.75,-3088.27,2.86,44.4,1,124,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,421000
-int_home_tw7_14_03,homes,home,house,-4880.98,-3268.07,3.05,1,-4880.95,-3272.78,3.05,143.1,1,73,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,248000
-int_home_tw7_15_shack,homes,home,cabin,-5032.89,-3373.56,2.37,1,-5031.04,-3369.16,2.37,310.0,1,50,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,74000
-int_home_tw7_19_01,homes,home,house,-4857.94,-3334.56,3.12,1,-4854.84,-3329.91,3.12,335.0,1,83,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,283000
-int_home_tw7_24_01,homes,home,house,-4476.01,-3294.23,2.25,3,-4476.82,-3290.49,2.25,2.1,1,133,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,451000
-int_home_tw7_24_02,homes,home,house,-4432.57,-3287.64,6.39,1,-4434.91,-3281.72,6.39,2.1,1,79,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,267000
-int_home_tw7_26_house_13,homes,home,house,-4439.73,-3339.83,5.7,1,-4431.24,-3344.52,5.7,271.6,1,185,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 study,3,630000
-int_home_tw7_27_05,homes,home,house,-4954.5,-2915.16,5.16,2,-4949.59,-2914.71,5.16,235.8,1,75,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,254000
-int_home_tw7_27_06,homes,home,house,-4918.43,-2950.12,7.37,1,-4921.6,-2947.42,7.37,53.4,1,120,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,407000
-int_home_tw7_27_08,homes,home,house,-4849.16,-3064.55,3.91,2,-4853.55,-3064.23,3.91,55.8,1,76,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,259000
-int_home_tw7_27_10,homes,home,house,-4824.26,-3148.59,5.19,3,-4822.29,-3144.78,5.19,329.4,1,84,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,285000
-int_home_tw7_27_11,homes,home,house,-4796.94,-3162.9,6.43,1,-4793.68,-3166.59,6.43,239.9,2,223,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 3 bedroom,3,759000
-int_home_tw7_27_19,homes,home,house,-4841.05,-3122.97,2.29,1,-4847.35,-3119.11,2.29,59.8,1,129,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,440000
-int_home_tw7_27_20,homes,home,house,-4809.15,-3155.94,2.29,1,-4813.69,-3161.9,2.29,148.8,1,131,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,444000
-int_home_tw7_27_21,homes,home,house,-4794.17,-3186.14,2.3,1,-4791.51,-3181.93,2.3,330.1,1,133,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,453000
-int_home_tw7_27_house_15,homes,home,house,-4972.63,-2951.95,4.35,2,-4967.03,-2950.95,4.35,321.0,1,82,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,279000
-int_home_tw7_27_house_17,homes,home,house,-4736.06,-3189.71,6.26,2,-4732.29,-3183.92,6.26,335.9,2,222,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 3 bedroom,3,756000
+int_home_tw7_08_fishhouse,homes,home,house,-5189.12,-3226.41,5.7,1,-5193.86,-3226.32,5.7,125.0,1,82,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,280000
+int_home_tw7_09_07,homes,home,house,-5105.07,-3096.07,2.86,1,-5102.75,-3088.27,2.86,44.4,1,127,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,433000
+int_home_tw7_14_03,homes,home,house,-4881.06,-3267.99,3.05,2,-4880.95,-3272.78,3.05,143.1,1,77,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,263000
+int_home_tw7_15_shack,homes,home,cabin,-5032.76,-3373.55,2.41,2,-5032.17,-3377.79,2.35,220.0,1,53,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,2,80000
+int_home_tw7_19_01,homes,home,house,-4857.98,-3334.65,3.06,3,-4861.8,-3331.24,3.06,65.0,1,102,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 laundry; 1 study,2,346000
+int_home_tw7_24_01,homes,home,house,-4476.01,-3294.33,2.25,3,-4476.82,-3290.49,2.25,2.1,1,144,1 living room; 1 kitchen; 2 bedroom; 1 bathroom; 1 study; 1 walk-in closet,1,488000
+int_home_tw7_24_02,homes,home,house,-4432.54,-3287.58,6.31,2,-4436.33,-3291.46,6.29,92.1,1,85,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,289000
+int_home_tw7_26_house_13,homes,home,house,-4439.73,-3339.61,5.71,7,-4431.24,-3344.52,5.7,271.6,1,189,1 living room; 1 kitchen; 3 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry,3,644000
+int_home_tw7_27_05,homes,home,house,-4954.37,-2915.01,5.16,2,-4958.8,-2914.87,5.16,55.8,1,78,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 laundry; 1 walk-in closet,2,266000
+int_home_tw7_27_06,homes,home,house,-4918.43,-2950.12,7.37,1,-4921.6,-2947.42,7.37,53.4,1,129,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,439000
+int_home_tw7_27_08,homes,home,house,-4849.01,-3064.48,3.91,2,-4853.55,-3064.23,3.91,55.8,1,79,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,268000
+int_home_tw7_27_10,homes,home,house,-4824.29,-3148.68,5.21,3,-4822.29,-3144.78,5.19,329.4,1,89,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,304000
+int_home_tw7_27_11,homes,home,house,-4796.92,-3162.84,6.43,5,-4793.68,-3166.59,6.43,239.9,2,153,1 living room; 1 kitchen; 1 dining room; 2 bathroom; 1 laundry; 1 study; 2 bedroom; 1 den,2,521000
+int_home_tw7_27_19,homes,home,house,-4840.96,-3122.85,2.1,1,-4835.05,-3127.41,2.1,239.8,1,132,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,449000
+int_home_tw7_27_20,homes,home,house,-4809.04,-3156.1,2.33,2,-4805.19,-3149.78,2.33,328.8,1,133,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,451000
+int_home_tw7_27_21,homes,home,house,-4794.07,-3186.02,2.27,2,-4800.49,-3182.31,2.27,60.1,1,133,1 living room; 1 kitchen; 2 bedroom; 1 den; 1 bathroom; 1 laundry,2,453000
+int_home_tw7_27_house_15,homes,home,house,-4972.61,-2951.92,4.25,3,-4970.08,-2948.37,4.25,321.0,1,89,1 living room; 1 kitchen; 2 bedroom; 1 bathroom; 1 laundry,2,301000
+int_home_tw7_27_house_17,homes,home,house,-4736.1,-3189.66,6.27,7,-4737.18,-3196.73,6.26,155.9,2,236,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 laundry; 2 bedroom; 1 study; 1 walk-in closet,2,802000
 int_shop_ky_23_hatch,shops,business,tackle shop,-3319.07,-6638.63,1.87,1,-3317.51,-6644.91,1.87,209.9,1,66,,4,
 int_shop_ky_23_outfitters,shops,business,outfitter,-3195.89,-6577.02,2.36,2,-3192.57,-6568.85,2.36,303.6,1,167,,6,
 int_shop_ky_24_gym,shops,business,gym,-3099.48,-6640.01,2.92,1,-3110.04,-6635.83,2.92,125.0,1,293,,9,
