@@ -1531,7 +1531,7 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
             print(f'{name}: something of the building stays in doorway {doorway}, as {wall} m2 of the wall is part of it')
     open_porch(home.interior)
     if leaves := sun_room.through(home.interior):
-        print(f'{name}: {leaves} leaves of the game opened')
+        print(f'{name}: {leaves} leaves of a door that never opens are gone')
     if home.interior.get('cutout'):
         facade.windows_first(home.interior, game, shapes)
     if home.interior.get('cutout') and 'shop' in look and (count := facade.glass_stays(home.interior, game, shapes)):
