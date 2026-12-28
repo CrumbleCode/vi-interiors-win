@@ -158,6 +158,14 @@ def slices(rng):
     return one
 
 
+def table_for_two(rng, table, chair, on):
+    """A table against a wall with a chair at each side of it, also before a window."""
+    a, out = math.radians(90), []
+    for model, x, y, z, turn in seats(rng, table, chair, 2, 0.72, on):
+        out.append([model, 1.15 + x * math.cos(a) - y * math.sin(a), 0.52 + x * math.sin(a) + y * math.cos(a), z, turn + 90])
+    return piece(out, 2.3, 1.0, 0.85)
+
+
 def pizzeria(shops, home, spaces, rng, ceiling):
     """The best pizza of the Keys: ovens behind the counter, boxes that wait for the car outside, booths, long tables for a family and games for the children."""
     hall = spaces['shop']
@@ -190,6 +198,8 @@ def pizzeria(shops, home, spaces, rng, ceiling):
         set_ = seats(rng, P + 'table_dining_09a', P + 'chair_wood_09b', rng.choice((2, 4, 4)), 0.72, slices(rng)) + [[P + 'caddy_condiment_02a', 0.02, 0, 0.752, 0]]
         if count < want and free_middle(hall, set_, 2.5, 2.5, near):
             count += 1
+    if count < want:                                     # what the ways through the middle leave no room for, along the walls and before the windows
+        along(shops, hall, [table_for_two(rng, P + 'table_dining_09a', P + 'chair_wood_09b', slices(rng)) for _ in range(min(6, math.ceil(want - count)))], rng)
     if count < 4:
         hall.lacks['tables'] = 20
     decorate(hall, rng, PICTURES['pizza'])
