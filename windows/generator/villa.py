@@ -10,7 +10,7 @@ from windows.generator import generate  # noqa: F401, first: it sets up the tool
 import build_room_pack as room_pack
 import rooms as walls
 import survey_building as survey
-from windows.generator import garage, luxury, plans, storeys
+from windows.generator import garage, luxury, plans, stairway, stoop, storeys
 
 HALF = plans.THICK / 2
 TOUCH = 0.01                                             # metres
@@ -205,7 +205,14 @@ def start_of(building, villa):
         window = {'room': 0, 'side': side, **place, 'window': True}
         if not any(covers(door.opening, window) for door in doors) and not in_gate(villa, side, low, high):
             windows.append(window)
-    return survey.start_of_interior(doors, windows)
+    start = survey.start_of_interior(doors, windows)
+    for door in stoop.of_doors(villa.doors, villa.height):
+        axis = 0 if door[0] in ('north', 'south') else 1
+        place = [door[1], door[2]] if axis == 0 else [door[2], door[1]]
+        nearest_ = min(start['doorways'], key=lambda way: sum(abs((way['low'][a] + way['high'][a]) / 2 - origin[a] - place[a]) for a in (0, 1)) + abs(way['low'][2] - origin[2] - villa.floor - door[3]))
+        nearest_['raised'] = True
+        start['openings'][villa.doors.index(door)]['raised'] = door[3]
+    return start
 
 
 def in_gate(villa, side, low, high):
@@ -328,13 +335,22 @@ def outer_wall(home, side, start, end, inner, begins, ends):
     """As home.outer_wall_with, of a part of a side that may end at an inner corner of the outline."""
     way, half, holes, kept = 'x' if side in ('north', 'south') else 'y', home.outer / 2, [], []
     for opening in sorted((one for one in home.candidates if one['side'] == side), key=lambda one: bool(one.get('window'))):
+        up = opening.get('raised', 0)
+        home.sill += up
         hole = home.opened(opening, way, start, end, inner, holes, walls.DEEPEST_WINDOW)
+        home.sill -= up
         if hole and start - TOUCH < hole.start and hole.end < end + TOUCH:
             holes.append(hole)
             kept.append(opening)
     round_corner = home.outer if way == 'x' else 0
     home.thinner = home.outer / walls.WALL_THICK
-    home.pierced(way, start - round_corner * begins, end + round_corner * ends, inner + half * sum(WAY[side]), home.pairs_as_one(holes))
+    holes, axis = home.pairs_as_one(holes), 'xy'.index(way)
+    for opening in kept:
+        middle = (opening['low'][axis] + opening['high'][axis]) / 2 - home.interior['origin'][axis]
+        for hole in holes if opening.get('raised') else ():
+            if hole.start < middle < hole.end and not hole.low:              # the wall goes on under it, behind the steps
+                hole.low, hole.high = opening['raised'], hole.high if opening.get('pair') else hole.high + opening['raised']
+    home.pierced(way, start - round_corner * begins, end + round_corner * ends, inner + half * sum(WAY[side]), holes)
     home.thinner = 1
     return kept
 
@@ -387,7 +403,7 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
     import random
     from pathlib import Path
 
-    from windows.generator import colours, doors as doorways, facade, finish, furnish, generate as gen, inner_doors, kitchens, reveals, shut_doors, stairway, story, styles
+    from windows.generator import colours, doors as doorways, facade, finish, furnish, generate as gen, inner_doors, kitchens, reveals, shut_doors, story, styles
     import check
     storeys.set_height(villa.height)
     styles.extend(walls)
@@ -420,7 +436,7 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
     folder, best = gen.HERE / 'work' / 'starts', None
     folder.mkdir(parents=True, exist_ok=True)
     for number in range(tries):
-        made = one_try(name, villa, start, look, random.Random('%s %d' % (name, seed + number)), folder, gen, finish, furnish, inner_doors, reveals, shut_doors, stairway)
+        made = one_try(name, villa, start, look, random.Random('%s %d' % (name, seed + number)), folder, gen, finish, furnish, inner_doors, reveals, shut_doors)
         if best is None or made[0] < best[0]:
             best = made
     x0, x1, y0, y1 = best[1].space
@@ -428,7 +444,7 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
     return gen.complete(game, name, building, best, look, scheme, called, (x0, x1, y0, y1), villa.height, area, villa.ceiling, {}, folder)
 
 
-def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_doors, reveals, shut_doors, stairway):
+def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_doors, reveals, shut_doors):
     """As generate.make_two."""
     lower = with_gates(plan_of(villa.below, *openings_of(start, 0, villa.height - storeys.STAIRS_THICK)), villa)
     upper = plan_of(villa.above, *openings_of(start, villa.height, villa.ceiling))
@@ -444,7 +460,12 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
     shell(home, villa, start)
     reveals.close(home)
     flight = stairs(home, villa)
-    cost, shut, lacks, around = 0, [], set(), []
+    cost, shut, lacks, around, kept, steps = 0, [], set(), [], {}, []
+    for door in stoop.of_doors(villa.doors, villa.height):
+        one, *room = stoop.before(rects_of(villa.below), door)
+        wall = {'north': room[3], 'south': room[2], 'west': room[0], 'east': room[1]}[door[0]]
+        steps.append((stoop.blocks(door[0], door[1], wall, door[4], door[3], room), door[0]))
+        kept.setdefault(one, []).append((door[0], door[1], stoop.ground(steps[-1][0])))
     for number, (plan, begin, end) in enumerate(((lower, gen.inside_of(lower, lower_door(lower)), flight.foot()), (upper, flight.top(), None))):
         home.storey(number)
         shut_doors.mark(plan, [])
@@ -453,7 +474,7 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
         for one, room in plan.rooms.items():
             home.floor(look['floors'][one], room.x0 - HALF, room.x1 + HALF, room.y0 - HALF, room.y1 + HALF)
         holds = next((one for one, room in plan.rooms.items() if storeys.within(flight.hole, room)), None) or nearest(plan.rooms, flight.top())
-        space = furnish.furnish(home, plan, look, rng, {holds: (flight.hole, flight.step_off if number else flight.step_on, [] if number else storeys.shut_off(plan.rooms[holds], flight.hole))})
+        space = furnish.furnish(home, plan, look, rng, kept={} if number else kept, stairs={holds: (flight.hole, flight.step_off if number else flight.step_on, [] if number else storeys.shut_off(plan.rooms[holds], flight.hole))})
         finish.finish(home, plan, look.get('called'), name, 0)
         garage.doors(home, plan, name)
         shut_doors.hang(home, plan, name)
@@ -468,6 +489,9 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
         luxury.chandelier(home, (room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2, villa.ceiling, room, villa.height)
     storeys.without_lights(home, flight)
     storeys.stretched(home, villa.height)
+    home.storey(0)
+    for made, side in steps:
+        stoop.show(home, made, side, *stairway.colours_for(look.get('called'), name))
     return cost, home, (lower, upper, flight), shut, tuple(around), sorted(lacks)
 
 

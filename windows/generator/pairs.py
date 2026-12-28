@@ -225,6 +225,8 @@ def items(opening, floor):
 
 def floor_at(ground, opening, height=0):
     """The floor that a door is on. height: of a storey, when that is known; else the door's own foot says it for one that is not on the ground floor."""
+    if opening.get('raised'):                            # with steps behind it (stoop.py)
+        return round(ground + opening['raised'], 4)
     up = opening['low'][2] - ground
     if abs(up) < 0.8:
         return ground

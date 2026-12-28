@@ -157,7 +157,7 @@ def round_frames(home, how):
             continue
         axis = 0 if opening['side'] in ('north', 'south') else 1
         way, facing = ((1, 0, 0), (0, 1, 0)) if axis == 0 else ((0, 1, 0), (1, 0, 0))
-        for first, last, low, high in pairs.left_open(opening, origin[2] + home.base):
+        for first, last, low, high in pairs.left_open(opening, origin[2] + home.base + opening.get('raised', 0)):
             place = [0.0, 0.0]
             place[axis], place[1 - axis] = first - origin[axis], opening['low'][1 - axis] - origin[1 - axis]
             if last - first >= high - low:

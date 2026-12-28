@@ -9,7 +9,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from . import plans, shape, storeys, villa
+from . import plans, shape, stoop, storeys, villa
 
 # square metres at least and at most, metres across at least, what it costs without a window
 ROOMS = {'hall': (18, 60, 3.0, 0), 'living': (34, 95, 4.6, 14), 'dining': (17, 42, 3.4, 9), 'kitchen': (17, 45, 3.4, 7), 'den': (18, 48, 3.6, 5), 'study': (11, 30, 2.8, 6),
@@ -24,6 +24,7 @@ NARROW, SMALL = 2.3, 6.0                                 # metres, square metres
 FLIGHT = storeys.LONG                                    # metres of floor that the stairs take
 BEFORE, HALF_WIDE = 1.1, 0.78                            # metres before their foot; and from their middle to the wall they stand against
 CORRIDOR = 1.5, 2.7
+BESIDE = 0.8                                             # metres of the hall at least to each side of the middle of the front door
 NOT_REACHED = 80
 
 
@@ -74,7 +75,7 @@ def halls(table, door, rng, count=400, keep=8):
     way = villa.WAY[side]
     for _ in range(count):
         wide, deep = rng.uniform(4.6, 8.0), rng.uniform(4.6, 9.0)
-        first = middle - rng.uniform(1.1, wide - 1.1)
+        first = middle - rng.uniform(BESIDE, wide - BESIDE)
         inner = at - sum(way) * rng.choice((0.2, 0.3, 0.4, 0.5))
         rect = [first, first + wide, inner, inner + deep] if way == (0, -1) else [first, first + wide, inner - deep, inner] if way == (0, 1) \
             else [inner, inner + deep, first, first + wide] if way == (-1, 0) else [inner - deep, inner, first, first + wide]
@@ -84,8 +85,8 @@ def halls(table, door, rng, count=400, keep=8):
     return sorted(found.values(), key=lambda rect: abs(size(rect) - 36) + rng.random() * 12)[:keep]
 
 
-def flights(hall, door, upper, rng):
-    """[(void, stairs, corridor)]: where the stairs can go up in the hall, and where one gets off them."""
+def flights(hall, door, upper, rng, steps=None):
+    """[(void, stairs, corridor)]: where the stairs can go up in the hall, and where one gets off them. steps: the rectangle of the steps behind a high front door (stoop.py)."""
     out, (side, middle, at) = [], door
     for up, way in villa.WAY.items():
         flat = way[0] != 0                               # they go up along x
@@ -101,6 +102,10 @@ def flights(hall, door, upper, rng):
                 foot = end - sum(way) * (FLIGHT + BEFORE)
                 if against == side and min(foot, end) - 0.6 < middle < max(foot, end) + 0.6:
                     continue                             # before the front door
+                run = sorted((foot - sum(way) * 0.2, end))
+                taken = (*run, across - HALF_WIDE, across + HALF_WIDE) if flat else (across - HALF_WIDE, across + HALF_WIDE, *run)
+                if steps and all(taken[k] < steps[k + 1] and steps[k] < taken[k + 1] for k in (0, 2)):
+                    continue
                 back = low if sum(way) > 0 else high
                 void = (*sorted((back, end)), begin, stop) if flat else (begin, stop, *sorted((back, end)))
                 if not upper.full(void, 0.97):           # the roof is over a part of the hall: a void of only so wide as there is room for
@@ -311,11 +316,14 @@ def best_of(fixed, tiles, openings, wanted, rng, tries, most, taken=()):
     return best and best[:3]
 
 
-def design(lower, upper, front, below, above, garage, rng, tries=120, halls_=6):
-    """front: (side, middle, wall) of the front door. below, above: [(kind, side, first, last, at)] of the doors, windows and garage doors of each storey."""
+def design(lower, upper, front, below, above, garage, rng, tries=120, halls_=6, foot=0.0, wide=1.2):
+    """front: (side, middle, wall) of the front door. below, above: [(kind, side, first, last, at)] of the doors, windows and garage doors of each storey.
+    foot, wide: how high the threshold of the front door is over the floor, and how wide it is."""
     down, up, out = Table(lower), Table(upper), []
     for hall in halls(down, front, rng, keep=halls_):
-        options = flights(hall, front, up, rng)
+        wall = {'north': hall[3], 'south': hall[2], 'west': hall[0], 'east': hall[1]}[front[0]]
+        steps = stoop.ground(stoop.blocks(front[0], front[1], wall, wide, foot, hall)) if stoop.is_high(foot, 3.4) else None
+        options = flights(hall, front, up, rng, steps)
         if not options:
             continue
         tiles = shape.rectangles(down.without(hall), least=1.2)

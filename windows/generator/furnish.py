@@ -814,7 +814,7 @@ def table_elsewhere(spaces, style):
             del space.lacks['table']
 
 
-def furnish(home, plan, style, rng, stairs=None):
+def furnish(home, plan, style, rng, stairs=None, kept=None):
     """Furnishes all rooms. Gives {name: Space}. stairs: {name of the room they are in: (their floor, that where one steps on or off, the walls behind them)}."""
     spaces = {name: Space(home, room, rng) for name, room in plan.rooms.items()}
     state = style['story'].state if style.get('story') else 0
@@ -823,9 +823,13 @@ def furnish(home, plan, style, rng, stairs=None):
         spaces[name].clear.append(step)
         spaces[name].goals.append(step)
         spaces[name].on_wall += behind
+    for name, places in (kept or {}).items():            # steps behind a door (stoop.py)
+        spaces[name].clear += [rect for _, _, rect in places]
     for name, space in spaces.items():
         lamps.hang(space, style, name, state)
         for door in space.room.doors:
+            if any(side == door.side and door.start < middle < door.end for side, middle, _ in (kept or {}).get(name, ())):
+                continue
             if getattr(door, 'outer', False) and state < 3:
                 entrance(space, style, door)
         if state == 3 and squat.furnish(space, style, name):

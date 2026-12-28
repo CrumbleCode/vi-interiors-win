@@ -23,11 +23,15 @@ def keeps_steel(called, state, name):
     return state > 2 or called in LOFTS and random.Random('stairs ' + name).random() < STEEL
 
 
+def colours_for(called, name):
+    """(the paint of the boards, that of the treads) of a home."""
+    return random.Random('boards ' + name).choice(finish.style(called)['paints']), random.Random('treads ' + name).choice(finish.BROWNS)
+
+
 def of_wood(home, called, name, room=None):
     """Gives how many boards. room: the one downstairs that they are in, for the walls under them."""
     how, before = finish.style(called), len(home.items)
-    paint = random.Random('boards ' + name).choice(how['paints'])
-    wood = random.Random('treads ' + name).choice(finish.BROWNS)
+    paint, wood = colours_for(called, name)
     for stairs in [item for item in home.items if item['model'] == walls.STAIRS]:
         clad(home, stairs, paint, wood)
         if room is not None:

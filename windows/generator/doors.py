@@ -17,12 +17,12 @@ import loader_data
 import rpf9_bounds as bounds
 import survey_building as survey
 
-from windows.generator import kept, pairs
+from windows.generator import kept, pairs, stoop
 
 TRIANGLE, BOX = 0, 3
 HALF_WIDE, LOW, HIGH, BEFORE, BEHIND = 0.33, 0.3, 1.75, 1.0, 0.05     # of the space that somebody who walks in needs, round the middle
 POST = 0.5                                              # from the middle of the door to its post
-FRAME = 2.4                                              # metres that such a group measures at most
+FRAME, FRAME_TALL = 2.4, 2.8                             # metres that such a group measures at most: across, and in height, as of the post of a sliding door
 DOOR = 2.0                                              # what is not wider than this is a door, not a wall
 ROUND, OVER, UNDER = 0.9, 1.5, 0.6                       # how far outside the rooms a piece of wall may lie that goes with one inside: beside, above, below
 SLIVER, SHRUNK, INSIDE = 0.02, 0.01, 0.06               # metres that are left of a triangle; part that is left of a block; how far into a room something may still come
@@ -32,6 +32,7 @@ CELL, WIDE, AWAY = 0.2, 3.0, 2.6                         # looking for a way up 
 BODY, KNEE, HEAD, GAP = 0.27, 0.45, 1.7, 0.1             # half the width of somebody who walks; between which heights they run into something; metres between the points on a triangle
 BESIDE, FRONT = 0.55, (-0.3, 1.3)                       # what stands this near the line one walks along, and so far before the door, is in the way
 STEP_ROUND, STEP_OVER, FLAT = 0.5, 1.0, 0.15             # metres: what is narrower and lower than this, or as flat, one steps round or over
+OVER_HEADS, SMALL_THING = 2.3, 0.7                       # metres: how far over a floor nothing is met any more, and how large a block may be that stays there
 ROUND_HOUSE, COARSE, ON_LEGS = 14.0, 0.25, 1.8           # looking for a way to the ground: how far to look, in steps of so much; what is this much above the rest is a balcony
 NICHE, LINTEL = 0.7, 0.04                                # a wall that goes on no further than this beside the doorway can go up, to so far above the door
 YARD = 0.8                                               # metres: the least that is of any use before a door that is not the one to come in by
@@ -43,6 +44,8 @@ REACH = 0.7                                             # how far a side of the 
 def floor_of(layout, doorway):
     """How high the floor is that a doorway leads to: that of the rooms, or of a storey above or a room below them that has a door of its own."""
     own = doorway['low'][2] + survey.THRESHOLD_DEEP + survey.ROUND_LEAF
+    if doorway.get('raised'):                            # there are steps behind it (stoop.py)
+        return own
     return layout['origin'][2] if abs(own - layout['origin'][2]) < 0.8 else own
 
 
@@ -106,6 +109,13 @@ def sills(layout):
         low[way.along], high[way.along] = float(way.middle[way.along]) - way.post - 0.1, float(way.middle[way.along]) + way.post + 0.1
         room.setdefault('floors', []).append({'low': [round(v, 4) for v in low], 'high': [round(v, 4) for v in high]})
         count += 1
+        if doorway.get('raised'):
+            part, ground = part_of(layout, doorway), layout['origin'][2]
+            side = (('west', 'east') if way.across == 0 else ('south', 'north'))[way.inward < 0]
+            wide = float(doorway['high'][way.along] - doorway['low'][way.along]) - 2 * survey.ROUND_FRAME
+            for block in stoop.blocks(side, float(way.middle[way.along]), wall, wide, level - ground, (part['low'][0], part['high'][0], part['low'][1], part['high'][1])):
+                room['floors'].append({'low': [block.x0, block.y0, round(ground - THICK, 4)], 'high': [block.x1, block.y1, round(ground + block.top, 4)]})
+                count += 1
     return count
 
 
@@ -147,7 +157,8 @@ def cleared(pieces, way, piece):
     if np.isin(pieces.flat, owned).sum() != len(owned):  # it shares a corner with the frame of a window beside it: the few that hang together go together
         group = together(pieces, piece)
         kinds = {kind for kind, of_it in zip(pieces.kinds, pieces.owned) if np.isin(of_it, group).any()}
-        return [(group, steps(pieces, way.doorway['aside']))] if kinds == {BOX} and np.ptp(pieces.places[group], axis=0).max() <= FRAME else None
+        size = np.ptp(pieces.places[group], axis=0)
+        return [(group, steps(pieces, way.doorway['aside']))] if kinds == {BOX} and size[:2].max() <= FRAME and size[2] <= FRAME_TALL else None
     corners = pieces.places[owned]
     ends = corners[:, way.along]
     low, high = ends.min(), ends.max()
@@ -305,7 +316,7 @@ def clear(layout, data, files, again=None):
                     if panel['file'] == name and tuple(panel['part']) == tuple(part):
                         gone[[corner[0] for corner in panel['corners']]] = True
                 for piece in in_the_way(pieces, way, gone):
-                    if (name, tuple(part), piece) in rebuilt:
+                    if (name, tuple(part), piece) in rebuilt or gone[pieces.owned[piece]].all():       # went with the one before it
                         continue
                     moves = cleared(pieces, way, piece)
                     if again is not None and not gone[pieces.owned[piece]].any() and (moves is None or in_several(pieces, ways, way, piece)):
@@ -369,6 +380,13 @@ def in_boxes(pieces, boxes, places, which):
     return out
 
 
+def out_of_reach(layout, pieces, piece):
+    """Whether a block is a small thing over somebody's head, such as a lamp on the outer wall: that may stay in a room, where nobody meets it."""
+    levels = {round(box['low'][2], 2) for box in room_pack.spaces(layout)}
+    under = max((level for level in levels if level < pieces.lows[piece][2]), default=None)
+    return under is not None and pieces.lows[piece][2] - under > OVER_HEADS and (pieces.highs[piece] - pieces.lows[piece]).max() < SMALL_THING
+
+
 def shrunk(layout, pieces, orders):
     """What takes triangles out of the rooms that hang on a wall by some of their corners: the others go right up to those, so that only
     slivers are left in the wall, which itself stays as it is. Marks them as done."""
@@ -391,9 +409,19 @@ def shrunk(layout, pieces, orders):
     for piece in np.nonzero(hanging)[0]:
         if pieces.kinds[piece] != 0:
             owned = pieces.owned[piece]
-            if held[owned].sum() != 1 or any(int(c) in blocks for c in owned):
-                raise ValueError('a block in the rooms is part of the walls on two sides')
-            blocks.update(dict.fromkeys(map(int, owned), int(owned[held[owned]][0])))
+            if held[owned].all() and out_of_reach(layout, pieces, piece):
+                hanging[piece], orders[piece] = False, doorway_panels.LEAVE
+                continue
+            shared = {blocks[int(c)] for c in owned if int(c) in blocks} | {int(c) for c in owned[held[owned]]}
+            if len(shared) == 1:
+                blocks.update(dict.fromkeys(map(int, owned), shared.pop()))
+                continue
+            # On two corners of the wall, or beside a block that goes to another: it stays as a line along the wall. What would cross a room is found below.
+            fast = np.array(sorted(shared)) if shared else np.nonzero(held)[0]
+            for corner in owned:
+                blocks.setdefault(int(corner), int(fast[np.argmin(((pieces.places[fast] - pieces.places[corner]) ** 2).sum(axis=1))]))
+    if not hanging.any():
+        return []
     walls = np.unique(np.concatenate([pieces.owned[piece] for piece in np.nonzero(hanging)[0]]))
     fixed = walls[held[walls]]
     moves, places = [], pieces.places.copy()
@@ -413,6 +441,15 @@ def shrunk(layout, pieces, orders):
         raise ValueError('%d pieces between two walls go through the rooms: from and to %s' % (len(left), where[:6]))
     orders[hanging] = doorway_panels.LEAVE
     return moves
+
+
+def left_outside(layout, pieces, orders):
+    """Leaves what is round the outer doors but not in the rooms or the ways out: of a villa that hangs together with its front. Whether one can get through each door
+    is looked at after this (clear)."""
+    boxes = [(np.array(box['low'], float), np.array(box['high'], float)) for box in (*room_pack.spaces(layout), *room_pack.ways_out(layout))]
+    look = np.nonzero(orders == doorway_panels.LOOK)[0]
+    inside = set(in_boxes(pieces, boxes, pieces.places, look))
+    orders[look] = [doorway_panels.MOVE if int(piece) in inside else doorway_panels.LEAVE for piece in look]      # all of them told: a hair's difference would part neighbours
 
 
 def out_of_rooms(layout, geometries, real=doorway_panels.out_of_rooms):
@@ -436,7 +473,13 @@ def out_of_rooms(layout, geometries, real=doorway_panels.out_of_rooms):
             except ValueError:
                 orders[:] = before
                 found += shrunk(layout, pieces, orders)
-                found += real(layout, [(pieces, orders)])
+                try:
+                    found += real(layout, [(pieces, orders)])
+                except ValueError as still:
+                    if 'shares a corner' not in str(still):
+                        raise
+                    left_outside(layout, pieces, orders)
+                    found += real(layout, [(pieces, orders)])
     return found
 
 

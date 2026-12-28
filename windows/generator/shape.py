@@ -13,6 +13,7 @@ CELL = 0.1
 GAP = 2                                                  # cells: a crack no wider than twice this is no way in
 LEAST_SIDE, LEAST_AREA = 1.5, 3.0                        # metres, square metres: of a rectangle
 MOST = 14
+FLAT = 0.3                                               # how much a face looks up or down that is of a roof or a slab, not of a wall
 
 
 class Plane(NamedTuple):
@@ -67,6 +68,27 @@ def inside(points, doors, low, high, margin=1.0):
             walls[max(a, 0):b + 1, max(c, 0):d + 1] = True
     outside = grown(reached(grown(walls, GAP)), GAP)     # back to the face of the walls
     return Plane(float(x0), float(y0), ~outside)
+
+
+def without_slopes(plane, triangles, low, high):
+    """Without the places where a roof or a slab of the building goes through the room, between two heights. triangles: (n, 3, 3)."""
+    a, b, c = triangles[:, 0], triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]
+    normal = np.cross(b, c)
+    flat = np.abs(normal[:, 2]) > FLAT * np.maximum(np.linalg.norm(normal, axis=1), 1e-9)
+    near = flat & (triangles[:, :, 2].min(axis=1) < high) & (triangles[:, :, 2].max(axis=1) > low)
+    mask, (wide, deep) = plane.mask.copy(), plane.mask.shape
+    for start, one, other in zip(a[near], b[near], c[near]):
+        corners = np.array([start, start + one, start + other])
+        first = np.maximum(np.floor((corners[:, :2].min(axis=0) - (plane.x0, plane.y0)) / CELL).astype(int), 0)
+        last = np.minimum(np.ceil((corners[:, :2].max(axis=0) - (plane.x0, plane.y0)) / CELL).astype(int), (wide, deep))
+        across = one[0] * other[1] - one[1] * other[0]
+        if (last <= first).any() or abs(across) < 1e-9:
+            continue
+        x, y = np.meshgrid(plane.x0 + (np.arange(first[0], last[0]) + 0.5) * CELL - start[0], plane.y0 + (np.arange(first[1], last[1]) + 0.5) * CELL - start[1], indexing='ij')
+        u, v = (x * other[1] - y * other[0]) / across, (one[0] * y - one[1] * x) / across
+        z = start[2] + u * one[2] + v * other[2]
+        mask[first[0]:last[0], first[1]:last[1]] &= ~((u >= 0) & (v >= 0) & (u + v <= 1) & (z > low) & (z < high))
+    return plane._replace(mask=mask)
 
 
 def under_roof(plane, other):
