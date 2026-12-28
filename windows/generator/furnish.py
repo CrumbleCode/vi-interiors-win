@@ -194,6 +194,8 @@ class Space:
 
     def lights(self):
         room, home = self.room, self.home
+        if is_niche(self):                               # the lamp of the room is enough
+            return
         across, along = (max(1, round(room.wide / 3.6)), max(1, round(room.deep / 3.6)))
         across, along = (across, along) if room.windows else (max(1, round(room.wide / 2.6)), max(1, round(room.deep / 2.6)))
         while across * along * (CEILING_LIGHT if room.windows else WITHOUT_WINDOW) > room.area * 2 and across * along > 1:
@@ -730,8 +732,17 @@ def sitting_out(space, style):
 MIDDLE = 14.0                                            # square metres from which on a room is not furnished along its walls only
 
 
+def is_niche(space):
+    """Whether it is only where a room goes on to a window in a thick wall."""
+    return space.room.name.startswith('annex') and min(space.room.wide, space.room.deep) < 1.1
+
+
 def side_room(space, style):
     """The part that sticks out, without a door outside: a corner that is open to the living room, with something to do in it."""
+    if is_niche(space):
+        if max(space.room.wide, space.room.deep) > 1.8 and min(space.room.wide, space.room.deep) > 0.45:
+            space.add(pick(space, style, 'plant'), 0)
+        return
     if space.room.area > 8 and style.get('story') and dens.furnish(space, style, pick, without=('guests', 'store')):
         space.bare_wall(style['painting_small'], 1.65)
     else:

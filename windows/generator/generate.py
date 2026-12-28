@@ -750,7 +750,7 @@ def with_annexes(building, chosen, doors, points, collisions, things, most=3, fr
     return chosen, parts
 
 
-DEEP_IN_A_HOME, NICHE = 0.42, 0.2                         # metres from the face of a wall to the glass that are too many; and that a niche goes on at least
+DEEP_IN_A_HOME, NICHES = 0.42, 5                         # metres from the face of a wall to the glass that are too many; and how many niches at most
 BAY, BAYS, SHALLOW = 3.2, 3, 0.75                         # metres that the space behind a shop window goes on beyond the wall with the door, at most and at least, and how many
 MOST_OF_IT, OF_GLASS = 0.5, 0.9                          # of a window that is seen from a room; and metres of it at least
 
@@ -772,19 +772,18 @@ def within(windows, rects, origin):
     return out
 
 
-def with_bays(building, chosen, collisions, things, parts, deepest=DEEPEST_WINDOW, shallow=SHALLOW):
-    """The same for the spaces behind the windows of a shop whose door lies further back than its glass: that is where it shows what it has. In a home, for windows
-    that would be deeper in the wall than `deepest`, as if in that of a bunker: there the room goes on to them, from floor to ceiling."""
+def with_bays(building, chosen, collisions, things, parts):
+    """The same for the spaces behind the windows of a shop whose door lies further back than its glass: that is where it shows what it has."""
     (area, count, start, box, ceiling, numbers), why = chosen
     parts, origin = list(parts), np.array(start['origin'])
     outer = [o for o in start['openings'] if not o.get('window')]
     walls_ = walls_there(building, start, ceiling, ((np.array(outer[0]['low']) + outer[0]['high']) / 2 - origin)[:2])
     start = {**start, 'openings': [*outer, *within([o for o in start['openings'] if o.get('window')], [box, *(part.box(box) for part in parts)], origin)]}
     for window in sorted((o for o in start['openings'] if o.get('window')), key=lambda o: -float(np.max(np.subtract(o['high'], o['low'])[:2]))):
-        if walls_ is None or len(parts) >= BAYS or any(on_edge(window, rect, origin, deepest) for rect in (box, *(part.box(box) for part in parts))):
+        if walls_ is None or len(parts) >= BAYS or any(on_edge(window, rect, origin) for rect in (box, *(part.box(box) for part in parts))):
             continue
         low, high = (np.array(window[end], float) - origin for end in ('low', 'high'))
-        found = annex.find(walls_, box, (((low + high) / 2)[:2], window['side'], float(max((high - low)[:2])) / 2), largest, shallow, *([shallow] if shallow < SHALLOW else []))
+        found = annex.find(walls_, box, (((low + high) / 2)[:2], window['side'], float(max((high - low)[:2])) / 2), largest, SHALLOW)
         if found is None or found.side != window['side'] or found.length > BAY or any(touch(found.box(box), one.box(box)) for one in parts) or area + found.area > MOST_SHOP:
             continue
         rooms_ = [{'low': [*(origin[:2] + (a, c)), origin[2]], 'high': [*(origin[:2] + (b, d)), origin[2] + ceiling]} for a, b, c, d in (box, *(one.box(box) for one in (*parts, found)))]
@@ -797,6 +796,38 @@ def with_bays(building, chosen, collisions, things, parts, deepest=DEEPEST_WINDO
             area += found.area
             start['openings'] = [*outer, *within([o for o in start['openings'] if o.get('window')], [box, *(part.box(box) for part in parts)], origin)]
     return ((area, count, start, box, ceiling, numbers), why), parts
+
+
+def with_niches(building, chosen, collisions, things, parts):
+    """A home with the rooms going on to the windows that would be deep in a wall, as in that of a bunker: from floor to ceiling, as wide as those windows."""
+    (area, count, start, box, ceiling, numbers), why = chosen
+    parts, origin = list(parts), np.array(start['origin'])
+    outer = [o for o in start['openings'] if not o.get('window')]
+    walls_ = walls_there(building, start, ceiling, ((np.array(outer[0]['low']) + outer[0]['high']) / 2 - origin)[:2])
+    if walls_ is None:
+        return chosen, parts
+    made = []
+    for side in annex.WAY_OUT:
+        axis = 0 if side in ('west', 'east') else 1
+        rects = [box, *(part.box(box) for part in parts)]
+        deep = [o for o in start['openings'] if o.get('window') and o['side'] == side and not any(on_edge(o, rect, origin, DEEP_IN_A_HOME) for rect in rects) and on_edge(o, box, origin)]
+        while deep and len(made) < NICHES:
+            found = annex.niche(walls_, box, side, [(o['low'][1 - axis] - origin[1 - axis], o['high'][1 - axis] - origin[1 - axis], (o['low'][axis] + o['high'][axis]) / 2 - origin[axis]) for o in deep])
+            if found is None:
+                break
+            rect = found.box(box)
+            left = [o for o in deep if not on_edge(o, rect, origin)]
+            if len(left) == len(deep) or any(touch(rect, one.box(box)) for one in (*parts, *made)):
+                break
+            deep = left
+            rooms_ = [{'low': [*(origin[:2] + (a, c)), origin[2]], 'high': [*(origin[:2] + (b, d)), origin[2] + ceiling]} for a, b, c, d in (*rects, *(one.box(box) for one in made), rect)]
+            try:
+                refused = doorways.refused({**start, 'rooms': rooms_}, lambda _, where: [(key.hex(), resource) for key, resource in collisions.reaching(*loader_data.world_box(start, where))], things[0], [])
+            except ValueError:
+                continue
+            if not refused:
+                made.append(found)
+    return chosen, [*parts, *made]
 
 
 def touch(a, b):
@@ -1301,7 +1332,7 @@ def in_shape(building, chosen, doors, points, collisions, things, most, make):
     for count in (range(most, -1, -1) if most else (1, 0)):
         start, parts = with_annexes(building, chosen, doors, points, collisions, things, count if most else 0, bool(count) or not most)
         if count:
-            start, parts = with_bays(building, start, collisions, things, parts, **({'deepest': DEEP_IN_A_HOME, 'shallow': NICHE} if most else {}))
+            start, parts = (with_niches if most else with_bays)(building, start, collisions, things, parts)
         if before is not None and len(parts) >= before:
             continue                                     # the same as what did not work
         before = len(parts)

@@ -35,8 +35,12 @@ def room_side(building, at, through, real=survey.room_side):
     """As the survey's, but the wall itself comes first where it is clear."""
     if not hasattr(building, 'own_triangles'):
         building.own_triangles = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)).reshape(-1, 3, 3)
-    way = faces(building.own_triangles, np.asarray(at, float), through)
-    return real(building, at, through) if abs(way) < SURE else -1 if way > 0 else 1
+        building.known_sides = {}                        # a building with 36 doors was asked about each of them for every start: 20 minutes
+    key = (*np.round(np.asarray(at, float), 4), through)
+    if key not in building.known_sides:
+        way = faces(building.own_triangles, np.asarray(at, float), through)
+        building.known_sides[key] = real(building, at, through) if abs(way) < SURE else -1 if way > 0 else 1
+    return building.known_sides[key]
 
 
 survey.room_side = room_side

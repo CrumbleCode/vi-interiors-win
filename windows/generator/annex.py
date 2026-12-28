@@ -14,6 +14,7 @@ from rooms import THROUGH
 NARROW, SHORT, LEAST, LONGEST = 1.4, 1.1, 3.0, 9.0       # metres that it is wide, and long, at least; square metres; and metres that it is long at most
 CELL, CORNER = 0.1, 0.08                                  # metres; the second: of wall that stays beside the way in
 BEHIND, ENCLOSED, WORTH_IT = 0.5, 0.7, 6.0              # of a part without a door: metres to the wall behind a side, what part of the side that is, and square metres
+NICHE, LEAST_NICHE, BESIDE, BEFORE_GLASS = 0.2, 0.9, 0.35, 0.13      # metres that a niche is deep, and wide, at least; that it goes on beside its windows; and from its wall to the glass
 AT_DOOR = 0.6                                            # metres between its edge and a door that is still in it
 
 
@@ -57,6 +58,29 @@ def on_its_edge(opening, x0, x1, y0, y1):
     edge = {'west': x0, 'east': x1, 'south': y0, 'north': y1}[side]
     low, high = (x0, x1) if axis == 1 else (y0, y1)
     return abs(middle[axis] - edge) < AT_DOOR and low + 0.02 < middle[1 - axis] - wide / 2 and middle[1 - axis] + wide / 2 < high - 0.02
+
+
+def niche(walls, box, side, windows):
+    """An Annex of no more than the thickness of a wall that is too thick: from the face of ours up to the glass of the windows there, or None.
+    windows: [(first, last, where the glass is)] of one side, along it and across it."""
+    axis, out = (0 if side in ('west', 'east') else 1), sum(WAY_OUT[side])
+    edge, other = box[2 * axis + (out > 0)], 1 - axis
+    near = edge + out * THROUGH
+    for deep in sorted({round(at, 2) for _, _, at in windows}, key=lambda at: (at - edge) * out):
+        face = deep - out * BEFORE_GLASS
+        length = (face - near) * out
+        if length < NICHE:
+            continue
+        here = [(first, last) for first, last, at in windows if abs(at - deep) < 0.2]
+        between = walls[((walls[:, axis] - edge) * out > 0.02) & ((face - walls[:, axis]) * out > 0.02)][:, other]
+        widest = max(here, key=lambda one: one[1] - one[0])
+        stretch = free_stretch(between, box[2 * other] + CORNER, box[2 * other + 1] - CORNER, (widest[0] + widest[1]) / 2)
+        inside = [one for one in here if stretch and stretch[0] + CORNER < one[0] and one[1] < stretch[1] - CORNER]
+        if inside:
+            first, last = max(stretch[0], min(one[0] for one in inside) - BESIDE), min(stretch[1], max(one[1] for one in inside) + BESIDE)
+            if last - first > LEAST_NICHE:
+                return Annex(side, round(float(first), 3), round(float(last), 3), round(float(length), 3), False)
+    return None
 
 
 def stretches(blocked, low, high):

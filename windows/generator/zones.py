@@ -109,6 +109,7 @@ def sized(kind, names):
     want = {name: 0.35 * sizes[name][0] + 0.65 * sizes[name][1] for name in names if name in sizes}
     if 'exam' in names:                                  # the way to the doctor is not by the boxes
         plans.LINKS.update({(one, room): 14 for one in ('store', 'office') for room in ('hall', 'exam', 'exam2') if (one, room) in links})
+        plans.LINKS['store', 'bath'] = 3                 # it is for who waits
     try:
         for name, metres in want.items():
             plans.KINDS[name] = dataclasses.replace(plans.KINDS[name], share=metres / sum(want.values()))

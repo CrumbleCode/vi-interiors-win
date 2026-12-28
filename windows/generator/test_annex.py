@@ -83,5 +83,22 @@ class ShopFront(unittest.TestCase):
         self.assertIsNone(generate.with_shop_front([0.4, 0.2, 3.0, 2.9], self.STARTS.get))
 
 
+class Niches(unittest.TestCase):
+    # the wall of the house is at y -0.9, ours is at y 0; there is a post beside the windows
+    WALLS = np.vstack([line(0, -0.9, 10, -0.9), line(0, 8, 10, 8), line(0, -0.9, 0, 8), line(10, -0.9, 10, 8), line(6, -0.9, 6, -0.1)])
+    ROOM = 0.16, 9.84, 0.0, 7.84
+
+    def test_a_room_goes_on_to_a_window_that_is_deep_in_the_wall(self):
+        found = annex.niche(self.WALLS, self.ROOM, 'south', [(1.5, 2.5, -0.9), (3.5, 4.5, -0.9)])
+        self.assertEqual((found.side, found.door), ('south', False))
+        self.assertTrue(found.first < 1.5 and 4.5 < found.last < 6.0, found)
+        low = found.box(self.ROOM)[2]
+        self.assertTrue(-0.9 < low < -0.6, low)
+
+    def test_none_where_the_window_is_near_or_a_post_is_before_it(self):
+        self.assertIsNone(annex.niche(self.WALLS, self.ROOM, 'south', [(1.5, 2.5, -0.35)]))
+        self.assertIsNone(annex.niche(self.WALLS, self.ROOM, 'south', [(5.5, 6.5, -0.9)]))
+
+
 if __name__ == '__main__':
     unittest.main()
