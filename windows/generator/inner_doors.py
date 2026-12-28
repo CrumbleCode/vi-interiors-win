@@ -8,6 +8,7 @@ import rooms as walls
 from . import plans
 
 LEAF_WIDE, LEAF_THICK = 1.1, 0.12
+NARROW = 1.75                                            # metres: in such a hall an open door leaves no way past it, so none starts open or ajar into it
 BEFORE_WINDOW = 0.6                                      # metres: an open door so near a wall stands before the window in it
 SHUT = {'bed': 0.25, 'bed2': 0.35, 'bed3': 0.35, 'bath': 0.3, 'bath2': 0.45, 'laundry': 0.5, 'closet': 0.5, 'garage': 0.85, 'study': 0.3, 'den': 0.15}     # how often
 AJAR = 0.2
@@ -46,16 +47,26 @@ def hang(home, plan, spaces, called, state, name, often=SHUT):
             inner = max(wanted, key=lambda side: often[beside[side]])
             shut = rng.random() < often[beside[inner]]
             ways = [(side, end) for side in (inner, -inner) for end in rng.sample((-1, 1), 2)]
+            narrow = {side: across(spaces[beside[side]].room, along) for side in beside if across(spaces[beside[side]].room, along) < NARROW}
+            if narrow:                                   # its hinge is at the end of the hall, so that it opens towards that and not before who wants to go on
+                ends = spaces[beside[min(narrow, key=narrow.get)]].room
+                good = max((-1, 1), key=lambda end: corner(ends, along, middle, end))
+                ways = sorted((way for way in ways if way[1] == good), key=lambda way: way[0] in narrow)
             angle = 0.0
             side, end = ways[0]
             if not shut:
-                chosen = next((way for way in sorted(ways, key=lambda way: (way[0] != inner, -corner(spaces[beside[way[0]]].room, along, middle, way[1]))) if free(spaces[beside[way[0]]], along, at, middle, *way)), None)
+                chosen = next((way for way in sorted((way for way in ways if way[0] not in narrow), key=lambda way: (way[0] in narrow, way[0] != inner, -corner(spaces[beside[way[0]]].room, along, middle, way[1]))) if free(spaces[beside[way[0]]], along, at, middle, *way)), None)
                 if chosen:
                     side, end = chosen
                     angle = rng.uniform(*(HALF if rng.random() < AJAR else OPEN))
             put(home, model, along, at, middle, side, end, angle)
             made.append((beside[inner], round(angle)))
     return made
+
+
+def across(room, along):
+    """How far it is from the wall with the door to the one opposite."""
+    return room.y1 - room.y0 if along == 'x' else room.x1 - room.x0
 
 
 def corner(room, along, middle, end):

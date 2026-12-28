@@ -47,6 +47,8 @@ NEVER = re.compile(dressing.NEVER.pattern.replace('kitchen|', 'kitchen_cupboard|
 LOW_WALL = 0.95                                          # metres: just over the worktop
 CELL, COUNTER = 0.1, 1.2                                 # metres: of the grid that the footprint is taken on; higher than this hangs on the wall
 WALKER, TRIES = 0.3, 12                                  # half the width of somebody who walks; places to look at
+UPPER = 1.35                                             # metres above the floor that wall cabinets begin, about
+KNEE, OVER_DOOR = 0.6, 0.4                               # metres: lower than any worktop; how far from a wall with a door no cabinet hangs over it
 FRONT, MOST, OFF = 0.85, 9, 0.02                         # metres before a cooker or a fridge; things on the worktop; metres off the wall
 FLUE = {'wood': 2.32}                                    # what is higher is a pipe through the roof
 THROUGH = 0.3                                            # square metres of units inside a cooker or a fridge: it does not belong there
@@ -58,7 +60,7 @@ Kitchen = namedtuple('Kitchen', 'items base upper fronts walls box high has')
 
 def read(lists, shapes):
     """{name: Kitchen}; one that the lists do not have, or whose models cannot be read, is left out."""
-    kept = HERE / 'work' / 'kitchens_of_the_game_3.json'
+    kept = HERE / 'work' / 'kitchens_of_the_game_4.json'
     if not kept.exists():
         kept.parent.mkdir(parents=True, exist_ok=True)
         kept.write_text(json.dumps(made(lists, shapes)))
@@ -123,6 +125,8 @@ def arranged(model, more, walls, all_of, main, shapes):
     floor = has['cooker'][1][0][2] if 'cooker' in has else float(low[2])
     items += [(re.sub('_ky35_.*', '', t[0]), *t[1:]) for t, _ in has.values()]                # the same one, for one mission
     solid = [*triangles, *(corners(box) for kind, (_, box) in has.items() if kind != 'microwave')]
+    # The top of a fridge is above the worktop: without this only the wall over it was taken, and it stood before doors and in sofas.
+    solid += [corners((box[0], (*box[1][:2], floor + KNEE))) for kind, (_, box) in has.items() if kind == 'fridge']
     all_ = np.concatenate(solid)
     all_[..., 2] -= floor
     low = np.floor(all_[..., :2].min((0, 1)) / CELL) * CELL
@@ -293,6 +297,8 @@ def spots_of(space, kitchen, quarters):
             here = [moved(rect, x, y) for rect in base]
             if any(meets(rect, other) for rect in here for other in (*space.taken, *space.clear)):
                 continue
+            if any(meets(moved(rect, x, y), space.strip(door.side, door.start - 0.1, door.end + 0.1, OVER_DOOR)) for rect in upper for door in (*room.doors, *getattr(room, 'shut', ()))):
+                continue
             if any(meets(moved(front, x, y), other) for front in fronts for other in space.taken) or not all(space.inside(shrunk(moved(front, x, y))) for front in fronts):
                 continue
             cost = space.rng.random() * 0.2
@@ -348,6 +354,7 @@ def put(space, kitchen, quarters, x, y):
     space.taken += base
     space.clear += fronts
     space.goals += fronts
+    home.cabinets = [*getattr(home, 'cabinets', ()), *((*rect, home.base, home.base + 0.95) for rect in base), *((*rect, home.base + UPPER, home.base + kitchen.high) for rect in upper)]
     for part, high in ((base, 0.95), (upper, kitchen.high)):
         for rect in part:
             for side, gap in (('west', rect[0] - room.x0), ('east', room.x1 - rect[1]), ('south', rect[2] - room.y0), ('north', room.y1 - rect[3])):

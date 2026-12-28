@@ -67,7 +67,9 @@ def decor(shops, home, spaces, rng, ceiling, sea=False):
     room, door = hall.room, outer(hall.room)
     counters = [(shop.name, one) for shop, own in home.sale for one in own.counters]
     counters = shops.only(counters, {'never': shops.PRIVY}, 0)
-    if not shops.counter(hall, counters, rng, home.main, ceiling):
+    from . import counters as made
+    at_wall = [[M + 'nautical_map_01a', 0.65, 0.02, 1.7, 180], [M + 'nautical_map_02a', 1.85, 0.02, 1.7, 180], [P + 'coolbox_01a', 0.6, 0.32, 0, 184]] if sea else []
+    if not (at_wall and made.stand(shops, hall, rng, ceiling, ('shop', 'small'), [[P + 'tips_jar_01a', 0], [P + 'sunscreen_row_1m_a', 180], [P + 'books_nautical_01a', 165]], at_wall)) and not shops.counter(hall, counters, rng, home.main, ceiling):
         hall.lacks['counter'] = 25
     round_it = 2 * (room.wide + room.deep)
     before, laid = len(home.items), [(table(rng, number, RUGS[number % len(RUGS)] if number % 2 == 0 and not sea else None, SEA_TABLE if sea else ON_TABLE), 2.0, 1.35) for number in range(9)]

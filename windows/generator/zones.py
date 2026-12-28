@@ -34,7 +34,7 @@ plans.KINDS.update({
 })
 plans.LINKS.update({
     ('shop', 'nook'): 0, ('shop', 'games'): 0, ('shop', 'party'): 0, ('shop', 'cook'): 0, ('shop', 'bench'): 1.5, ('shop', 'hall'): 0,
-    ('cook', 'store'): 0, ('cook', 'office'): 1, ('cook', 'hall'): 1, ('store', 'bench'): 0, ('store', 'hall'): 0.5,
+    ('cook', 'store'): 0.3, ('cook', 'office'): 1, ('cook', 'hall'): 1, ('store', 'bench'): 0, ('store', 'hall'): 0.5,
     ('hall', 'gents'): 0, ('hall', 'ladies'): 0, ('hall', 'office'): 0, ('hall', 'store'): 0.3, ('hall', 'bench'): 0.5, ('hall', 'cook'): 1, ('hall', 'bath'): 0,
     ('shop', 'gents'): 3, ('shop', 'ladies'): 3,
 })
@@ -68,7 +68,7 @@ PARTS['agency'] = [(0, ('shop', 'bath')), (60, ('shop', 'desks', 'bath')), (110,
                    (160, ('shop', 'desks', 'desks2', 'meeting', 'office', 'hall', 'bath')), (190, ('shop', 'desks', 'desks2', 'meeting', 'office', 'store', 'hall', 'gents', 'ladies'))]
 SIZES = {'shop': (35, 110), 'store': (6, 60), 'office': (6, 14), 'bath': (3.4, 7), 'gents': (3.4, 7), 'ladies': (3.4, 7), 'cook': (12, 42), 'nook': (12, 30), 'games': (16, 34),
          'party': (20, 46), 'bench': (10, 24), 'hall': (2, 9), 'repair': (24, 85), 'exam': (9, 18), 'exam2': (9, 18), 'kennel': (10, 26), 'desks': (16, 42), 'desks2': (14, 38), 'meeting': (14, 30)}
-OWN = {'contractor': {'shop': (50, 115), 'repair': (40, 130), 'store': (12, 60)}, 'icecream': {'shop': (45, 110)}, **{kind: {'shop': (45, 125), 'store': (10, 95)} for kind in ('tackle', 'outdoor', 'gifts', 'clothes', 'chandler', 'baitmart', 'paddler', 'trails', 'diver', 'decor')}, 'pawnbroker': {'shop': (45, 95), 'store': (12, 75)}, 'corner': {'shop': (45, 130)}, 'coffee': {'shop': (45, 95)}, **{kind: {'shop': (18, 62)} for kind in ('clinic', 'vet', 'agency')}}
+OWN = {'contractor': {'shop': (50, 115), 'repair': (40, 130), 'store': (12, 60)}, 'icecream': {'shop': (45, 120), 'cook': (12, 55), 'store': (6, 24), 'party': (20, 60)}, **{kind: {'shop': (45, 125), 'store': (10, 95)} for kind in ('tackle', 'outdoor', 'gifts', 'clothes', 'chandler', 'baitmart', 'paddler', 'trails', 'diver', 'decor')}, 'pawnbroker': {'shop': (45, 95), 'store': (12, 75)}, 'corner': {'shop': (45, 130)}, 'coffee': {'shop': (45, 95)}, **{kind: {'shop': (18, 62)} for kind in ('clinic', 'vet', 'agency')}}
 OUT_OF_SIZE = {'shop': 60}                              # what twice too large or too small costs, about; the others OTHERS
 OTHERS = 16
 ELSEWHERE = 60
@@ -122,6 +122,11 @@ def cost(kind, rooms):
             out += sum((window.end - window.start) * (3 if window.low < 1.3 else 0.2) for window in room.windows)
     if 'shop' in rooms:
         out += counter_wall(kind, rooms['shop'])
+    if 'cook' in rooms and 'shop' in rooms:              # one brings the plates from the kitchen to the counter, and does not go round by the hall or the store
+        if not plans.shared(rooms['shop'], rooms['cook']):
+            out += 30
+        if 'store' in rooms and rooms['store'].area > rooms['cook'].area:
+            out += 14
     if 'games' in rooms and 'shop' in rooms and not plans.shared(rooms['shop'], rooms['games']):
         out += 6
     return out

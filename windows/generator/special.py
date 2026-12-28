@@ -5,6 +5,7 @@
 shops.py asks this for a kind that is here. A thing is [model, x, y, z, turn], x and y from the south-west corner of its room or along a wall.
 """
 import math
+import re
 
 from . import blocks, furnish as homes, kitchens, plans
 
@@ -17,6 +18,22 @@ def quarter(turn):
 def piece(things, wide, deep, high):
     """A blocks.Piece of [model, x, y, z, turn]: x along the wall, y into the room."""
     return blocks.Piece([(0.0, wide, [[m, x, y, z, *quarter(turn)] for m, x, y, z, turn in things])], deep, high, 'made')
+
+
+MACHINE = re.compile(r'jukebox|arcade|vending|atm_conv|water_?cooler|pinball|claw_machine|photo_booth')
+
+
+def by_itself(space, one, places, rng):
+    """A machine stands by itself: as far as it can from the others, with some wall free on both sides of it."""
+    origin = space.home.interior['origin']
+    others = [(item['position'][0] - origin[0], item['position'][1] - origin[1]) for item in space.home.items if MACHINE.search(item['model'])]
+    spots = []
+    for room, side, start, end in places:
+        slack = min(0.45, room / 2)
+        for at in (start + slack, (start + end - one.wide) / 2, end - one.wide - slack):
+            x, y = plans.spot(space.room, side, at + one.wide / 2)
+            spots.append((min((math.dist((x, y), other) for other in others), default=0.0) + slack * 2 + rng.uniform(0, 0.6), side, at))
+    return [(side, at) for _, side, at in sorted(spots, reverse=True)]
 
 
 def along(shops, space, pieces, rng, high=2.2, door=None):
@@ -39,6 +56,8 @@ def along(shops, space, pieces, rng, high=2.2, door=None):
             _, side, start, end = min(places, key=lambda p: (p[0] > 3, rng.random()))
             at = start + 0.02 if rng.random() < 0.5 else end - one.wide - 0.02
         fits = lambda side, at: kitchens.leaves_a_way(space, [space.strip(side, at, at + one.wide, one.deep)], [])
+        if any(MACHINE.search(thing[0]) for thing in one.parts[0][2]):
+            side, at = next(((side, at) for side, at in by_itself(space, one, places, rng)[:12] if fits(side, at)), (side, at))
         if not fits(side, at):                           # it would shut off a door, or a part of the room
             side, at = next(((side, at) for _, side, at in sorted(ends, key=lambda end: end[0]) if fits(side, at)), (None, None))
             if side is None:
@@ -84,9 +103,11 @@ def psychic(shops, home, spaces, rng, ceiling):
                      [P + 'orn_spiritual_03a', 0.48, 0.26, 0.755, 180], [P + 'mask_decor_ecl_01a', 1.15, 0.03, 1.7, 180]], 2.3, 0.55, 2.2)
     beads = [piece([[M + 'beads_wall_01a', 1.3, 0.16, 1.24, 180]], 2.62, 0.32, 2.5) for _ in range(2)]
     drape = [piece([[P + 'curtain_ky27b_bar_01a', 0.65, 0.14, 0, 180]], 1.3, 0.28, 2.2) for _ in range(6)]
-    counter = piece([[P + 'cabinet_kitchen_01a', 0.7, 0.4, 0, 180], [P + 'till_01b', 0.6, 0.48, 0.905, 180], [P + 'candle_memorial_01a', 0.95, 0.3, 0.905, 0],
-                     [P + 'tips_jar_01a', 0.92, 0.55, 0.905, 0]], 1.4, 0.8, 1.4)
-    along(shops, space, [altar, seat, shelf, *beads[:1], candles, counter, *drape], rng)
+    from . import counters
+    behind = [[M + 'shelf_wall_01b', 1.25, 0.02, 1.75, 180], *[[P + jar, 0.75 + 0.24 * k, 0.2, 1.76, 0] for k, jar in enumerate(('jar_herb_01a', 'jar_specimen_01c', 'jar_herb_03a', 'jar_herb_02a'))]]
+    if not counters.stand(shops, space, rng, ceiling, ('shop', 'small'), [[P + 'tips_jar_01a', 0], [P + 'candle_memorial_01a', 0], [P + 'orn_crystal_02a', 0]], behind):
+        space.lacks['counter'] = 25
+    along(shops, space, [altar, seat, shelf, *beads[:1], candles, *drape], rng)
     room = space.room
     if room.area > 80:                                   # a large hall: things for sale on tables with a cloth, and a corner to sit in a ring
         from . import decor
@@ -133,17 +154,19 @@ def renu(shops, home, spaces, rng, ceiling):
     """Dermatology and cosmetic surgery: a cool front with design chairs and creams for sale, rooms to be treated in, and one to be operated in."""
     front = spaces['shop']
     desk = piece([[M + 'reception_desk_03a', 1.62, 1.35, 0, 0], [P + 'monitor_lcd_01a', 1.15, 1.3, 0.9, 0], [P + 'pc_keyboard_01a', 1.15, 1.02, 0.9, 0], [P + 'phone_desk_01a', 1.9, 1.05, 0.9, 0],
-                  [P + 'vase_18a', 0.45, 1.68, 1.05, 0], [P + 'leaflet_medical_02a', 2.1, 1.68, 1.05, 180], [P + 'chair_office_03a', 1.4, 0.55, 0, 0], [M + 'wall_art_l_01h', 1.62, 0.02, 0.6, 180]], 3.3, 2.0, 2.65)
+                  [P + 'vase_18a', 0.45, 1.68, 1.05, 0], [P + 'leaflet_medical_02a', 2.1, 1.68, 1.05, 180], [P + 'chair_office_03a', 1.4, 0.55, 0, 186], [M + 'wall_art_l_01h', 1.62, 0.02, 0.6, 180]], 3.3, 2.0, 2.65)
     along(shops, front, [desk], rng)
     group = [[M + 'rug_08a', 0, 0, 0.022, 0], [P + 'table_coffee_12a', 0, 0, 0, 0], [P + 'vase_18d', 0.08, 0.1, 0.45, 0], [P + 'magazine_fashion_01b', -0.25, -0.2, 0.45, 20],
              [P + 'chair_modern_14b', 0, 1.25, 0, 0], [P + 'chair_modern_14b', 0, -1.25, 0, 180], [P + 'chair_modern_14a', -1.55, 0.15, 0, 90], [P + 'chair_modern_14a', 1.55, -0.15, 0, 270]]
-    if not free_middle(front, group, 4.4, 3.6):
+    # The rug is wider than what stands on it: where it does not fit, or would lie over another, it is left out.
+    around = lambda near: free_middle(front, group, 6.8, 4.1, near) or free_middle(front, group[1:], 4.4, 3.6, near)
+    if not around((0.5, 0.5)):
         free_middle(front, group[1:7], 2.6, 3.4)
     if front.room.area > 60:                             # and one at the other end
         ends = ((0.2, 0.5), (0.8, 0.5)) if front.room.wide > front.room.deep else ((0.5, 0.2), (0.5, 0.8))
         used = front.taken[-1]
         off = lambda end: abs(front.room.x0 + end[0] * front.room.wide - (used[0] + used[1]) / 2) + abs(front.room.y0 + end[1] * front.room.deep - (used[2] + used[3]) / 2)
-        free_middle(front, group, 4.4, 3.6, max(ends, key=off))
+        around(max(ends, key=off))
     row = piece([[P + 'chair_modern_14b', 0.85, 0.5, 0, 180], [P + 'table_side_15a', 1.95, 0.4, 0, 0], [P + 'vase_18b', 1.95, 0.4, 0.61, 0], [P + 'chair_modern_14b', 3.05, 0.5, 0, 180],
                  [M + '2d_poster_hair_beauty_03a', 0.85, 0.02, 1.7, 180], [M + '2d_poster_hair_beauty_04c', 3.05, 0.02, 1.7, 180]], 3.9, 1.0, 2.1)
     creams = piece([[M + 'shelf_medical_02a', 1.05, 0.02, 0, 180], *[[P + 'lotion_body_pharaoh_01a', 0.25 + 0.13 * k, 0.22, z, 180] for z in (0.62, 1.02) for k in range(12)]], 2.1, 0.5, 2.15)
@@ -186,34 +209,60 @@ def community(shops, home, spaces, rng, ceiling):
     the painting class made."""
     hall = spaces['shop']
     shops.lights(hall, 'spot')
-    rows, aisle, step = (4 if hall.room.deep > 10 and hall.room.wide > 10 else 3), 1.3, 0.98
+    rows, step, seat = (5 if hall.room.deep > 11 and hall.room.wide > 10 else 4), 0.98, P + rng.choice(('chair_plastic_04a', 'chair_plastic_07a', 'chair_plastic_06a'))
 
-    def chairs(each, rows, left):
-        return [[P + 'chair_fold_01a', x + rng.uniform(-0.03, 0.03), 3.5 + step * row + rng.uniform(-0.04, 0.04), 0, rng.uniform(-6, 6)]
-                for row in range(rows) for x in (*(left + 0.76 * k for k in range(each)), *(left - 0.76 + aisle + 0.76 * (each + k + 1) for k in range(each)))]
-    stage = piece([[M + 'rug_08a', 3.8, 2.1, 0.022, 0], [P + 'lectern_01a', 1.15, 1.55, 0, 180], [M + 'projector_screen_01a', 3.75, 0.36, 2.42, 180], [P + 'speaker_stage_02a', 0.4, 0.4, 0, 180], [P + 'speaker_stage_02a', 7.1, 0.4, 0, 180],
-                   [P + 'piano_01a', 5.9, 1.35, 0, 90], [P + 'flag_leonida_state_seal_02a', 0.35, 0.04, 1.95, 90], [P + 'music_stand_01a', 3.0, 1.5, 0, 270], [P + 'guitar_acoustic_01a', 2.4, 0.2, 0.02, 180], *chairs(4, rows, 0.45)], 7.5, 3.5 + step * rows, 2.65)
+    def chairs(each, rows, left, aisle):                 # with a way between them and along the walls; people move them, and some stand empty and askew
+        return [[seat, x + rng.uniform(-0.05, 0.05), 3.6 + step * row + rng.uniform(-0.08, 0.08), 0, rng.gauss(0, 7) if rng.random() < 0.85 else rng.uniform(-24, 24)]
+                for row in range(rows) for x in (*(left + 0.7 * k for k in range(each)), *(left + 0.7 * (each - 1 + k) + aisle for k in range(each)))]
+
+    def piano(x, y, turn):
+        a = math.radians(turn)                           # its keys are at its own -y, and who plays has the hall at the right hand
+        return [[P + 'piano_01a', x, y, 0, turn], [P + 'piano_bench_01a', x + 1.42 * math.sin(a), y - 1.42 * math.cos(a), 0, turn + rng.uniform(-6, 6)]]
+    stage = piece([[M + 'rug_08a', 3.8, 2.1, 0.022, 0], [P + 'lectern_01a', 3.45, 1.6, 0, 172], [M + 'projector_screen_01a', 2.2, 0.36, 2.42, 180], [P + 'speaker_stage_02a', 0.45, 0.45, 0, 160], [P + 'speaker_stage_02a', 7.05, 0.45, 0, 200],
+                   *piano(5.2, 1.6, 102), [P + 'flag_leonida_state_seal_02a', 0.35, 0.04, 1.95, 90], [P + 'music_stand_01a', 6.75, 0.75, 0, 215], [P + 'guitar_acoustic_01a', 4.0, 0.2, 0.02, 180], *chairs(3, rows, 1.35, 2.0)], 7.5, 3.6 + step * rows, 2.65)
     # In a hall that is long and not wide it is at an end, with more rows of fewer chairs.
-    narrow = [piece([[P + 'lectern_01a', 0.95, 1.55, 0, 180], [M + 'projector_screen_01a', 2.35, 0.36, 2.42, 180], [P + 'speaker_stage_02a', 0.4, 0.4, 0, 180], [P + 'piano_01a', 3.75, 1.35, 0, 90],
-                     [P + 'flag_leonida_state_seal_02a', 0.35, 0.04, 1.95, 90], *chairs(2, count, 0.75)], 4.9, 3.5 + step * count, 2.65) for count in (6, 5, 4)]
+    narrow = [piece([[P + 'lectern_01a', 0.95, 1.55, 0, 188], [M + 'projector_screen_01a', 2.55, 0.36, 2.42, 180], [P + 'speaker_stage_02a', 0.45, 0.45, 0, 160], [P + 'speaker_stage_02a', 4.45, 0.45, 0, 200],
+                     [P + 'flag_leonida_state_seal_02a', 0.35, 0.04, 1.95, 90], *chairs(2, count, 1.0, 1.5)], 4.9, 3.6 + step * count, 2.65) for count in (6, 5, 4)]
     if along(shops, hall, [stage], rng) and all(along(shops, hall, [one], rng) for one in narrow):
         hall.lacks['a stage'] = 60
+    if not any('piano_01a' in item['model'] for item in home.items):       # no room for it beside the screen: somewhere else in the hall
+        along(shops, hall, [piece(piano(1.75, 1.5, 98), 3.9, 2.7, 2.0)], rng)
     coffee = piece([[P + 'table_plastic_04a', 0.95, 0.52, 0, 0], [P + 'table_plastic_04a', 2.7, 0.52, 0, 0], [P + 'kettle_urn_01a', 0.4, 0.4, 0.76, 180], [P + 'kettle_urn_01a', 0.85, 0.4, 0.755, 180], [P + 'cup_paper_stack_pw_01a', 1.25, 0.4, 0.755, 0],
                     [P + 'food_box_donut_rb_01a', 2.1, 0.5, 0.755, 175], [P + 'food_box_donut_rb_01a', 2.52, 0.45, 0.755, 190], [P + 'cake_stand_01a', 2.95, 0.5, 0.755, 0], [P + 'juice_jug_tuckers_01a', 3.3, 0.42, 0.76, 180],
                     [P + 'wall_board_bulletin_01a', 1.8, 0.02, 1.65, 180]], 3.65, 1.05, 2.2)
     paint = piece([[P + 'painting_easel_02a', 0.5, 0.5, 0, 170], [P + 'painting_easel_02a', 1.45, 0.45, 0, 185], [P + 'table_drawing_01a', 2.7, 0.5, 0, 180], [P + 'chair_plastic_04a', 2.65, 1.25, 0, 0], [P + 'wall_board_cork_01a', 2.7, 0.02, 0.3, 180]], 3.6, 1.6, 2.4)
-    games = piece([[P + 'table_plastic_02a', 0.8, 0.95, 0, 0], [P + 'chess_01a', 0.8, 0.95, 0.755, 90], [P + 'chair_fold_01a', 0.8, 1.72, 0, 5], [P + 'chair_fold_01a', 0.8, 0.22, 0, 180], [P + 'dartboard_01a', 2.0, 0.02, 1.73, 180]], 2.5, 2.2, 2.0)
+    games = piece([[P + 'table_plastic_02a', 1.4, 1.05, 0, 4], [P + 'chess_01a', 1.4, 1.05, 0.755, 7], [seat, 0.55, 1.0, 0, 82], [seat, 2.28, 1.12, 0, 281]], 2.85, 1.75, 2.0)
+    darts = piece([[P + 'dartboard_01a', 0.7, 0.02, 1.73, 180]], 1.4, 2.4, 2.0)          # with room before it to throw
     along(shops, hall, [coffee, paint], rng)
     if not free_middle(hall, [[P + 'table_tennis_01a', 0, 0, 0, 0]], 2.9, 4.2):
         free_middle(hall, [[P + 'table_tennis_01a', 0, 0, 0, 90]], 4.2, 2.9)
-    along(shops, hall, [games, *[piece([['veg_pot_corn_int_02', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9) for _ in range(2)], piece([[P + 'wall_board_cork_01a', 1.0, 0.02, 0.3, 180]], 2.0, 0.1, 2.4),
+    along(shops, hall, [games, darts, *[piece([['veg_pot_corn_int_02', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9) for _ in range(2)], piece([[P + 'wall_board_cork_01a', 1.0, 0.02, 0.3, 180]], 2.0, 0.1, 2.4),
                         piece([[P + 'bench_pew_01a', 1.05, 0.4, 0, 180], [P + 'wall_board_bulletin_01a', 1.05, 0.02, 1.7, 180]], 2.1, 0.85, 2.3), piece([[P + 'bench_pew_01a', 1.05, 0.4, 0, 180]], 2.1, 0.85, 1.2)], rng)
+
+
+BOARDS, CLUTTER = (0.13, 0.63, 1.11, 1.6, 2.09), [M + 'garage_clutter_%02da' % n for n in range(1, 26) if n != 10]
+
+
+def garage_shelf(rng, ceiling):
+    """A steel shelf full of parts, tins and rags: the game has the things for each board as one, two metres long."""
+    boards = [z for z in BOARDS if z + 0.62 < ceiling]
+    return piece([[M + 'garage_shelf_01a', 1.03, 0.43, 0, 180], *[[model, 1.03, 0.43, z, rng.choice((90, 270))] for model, z in zip(rng.sample(CLUTTER, len(boards)), boards)]], 2.06, 0.86, 2.12)
+
+
+def oil_on_floor(home, room):
+    """The stains that a garage of the game has on its floor. They are made to lie 1.65 under where they are put."""
+    model, wide, deep = 'int_grg_11_floor_concrete_decals', 5.3, 7.5
+    for turn, (a, b) in ((0, (wide, deep)), (90, (deep, wide))):
+        if room.wide > a and room.deep > b:
+            home.put(model, (room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2, 1.665, turn)
+            return
 
 
 def bodyshop(shops, home, spaces, rng, ceiling):
     """Where dents are taken out and cars are painted: one on the lift, one without its bonnet and with its engine on the hoist, tyres, tools, paint."""
     hall = spaces['shop']
     shops.lights(hall, 'tube')
+    oil_on_floor(home, hall.room)
     lift, car = [[M + 'car_lift_alignment_01a', 0, 0, 0, 0]], [[P + 'wreck_muscle_vamos_01a', 0, 0.45, 0.03, 0], [P + 'engine_hoist_01a', 0.1, -2.75, 0, 180], [P + 'scrap_car_engine_v8_01a', 1.5, -1.9, 0, 20], [P + 'car_creeper_01a', 1.45, 0.6, 0, 10]]
     # Each needs 7.7 m of length with the bench or a way past it, and together 9 m beside each other with a way round both.
     from .trades import lanes                            # which has this module among its own
@@ -241,7 +290,11 @@ def bodyshop(shops, home, spaces, rng, ceiling):
             piece([[P + 'scrap_car_door_01a', 0.7, 0.2, 0, 180], [P + 'scrap_car_door_01a', 2.0, 0.22, 0, 176]], 2.7, 0.5, 1.2), piece([[M + '2d_calendar_vehicle_01a', 0.3, 0.02, 1.9, 180]], 0.6, 0.1, 2.0)]
     if ceiling < 2.9:                                    # it is as high as the room
         rest = rest[1:]
-    missing = along(shops, hall, [bench, tyres, trolleys, paint, *rest], rng)
+    oil = piece([[P + 'oil_drain_tank_01a', 0.35, 0.4, 0, 190], [P + 'barrel_metal_01a', 1.0, 0.4, 0, 70], [P + 'barrel_oildrum_rack_01a', 2.1, 0.5, 0, 180], [P + 'jerrycan_01a', 1.42, 0.3, 0, 25], [M + 'wall_signs_auto_of_02a', 0.75, 0.02, 1.8, 180]], 2.9, 1.0, 2.3)
+    scrap = piece([[P + 'scrap_car_bumper_01a', 1.05, 0.55, 0, 86], [M + 'poster_garage_04a', 0.6, 0.02, 1.7, 180], [M + 'poster_garage_02a', 1.4, 0.02, 1.7, 180]], 2.1, 1.1, 2.2)
+    signs = [piece([[M + 'poster_garage_0%s' % one, 0.45, 0.02, 1.7, 180 + rng.uniform(-2, 2)]], 0.9, 0.1, 2.2) for one in ('5a', '1a', '3a')]
+    shelves = [garage_shelf(rng, ceiling) for _ in range(max(2, int(hall.room.area / 32)))]
+    missing = along(shops, hall, [bench, tyres, trolleys, shelves[0], paint, oil, *shelves[1:], *rest, scrap, *signs], rng)
     if bench in missing or not any('lift' in item['model'] for item in home.items):
         hall.lacks['a lift and a bench'] = 40
 
@@ -371,7 +424,7 @@ KINDS = {
                 'papers': {'yoga': 28}, 'more_floors': {'yoga': 'wood'}},
     'seafood': {'name': 'fish restaurant', 'from': ('ffd', 'del'), 'floors': ('walnut',), 'paints': (22,), 'back': ('ffd', 'del'), 'made': seafood, 'lamp': None, 'kitchen': True, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'supermarket': {'name': 'supermarket', 'from': ('grc', 'cnv'), 'floors': ('tiles',), 'paints': (14,), 'back': ('cnv', 'gas'), 'made': supermarket, 'lamp': None, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
-    'bodyshop': {'name': 'body shop', 'from': ('off',), 'floors': ('garage',), 'paints': (1,), 'back': ('gas', 'cnv'), 'made': bodyshop, 'lamp': None, 'rooms': ('shop', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
+    'bodyshop': {'name': 'body shop', 'from': ('off',), 'floors': ('concrete',), 'paints': (1,), 'back': ('gas', 'cnv'), 'made': bodyshop, 'lamp': None, 'rooms': ('shop', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'community': {'name': 'community centre', 'from': ('off',), 'floors': ('wood',), 'paints': (43,), 'back': ('cnv', 'off'), 'made': community, 'lamp': None, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'renu': {'name': 'cosmetic clinic', 'from': ('hsp',), 'floors': ('tiles',), 'paints': (0,), 'back': ('hsp', 'cnv'), 'made': renu, 'lamp': None, 'rooms': ('shop', 'hall', 'treat', 'treat2', 'surgery', 'office', 'bath'),
              'papers': {'hall': 0, 'treat': 36, 'treat2': 25, 'surgery': 1}, 'more_floors': {'hall': 'tiles', 'treat': 'ceramic', 'treat2': 'ceramic', 'surgery': 'tiles'}},

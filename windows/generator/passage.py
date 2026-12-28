@@ -13,7 +13,7 @@ import numpy as np
 from . import people
 from .people import check
 
-LEAST = 0.9                                              # square metres: a smaller corner behind a table is no part of a room
+LEAST = 1.6                                              # square metres: a smaller corner behind a table or a desk is no part of a room
 ROUNDS = 12
 FIXED = re.compile(r'fridge|freezer|cooker|oven|toilet|bath|shower|sink|door|bed_|bunk|stair|ladder_fix|counter|kitchen|curtain|win_|window|light_|railing|column|partition|'
                    r'boat|kayak|pool_table|till|stove|hob|lift_|vehicle|safe|atm|coldroom|socket|switch')

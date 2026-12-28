@@ -1,0 +1,65 @@
+"""A second place to sit where a room is so large that its middle is bare: a rug, a small table and two chairs like those that the home has. Few homes have such a room."""
+import math
+import re
+
+import numpy as np
+
+CELL = 0.1
+LEAST = 1.8                                              # metres: the radius of the bare floor that gets one, so that there is a way round it
+SEAT, TABLE = re.compile(r'chair_arm_|sofa_\w+_1s$'), re.compile(r'table_(coffee|side)_')
+CHAIRS, TABLES, RUG, BOOKS = ('prop_am_chair_arm_08a', 'prop_am_sofa_34a_1s'), ('prop_am_table_side_02a',), 'mint_rug_18a', ('prop_am_books_02a', 'prop_am_vase_08a')
+FLAT = re.compile(r'rug|mat_|decal|floor(?!_lamp|_torch)|ceiling|beam|socket|switch|cornice|stain')
+MOST = 2
+
+
+def bare(layout, box_of, low, high):
+    """(radius, x, y) of the largest circle of bare floor within a rectangle, from the origin of the layout."""
+    xs, ys = np.arange(low[0], high[0], CELL), np.arange(low[1], high[1], CELL)
+    x, y = np.meshgrid(xs, ys, indexing='ij')
+    free = np.minimum.reduce([x - low[0], high[0] - x, y - low[1], high[1] - y])
+    for item in layout['items']:
+        if item.get('outside') and not item.get('door') or FLAT.search(item['model']) and 'partition' not in item['model'] or abs(item['rotation'][0]) + abs(item['rotation'][1]) > 0.02:
+            continue
+        try:
+            (x0, y0, z0), (x1, y1, z1) = box_of(item['model'])
+        except ValueError:
+            continue
+        size = item.get('stretch') or item.get('scale') or (1, 1, 1)
+        a, b, c = size if len(size) == 3 else (size[0], 1, size[1])
+        px, py, pz = (v - o for v, o in zip(item['position'], layout['origin']))
+        if pz + z0 * c > 1.0 or pz + z1 * c < 0.15 or pz < -0.5:
+            continue
+        turn = 2 * math.atan2(item['rotation'][2], item['rotation'][3])
+        u, v = (x - px) * math.cos(turn) + (y - py) * math.sin(turn), (y - py) * math.cos(turn) - (x - px) * math.sin(turn)
+        free = np.minimum(free, np.hypot(np.maximum(np.maximum(x0 * a - u, u - x1 * a), 0), np.maximum(np.maximum(y0 * b - v, v - y1 * b), 0)))
+    i, k = np.unravel_index(free.argmax(), free.shape)
+    return float(free[i, k]), float(xs[i]), float(ys[k])
+
+
+def fill(layout, box_of, rng):
+    """Changes the layout. Gives how many places to sit it got."""
+    room, origin = layout['rooms'][0], layout['origin']
+    low, high = ([v - o for v, o in zip(room[end], origin)] for end in ('low', 'high'))
+    if any(re.search(r'prefab_am_int_stairs', item['model']) for item in layout['items']):       # the hole over a stairway is no floor
+        return 0
+    models = sorted({item['model'] for item in layout['items']})
+    chairs, tables = [m for m in models if SEAT.search(m)] or CHAIRS, [m for m in models if TABLE.search(m) and max(box_of(m)[1][:2]) < 0.6] or TABLES
+    done = 0
+    while done < MOST:
+        radius, x, y = bare(layout, box_of, low, high)
+        if radius < LEAST:
+            break
+        chair, table, turn = rng.choice(chairs), rng.choice(tables), rng.choice((0, 90)) + rng.uniform(-12, 12)
+
+        def put(model, on, off, height, facing):
+            angle, half = math.radians(turn), math.radians(turn + facing) / 2
+            layout['items'].append({'model': model, 'position': [round(origin[0] + x + on * math.cos(angle) - off * math.sin(angle), 4), round(origin[1] + y + on * math.sin(angle) + off * math.cos(angle), 4),
+                                                                 round(origin[2] + height, 4)], 'rotation': [0.0, 0.0, round(math.sin(half), 6), round(math.cos(half), 6)]})
+        put(RUG, 0, 0, 0.012, 0)
+        put(table, 0, 0, 0.012, 0)
+        put(rng.choice(BOOKS), 0.04, 0.03, 0.012 + box_of(table)[1][2], rng.uniform(-30, 30))
+        front = -box_of(chair)[0][1]                     # a chair at turn 0 looks to -y
+        for way, facing in ((1, 0), (-1, 180)):
+            put(chair, rng.uniform(-0.08, 0.08), way * (max(box_of(table)[1][:2]) + 0.32 + front), 0.012, facing + rng.uniform(-14, 14))
+        done += 1
+    return done

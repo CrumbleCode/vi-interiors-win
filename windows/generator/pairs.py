@@ -31,6 +31,8 @@ FOUND = Path(__file__).with_name('pairs.json')           # the same, by find_pai
 FRAMES = ((1.36, 1.3, 'mint_doorframe_2m6_01a', 'prop_am_door_res_12b'), (1.06, 1.0, 'mint_doorframe_2m_01a', 'prop_am_door_res_08a'),
           (0.89, 0.83, 'mint_doorframe_1m65_01a', 'prop_am_door_res_13a'))
 FRAME_FITS, FRAME_HIGH = 0.05, 2.66                      # metres that a frame can be wider than the old doorway; a higher one has leaves without a frame
+FRAME_WIDER, FRAME_GAP = 0.2, 0.08                       # and how much wider when the next one would leave more than this open beside it: the rest of it goes into the wall
+FRAME_TOP = 2.26                                         # metres: how high all of these frames are
 
 
 def measured(building, model):
@@ -74,9 +76,35 @@ WIDE_GLASS = 0.95, 1.0                                   # that of a door by its
 FRAMED = 1.11, 2.27, 0.17                                # a glass door with the frame round its glass: how wide, how high, and how far the glass is above its foot
 
 
+SLIDES, SLID, TRACKS = (0.865, 0.95), (1.8, 2.1), (0.02, 0.09)   # how wide and how high each glass panel of a sliding door is, and metres between the two one behind the other
+
+
+def sliding(doors):
+    """The doors with one in place of the two panels of a sliding door, as of a balcony: each by itself is too narrow to be a door, so that they stayed shut."""
+    out, done = [], set()
+    for i, (at, size) in enumerate(doors):
+        if i in done:
+            continue
+        axis = int(size[1] > size[0])
+        for k in range(i + 1, len(doors)):
+            other, its = doors[k]
+            step = np.abs(np.subtract(other, at))
+            if (k not in done and axis == int(its[1] > its[0]) and all(SLIDES[0] < max(one[:2]) < SLIDES[1] and SLID[0] < one[2] < SLID[1] for one in (size, its))
+                    and APART[0] < step[axis] < APART[1] and TRACKS[0] < step[1 - axis] < TRACKS[1] and step[2] < 0.06):
+                across = [0.08, 0.08]
+                across[axis] = 2.12
+                high = max(size[2], its[2]) + 0.12
+                out.append(((np.array(at, float) + other) / 2 + (0, 0, 0.03), np.array([*across, high])))
+                done |= {i, k}
+                break
+        else:
+            out.append((at, size))
+    return out
+
+
 def whole(doors):
     """The doors of a building, with the whole door for each of which only the glass was found: that of a small shop, by itself in its frame."""
-    out = []
+    out, doors = [], sliding(doors)
     for at, size in doors:
         axis = int(size[1] > size[0])
         beside = [other for other, its in doors if 0.5 < abs(other[axis] - at[axis]) < APART[1] + 0.05 and abs(other[1 - axis] - at[1 - axis]) < 0.08 and abs(other[2] - at[2]) < 0.3]
@@ -96,7 +124,23 @@ def frame_of(opening):
     wide = max(opening['high'][k] - opening['low'][k] for k in (0, 1))
     if opening['high'][2] - opening['low'][2] > FRAME_HIGH:
         return None
-    return next((one for one in FRAMES if 2 * one[0] < wide + FRAME_FITS), None)
+    fits = next((one for one in FRAMES if 2 * one[0] < wide + FRAME_FITS), None)
+    if fits and wide - 2 * fits[0] > FRAME_GAP:
+        return next((one for one in reversed(FRAMES) if 0 < 2 * one[0] - wide < FRAME_WIDER), fits)
+    return fits
+
+
+def left_open(opening, floor):
+    """[(first, last, low, high)] of what a frame leaves open of its doorway: over it, and beside it."""
+    framed, axis = frame_of(opening), 0 if opening['side'] in ('north', 'south') else 1
+    if not framed:
+        return []
+    first, last = sorted((opening['low'][axis], opening['high'][axis]))
+    middle, foot, top = (first + last) / 2, min(opening['low'][2], floor), floor + rooms.SILL + FRAME_TOP - 0.01
+    out = [(first, last, top, opening['high'][2])] if opening['high'][2] - top > 0.015 else []
+    if (last - first) / 2 - framed[0] > 0.01:
+        out += [(first, middle - framed[0] + 0.01, foot, min(top, opening['high'][2])), (middle + framed[0] - 0.01, last, foot, min(top, opening['high'][2]))]
+    return out
 
 
 class Door(survey.Door):

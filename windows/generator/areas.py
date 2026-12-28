@@ -180,7 +180,7 @@ def cook(shops, space, kind, rng, style, ceiling):
     real = [(s.name, w) for s, r in shops.rooms_for(style['lists'], ('ffd', 'del'), lambda role: not shops.TOILET.search(role)) for w in r.walls]
     real = shops.only(real, {'goods': shops.KITCHENWARE, 'never': shops.WASHROOM}, 0.15)
     # A steel table in the middle where the food is made ready, two in a large kitchen; the walls leave room for it.
-    ready = [[P + 'table_metal_01a', 0, 0, 0, 0], [P + 'chopping_board_01a', -0.5, 0.05, 0.86, 8], [P + 'knife_block_01a', -0.8, 0.15, 0.86, 200], [P + 'food_tray_prep_01a', 0.1, 0, 0.86, 90], [P + 'plate_stack_01a', 0.62, 0.05, 0.86, 0]]
+    ready = [[M + 'kitchen_table_01a', 0, 0, 0, 0], [P + 'chopping_board_01a', -0.35, 0.05, 0.905, 8], [P + 'knife_block_01a', -0.65, 0.12, 0.905, 200], [P + 'food_tray_prep_01a', 0.18, 0, 0.905, 86], [P + 'plate_stack_01a', 0.6, 0.05, 0.905, 0]]
     tables = [near for near in (((0.3, 0.5), (0.7, 0.5)) if space.room.wide > space.room.deep else ((0.5, 0.3), (0.5, 0.7)))][:1 + (space.room.area > 24)]
     if min(space.room.wide, space.room.deep) > 3.1:
         flat = space.room.wide > space.room.deep

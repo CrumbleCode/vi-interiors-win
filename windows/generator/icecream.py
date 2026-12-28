@@ -13,9 +13,9 @@ TREATS = [P + 'icecream_cup_01b', P + 'drink_milkshake_cy_01a', P + 'icecream_cu
 def bar(rng):
     """The counter and the wall behind it, as things in a piece."""
     things = [[P + 'freezer_unit_02a', 0.55 + 0.94 * k, FRONT, 0, 180] for k in range(3)] + [[M + 'counter_deli_06a', 3.55, FRONT + 0.3 - 0.61, 0, 180]]
-    for k in range(3):
-        things += [[POTS[(2 * k + n % 2) % len(POTS)], 0.55 + 0.94 * k - 0.3 + 0.15 * n, FRONT + 0.12, TOP, rng.uniform(0, 360)] for n in range(5)]
-    things += [[P + 'till_01a', 3.3, FRONT, 0.905, 0], [P + 'icecream_stand_01a', 3.85, FRONT + 0.08, 0.905, 180], [P + 'tips_jar_01a', 3.62, FRONT + 0.12, 0.905, 0]]
+    # The freezers slope and are of glass on top: nothing stands on them. What was ordered waits on the counter behind.
+    things += [[rng.choice(TREATS), x, 0.3 + rng.uniform(-0.06, 0.06), 0.905, rng.uniform(0, 360)] for x in (1.62, 2.3, 2.68)]
+    things += [[P + 'till_01a', 3.3, FRONT - 0.3, 0.905, 0], [P + 'icecream_stand_01a', 3.85, FRONT + 0.08, 0.905, 180], [P + 'tips_jar_01a', 3.62, FRONT + 0.12, 0.905, 0]]
     things += [[P + 'drink_dispenser_slushsquatch_01a', 0.42, 0.04, 0, 180], [P + 'drink_dispenser_bigchug_01a', 1.14, 0.04, 0, 180], [M + 'counter_deli_06a', 2.15, 0.04, 0, 180], [M + 'counter_deli_06a', 3.35, 0.04, 0, 180],
                [M + 'waffle_maker_01a', 1.95, 0.32, 0.905, 180], [P + 'cup_paper_stack_01a', 2.5, 0.3, 0.905, 0], [P + 'drinks_dispenser_01a', 3.0, 0.06, 0.905, 180], [P + 'drinks_dispenser_03a', 3.55, 0.35, 0.905, 180],
                [M + 'menu_wall_kitsch_01a', 2.75, 0.03, 1.98, 180]]

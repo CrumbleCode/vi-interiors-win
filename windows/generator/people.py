@@ -551,6 +551,22 @@ BROWSE = [('stand_browse_medshelf', ANY), ('stand_browse_lowshelf', ANY), ('stan
 AT_BAR = ['sit_barstool_atbar_drink', 'sit_barstool_atbar_interested_left_drink', 'sit_barstool_atbar_cellphone', 'sit_barstool_atbar_interested_right_drink', 'sit_barstool_atbar_waiting']
 
 
+def before_doors(floor, start, frames):
+    """The floor one reaches from the front door without going through a door inside: where customers come, and not the office or the store room."""
+    outer = [at for item, at in frames if item.get('outside')]
+    inner = [at for item, at in frames if not item.get('outside') and all(math.dist(at[:2], other[:2]) > 0.5 for other in outer)]
+    shut = {cell for at in inner for a in range(-8, 9) for b in range(-8, 9)
+            if math.dist(floor.middle(cell := (floor.cell(*at[:2])[0] + a, floor.cell(*at[:2])[1] + b)), at[:2]) < 0.55}
+    seen, todo = {start}, [start]
+    while todo:
+        i, k = todo.pop()
+        for cell in ((i + 1, k), (i - 1, k), (i, k + 1), (i, k - 1)):
+            if cell not in seen and cell not in shut and floor.is_free(cell):
+                seen.add(cell)
+                todo.append(cell)
+    return seen
+
+
 def customers(shapes, layout, name, rng):
     """The same for a shop: somebody at the till, and people who look at what there is, or drink at the bar."""
     items, origin = layout['items'], np.array(layout['origin'], dtype=float)
@@ -587,7 +603,7 @@ def customers(shapes, layout, name, rng):
             if other in region and other not in steps:
                 steps[other] = steps[cell] + 1
                 todo.append(other)
-    is_bar, staff = bool(places_of(r'mint_bar_01')), None
+    is_bar, staff, seat = bool(places_of(r'mint_bar_01')), None, None
     tills = places_of(r'_till_\d') or places_of(r'counter_(retail|conv|drinks|barber)|gun_counter|reception_desk')
     if tills:
         item, at = min(tills, key=lambda one: steps.get(floor.nearest(*one[1][:2], most=1.5), 9e9))
@@ -604,7 +620,9 @@ def customers(shapes, layout, name, rng):
             x, y = floor.middle(staff)
             does = ['stand_clean_glass', 'stand_clean_bar', 'stand_counter_shopkeeper'] if is_bar else ['stand_counter_shopkeeper']
             model = STAFF[rng.randrange(2)]
-            people.append({'name': model, 'model': f'0x{model_key(model):016x}', 'does': [act(one, (x, y, 0.0), towards((x, y), at), (60, 180), place_of(staff)) for one in does]})
+            seat = next((one for one in places_of(r'chair_office_') if math.dist(one[1][:2], at[:2]) < 1.7), None)
+            if seat is None:                             # else who works there sits, and nobody stands beside them
+                people.append({'name': model, 'model': f'0x{model_key(model):016x}', 'does': [act(one, (x, y, 0.0), towards((x, y), at), (60, 180), place_of(staff)) for one in does]})
     spots = []
     if is_bar:
         bars = [at for _, at in places_of(r'mint_bar_01')]
@@ -641,6 +659,10 @@ def customers(shapes, layout, name, rng):
                 top = float(np.median(top[np.isfinite(top)])) - at[2] if np.isfinite(top).any() else usual
                 up = top if abs(top - usual) < 0.2 else usual
             return (x, y, at[2] + up), turned(a + math.pi)
+        screens = [at for _, at in places_of(r'monitor_lcd|computer|pc_keyboard')]
+
+        def at_screen(at, else_):                        # who has a computer before them needs no laptop on their knees (sit_officechair_atdesk_computer never works)
+            return 'sit_officechair_atdesk_cellphone' if 'office' in else_ and any(math.dist(at[:2], one[:2]) < 1.3 for one in screens) else else_
         talk = places_of(r'lectern_')                    # somebody speaks, and the others listen
         for item, at in talk:
             (x, y, _), front = on(item, at, 0.0, -0.62)
@@ -652,14 +674,18 @@ def customers(shapes, layout, name, rng):
                 (r'chair_(waiting|metal|modern|dining|wood)_\d', 0.45, 0.05, ('sit_chair_cellphone', 'sit_chair_read_magazine', 'sit_chair_bored', 'sit_chair_drink'), 0.3, 3)):
             some = [(item, at) for item, at in places_of(pattern) if at[2] < 0.15]
             for item, at in rng.sample(some, len(some))[:min(most, math.ceil(share * len(some)))]:
-                spots.append((rng.choice(does), *on(item, at, usual, forward), (120, 400)))
+                if seat is None or item is not seat[0]:
+                    spots.append((at_screen(at, rng.choice(does)), *on(item, at, usual, forward), (120, 400), *((STAFF[len(spots) % 2],) if 'office' in pattern else ())))
+        if seat:
+            spots.append((at_screen(seat[1], 'sit_officechair_atdesk_cellphone'), *on(*seat, 0.46, 0.0), (120, 400), STAFF[1]))
         # Forms to fill in before one is treated; a patient on every bed but that of the surgeon, and somebody who treats them.
         beds = places_of(r'table_massage|bed_medical_01b')
         if beds:
-            spots = [('sit_chair_clipboard_fillout', *one[1:]) if k % 2 else one for k, one in enumerate(spots)]
+            spots = [('sit_chair_clipboard_fillout', *one[1:]) if k % 2 and 'office' not in one[0] else one for k, one in enumerate(spots)]
         for k, (item, at) in enumerate(beds):
             (x, y, up), front = on(item, at, 0.86, 0.0)
-            spots.append(('lying_ground_sleep_pillow', (x, y, up), front, (300, 900), PATIENTS[k % 2]))
+            if 'animal clinic' not in layout.get('description', ''):    # nobody lies on the table of a vet
+                spots.append(('lying_ground_sleep_pillow', (x, y, up), front, (300, 900), PATIENTS[k % 2]))
             beside = floor.nearest(x + 0.95 * math.cos(front), y + 0.95 * math.sin(front), most=0.8, within=region)
             if beside:
                 spots.append(('stand_clipboard_inventory', (*floor.middle(beside), 0.0), towards(floor.middle(beside), (x, y)), (120, 400), STAFF[k % 2]))
@@ -686,7 +712,8 @@ def customers(shapes, layout, name, rng):
             spots.append((('sit_ground_yoga', 'sit_ground_meditate')[k % 3 == 2], (at[0], at[1], at[2]), turned(along - math.pi / 2), (120, 400), YOGIS[k % 2]))
     # Before the shelves, as one looks at them.
     shelves = [(i, t) for i, t in ((i, floor.triangles.get(id(i))) for i in items) if t is not None and re.search(r'shelf|rack|display|fridge|chiller|produce_stall|gunstore_wall|counter|table_|slat', i['model'])]
-    looks, roomy = [], {cell for cell in region if floor.roomy[cell[1], cell[0]]}
+    looks, sale = [], before_doors(floor, start, places_of(r'doorframe'))
+    roomy = {cell for cell in sale if floor.roomy[cell[1], cell[0]]}
     for item, triangles in shelves:
         low, high = triangles[..., :2].min(axis=(0, 1)), triangles[..., :2].max(axis=(0, 1))
         middle = (low + high) / 2

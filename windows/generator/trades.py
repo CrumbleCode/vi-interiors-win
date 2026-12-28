@@ -167,7 +167,7 @@ def pizzeria(shops, home, spaces, rng, ceiling):
     boxes = [[P + 'food_box_pizza_01a', 0.75 + rng.uniform(-0.015, 0.015), front, top + 0.052 * k, rng.uniform(-5, 5)] for k in range(7)] + [[P + 'food_box_pizza_01a', 1.25 + rng.uniform(-0.015, 0.015), front, top + 0.052 * k, rng.uniform(-5, 5)] for k in range(4)]
     kitchen = [[M + 'oven_com_01a', 0.5, 0.04, 0, 180], [M + 'oven_com_01a', 1.42, 0.04, 0, 180], [M + 'counter_deli_06a', 2.55, 0.04, 0, 180], [M + 'counter_deli_06a', 3.75, 0.04, 0, 180], [P + 'flour_pack_01a', 2.2, 0.3, top, 175], [P + 'flour_pack_01a', 2.6, 0.28, top, 190],
                [P + 'flour_poco_01a', 2.9, 0.3, top, 180], *[[P + 'food_box_pizza_01a', 3.8, 0.33, top + 0.052 * k, 180 + rng.uniform(-4, 4)] for k in range(9)], [P + 'plate_stack_01a', 3.35, 0.3, top, 0], [P + 'pizza_paddle_01a', 2.15, 0.04, 1.75, 180], [P + 'pizza_paddle_01a', 2.7, 0.04, 1.75, 180],
-               [M + 'menu_wall_04a', 3.75, 0.02, 1.85, 180], *[[M + 'counter_deli_06a', 0.62 + 1.2 * k, front - 0.33, 0, 180] for k in range(3)], *boxes, [P + 'till_01a', 2.1, front, top, 0], [P + 'tips_jar_01a', 2.6, front + 0.1, top, 0], [P + 'menu_table_08a', 2.85, front + 0.1, top, 180]]
+               [M + 'menu_wall_04a', 3.75, 0.02, 1.85, 180], *[[M + 'counter_deli_06a', 0.62 + 1.2 * k, front - 0.33, 0, 180] for k in range(3)], *boxes, [P + 'till_01a', 2.1, front - 0.32, top, 0], [P + 'tips_jar_01a', 2.6, front + 0.1, top, 0], [P + 'menu_table_08a', 2.85, front + 0.1, top, 180]]
     if hall.room.wide < 6.6 or hall.room.deep < 6.6:     # a narrow hall: the ovens and two metres of counter
         kitchen = [one for one in kitchen if one[1] < 2.2 or 'till' in one[0]]
         built(shops, home, hall, rng, ceiling, kitchen, 2.5, 2.8, 2.62)
@@ -206,7 +206,7 @@ def ribs(shops, home, spaces, rng, ceiling):
     sauces = [[P + 'bottle_sauce_01a', 2.75 + 0.1 * k, front + 0.05, top, rng.uniform(0, 360)] for k in range(5)]
     pit = [[P + 'bbq_smoker_01a', 1.0, 0.45, 0, 180], [P + 'firewood_pile_01a', 2.4, 0.55, 0, 90], [P + 'firewood_pile_01a', 2.4, 0.55, 0.16, 84], [M + 'counter_deli_06a', 3.6, 0.04, 0, 180], [P + 'chopping_board_01a', 3.35, 0.32, top, 176],
            [P + 'knife_block_01a', 3.95, 0.25, top, 180], [P + 'plate_stack_01a', 3.7, 0.3, top, 0], [M + 'menu_wall_04a', 3.6, 0.02, 1.85, 180], *[[M + 'counter_deli_06a', 0.62 + 1.2 * k, front - 0.33, 0, 180] for k in range(3)],
-           [P + 'till_01a', 2.1, front, top, 0], [P + 'tips_jar_01a', 2.5, front + 0.1, top, 0], *sauces, [P + 'kitchen_roll_01a', 0.35, front, top, 0], [P + 'food_tray_prep_01a', 1.0, front - 0.05, top, 4], [P + 'plate_stack_01a', 1.45, front, top, 0]]
+           [P + 'till_01a', 2.1, front - 0.32, top, 0], [P + 'tips_jar_01a', 2.5, front + 0.1, top, 0], *sauces, [P + 'kitchen_roll_01a', 0.35, front, top, 0], [P + 'food_tray_prep_01a', 1.0, front - 0.05, top, 4], [P + 'plate_stack_01a', 1.45, front, top, 0]]
     built(shops, home, hall, rng, ceiling, pit, 4.3, 3.0, 2.3, less=2.6)
     welcome = piece([[P + 'menu_stand_yellowjack_01a', 0.4, 0.4, 0, 180], [P + 'barrel_wood_01a', 1.15, 0.4, 0, 0], [P + 'veg_pot_snakeplant_int_01', 1.15, 0.4, 0.9, 0]][:2], 1.6, 0.8, 1.4)
     along(shops, hall, [welcome], rng, door=outer_door(hall.room))
@@ -249,10 +249,10 @@ def cafe(shops, home, spaces, rng, ceiling):
     bar = [[M + 'counter_deli_06a', 0.62 + 1.2 * k, 0.04, 0, 180] for k in range(4)]
     bar += [[P + 'coffee_machine_01a', 0.75, 0.36, top, 180], [P + 'coffee_grinder_01a', 1.5, 0.33, top, 180], [P + 'coffee_filter_03a', 1.95, 0.33, top, 180], *[[P + 'coffee_beanmachine_pack_01a', 2.35 + 0.15 * k, 0.25, top, 180] for k in range(4)], [P + 'drink_coffee_stack_01a', 3.15, 0.33, top, 0],
             [P + 'plate_stack_01a', 3.6, 0.33, top, 0], [P + 'coffee_filter_01a', 4.15, 0.3, top, 180], [M + 'menu_coff_hipster_01a', 2.45, 0.02, 1.86, 180]]
-    bar += [[M + 'counter_coffee_02a', 1.36, front - 0.41, 0, 180], [M + 'counter_deli_06a', 3.32, front - 0.33, 0, 180], [M + 'counter_deli_06a', 4.52, front - 0.33, 0, 180], [P + 'till_01a', 3.1, front, top, 0], [P + 'tips_jar_01a', 3.5, front + 0.12, top, 0], [P + 'cake_stand_01a', 4.0, front, top, 0], [P + 'cake_dome_01a', 4.0, front, top + 0.26, 0],
+    bar += [[M + 'counter_coffee_02a', 1.36, front - 0.41, 0, 180], [M + 'counter_deli_06a', 3.32, front - 0.33, 0, 180], [M + 'counter_deli_06a', 4.52, front - 0.33, 0, 180], [P + 'till_01a', 3.1, front - 0.32, top, 0], [P + 'tips_jar_01a', 3.5, front + 0.12, top, 0], [P + 'cake_stand_01a', 4.0, front, top, 0], [P + 'cake_dome_01a', 4.0, front, top + 0.26, 0],
             [P + 'cake_stand_01b', 4.5, front, top, 0], [P + 'cake_dome_01a', 4.5, front, top + 0.23, 0], [P + 'dispenser_straws_01a', 4.9, front, top, 0]]
     built(shops, home, hall, rng, ceiling, bar, 5.15, 2.45, 2.62, 3.95)
-    lounge = piece([[P + 'sofa_24a_2s', 1.1, 0.06, 0, 180], [P + 'table_coffee_12a', 1.1, 1.6, 0, 0], [P + 'cup_coffee_01a', 0.95, 1.5, 0.452, 40], [P + 'plate_cake_01a', 1.25, 1.7, 0.452, 0], [P + 'sofa_20a_1s', 2.75, 1.45, 0, 95], [P + 'light_floor_lamp_01a', 2.55, 0.4, 0, 0], [P + 'sign_neon_coffee_01a', 1.1, 0.04, 1.75, 180]], 3.3, 2.2, 2.5)
+    lounge = piece([[P + 'sofa_24a_2s', 1.1, 0.06, 0, 180], [P + 'table_coffee_12a', 1.1, 1.6, 0, 0], [P + 'cup_coffee_01a', 0.95, 1.5, 0.452, 40], [P + 'plate_cake_01a', 1.25, 1.7, 0.452, 0], [P + 'sofa_20a_1s', 2.8, 1.5, 0, 264], [P + 'light_floor_lamp_01a', 2.55, 0.4, 0, 0], [P + 'sign_neon_coffee_01a', 1.1, 0.04, 1.75, 180]], 3.3, 2.2, 2.5)
     books = piece([[P + 'shelf_book_01a', 0.55, 0.02, 0, 180], [P + 'shelf_book_01a', 1.6, 0.02, 0, 180], [P + 'books_nautical_01a', 0.5, 0.2, 0.92, 180], [P + 'sack_coffee_01c', 1.65, 0.25, 0.92, 175], [M + 'chalkboard_bar_03a', 1.07, 0.02, 1.75, 180]], 2.15, 0.5, 2.25)
     sacks = piece([[P + 'sack_coffee_01a', 0.38, 0.35, 0, 180], [P + 'sack_coffee_01c', 1.05, 0.35, 0, 170], [P + 'sack_coffee_01d', 1.85, 0.35, 0, 185]], 2.35, 0.65, 0.75)
     if 'nook' not in spaces:
@@ -278,7 +278,7 @@ def paddler(shops, home, spaces, rng, ceiling):
     lanes(hall)
     shops.lights(hall, 'tube')
     top, front = 0.905, 1.6
-    desk = [[M + 'counter_surf_01a', 1.35, front, 0, 0], [P + 'till_01a', 1.0, front - 0.1, top, 0], [P + 'tips_jar_01a', 0.55, front, top, 0], [P + 'sunscreen_row_1m_a', 1.85, front + 0.1, top, 0], [P + 'leaflet_diving_01a', 2.45, front, top, 0], [M + 'nautical_map_01a', 0.75, 0.02, 1.7, 180], [M + 'chart_diving_01a', 1.95, 0.02, 1.7, 180],
+    desk = [[M + 'counter_surf_01a', 1.35, front, 0, 180], [P + 'till_01a', 1.0, front - 0.1, top, 0], [P + 'tips_jar_01a', 0.55, front, top, 0], [P + 'sunscreen_row_1m_a', 1.85, front + 0.1, top, 0], [P + 'leaflet_diving_01a', 2.45, front, top, 176], [M + 'nautical_map_01a', 0.75, 0.02, 1.7, 180], [M + 'chart_diving_01a', 1.95, 0.02, 1.7, 180],
             [P + 'coolbox_01a', 0.65, 0.32, 0, 180], [P + 'mask_diving_01a', 1.7, 0.25, 0, 180], [P + 'fin_diving_02a', 2.2, 0.45, 0, 180]]
     built(shops, home, hall, rng, ceiling, desk, 2.7, 2.0, 2.1)
     boats = [piece([[M + 'kayak_wall_01a', 1.47, 0.02, 0.42, 180], [M + 'kayak_wall_01a', 1.47, 0.02, 1.62, 180]], 2.95, 0.98, 2.45) for _ in range(3)]
@@ -309,6 +309,12 @@ def paddler(shops, home, spaces, rng, ceiling):
 
 def plain_counter(shops, home, hall, rng, ceiling, behind):
     """A counter with a till, and against the wall behind it shelves with these things on top: [model, how wide]."""
+    from . import counters
+    goods = [rng.choice(behind)[0] for _ in range(3)]
+    at_wall = [*[[P + 'shelf_book_01a', 0.65 + 1.05 * k, 0.02, 0, 180] for k in range(2)], *[[P + model, 0.45 + 0.62 * k, 0.22, 0.92, 180 + rng.uniform(-8, 8)] for k, model in enumerate(goods)],
+               [M + '2d_poster_workplace_01b', 0.6, 0.02, 1.7, 180], [M + 'poster_gas_xero_01b', 1.75, 0.02, 1.75, 180]]
+    if counters.stand(shops, hall, rng, ceiling, ('long', 'small'), [[P + 'phone_desk_01a', 0], [P + 'leaflet_generic_01a', 176], [P + 'tips_jar_01a', 0]], at_wall):
+        return
     top, front = 0.905, 1.95
     things, x = [[P + 'shelf_book_01a', 0.55 + 1.05 * k, 0.02, 0, 180] for k in range(3)], 0.15
     while x < 2.7:
@@ -316,7 +322,7 @@ def plain_counter(shops, home, hall, rng, ceiling, behind):
         things.append([P + model, x + wide / 2, 0.22, 0.92, 180 + rng.uniform(-6, 6)])
         x += wide + 0.08
     things += [[M + 'counter_deli_06a', 0.75 + 1.2 * k, front - 0.33, 0, 180] for k in range(2)]
-    things += [[P + 'till_01a', 0.75, front, top, 0], [P + 'phone_desk_01a', 1.25, front - 0.1, top, 0], [P + 'leaflet_generic_01a', 1.75, front + 0.1, top, 180], [M + '2d_poster_workplace_01b', 0.6, 0.02, 1.7, 180], [M + 'poster_gas_xero_01b', 2.1, 0.02, 1.75, 180]]
+    things += [[P + 'till_01a', 0.75, front - 0.32, top, 0], [P + 'phone_desk_01a', 1.25, front - 0.1, top, 0], [P + 'leaflet_generic_01a', 1.75, front + 0.1, top, 180], [M + '2d_poster_workplace_01b', 0.6, 0.02, 1.7, 180], [M + 'poster_gas_xero_01b', 2.1, 0.02, 1.75, 180]]
     built(shops, home, hall, rng, ceiling, things, 3.2, 2.35, 2.4)
 
 
@@ -381,7 +387,7 @@ def engines(shops, home, spaces, rng, ceiling):
         shops.lights(shed, 'tube')
         bench = piece([[P + 'workbench_wood_02a', 0.95, 0.42, 0, 180], [P + 'workbench_wood_02a', 2.75, 0.42, 0, 180], [P + 'cs_tool_wall_01a', 2.2, 0.04, 1.75, 180], [P + 'propeller_01a', 0.5, 0.35, 1.13, 180], [P + 'tool_bench_vice_01a', 1.5, 0.45, 0.9, 180], [P + 'clutter_workshop_03b', 2.6, 0.2, 0.9, 180]], 4.4, 0.85, 2.55)
         waiting = piece([[P + 'outboard_motor_01a', 0.4, 0.4, 0, 180], [P + 'outboard_motor_01a', 1.05, 0.4, 0, 170], [P + 'lawnmower_03a', 1.75, 0.9, 0, 176], [P + 'tool_generator_01a', 2.5, 0.68, 0, 180]], 3.05, 1.35, 1.2)
-        if bench in along(shops, shed, [bench, waiting, piece([[P + 'tool_trolley_01a', 0.55, 0.35, 0, 180], [P + 'oil_drain_tank_01a', 1.45, 0.4, 0, 180]], 1.95, 0.8, 1.5)], rng):
+        if bench in along(shops, shed, [bench, waiting, piece([[P + 'tool_trolley_01a', 0.55, 0.09, 0, 172], [P + 'oil_drain_tank_01a', 1.45, 0.4, 0, 180]], 1.95, 0.8, 1.5)], rng):
             short = piece([[P + 'workbench_wood_02a', 0.95, 0.42, 0, 180], [P + 'propeller_01a', 0.5, 0.35, 1.13, 180], [P + 'tool_bench_vice_01a', 1.5, 0.45, 0.9, 180]], 1.95, 0.85, 1.5)
             if short in along(shops, shed, [short], rng):
                 shed.lacks['a bench'] = 15
@@ -400,10 +406,10 @@ def lodge(shops, home, spaces, rng, ceiling):
     front = spaces['shop']
     lanes(front)
     shops.lights(front, 'bowl')
-    desk = [[M + 'counter_surf_01a', 1.35, 1.6, 0, 0], [P + 'till_01a', 0.75, 1.5, 0.905, 0], [P + 'hotel_leaflets_01a', 1.5, 1.72, 0.905, 0], [P + 'phone_desk_01a', 1.15, 1.45, 0.905, 0], [P + 'vase_18a', 2.35, 1.6, 0.905, 0],
-            [M + 'nautical_map_01a', 0.75, 0.02, 1.7, 180], [P + 'lifering_02a', 1.95, 0.02, 1.7, 180], [M + 'hotel_cabinet_01a', 1.35, 0.38, 0, 180], [P + 'chair_office_03a', 0.95, 0.98, 0, 0]]
+    desk = [[M + 'counter_surf_01a', 1.35, 1.6, 0, 180], [P + 'till_01a', 0.75, 1.5, 0.905, 0], [P + 'hotel_leaflets_01a', 1.5, 1.72, 0.905, 176], [P + 'phone_desk_01a', 1.15, 1.45, 0.905, 0], [P + 'vase_18a', 2.35, 1.6, 0.905, 0],
+            [M + 'nautical_map_01a', 0.75, 0.02, 1.7, 180], [P + 'lifering_02a', 1.95, 0.02, 1.7, 180], [M + 'hotel_cabinet_01a', 1.35, 0.38, 0, 180], [P + 'chair_office_03a', 0.95, 0.95, 0, 172]]
     built(shops, home, front, rng, ceiling, desk, 2.7, 2.0, 2.1)
-    lounge = piece([[P + 'sofa_24a_2s', 1.1, 0.06, 0, 180], [P + 'table_coffee_12a', 1.1, 1.6, 0, 0], [P + 'books_nautical_01a', 1.0, 1.55, 0.452, 30], [P + 'sofa_20a_1s', 2.75, 1.45, 0, 95], [P + 'light_floor_lamp_01a', 2.55, 0.4, 0, 0], [P + 'trophy_fish_02a', 1.1, 0.17, 1.75, 180]], 3.3, 2.2, 2.3)
+    lounge = piece([[P + 'sofa_24a_2s', 1.1, 0.06, 0, 180], [P + 'table_coffee_12a', 1.1, 1.6, 0, 0], [P + 'books_nautical_01a', 1.0, 1.55, 0.452, 30], [P + 'sofa_20a_1s', 2.8, 1.5, 0, 264], [P + 'light_floor_lamp_01a', 2.55, 0.4, 0, 0], [P + 'trophy_fish_02a', 1.1, 0.17, 1.75, 180]], 3.3, 2.2, 2.3)
     coffee_ = piece([[P + 'table_console_05a', 0.9, 0.35, 0, 180], [P + 'coffee_filter_03a', 0.4, 0.35, 0.8, 180], [P + 'cup_mug_leonida_01a', 0.75, 0.35, 0.8, 30], [P + 'cup_mug_leonida_01a', 0.92, 0.3, 0.8, 100], [P + 'leaflet_diving_01a', 1.35, 0.35, 0.8, 180], [M + 'chart_diving_01a', 0.9, 0.02, 1.65, 180]], 1.8, 0.7, 2.0)
     tourists = piece([[P + 'leaflets_tourism_01b', 0.45, 0.28, 0, 180], [P + 'coolbox_01a', 1.2, 0.3, 0, 180]], 1.6, 0.6, 1.8)
     along(shops, front, [tourists], rng, door=outer_door(front.room))
@@ -418,16 +424,16 @@ def lodge(shops, home, spaces, rng, ceiling):
     books = piece([[P + 'shelf_book_01a', 0.55, 0.02, 0, 180], [P + 'shelf_book_01a', 1.6, 0.02, 0, 180], [P + 'books_nautical_01a', 0.5, 0.2, 0.92, 180], [P + 'orn_fish_02a', 1.6, 0.2, 0.92, 170]], 2.15, 0.5, 1.3)
     games = piece([[P + 'jukebox_01a', 0.5, 0.42, 0, 180]], 1.0, 0.95, 1.7)
     green = [piece([['veg_pot_corn_int_02', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9), piece([['veg_pot_bamboo_int_02', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9)]
-    second = piece([[P + 'sofa_25a_2s', 1.1, 0.06, 0, 180], [P + 'table_coffee_12a', 1.1, 1.6, 0, 0], [P + 'magazine_gossip_01a', 1.0, 1.6, 0.452, 20], [P + 'chair_arm_08a', 2.75, 1.45, 0, 95], [P + 'light_floor_lamp_01a', 2.55, 0.4, 0, 0]], 3.3, 2.2, 1.9)
+    second = piece([[P + 'sofa_25a_2s', 1.1, 0.06, 0, 180], [P + 'table_coffee_12a', 1.1, 1.6, 0, 0], [P + 'magazine_gossip_01a', 1.0, 1.6, 0.452, 20], [P + 'chair_arm_08a', 2.75, 1.45, 0, 262], [P + 'light_floor_lamp_01a', 2.55, 0.4, 0, 0]], 3.3, 2.2, 1.9)
     along(shops, front, [second, books, games, *green], rng)
     decorate(front, rng, PICTURES['lodge'])
     for name, space in spaces.items():
         if name in GUESTS:
-            style = styles.look_for('suburb', 'lodge ' + name, ('patio', 'havana', 'family')[GUESTS.index(name)])[1]
+            style = styles.look_for('farm', 'lodge ' + name, ('lodge', 'cottage', 'lodge')[GUESTS.index(name)])[1]
             space.lights()
             if not homes.sleeping(space, style, 'bed'):
                 space.lacks['a bed'] = 30
-            along(shops, space, [piece([[P + 'table_console_05a', 0.9, 0.35, 0, 180], [P + 'tv_02a', 0.9, 0.32, 0.8, 180]], 1.8, 0.7, 1.5), piece([[P + 'chair_arm_08a', 0.5, 0.55, 0, 180]], 1.0, 1.0, 1.1), piece([[P + 'hotel_fridge_01a', 0.42, 0.4, 0, 180]], 0.85, 0.8, 1.0)], rng)
+            along(shops, space, [piece([[P + 'table_console_05a', 0.9, 0.35, 0, 180], [P + 'tv_02a', 0.9, 0.32, 0.8, 180]], 1.8, 0.7, 1.5), piece([[P + 'chair_arm_08a', 0.5, 0.14, 0, 193]], 1.0, 1.0, 1.1), piece([[P + 'hotel_fridge_01a', 0.42, 0.4, 0, 180]], 0.85, 0.8, 1.0)], rng)
         elif name == 'hall':
             shops.lights(space, 'panel')
             along(shops, space, [piece([[P + 'oar_01a', 0.3, 0.05, 1.5, 180]], 0.6, 0.15, 2.0)], rng)
@@ -446,7 +452,7 @@ def gym(shops, home, spaces, rng, ceiling):
     shops.lights(hall, 'tube')
     top, front = 0.905, 1.9
     desk = [[M + 'counter_deli_06a', 0.75 + 1.2 * k, front - 0.33, 0, 180] for k in range(2)]
-    desk += [[P + 'till_01a', 0.75, front, top, 0], [P + 'phone_desk_01a', 1.25, front - 0.1, top, 0], [P + 'trophy_gym_01a', 1.7, front, top, 180], [P + 'leaflet_generic_01a', 2.2, front + 0.1, top, 180], [P + 'shelf_book_01a', 0.6, 0.02, 0, 180], [P + 'shelf_book_01a', 1.65, 0.02, 0, 180], [P + 'trophy_gym_01a', 0.4, 0.22, 0.92, 180],
+    desk += [[P + 'till_01a', 0.75, front - 0.32, top, 0], [P + 'phone_desk_01a', 1.25, front - 0.1, top, 0], [P + 'trophy_gym_01a', 1.7, front, top, 180], [P + 'leaflet_generic_01a', 2.2, front + 0.1, top, 180], [P + 'shelf_book_01a', 0.6, 0.02, 0, 180], [P + 'shelf_book_01a', 1.65, 0.02, 0, 180], [P + 'trophy_gym_01a', 0.4, 0.22, 0.92, 180],
              [P + 'trophy_gym_01a', 0.8, 0.22, 0.92, 170], [P + 'gloves_boxing_01a', 1.5, 0.05, 1.7, 180], [M + '2d_poster_fitness_01a', 0.65, 0.02, 1.7, 180]]
     built(shops, home, hall, rng, ceiling, desk, 2.7, 2.3, 2.3)
     lockers = piece([[P + 'locker_changing_01' + 'ab'[k % 2], 0.36 + 0.71 * k, 0.03, 0, 180] for k in range(5)], 3.6, 0.6, 2.0)
@@ -554,8 +560,8 @@ KINDS = {
     'paddler': {'name': 'canoes and kayaks', 'from': ('gun',), 'floors': ('wood',), 'paints': (25,), 'back': ('gas', 'cnv'), 'made': paddler, 'lamp': None, 'rooms': ROOMS, **SHED},
     'propane': {'name': 'propane', 'from': ('elc',), 'floors': ('ceramic',), 'paints': (6,), 'back': ('gas', 'cnv'), 'made': propane, 'lamp': None, 'no_stock': FOOD, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'engines': {'name': 'motors', 'from': ('elc',), 'floors': ('ceramic',), 'paints': (14,), 'back': ('gas', 'cnv'), 'made': engines, 'lamp': None, 'no_stock': FOOD, 'rooms': ('shop', 'repair', 'office', 'bath'), **SHED},
-    'lodge': {'name': 'guest house', 'from': ('clt',), 'floors': ('wood',), 'paints': (25,), 'back': ('cnv',), 'made': lodge, 'lamp': None, 'rooms': ('shop', 'hall', *GUESTS, 'bath', 'bath2'),
-              'papers': {'hall': 6, 'guest': 25, 'guest2': 39, 'guest3': 14}, 'more_floors': {'hall': 'wood', 'guest': 'wood', 'guest2': 'wood', 'guest3': 'wood'}},
+    'lodge': {'name': 'guest house', 'from': ('clt',), 'floors': ('cherry',), 'paints': ('panels',), 'back': ('cnv',), 'made': lodge, 'lamp': None, 'rooms': ('shop', 'hall', *GUESTS, 'bath', 'bath2'),
+              'papers': {'hall': 'panels', 'guest': 'boards', 'guest2': 'panels', 'guest3': 'boards'}, 'more_floors': {'hall': 'cherry', 'guest': 'cherry', 'guest2': 'cherry', 'guest3': 'cherry'}},
     'gym': {'name': 'gym', 'from': ('elc',), 'floors': ('garage',), 'paints': (1,), 'back': ('off', 'cnv'), 'made': gym, 'lamp': None, 'no_stock': FOOD, 'rooms': ('shop', 'repair', 'office', 'bath'), **SHED},
     'baitmart': {'name': 'bait and groceries', 'from': ('gun',), 'floors': ('ceramic',), 'paints': (14,), 'back': ('gas', 'cnv'), 'made': baitmart, 'lamp': None, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'contractor': {'name': "builder's yard", 'from': ('off',), 'floors': ('ceramic',), 'paints': (1,), 'back': ('off', 'cnv'), 'made': contractor, 'lamp': None, 'no_stock': FOOD, 'rooms': ('shop', 'repair', 'office', 'bath'), **SHED},

@@ -16,9 +16,9 @@ FOOD = [(P + 'petfood_furries_03b', 0.50), (P + 'petfood_furries_03a', 0.50), (P
 def desk(kind):
     """The desk with who works there between it and the wall."""
     if kind == 'vet':
-        return piece([[M + 'reception_desk_01a', 1.15, 1.45, 0, 0], [P + 'phone_desk_01a', 1.78, 1.81, 1.05, 356], [P + 'dog_bowl_01a', 0.55, 1.8, 1.05, 0], [P + 'chair_office_03a', 1.1, 0.5, 0, 10]], 2.3, 2.2, 2.0)
+        return piece([[M + 'reception_desk_01a', 1.15, 1.45, 0, 0], [P + 'phone_desk_01a', 1.78, 1.81, 1.05, 356], [P + 'dog_bowl_01a', 0.55, 1.8, 1.05, 0], [P + 'chair_office_03a', 1.1, 0.55, 0, 190]], 2.3, 2.2, 2.0)
     return piece([[M + 'reception_desk_03a', 1.62, 1.35, 0, 0], [P + 'monitor_lcd_01a', 1.15, 1.3, 0.9, 0], [P + 'pc_keyboard_01a', 1.15, 1.02, 0.9, 0], [P + 'phone_desk_01a', 1.9, 1.05, 0.9, 0],
-                  [P + ('leaflet_medical_02a' if kind == 'clinic' else 'cup_coffee_01a'), 2.1, 1.68, 1.05, 180], [P + 'chair_office_03a', 1.4, 0.5, 0, 0]], 3.3, 2.05, 2.0)
+                  [P + ('leaflet_medical_02a' if kind == 'clinic' else 'cup_coffee_01a'), 2.1, 1.68, 1.05, 180], [P + 'chair_office_03a', 1.4, 0.5, 0, 180]], 3.3, 2.05, 2.0)
 
 
 def seats(kind, bench, number):

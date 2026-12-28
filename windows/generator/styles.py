@@ -154,6 +154,7 @@ MORE_FLOORS = {
     'red': [('int_trl_2_gfa_bath_floor_02', (0, -0.108), (2.375, 1.754))],
     'dark': [(TRAILER + 'trailer_bath_floor_3', (0, -0.108), (2.375, 1.754))],
     'marble': [('int_grg_6_marble_floor', (0, 0), (13.6, 8.1))],
+    'concrete': [('int_brm_3_ba_floor_concrete', (0, 0), (5.174, 4.2))],
     'garage': [('int_hse_5_gfa_grg_1_floor_1', (0, 0), (5.34, 8.2)), ('int_brm_3_ba_floor_concrete', (0, 0), (5.174, 4.2))],
 }
 SHEETS = {'marble': 'walnut'}                           # floors that are one sheet under all rooms that have it, not cut into tiles; and what is upstairs in their place

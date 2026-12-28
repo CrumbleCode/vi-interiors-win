@@ -23,7 +23,7 @@ M = 'mint_'
 # On the floor, and on what stands there: [piece, metres along the wall, metres from the wall to its origin, height, turn]. On the wall the same.
 # A piece at turn 0 has its back to the wall. `pictures` take the place of those that hang in the same room.
 SETS = {
-    'angler': dict(rooms='living', floor=[[P + 'fish_rod_display_01a', 0, 0.24, 0, 90], [P + 'coolbox_01a', 1.24, 0.27, 0, 0], [P + 'fishing_tacklebox_01a', 1.2, 0.27, 0.5, 8]],
+    'angler': dict(rooms='living', floor=[[P + 'fishing_bucket_01a', 0.05, 0.26, 0, 20], [P + 'fishingnet_pile_01a', 0.15, 0.95, 0.04, 30], [P + 'coolbox_01a', 1.24, 0.27, 0, 0], [P + 'fishing_tacklebox_01a', 1.2, 0.27, 0.5, 8]],
                    wall=[[P + 'trophy_fish_02a', 0.55, 0.15, 1.8, 0]], pictures=[M + 'nautical_map_01a', M + 'nautical_map_02a', M + 'art_anchor_01a']),
     'lobsters': dict(rooms='living', floor=[[P + 'lobstertrap_01a', 0, 0.35, 0, 0], [P + 'lobstertrap_01a', 0.02, 0.34, 0.43, 4], [P + 'fishing_bucket_01a', 0.68, 0.25, 0, 0], [P + 'coolbox_02a', 1.2, 0.22, 0, 0]],
                      wall=[[M + 'decor_oar_01a', 0.55, 0.02, 1.75, 0]], pictures=[M + 'nautical_map_02a', M + 'chart_diving_01a']),

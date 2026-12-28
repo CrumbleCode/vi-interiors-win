@@ -99,7 +99,7 @@ def guests(space, style, pick, sleeping=None, **_):
     return True
 
 
-ARCADE = 'arcade_game_01a', 'arcade_game_02a', 'arcade_game_04a', 'arcade_game_01b'
+ARCADE = ('arcade_game_04a',)                            # the only one that works: all others have a note 'Out of order' on their screen
 
 
 def games(space, style, pick, **_):
@@ -117,8 +117,8 @@ def games(space, style, pick, **_):
                     space.home.set(table, x, y, facing=turn)
                     space.take(around)
                     played = True
-    if not played:                                       # a row of them, each another
-        machines = space.rng.sample(ARCADE, len(ARCADE))[:1 + (room.area > 11) + (room.area > 17)]
+    if not played:
+        machines = ARCADE
         played = any([bool(along_wall(space, [[P + model, 0, 0.03, 0, 0]])) for model in machines])
     if played:
         seat(space, style, pick)

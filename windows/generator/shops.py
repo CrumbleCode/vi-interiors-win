@@ -16,7 +16,7 @@ from pathlib import Path
 
 import rooms as walls
 
-from . import aisles, areas, blocks, colours, corner, furnish as homes, decor, icecream, outdoors, plans, reception, row, special, strip, taproom, trades, water, zones
+from . import aisles, areas, blocks, colours, corner, counters as counters_, furnish as homes, decor, icecream, outdoors, plans, reception, row, special, strip, taproom, trades, water, zones
 
 AISLE, BEFORE = 1.05, 0.95                               # metres between what stands free, and before a wall
 MOST_THINGS = 420                                        # in a shop of 100 m2; a larger one has more, but not as many for each metre
@@ -189,7 +189,7 @@ def bar(rng, units, ceiling):
     for k in range(units * 2):
         if rng.random() < 0.75 and k // 2 != units // 2:
             put(rng.choice(small), 0.35 + 0.6 * k + rng.uniform(-0.1, 0.1), middle + rng.uniform(0.05, 0.4), top, rng.randrange(360))
-    put('prop_am_till_01a', 0.35, middle - 0.15, top, 180)
+    put('prop_am_till_01a', 0.35, middle + 0.07, top, 180)     # its body goes from its origin to who stands behind the bar
     stool = 'prop_am_chair_stool_04a'                    # seen in the game: at 180 its back is to the bar
     count = int(units * 1.2 / 0.68)
     for k in range(count):
@@ -319,14 +319,27 @@ def at_wall(piece):
                         piece.deep, piece.high, piece.source)
 
 
+def to_the_wall(piece):
+    """A desk with its chair on the side of the room, whichever way it was taken from the game."""
+    things = piece.parts[0][2]
+    chairs = [thing[2] for thing in things if 'chair_' in thing[0]]
+    desks = [thing[2] for thing in things if 'desk_' in thing[0] and 'light' not in thing[0] and 'clutter' not in thing[0] and thing[3] < 0.2]
+    return piece if chairs and desks and sum(chairs) / len(chairs) > sum(desks) / len(desks) else at_wall(piece)
+
+
 def at_work(space, rng, lists):
     """The desk of whoever does the books: an office is none without."""
     from . import special
     real = [one for one in blocks.desks(lists) if not any('chair_' in thing[0] and 'office' not in thing[0] for thing in one.parts[0][2])]
     for one in sorted(rng.sample(real, min(len(real), 24)), key=lambda one: one.wide * one.deep > 0.3 * space.room.area):
-        if not special.along(sys.modules[__name__], space, [at_wall(one)], rng):
+        if not special.along(sys.modules[__name__], space, [to_the_wall(one)], rng):
             return
     space.lacks['desk'] = 8
+
+
+# What stands on the counter and hangs behind it, in shops whose own ones in the game have none that suits.
+AT_TILL = {'tackle': ([['prop_am_tips_jar_01a', 0], ['prop_am_fishing_box_tackle_01a', 170], ['prop_am_books_nautical_01a', 165]],
+                      [['mint_nautical_map_01a', 0.65, 0.02, 1.7, 180], ['mint_chart_diving_01a', 1.85, 0.02, 1.7, 180], ['prop_am_coolbox_01a', 0.6, 0.32, 0, 183], ['prop_am_fishing_tacklebox_01a', 0.62, 0.3, 0.505, 171], ['prop_am_coolbox_01b', 1.85, 0.3, 0, 177]])}
 
 
 def counter(space, options, rng, main, ceiling):
@@ -352,7 +365,7 @@ def counter(space, options, rng, main, ceiling):
                     continue                             # nobody could get behind it
                 a, b = plans.spot(room, side, start + wide / 2)
                 away = math.hypot(a - x, b - y)
-                price = abs(away - 3.4) + (2.5 if side == plans.OPPOSITE[door.side] else 0 if side != door.side else 1.2) - (1.6 if source == main else 0) - 0.02 * len(things) - 0.5 * min(wide, 0.5 * (high - low)) * (piece.source == 'made') + min(beside, 0.6) + rng.random() * 0.8
+                price = abs(away - 3.4) + (2.5 if side == plans.OPPOSITE[door.side] else 0 if side != door.side else 6) - (1.6 if source == main else 0) - 0.02 * len(things) - 0.5 * min(wide, 0.5 * (high - low)) * (piece.source == 'made') + min(beside, 0.6) + rng.random() * 0.8
                 if best is None or price < best[0]:
                     best = price, side, start, piece, rect
     if best is None:
@@ -467,7 +480,7 @@ def fill_middle(space, options, rng, main, ceiling, most=MOST_THINGS, aisle=None
             count += 1
     return count
 
-NOT_HERE = re.compile(r'erotic|pinup')                         # what some back rooms of the game have on their walls and tables
+NOT_HERE = re.compile(r'erotic|pinup|fish_rod_display|rod_rack')                         # what some back rooms of the game have on their walls and tables
 
 
 def decent(items):
@@ -524,6 +537,9 @@ def look(kind, name, rooms):
     tiles, wet = rng.choice(TOILETS).split('/')
     papers = {}
     for room, number in (('shop', paint), ('store', plain), ('office', rng.choice((7, 36, 47, 6))), *KINDS[kind].get('papers', {}).items()):
+        if isinstance(number, str):                      # boards or panels, as in a home
+            papers[room] = number
+            continue
         papers[room] = 'paint %d' % number
         rooms.WALLPAPERS[papers[room]] = '%s%s%d' % (colours.PLASTER, colours.SIGN, number)
     return {'papers': {**papers, **{name: tiles for name in ('bath', 'bath2', 'gents', 'ladies')}, 'cook': 'white_tiles', 'kennel': 'white_tiles', **{name: papers['shop'] for name in ('nook', 'games', 'party', 'hall', 'exam', 'exam2')}, **{name: papers['office'] for name in ('desks', 'desks2', 'meeting')}, 'bench': papers['store']}, 'floors': {'shop': floor, 'store': behind, 'office': 'grey' if kind in ('agency', 'clinic', 'jeweller') else desks, **{name: wet for name in ('bath', 'bath2', 'gents', 'ladies')}, **{name: floor for name in ('nook', 'games', 'party', 'hall', 'desks', 'desks2', 'meeting')}, **{name: 'tiles' for name in ('exam', 'exam2', 'kennel')}, 'cook': 'ceramic', 'bench': 'garage', **KINDS[kind].get('more_floors', {})}}
@@ -533,7 +549,7 @@ DOORS = ['prop_am_door_com_' + n for n in ('03f_l', '06c_l', '05a_l', '09a_l', '
 
 
 # The same for the leaves of a pair, by the ones of a home that hang there first.
-LEAVES = {'prop_am_door_res_08a': ('03b', '06d', '09b', '01a', '18a'), 'prop_am_door_res_13a': ('06a_nrrw', '19a_nrrw'), 'prop_am_door_res_10a': ('13a_tall', '23a')}
+LEAVES = {'prop_am_door_res_08a': ('03b', '06d', '01a', '18a'), 'prop_am_door_res_13a': ('06a_nrrw', '19a_nrrw'), 'prop_am_door_res_10a': ('13a_tall', '23a')}
 
 
 def shop_door(items, rng):
@@ -609,7 +625,8 @@ def furnish(home, plan, style, rng, ceiling):
             if look.get('goods'):
                 stands += only([(s.name, i) for s, r in rooms_for(lists, MORE[style['shop']], is_sale) for i in r.islands], {'never': look.get('never'), 'goods': MORE_GOODS.get(style['shop'])})
             counters = only(counters, {'never': look.get('never')}, 0) or only([(shop.name, c) for shop, r in rooms_for(lists, ('clt', 'har', 'elc'), is_sale) for c in r.counters], {'never': look.get('never')}, 0)
-            if not counter(space, counters, rng, main, ceiling):
+            on, behind = AT_TILL.get(style['shop'], ((), ()))
+            if not (behind and counters_.stand(sys.modules[__name__], space, rng, ceiling, ('long', 'small'), on, behind)) and not counter(space, counters, rng, main, ceiling):
                 space.lacks['counter'] = 25
             if style['shop'] == 'bar':                   # more of them than one real bar has
                 filled = fill_walls(space, [('made', one) for one in nooks(rng, int((space.room.wide + space.room.deep) * 2 / 2.6))], rng, 'made', ceiling, 1.6, most_things(space.room))

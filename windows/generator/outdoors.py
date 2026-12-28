@@ -16,7 +16,7 @@ TANKS = [(['coolbox_03a'], 0.6, 0.43)]
 def desk(more):
     """A counter with a till, 2.7 metres wide, with this against the wall behind it."""
     top, front = 0.905, 1.6
-    return [[M + 'counter_surf_01a', 1.35, front, 0, 0], [P + 'till_01a', 1.0, front - 0.1, top, 0], [P + 'tips_jar_01a', 0.55, front, top, 0], [P + 'sunscreen_row_1m_a', 1.85, front + 0.1, top, 0], *more]
+    return [[M + 'counter_surf_01a', 1.35, front, 0, 180], [P + 'till_01a', 1.0, front - 0.1, top, 0], [P + 'tips_jar_01a', 0.55, front, top, 0], [P + 'sunscreen_row_1m_a', 1.85, front + 0.1, top, 0], *more]
 
 
 def shelves(rng, count, small, tall):
@@ -57,7 +57,7 @@ def diver(shops, home, spaces, rng, ceiling):
     hall = spaces['shop']
     lanes(hall)
     shops.lights(hall, 'tube')
-    built(shops, home, hall, rng, ceiling, desk([[M + 'poster_diving_01a', 0.55, 0.02, 1.65, 180], [M + 'nautical_map_02a', 1.6, 0.02, 1.7, 180], [P + 'leaflet_diving_01a', 2.45, 1.7, 0.905, 0], [P + 'tank_scuba_01a', 0.35, 0.2, 0, 0],
+    built(shops, home, hall, rng, ceiling, desk([[M + 'poster_diving_01a', 0.55, 0.02, 1.65, 180], [M + 'nautical_map_02a', 1.6, 0.02, 1.7, 180], [P + 'leaflet_diving_01a', 2.45, 1.7, 0.905, 176], [P + 'tank_scuba_01a', 0.35, 0.2, 0, 0],
                                                  [P + 'tank_scuba_01a', 0.6, 0.2, 0, 50], [P + 'equipment_diving_01a', 1.4, 0.4, 0, 180], [P + 'equipment_diving_02a', 2.1, 0.32, 0, 180]]), 2.7, 2.0, 2.3)
     suits = [piece([[P + 'wetsuit_rack_01a', 0.75, 0.03, 1.35, 180], [P + 'wetsuit_rack_01a', 2.3, 0.03, 1.35, 180]], 3.1, 0.7, 2.25), piece([[P + 'wetsuit_rack_01a', 0.75, 0.03, 1.35, 180]], 1.55, 0.7, 2.25)]
     tanks = piece([[P + 'tank_scuba_01a', 0.15 + 0.24 * k, 0.16 + 0.25 * row, 0, rng.uniform(0, 360)] for k in range(8) for row in range(2)] + [[M + 'poster_diving_01a', 0.95, 0.02, 1.6, 180]], 2.0, 0.55, 2.2)

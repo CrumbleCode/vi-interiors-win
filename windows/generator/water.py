@@ -46,7 +46,9 @@ KAYAK = [[P + 'boat_covered_kayak_01b', 0, 0, 0.02, 0]], 1.2, 4.0
 COOLERS = [[P + 'coolbox_01a', -0.46, -0.25, 0, 180], [P + 'coolbox_01b', 0.46, -0.25, 0, 180], [P + 'coolbox_01b', -0.46, 0.25, 0, 0], [P + 'coolbox_01a', 0.46, 0.25, 0, 0], [P + 'coolbox_01a', 0, 0, 0.505, 90]], 1.9, 1.0
 CATCH = [[P + 'fishingnet_crate_02a', -0.62, 0, 0, 0], [P + 'lobster_boxes_02b', 0.95, 0, 0, 0]], 3.2, 2.0
 TRAPS = [[P + 'lobstertrap_01a', -0.42, 0, 0, 0], [P + 'lobstertrap_01a', 0.42, 0, 0, 0], [P + 'lobstertrap_01a', 0, 0, 0.435, 8], [P + 'buoy_dock_02a', 1.15, 0, 0, 0]], 2.4, 0.8
-RODS = piece([[P + 'rod_rack_02a', 0.4, 0.06, 0, 0], [P + 'rod_rack_02a', 1.2, 0.06, 0, 0], [P + 'rod_rack_02a', 2.0, 0.06, 0, 0], [P + 'trophy_fish_02a', 1.2, 0.17, 1.8, 180]], 2.4, 0.45, 2.3)
+# The game has no rods to put in its racks, and an empty rack is no shop: floats on the wall, and what one takes along under them.
+RODS = piece([[P + 'fishing_buoys_02b', 1.2, 0.25, 2.2, 90], [P + 'coolbox_01b', 0.45, 0.32, 0, 174], [P + 'fishing_tacklebox_01a', 0.45, 0.3, 0.505, 186], [P + 'fishing_bucket_01a', 1.05, 0.28, 0, 25],
+              [P + 'fishing_bucket_01a', 1.42, 0.3, 0, 140], [P + 'coolbox_01a', 2.0, 0.32, 0, 185], [P + 'fishing_tacklebox_01a', 1.98, 0.3, 0.505, 172]], 2.45, 0.7, 2.3)
 
 
 def outer_door(room):
@@ -61,7 +63,7 @@ def till(shops, home, hall, rng, ceiling):
     def put(model, x, y, z=0.0, turn=0):
         out.append([model, round(x, 3), round(y, 3), round(z, 3), 0, 0, round(math.sin(math.radians(turn) / 2), 5), round(math.cos(math.radians(turn) / 2), 5)])
     middle, top = 1.6, 0.905
-    put(M + 'counter_surf_01a', 1.3, middle)
+    put(M + 'counter_surf_01a', 1.3, middle, 0.0, 180)
     put(P + 'till_01a', 0.95, middle - 0.12, top)
     put(P + 'tips_jar_01a', 0.55, middle + 0.05, top)
     put(P + 'sunscreen_row_1m_a', 1.75, middle + 0.12, top, 180)

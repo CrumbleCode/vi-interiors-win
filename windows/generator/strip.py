@@ -44,11 +44,11 @@ def aircon(shops, home, front, back, rng, ceiling):
 def lawyer(shops, home, front, back, rng, ceiling):
     """A desk before a wall of books, certificates, two good chairs to wait in, and files behind."""
     desks(shops, home, front, rng, ceiling)
-    papers = piece([[P + 'cabinet_office_03a', 0.8, 0.24, 0, 180], [P + 'light_table_task_01a', 0.35, 0.24, 0.84, 180], [P + 'books_05a', 1.1, 0.24, 0.84, 180],
+    papers = piece([[P + 'cabinet_office_03a', 0.8, 0.03, 0, 180], [P + 'light_table_task_01a', 0.35, 0.24, 0.84, 180], [P + 'books_05a', 1.1, 0.24, 0.84, 180],
                     *[[M + 'frame_certificate_01a', x, 0.03, z, 180] for x, z in ((0.45, 1.75), (1.15, 1.75), (0.8, 2.15))]], 1.6, 0.5, 2.4)
     chairs = piece([[P + 'chair_arm_18a', 0.45, 0.42, 0, 180], [M + 'table_side_marble_01b', 1.08, 0.35, 0, 0], [P + 'chair_arm_18a', 1.7, 0.42, 0, 180], [M + 'canvas_artisan_01a', 1.08, 0.03, 1.7, 180]], 2.15, 0.85, 2.3)
     along(shops, front, [bookcases(rng, 3), papers, chairs, piece([['veg_pot_corn_int_02', 0.4, 0.42, 0, 0]], 0.8, 0.8, 2.2)], rng)
-    files = piece([[P + 'cabinet_filing_04a', 0.28 + 0.52 * k, 0.36, 0, 180] for k in range(4)] + [[P + 'box_filing_01a', x, 0.35, 1.32, 180 + 6 * k] for k, x in enumerate((0.3, 0.95, 1.7))], 2.15, 0.75, 1.9)
+    files = piece([[P + 'cabinet_filing_04a', 0.28 + 0.52 * k, 0.04, 0, 180] for k in range(4)] + [[P + 'box_filing_01a', x, 0.35, 1.32, 180 + 6 * k] for k, x in enumerate((0.3, 0.95, 1.7))], 2.15, 0.75, 1.9)
     along(shops, back, [files, bookcases(rng, 2), files], rng)
 
 
@@ -56,7 +56,7 @@ def decks(shops, home, front, back, rng, ceiling):
     """Kinds of wood to choose from, a piece of railing, and a table with plans."""
     desks(shops, home, front, rng, ceiling)
     wood = piece([[P + 'wood_planks_01a', 0.42, 0.05, 0, 180], [P + 'wood_planks_02a', 1.1, 0.05, 0, 180], [M + 'decor_pallet_wall_01d', 1.95, 0.03, 1.55, 180]], 2.4, 0.95, 2.4)
-    rail = piece([[P + 'cover_railing_planks_01b', 1.0, 0.12, 0.64, 180], [P + 'chair_waiting_02a', 0.5, 0.6, 0, 180], [P + 'chair_waiting_02a', 1.5, 0.6, 0, 180]], 2.0, 1.0, 1.4)
+    rail = piece([[P + 'cover_railing_planks_01b', 1.0, 0.12, 0.64, 180], [P + 'chair_waiting_02a', 0.5, 0.46, 0, 176], [P + 'chair_waiting_02a', 1.5, 0.48, 0, 185]], 2.0, 1.0, 1.4)
     tins = shelf((('paint_tin_01a', 0.3), ('paint_tin_01b', 0.3), ('paint_tin_02a', 0.2), ('book_architecture_stack_01a', 0.3), ('book_architecture_01a', 0.27)), rng)
     along(shops, front, [wood, tins, rail, piece([[P + 'whiteboard_01a', 1.05, 0.03, 0.1, 180]], 2.1, 0.3, 2.4), piece([['veg_pot_corn_int_02', 0.4, 0.42, 0, 0]], 0.8, 0.8, 2.2)], rng)
     free_middle(front, [[P + 'table_dining_10a', 0, 0, 0, 0], [P + 'book_architecture_01a', -0.2, 0.12, 0.752, 12], [P + 'book_architecture_stack_01a', 0.24, 0.2, 0.752, -20], [P + 'paint_tin_02a', 0.22, -0.22, 0.752, 30]], 1.9, 1.9, (0.55, 0.6))
@@ -83,7 +83,7 @@ def therapist(shops, home, front, back, rng, ceiling):
     side = piece([[P + 'table_console_05a', 0.85, 0.35, 0, 180], [P + 'lamp_salt_01a', 0.3, 0.35, 0.8, 0], [P + 'book_selfcare_01b', 0.85, 0.33, 0.8, 195], [P + 'vase_04a', 1.4, 0.35, 0.8, 0], [M + 'canvas_artisan_01b', 0.85, 0.03, 1.7, 180]], 1.75, 0.6, 2.2)
     along(shops, front, [side, bookcases(rng, 1, calm), waiting(2, ('frame_certificate_01b', 0.4, 1.7), ('frame_certificate_01b', 0.9, 1.7)), piece([['veg_pot_corn_int_02', 0.4, 0.42, 0, 0]], 0.8, 0.8, 2.2), piece([['veg_pot_bamboo_int_02', 0.4, 0.42, 0, 0]], 0.8, 0.8, 2.2)], rng)
     desk = piece([[P + 'desk_office_02b', 1.0, 0.42, 0, 180], [P + 'chair_office_01a', 1.0, 0.92, 0, 0], [P + 'light_table_task_01a', 0.3, 0.35, 0.75, 200], [P + 'laptop_01a', 1.0, 0.45, 0.75, 180], [P + 'book_selfcare_stack_01a', 1.6, 0.35, 0.75, 170]], 2.0, 1.25, 1.4)
-    along(shops, back, [desk, bookcases(rng, 2), piece([[P + 'cabinet_filing_04b', 0.3, 0.36, 0, 180], [P + 'coffee_machine_02a', 0.3, 0.33, 1.02, 180]], 0.6, 0.75, 1.7)], rng)
+    along(shops, back, [desk, bookcases(rng, 2), piece([[P + 'cabinet_filing_04b', 0.3, 0.04, 0, 180], [P + 'coffee_machine_02a', 0.3, 0.33, 1.02, 180]], 0.6, 0.75, 1.7)], rng)
 
 
 MAKE = {'aircon': aircon, 'lawyer': lawyer, 'decks': decks, 'pressure': pressure, 'therapist': therapist}

@@ -35,7 +35,7 @@ import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
 from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
-from windows.generator import annex, colours, doors as doorways, dressing, facade, fakes, finish, front, furnish, garage, ground, inner_doors, kitchens, pairs, passage, plans, raised, reveals, settle, shops, shut_doors, stairway, storeys, story, styles  # noqa: E402
+from windows.generator import annex, beds, clothes, colours, doors as doorways, dressing, facade, fakes, finish, front, furnish, gaps, garage, ground, inner_doors, kitchens, loosen, pairs, passage, plans, raised, reveals, settle, shops, shut_doors, stairway, storeys, story, styles, sun_room  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -121,7 +121,7 @@ def best_box(start, clear, building, heads, above, openings):
             # The largest; where a part of the house sticks out with the door in it, that part; and those with thinner walls, for a door in a corner.
             under = [head for head in heads if head + start_interior.OVER_WINDOW <= start_interior.HIGHEST]      # without raising it for a window under the slope of a roof
             lower = len(under) < len(heads)
-            for hold, thin, tops in ((False, False, heads), *([(False, False, under)] if lower else []), (True, False, heads), (False, True, heads), (True, True, heads)):
+            for hold, thin, tops in ((False, False, heads), *([(False, False, under)] if lower else []), (True, False, heads), (False, True, heads), (True, True, heads), (False, IN_THE_CORNER, heads)):
                 found = empty_box(start, clear, building, tops, above, hold, thin)
                 if found is None:
                     continue
@@ -159,7 +159,7 @@ def seen_glass(west, east, south, north, panes):
 def largest(low, high, spot, walls, held=None, thin=False, panes=()):
     """The largest box within low and high with the spot in it: OFF_WALLS from what is a wall along it, and OFF_BITS from what only sticks out somewhere.
     None if there is none. thin: OFF_BITS from walls too, for a door that is in the corner of a house. held: (axis, which way is out, how far in the wall on that side may come), for one that stays by its door."""
-    off, cell = OFF_BITS, 0.05
+    off, cell = thin if 0 < thin < 1 else OFF_BITS, 0.05
     away = walls - spot
     phase = (away[0, 1] + cell / 2) % cell - cell / 2    # the points are on a grid
     rows = np.round((away[:, 1] - phase) / cell).astype(int)
@@ -288,6 +288,7 @@ class Collisions:
                     yield (np.c_[bounds.box_corners(geometry.vertices[box]), np.ones(8)] @ transform)[:, :3]
 
 
+IN_THE_CORNER = 0.01                                     # metres from the inside of the building's walls for a door right in the corner of it: our wall goes into theirs, which is thicker
 IN_CORNER = 0.07                                         # metres of wall beside an outer door, at least
 
 
@@ -320,6 +321,27 @@ def apart(windows, floor=None, least=0.12):
                    and abs(o['low'][1 - along] - window['low'][1 - along]) < DEEPEST_WINDOW for o in kept):
             kept.append(window)
     return kept
+
+
+TOO_CLOSE, FROM_DOOR, LEFT_OVER = 0.25, 0.3, 0.45         # metres between a window and a door: less than the first does not go with the frames; then it gets the second
+
+
+def beside_doors(windows, openings):
+    """Shop windows that go on right up to a door end a little before it. Such a one was left out before: glass outside, and a wall behind it."""
+    out = []
+    for window in windows:
+        axis = int(window['side'] in ('west', 'east'))
+        low, high = list(window['low']), list(window['high'])
+        for door in openings:
+            if door['side'] != window['side'] or abs(door['low'][1 - axis] - low[1 - axis]) > DEEPEST_WINDOW or door['high'][2] < low[2] or door['low'][2] > high[2]:
+                continue
+            if (low[axis] + high[axis]) / 2 < (door['low'][axis] + door['high'][axis]) / 2:
+                if high[axis] > door['low'][axis] - TOO_CLOSE:
+                    high[axis] = round(door['low'][axis] - FROM_DOOR, 4)
+            elif low[axis] < door['high'][axis] + TOO_CLOSE:
+                low[axis] = round(door['high'][axis] + FROM_DOOR, 4)
+        out.append(window if (low, high) == (list(window['low']), list(window['high'])) or high[axis] - low[axis] < LEFT_OVER else {**window, 'low': low, 'high': high})
+    return out
 
 
 OVER_FLOOR, INTO_GROUND = 0.03, 0.3                      # metres
@@ -384,7 +406,7 @@ def starts_of(building, doors, own_places, shut=(), storey=0):
         part_leaves([first, *others])
         clear = first.clear()
         for chosen in ([first, *others], [first]) if others else ([first],):
-            start = survey.start_of_interior(chosen, [w for w in windows if not any(start_interior.in_door(w, d.opening) for d in chosen)])
+            start = survey.start_of_interior(chosen, beside_doors([w for w in windows if not any(start_interior.in_door(w, d.opening) for d in chosen)], [d.opening for d in chosen]))
             found = best_box(start, clear, building, [o['high'][2] - floor - storey for o in start['openings'] if o.get('window')], storey, [d.opening for d in chosen])
             if found is None:
                 continue
@@ -397,7 +419,7 @@ def starts_of(building, doors, own_places, shut=(), storey=0):
                     kept = [first, *(d for d in others if on_edge(d.opening, box, origin))]
                     if len(kept) == len(chosen) or len(kept) == 1 or on_edge(first.opening, box, origin) is None:
                         continue
-                    start = survey.start_of_interior(kept, [w for w in windows if not any(start_interior.in_door(w, d.opening) for d in kept)])
+                    start = survey.start_of_interior(kept, beside_doors([w for w in windows if not any(start_interior.in_door(w, d.opening) for d in kept)], [d.opening for d in kept]))
                     chosen = kept
                 else:
                     continue
@@ -1508,13 +1530,24 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
         for doorway, wall in fakes.clean_doorways(home.interior, Path(game.members_path).parent, shapes.of):
             print(f'{name}: something of the building stays in doorway {doorway}, as {wall} m2 of the wall is part of it')
     open_porch(home.interior)
+    if leaves := sun_room.through(home.interior):
+        print(f'{name}: {leaves} leaves of the game opened')
     if home.interior.get('cutout'):
         facade.windows_first(home.interior, game, shapes)
     if home.interior.get('cutout') and 'shop' in look and (count := facade.glass_stays(home.interior, game, shapes)):
         print(f'{name}: {count} windows keep the glass of the building')
     walls_again(game, home.interior)
+    home.items[:], up, gone = clothes.hung(beds.made(home.interior['items']), home.box_of)
+    if up or gone:
+        print(f'{name}: {up} clothes came up to their rail, {gone} had none')
+    home.interior['items'] = home.items
+    if 'shop' not in look and (more := gaps.fill(home.interior, home.box_of, random.Random('gaps ' + name))):
+        print(f'{name}: {more} more places to sit, as its floor was bare')
+    turned, moved = loosen.loosen(home.interior, shapes, random.Random('loose ' + name))
+    print(f'{name}: {turned} things stand less square, {moved} tables came off the wall')
     if gone := passage.clear(home.interior, shapes):
         print(f'{name}: stood in the way and is gone: {gone}')
+        home.items[:] = home.interior['items']           # which is what is saved
     if left := [one for one in passage.shut_off(home.interior, shapes) if one[3] < 1]:
         print(f'{name}: SHUT OFF {left}')
     home.save()
