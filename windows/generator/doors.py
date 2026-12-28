@@ -53,11 +53,18 @@ def room_of(layout, doorway):
     return min(rooms, key=lambda room: sum(max(low - v, 0, v - high) for v, low, high in zip((*middle[:2], level), room['low'], room['high'])))
 
 
+def part_of(layout, doorway):
+    """The part of its room that a doorway leads to: a villa has wings, and its rooms upstairs end before those below."""
+    middle, level = (np.array(doorway['low'], float) + doorway['high']) / 2, floor_of(layout, doorway) + 0.5
+    parts = room_of(layout, doorway).get('boxes') or [room_of(layout, doorway)]
+    return min(parts, key=lambda part: sum(max(low - v, 0, v - high) for v, low, high in zip((*middle[:2], level), part['low'], part['high'])))
+
+
 class Way:
     """The way in through one doorway, in the layout's coordinates."""
 
     def __init__(self, layout, doorway):
-        room, level = room_of(layout, doorway), floor_of(layout, doorway)
+        room, level = part_of(layout, doorway), floor_of(layout, doorway)
         low, high = np.array(doorway['low'], float), np.array(doorway['high'], float)
         self.doorway, self.middle = doorway, (low + high) / 2
         self.across = 1 if high[0] - low[0] > high[1] - low[1] else 0       # the axis one walks along
@@ -90,7 +97,7 @@ def sills(layout):
             continue
         way, room = Way(layout, doorway), room_of(layout, doorway)
         level = way.level
-        wall = room['low' if way.inward > 0 else 'high'][way.across]
+        wall = part_of(layout, doorway)['low' if way.inward > 0 else 'high'][way.across]
         ends = sorted((float(way.middle[way.across]) - way.inward * OUTSIDE, wall))
         if ends[1] - ends[0] - OUTSIDE < FLOOR_BEYOND:
             continue
