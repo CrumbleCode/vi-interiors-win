@@ -1,8 +1,12 @@
 # Installs VI Interiors into a Windows build of the game: LarpMoreBetter, VODKA, VIctory Bogdy or another that runs ViceHook or VISE.
-#   powershell -ExecutionPolicy Bypass -File install.ps1 "D:\Games\LarpMoreBetter\bin"
+# Double-click install.cmd, which starts this and asks for the folder of the build. Or by hand:
+#   powershell -ExecutionPolicy Bypass -File install.ps1 "D:\Games\LarpMoreBetter"
 # Nothing in the game's own folder is touched. Run it again for another version; -Remove takes everything away.
-param([Parameter(Mandatory)][string]$Build, [switch]$Remove)
+param([string]$Build, [switch]$Remove)
 $ErrorActionPreference = 'Stop'
+if (-not $Build) { $Build = Read-Host 'The folder of your build, the one with larp.exe, vodka.exe or victory-amd.exe (you can drag it into this window)' }
+$Build = $Build.Trim().Trim('"')
+if (-not $Build) { throw 'No folder was given.' }
 $Build = (Resolve-Path -LiteralPath $Build).Path
 foreach ($inside in 'bin', '.') {
     $root = Join-Path $Build $inside
