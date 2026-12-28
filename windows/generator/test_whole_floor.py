@@ -19,6 +19,11 @@ class Whole(unittest.TestCase):
         self.assertEqual(kept, (2, 3))
         self.assertEqual(set(quad), {1, 2, 4, 5})
 
+    def test_which_way_round_a_shape_with_a_dent_goes(self):
+        places = np.array([(0, 0, 0), (2, 0.5, 0), (4, 0, 0), (2, 3, 0)], float)            # the first three alone would say the other way
+        self.assertFalse(whole_floor.turns_back(np.array([(0, 0, 0), (2, 1, 0), (4, 0, 0), (2, 3, 0)], float), [0, 1, 2, 3]))
+        self.assertTrue(whole_floor.turns_back(places, [3, 2, 1, 0]))
+
     def test_what_faces_down_is_no_floor(self):
         with self.assertRaises(ValueError):
             whole_floor.two_beside(mesh([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [(0, 1, 2), (0, 2, 3)], up=-1.0))

@@ -52,6 +52,12 @@ def two_beside(mesh):
     raise ValueError('the floor has no two triangles side by side')
 
 
+def turns_back(places, quad):
+    """Whether these corners go round with the clock. Not by any three of them: the four together can have a dent; the first, second and last are a triangle."""
+    (ax, ay), (bx, by), (cx, cy) = (places[corner, :2] for corner in (quad[0], quad[1], quad[3]))
+    return (bx - ax) * (cy - ay) - (cx - ax) * (by - ay) < 0
+
+
 def without_area(edit, geometry, count, kept=()):
     first = building_cut.triangles_at(edit.resource, geometry)
     for number in range(count):
@@ -65,8 +71,7 @@ def reshape(edit, geometry, mesh, middle, size):
     old = np.asarray(mesh.positions)[:, :3]
     height = float(np.median(old[quad, 2]))
     corners = corners_of(middle, size, height)
-    (ax, ay), (bx, by), (cx, cy) = (old[corner, :2] for corner in quad[:3])
-    if (bx - ax) * (cy - ay) - (cx - ax) * (by - ay) < 0:
+    if turns_back(old, quad):
         corners = corners[::-1]
     places = np.tile(corners[0], (len(old), 1))
     places[quad] = corners
@@ -80,6 +85,10 @@ def reshape(edit, geometry, mesh, middle, size):
     step[step == 0] = 1.0                                # a floor without any thickness
     at = data + resource.u32(form + 4 * rpf9_model.POSITION_SLOT)
     out[at:at + 8 * len(old)] = panel.packed(places, narrow, low, step)
+    if resource.data[form + rpf9_model.FORMATS_AT + wall_paper.COLOUR_SLOT]:             # its shade and dirt: everywhere as they are on the whole
+        at = data + resource.u32(form + 4 * wall_paper.COLOUR_SLOT)
+        kinds = np.frombuffer(resource.data, np.uint8, 4 * len(old), at).reshape(-1, 4)
+        out[at:at + 4 * len(old)] = bytes(np.round(kinds.mean(axis=0)).astype(np.uint8)) * len(old)
     without_area(edit, geometry, len(mesh.triangles), kept)
     steps = np.round(np.array([*middle, height]) / solid_copy.MIDDLE_STEP + solid_copy.MIDDLE_ZERO).astype(int)
     sphere = sum(int(one) << bit for one, bit in zip(steps, solid_copy.MIDDLE_FIRST_BITS))
