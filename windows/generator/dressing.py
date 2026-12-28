@@ -17,7 +17,8 @@ THING = re.compile(r'(mint|prop_am)_')
 FURNITURE = re.compile(r'^(mint|prop_am)_.*(sofa|chair_arm|armchair|_bed_|drawers_unit|table_(side|coffee|console|dining|bed)|desk_|tv_stand|sideboard|shelf_book|bookcase|kitchen|ottoman|sink_unit|counter|garage_shelf|workbench|shelf_metal_(11|16)a|tool_table)')
 NOT_FURNITURE = re.compile(r'lod|cushion|pillow|blanket|light_|poster|painting|bedside_lamp|fan_desk|phone_desk|lamp_desk')
 # Not in anybody's home: what belongs to a mission or to the player, what a room has of itself, and what is for sale.
-NEVER = re.compile(r'lod|erotic|adult|condom|dildo|weapon|_gun_|ammo|grenade|explosive|_drug|cocaine|meth_|heroin|money|cash|_gold_|_rob_|safe_|_mis_|csc|_ld_|toiletroll|sofa|chair|_door|window|shelf_wall|debris|dirt|stain|decal|blood|'
+# A single compact disc is so thin that the physics of the game went away on it, in one home each time (28 December 2026).
+NEVER = re.compile(r'lod|cd_disc|erotic|adult|condom|dildo|weapon|_gun_|ammo|grenade|explosive|_drug|cocaine|meth_|heroin|money|cash|_gold_|_rob_|safe_|_mis_|csc|_ld_|toiletroll|sofa|chair|_door|window|shelf_wall|debris|dirt|stain|decal|blood|'
                    r'rubbish|_conv_|display|price|_ped_|backpack|_bag_|tv_0|_tv_|kitchen|cooker|fridge|table_(side|coffee|dining|console)|desk_wood|drawers|cable|socket|box_cardboard|tool_|plaster')
 TRIES, MANY = 5, 12                                          # sets to choose the richest from, and how many of its own are enough
 REST, EDGE, THROUGH = 0.035, 0.015, 0.012                    # metres: how far a thing may be above what it lies on, over the edge, and into another

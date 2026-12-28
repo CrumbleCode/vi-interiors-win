@@ -480,7 +480,7 @@ def fill_middle(space, options, rng, main, ceiling, most=MOST_THINGS, aisle=None
             count += 1
     return count
 
-NOT_HERE = re.compile(r'erotic|pinup|fish_rod_display|rod_rack')                         # what some back rooms of the game have on their walls and tables
+NOT_HERE = re.compile(r'cd_disc|erotic|pinup|fish_rod_display|rod_rack')                         # what some back rooms of the game have on their walls and tables
 
 
 def decent(items):
