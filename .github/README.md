@@ -15,8 +15,8 @@ The easiest way is the button above: [aVIary](https://aviary.at), a mod manager 
 | Download | What you can enter | |
 |---|---|---|
 | **1. [The mod](https://github.com/CrumbleCode/vi-interiors-win/releases/latest/download/vi-interiors-windows-0.7.1.zip)** | 36 buildings: hotel, church, motel, asylum, 32 houses | always needed |
-| **2. [Extension: 141 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes/vi-interiors-homes.zip)** | 141 homes more, 17 of them with an upper floor | optional, on top of the mod |
-| **3. [Extension: shops](https://github.com/CrumbleCode/vi-interiors-win/releases/download/shops/vi-interiors-shops.zip)** | 23 buildings with shops, bars, restaurants, clinics and offices, all in Key Lento. With both extensions **200 buildings in all** | optional, on top of the mod |
+| **2. [Extension: 147 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes/vi-interiors-homes.zip)** | 147 homes more, 17 of them with an upper floor | optional, on top of the mod |
+| **3. [Extension: shops](https://github.com/CrumbleCode/vi-interiors-win/releases/download/shops/vi-interiors-shops.zip)** | 32 buildings with shops, bars, restaurants, a guest house, a gym, clinics and offices. With both extensions **215 buildings in all** | optional, on top of the mod |
 
 Extensions add more interiors to the mod. Take as many as you like: they go in the same folder, and the mod itself stays as it is.
 [How to install them](../windows/PLAYERS.md).
