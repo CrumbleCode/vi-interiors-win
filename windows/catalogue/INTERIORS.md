@@ -113,7 +113,7 @@ spreadsheet. The value is a guess of ours for the balance of a game, not somethi
 | `int_home_nb_tpk_0401` | house | -1113.0, 7095.7, 28.1 | 3 | 1 | 150 | 2 | $511,000 |
 | `int_home_sb_45_house_02a` | house | 1563.1, 1190.7, 3.8 | 1 | 1 | 160 | 2 | $543,000 |
 | `int_home_sb_45_house_04` | house | 1583.2, 1161.7, 4.9 | 2 | 2 | 130 | 1 | $440,000 |
-| `int_home_sb_45_house_06` | house | 1595.6, 1123.9, 7.0 | 2 | 2 | 373 | 2 | $1,270,000 |
+| `int_home_sb_45_house_06` | house | 1600.0, 1116.4, 6.5 | 1 | 2 | 333 | 3 | $1,131,000 |
 | `int_home_sb_45_house_08` | house | 1549.8, 1115.8, 4.0 | 1 | 1 | 120 | 2 | $407,000 |
 | `int_home_sb_45_house_13` | house | 1529.5, 1127.9, 4.0 | 2 | 1 | 103 | 2 | $349,000 |
 | `int_home_sn_07_03` | house | -776.5, 1668.3, 3.7 | 2 | 1 | 115 | 2 | $391,000 |
@@ -202,7 +202,7 @@ spreadsheet. The value is a guess of ours for the balance of a game, not somethi
 |---|---|---|---|---|---|---|---|
 | `int_shop_ky_23_hatch` | tackle shop | -3317.5, -6644.9, 1.9 | 1 | 1 | 66 | 4 |  |
 | `int_shop_ky_23_outfitters` | outfitter | -3192.6, -6568.9, 2.4 | 2 | 1 | 167 | 6 |  |
-| `int_shop_ky_24_gym` | gym | -3110.0, -6635.8, 5.4 | 1 | 1 | 294 | 9 |  |
+| `int_shop_ky_24_gym` | gym | -3110.0, -6635.8, 2.9 | 1 | 1 | 293 | 9 |  |
 | `int_shop_ky_24_lotus` | bar | -3237.6, -6735.7, 1.9 | 1 | 1 | 162 | 9 |  |
 | `int_shop_ky_24_nautic` | tackle shop | -3257.5, -6752.4, 1.9 | 1 | 1 | 274 | 6 |  |
 | `int_shop_ky_24_renu` | cosmetic clinic | -3217.8, -6690.6, 2.1 | 2 | 1 | 205 | 11 |  |
