@@ -707,7 +707,7 @@ def customers(shapes, layout, name, rng):
             for k, (item, at) in enumerate(places_of(r'gym_mat_01a')[:3]):
                 spots.append((('stand_stretch_arms', 'stand_curls_botharmsalternating')[k % 2], (at[0], at[1], at[2] + 0.05), 1.3 * k, (120, 400)))
         mats = places_of(r'yogamat_unrolled')
-        for k, (item, at) in enumerate(rng.sample(mats, len(mats))[:max(0, len(mats) - 2)]):
+        for k, (item, at) in enumerate(rng.sample(mats, len(mats))[:max(0, min(8, len(mats) - 2))]):
             q = item['rotation']
             along = math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] ** 2 + q[2] ** 2))
             spots.append((('sit_ground_yoga', 'sit_ground_meditate')[k % 3 == 2], (at[0], at[1], at[2]), turned(along - math.pi / 2), (120, 400), YOGIS[k % 2]))
