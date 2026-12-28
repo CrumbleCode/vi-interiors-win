@@ -2,9 +2,9 @@
 tables on a rug with vases, wind chimes and lanterns over them, and a corner with what stands on the floor."""
 import functools
 
-from . import plans
+from . import aisles, plans
 from .corner import outer
-from .special import M, P, along, free_middle, piece
+from .special import M, P, along, piece
 from .taproom import under_ceiling
 
 # On which heights something can stand: measured on the game's own pieces. (model, turn, its middle from the wall, half its length, boards)
@@ -69,19 +69,18 @@ def decor(shops, home, spaces, rng, ceiling, sea=False):
     counters = shops.only(counters, {'never': shops.PRIVY}, 0)
     if not shops.counter(hall, counters, rng, home.main, ceiling):
         hall.lacks['counter'] = 25
-    round_it, tables = 2 * (room.wide + room.deep), []
-    for number in range(max(1, int(room.area / 17))):    # as many tables as leave room to walk
-        things = table(rng, number, RUGS[number % len(RUGS)] if number % 2 == 0 and not sea else None, SEA_TABLE if sea else ON_TABLE)
-        before = len(home.items)
-        across = [[m, -y, x, z, turn + 90] for m, x, y, z, turn in things]
-        if free_middle(hall, things, 2.6, 1.9, near=(rng.random(), rng.random())) or free_middle(hall, across, 1.9, 2.6, near=(rng.random(), rng.random())):
-            tables += [item for item in home.items[before:] if item['model'] == CLOTH]
+    round_it = 2 * (room.wide + room.deep)
+    before, laid = len(home.items), [(table(rng, number, RUGS[number % len(RUGS)] if number % 2 == 0 and not sea else None, SEA_TABLE if sea else ON_TABLE), 2.0, 1.35) for number in range(9)]
+    if sea:                                              # and what one takes home from the beach
+        laid = aisles.mixed((aisles.real(shops, home, **aisles.BEACHWEAR), 1), (laid, 2))
     shelves = [shelf(rng, DARK if sea or k % 3 == 2 else BAMBOO, SEA_TALL if sea else TALL, SEA_SMALL if sea else SMALL) for k in range(int(round_it / 1.5))]
     floor = [piece([[P + name, wide / 2 + 0.05, wide / 2 + 0.03, 0, rng.uniform(0, 360)]], wide + 0.1, wide + 0.1, 1.9) for name, wide in (SEA_FLOOR if sea else ON_FLOOR)]
     if sea:                                              # over what is low, and on what is left of the walls
         shelves = [one for pair in zip(shelves, [piece([[M + model, x, 0.03, z, 180] for model, x, z in things], wide, 0.25, 2.4) for things, wide in SEA_WALL] + [None] * len(shelves)) for one in pair if one]
     along(shops, hall, floor[:3], rng, door=plans.spot(room, door.side, door.middle))
     along(shops, hall, shelves + floor[3:], rng)
+    aisles.rows(hall, laid, max(2, int(room.area / (10 if sea else 12))), 1.0)
+    tables = [item for item in home.items[before:] if item['model'] == CLOTH]
     origin = home.interior['origin']
     for number, one in enumerate(tables):                # over the tables, out of the way of heads
         x, y = one['position'][0] - origin[0], one['position'][1] - origin[1]

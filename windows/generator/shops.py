@@ -15,7 +15,7 @@ from pathlib import Path
 
 import rooms as walls
 
-from . import areas, blocks, colours, corner, furnish as homes, decor, icecream, outdoors, plans, reception, row, special, strip, taproom, trades, water, zones
+from . import aisles, areas, blocks, colours, corner, furnish as homes, decor, icecream, outdoors, plans, reception, row, special, strip, taproom, trades, water, zones
 
 AISLE, BEFORE = 1.05, 0.95                               # metres between what stands free, and before a wall
 MOST_THINGS = 420                                        # in a shop of 100 m2; a larger one has more, but not as many for each metre
@@ -532,9 +532,9 @@ def furnish(home, plan, style, rng, ceiling):
     main = rng.choice(rich)[0].name
     shop_door(home.items, rng)
     spaces = {name: homes.Space(home, room, rng) for name, room in plan.rooms.items()}
+    home.sale, home.main, home.lists, home.look = sale, main, lists, style           # the real shops that it may take from
     if look.get('made'):
         import sys
-        home.sale, home.main, home.lists, home.look = sale, main, lists, style       # the real shops that it may take from
         for name, space in spaces.items():
             if name == 'bath':
                 space.lights()
@@ -605,6 +605,8 @@ def furnish(home, plan, style, rng, ceiling):
             if filled < 0.35 * free:
                 space.lacks['things at the walls'] = 12 * (0.35 - filled / free) / 0.35
             # A large hall with a few tables looks deserted.
+            if style['shop'] in aisles.STOCK:
+                aisles.stock(sys.modules[__name__], home, space, rng, style['shop'])
             fill_middle(space, stands, rng, main, ceiling, most_things(space.room) + (0.9 * space.room.area if style['shop'] in ('food', 'cafe') else 0))
         elif name == 'store':
             if style['shop'] in ('food', 'cafe'):        # where they cook

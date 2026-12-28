@@ -2,7 +2,7 @@
 import math
 import re
 
-from . import plans
+from . import aisles, plans
 from .special import M, P, along, free_middle, piece
 
 plans.KINDS['repair'] = plans.Kind(0.28, 40, 5.0, 2.4, 0, False)
@@ -15,7 +15,8 @@ def goods(shops, home, hall, rng, ceiling, walls, floor):
     look = shops.KINDS['tackle']
     look = {**look, 'never': re.compile(look['never'].pattern + '|guitar|tv_|hair|chair_metal|notebook|rod_display')}
     shops.fill_walls(hall, shops.only([(shop.name, one) for shop, room in home.sale for one in room.walls], look), rng, home.main, ceiling, 1.0, len(home.items) + walls)
-    shops.fill_middle(hall, shops.only([(shop.name, one) for shop, room in home.sale for one in room.islands], look), rng, home.main, ceiling, len(home.items) + floor)
+    if floor:
+        shops.fill_middle(hall, shops.only([(shop.name, one) for shop, room in home.sale for one in room.islands], look), rng, home.main, ceiling, len(home.items) + floor)
 
 
 def turned(things):
@@ -91,8 +92,9 @@ def hook(shops, home, spaces, rng, ceiling):
     along(shops, hall, [bait, wall, motors], rng)
     tackle = shelf(rng, ('fishing_tacklebox_01a', 'fishing_box_tackle_01a', 'coolbox_03a'), [[P + 'baits_02a', 1.07, 0.02, 1.65, 180]])
     along(shops, hall, [RODS, tackle, piece(PADDLES + [[P + 'coolbox_01b', 0.6, 0.3, 0, 180], [P + 'lobstertrap_01a', 1.75, 0.35, 0, 180]], 2.4, 0.65, 2.2)], rng)
-    islands(hall, rng, [KAYAK, COOLERS, TRAPS], 4)
-    goods(shops, home, hall, rng, ceiling, 330, 300)
+    aisles.stock(shops, home, hall, rng, 'hook')
+    islands(hall, rng, [COOLERS, TRAPS], 2)
+    goods(shops, home, hall, rng, ceiling, 330, 0)
     # Where motors are taken apart, and fish is cut.
     shed = spaces['repair']
     shops.lights(shed, 'tube')
@@ -120,8 +122,9 @@ def chandler(shops, home, spaces, rng, ceiling):
     oil = shelf(rng, ('oil_container_01a', 'oil_container_03a', 'oil_container_07a', 'oil_can_01a'), [[P + 'propeller_01a', 0.5, 0.02, 1.6, 180], [P + 'propeller_01a', 1.15, 0.02, 1.6, 180], [P + 'propeller_01a', 1.8, 0.02, 1.6, 180]])
     paddles = piece(PADDLES + [[P + 'fender_dock_03a', 0.4, 0.62, 0.19, 0], [P + 'fender_dock_03a', 0.8, 0.62, 0.19, 0], [P + 'fender_dock_03a', 0.6, 0.62, 0.52, 0], [P + 'lobstertrap_01a', 1.75, 0.35, 0, 180]], 2.4, 1.25, 2.2)
     along(shops, hall, [motors, rope, vests, fenders, paint, oil, paddles], rng)
-    islands(hall, rng, [([[P + 'rope_spool_01a', 0, 0, 0.02, 0]], 1.5, 1.5), KAYAK, ([[P + 'outboard_rack_04a', 0, 0.15, 0, 0]], 2.5, 1.4), CATCH, COOLERS], 5)
-    goods(shops, home, hall, rng, ceiling, 160, 130)
+    islands(hall, rng, [([[P + 'rope_spool_01a', 0, 0, 0.02, 0]], 1.5, 1.5), ([[P + 'outboard_rack_04a', 0, 0.15, 0, 0]], 2.5, 1.4), CATCH], 2)
+    aisles.stock(shops, home, hall, rng, 'chandler')
+    goods(shops, home, hall, rng, ceiling, 160, 0)
 
 
 KINDS = {

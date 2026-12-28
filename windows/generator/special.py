@@ -143,10 +143,14 @@ def renu(shops, home, spaces, rng, ceiling):
             across = space.room.wide > space.room.deep
             around = [[P + 'bed_medical_01a', 0, 0, 0, 0], [P + 'lamp_surgery_01a', 0.95, 0.35, 0, 0], [P + 'stand_iv_01a', -0.95, 0.85, 0, 0], [P + 'cart_medical_03b', 1.35, -0.7, 0, 270],
                       [P + 'cart_medical_02a', -1.2, -0.3, 0, 90], [P + 'medical_ecg_01a', -1.2, -0.3, 1.035, 90], [P + 'chair_stool_08a', -0.2, -1.55, 0, 0]]
-            free_middle(space, [[m, -y, x, z, t + 90] for m, x, y, z, t in around] if across else around, 3.3 if across else 3.4, 3.4 if across else 3.3)
+            placed = free_middle(space, [[m, -y, x, z, t + 90] for m, x, y, z, t in around] if across else around, 3.3 if across else 3.4, 3.4 if across else 3.3)
+            group = len(space.taken) - 1
             along(shops, space, [piece([[M + 'shelf_medical_01a', 1.0, 0.02, 0, 180], *supplies(0.1, 1.9, 0.3, (0.4, 0.59, 0.78, 0.98, 1.17, 1.36, 1.55), SMALL, rng)], 2.0, 0.6, 2.35), piece([[M + 'sink_surgeon_01a', 0.4, 0.05, 0, 180]], 0.8, 0.65, 1.4), piece([[P + 'defibrillator_02a', 0.3, 0.02, 0.9, 180]], 0.6, 0.3, 1.9),
                                  piece([[P + 'cart_medical_01a', 0.6, 0.35, 0, 180]], 1.15, 0.7, 1.1), piece([[M + 'bin_medical_01a', 0.3, 0.38, 0, 180]], 0.6, 0.75, 1.0), piece([[M + 'shelf_medical_02a', 1.05, 0.02, 0, 180], *supplies(0.12, 1.98, 0.24, (0.38, 0.67, 0.96, 1.25, 1.54), LARGE, rng)], 2.1, 0.5, 2.15),
                                  piece([[M + 'wall_poster_medical_01c', 0.3, 0.02, 1.65, 180]], 0.6, 0.1, 2.0)], rng)
+            if placed:                                   # one can walk between what stands round the bed
+                x0, x1, y0, y1 = space.taken[group]
+                space.taken[group] = x0 + 0.7, x1 - 0.7, y0 + 0.5, y1 - 0.5
         elif name == 'hall':
             shops.lights(space, 'spot')
             along(shops, space, [piece([[M + 'wall_art_m_01a', 0.75, 0.02, 0.8, 180]], 1.5, 0.1, 2.3), piece([[M + 'wall_art_l_01a', 1.1, 0.02, 0.4, 180]], 2.2, 0.1, 2.6), piece([[M + 'wall_art_l_01h', 0.8, 0.02, 0.6, 180]], 1.6, 0.1, 2.6),
@@ -159,11 +163,16 @@ def community(shops, home, spaces, rng, ceiling):
     hall = spaces['shop']
     shops.lights(hall, 'spot')
     rows, aisle, step = (4 if hall.room.deep > 10 and hall.room.wide > 10 else 3), 1.3, 0.98
-    chairs = [[P + 'chair_fold_01a', x + rng.uniform(-0.03, 0.03), 3.5 + step * row + rng.uniform(-0.04, 0.04), 0, rng.uniform(-6, 6)]
-              for row in range(rows) for x in (*(0.45 + 0.76 * k for k in range(4)), *(2.73 + aisle + 0.76 * (k + 1) for k in range(4)))]
+
+    def chairs(each, rows, left):
+        return [[P + 'chair_fold_01a', x + rng.uniform(-0.03, 0.03), 3.5 + step * row + rng.uniform(-0.04, 0.04), 0, rng.uniform(-6, 6)]
+                for row in range(rows) for x in (*(left + 0.76 * k for k in range(each)), *(left - 0.76 + aisle + 0.76 * (each + k + 1) for k in range(each)))]
     stage = piece([[M + 'rug_08a', 3.8, 2.1, 0.022, 0], [P + 'lectern_01a', 1.15, 1.55, 0, 180], [M + 'projector_screen_01a', 3.75, 0.36, 2.42, 180], [P + 'speaker_stage_02a', 0.4, 0.4, 0, 180], [P + 'speaker_stage_02a', 7.1, 0.4, 0, 180],
-                   [P + 'piano_01a', 5.9, 1.35, 0, 90], [P + 'flag_leonida_state_seal_02a', 0.35, 0.04, 1.95, 90], [P + 'music_stand_01a', 3.0, 1.5, 0, 270], [P + 'guitar_acoustic_01a', 2.4, 0.2, 0.02, 180], *chairs], 7.5, 3.5 + step * rows, 2.65)
-    if along(shops, hall, [stage], rng):
+                   [P + 'piano_01a', 5.9, 1.35, 0, 90], [P + 'flag_leonida_state_seal_02a', 0.35, 0.04, 1.95, 90], [P + 'music_stand_01a', 3.0, 1.5, 0, 270], [P + 'guitar_acoustic_01a', 2.4, 0.2, 0.02, 180], *chairs(4, rows, 0.45)], 7.5, 3.5 + step * rows, 2.65)
+    # In a hall that is long and not wide it is at an end, with more rows of fewer chairs.
+    narrow = [piece([[P + 'lectern_01a', 0.95, 1.55, 0, 180], [M + 'projector_screen_01a', 2.35, 0.36, 2.42, 180], [P + 'speaker_stage_02a', 0.4, 0.4, 0, 180], [P + 'piano_01a', 3.75, 1.35, 0, 90],
+                     [P + 'flag_leonida_state_seal_02a', 0.35, 0.04, 1.95, 90], *chairs(2, count, 0.75)], 4.9, 3.5 + step * count, 2.65) for count in (6, 5, 4)]
+    if along(shops, hall, [stage], rng) and all(along(shops, hall, [one], rng) for one in narrow):
         hall.lacks['a stage'] = 60
     coffee = piece([[P + 'table_plastic_04a', 0.95, 0.52, 0, 0], [P + 'table_plastic_04a', 2.7, 0.52, 0, 0], [P + 'kettle_urn_01a', 0.4, 0.4, 0.76, 180], [P + 'kettle_urn_01a', 0.85, 0.4, 0.755, 180], [P + 'cup_paper_stack_pw_01a', 1.25, 0.4, 0.755, 0],
                     [P + 'food_box_donut_rb_01a', 2.1, 0.5, 0.755, 175], [P + 'food_box_donut_rb_01a', 2.52, 0.45, 0.755, 190], [P + 'cake_stand_01a', 2.95, 0.5, 0.755, 0], [P + 'juice_jug_tuckers_01a', 3.3, 0.42, 0.76, 180],

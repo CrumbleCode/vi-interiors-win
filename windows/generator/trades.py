@@ -2,15 +2,15 @@
 import math
 import re
 
-from . import blocks, furnish as homes, plans, styles
+from . import aisles, blocks, furnish as homes, plans, styles
 from .special import M, P, along, free_middle, piece
 from .row import FOOD
 from .water import islands, outer_door, turned
 
 
 
-def built(shops, home, hall, rng, ceiling, things, wide, deep, high=2.3):
-    """A counter that is made here, with what hangs behind it."""
+def built(shops, home, hall, rng, ceiling, things, wide, deep, high=2.3, less=None):
+    """A counter that is made here, with what hangs behind it; where there is no room for it, only so many metres of it."""
     things = [one for one in things if one[3] + home.box_of(one[0])[1][2] < ceiling - 0.09]          # a pizza paddle is as long as a man
     tops = [z + home.box_of(model)[1][2] for model, _, _, z, _ in things]
     high = min(high, max(tops) + 0.03)                   # as high as it really is, for rooms with a low ceiling
@@ -20,7 +20,9 @@ def built(shops, home, hall, rng, ceiling, things, wide, deep, high=2.3):
     kept, hall.clear = hall.clear, [rect for rect in hall.clear if rect not in getattr(hall, 'lanes', ())]          # one walks round it rather than straight on
     done = shops.counter(hall, one, rng, home.main, ceiling)
     hall.clear = kept + hall.clear[len(hall.clear) - bool(done):] if done and len(hall.clear) > 0 else kept
-    if not done:
+    if not done and less:
+        built(shops, home, hall, rng, ceiling, [one for one in things if one[1] + 0.3 < less], less, deep, high)
+    elif not done:
         hall.lacks['counter'] = 25
 
 
@@ -79,7 +81,8 @@ def from_real(shops, home, hall, rng, ceiling, walls, floor, never, deepest=1.0,
     sale = shops.rooms_for(home.lists, of, shops.is_sale) if of else home.sale
     look = {'never': re.compile(shops.PRIVY.pattern + '|rt_ent|' + never)}
     shops.fill_walls(hall, shops.only([(shop.name, one) for shop, room in sale for one in room.walls], look, 0), rng, home.main, ceiling, deepest, len(home.items) + walls)
-    shops.fill_middle(hall, shops.only([(shop.name, one) for shop, room in sale for one in room.islands], look, 0), rng, home.main, ceiling, len(home.items) + floor)
+    if floor:
+        shops.fill_middle(hall, shops.only([(shop.name, one) for shop, room in sale for one in room.islands], look, 0), rng, home.main, ceiling, len(home.items) + floor)
 
 
 def seats(rng, table, chair, count, apart, on):
@@ -214,7 +217,7 @@ def cafe(shops, home, spaces, rng, ceiling):
             [P + 'plate_stack_01a', 3.6, 0.33, top, 0], [P + 'coffee_filter_01a', 4.15, 0.3, top, 180], [M + 'menu_coff_hipster_01a', 2.45, 0.02, 1.86, 180]]
     bar += [[M + 'counter_coffee_02a', 1.36, front - 0.41, 0, 180], [M + 'counter_deli_06a', 3.32, front - 0.33, 0, 180], [M + 'counter_deli_06a', 4.52, front - 0.33, 0, 180], [P + 'till_01a', 3.1, front, top, 0], [P + 'tips_jar_01a', 3.5, front + 0.12, top, 0], [P + 'cake_stand_01a', 4.0, front, top, 0], [P + 'cake_dome_01a', 4.0, front, top + 0.26, 0],
             [P + 'cake_stand_01b', 4.5, front, top, 0], [P + 'cake_dome_01a', 4.5, front, top + 0.23, 0], [P + 'dispenser_straws_01a', 4.9, front, top, 0]]
-    built(shops, home, hall, rng, ceiling, bar, 5.15, 2.45, 2.62)
+    built(shops, home, hall, rng, ceiling, bar, 5.15, 2.45, 2.62, 3.95)
     lounge = piece([[P + 'sofa_24a_2s', 1.1, 0.06, 0, 180], [P + 'table_coffee_12a', 1.1, 1.6, 0, 0], [P + 'cup_coffee_01a', 0.95, 1.5, 0.452, 40], [P + 'plate_cake_01a', 1.25, 1.7, 0.452, 0], [P + 'sofa_20a_1s', 2.75, 1.45, 0, 95], [P + 'light_floor_lamp_01a', 2.55, 0.4, 0, 0], [P + 'sign_neon_coffee_01a', 1.1, 0.04, 1.75, 180]], 3.3, 2.2, 2.5)
     books = piece([[P + 'shelf_book_01a', 0.55, 0.02, 0, 180], [P + 'shelf_book_01a', 1.6, 0.02, 0, 180], [P + 'books_nautical_01a', 0.5, 0.2, 0.92, 180], [P + 'sack_coffee_01c', 1.65, 0.25, 0.92, 175], [M + 'chalkboard_bar_03a', 1.07, 0.02, 1.75, 180]], 2.15, 0.5, 2.25)
     sacks = piece([[P + 'sack_coffee_01a', 0.38, 0.35, 0, 180], [P + 'sack_coffee_01c', 1.05, 0.35, 0, 170], [P + 'sack_coffee_01d', 1.85, 0.35, 0, 185]], 2.35, 0.65, 0.75)
@@ -254,8 +257,10 @@ def paddler(shops, home, spaces, rng, ceiling):
     along(shops, hall, [*boats[:2], paddles, vests, suits, towels, boats[2]], rng)
     kayak = [[P + 'boat_covered_kayak_01b', x, 0, 0.02, 0] for x in (-0.62, 0.62)]
     beach = [[P + 'inflatable_flamingo_01a', -1.05, 0, 0, 160], [P + 'inflatable_turtle_01a', 1.05, 0, 0, 200]]
-    islands(hall, rng, [(kayak, 2.5, 4.0), (beach, 4.3, 2.2), (kayak[:1], 2.4, 4.0)], 4)
-    from_real(shops, home, hall, rng, ceiling, 170, 130, 'guitar|tv_|hair|chair_metal|notebook|rod_display|gun|ammo|rifle|deer|hunt|target|bow')
+    islands(hall, rng, [(kayak, 2.5, 4.0)], hall.room.area > 110)
+    aisles.stock(shops, home, hall, rng, 'paddler', 11.0)
+    islands(hall, rng, [(beach, 4.3, 2.2)], 1)
+    from_real(shops, home, hall, rng, ceiling, 170, 0, 'guitar|tv_|hair|chair_metal|notebook|rod_display|gun|ammo|rifle|deer|hunt|target|bow')
     # What is hired out, washed and hung to dry.
     shed = spaces.get('repair')
     if shed:
@@ -455,7 +460,8 @@ def baitmart(shops, home, spaces, rng, ceiling):
     ice = piece([[P + 'ice_dispenser_01a', 0.45, 0.5, 0, 180]], 0.95, 1.0, 1.85)
     along(shops, hall, [ice], rng, door=outer_door(hall.room))
     along(shops, hall, [cold, bait, RODS, shelf(rng, ('fishing_tacklebox_01a', 'fishing_box_tackle_01a', 'coolbox_03a'), [[P + 'baits_02a', 1.07, 0.02, 1.65, 180]])], rng)
-    islands(hall, rng, [COOLERS, TRAPS], 2)
+    islands(hall, rng, [COOLERS, TRAPS], 1)
+    aisles.stock(shops, home, hall, rng, 'baitmart', 22.0)
     from_real(shops, home, hall, rng, ceiling, 300, 420, 'hair|jewel|tv_|guitar|gun|ammo|rifle|cloth|gmt_|liquor|spirit|wine', of=('cnv', 'gas'))
     decorate(hall, rng, ['2d_poster_bait_01a', 'nautical_map_01a', 'nautical_map_02a', 'poster_coastguard_01c', 'poster_marine_02b', '2d_poster_softdrink_03a', '2d_poster_softdrink_06a'])
 

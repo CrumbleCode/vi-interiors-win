@@ -1,6 +1,6 @@
 """Shops for who goes out: one that hires out bicycles, tents and boats, as Wild Paths Rentals, and one for divers, as Out of Depth. And what a shop shows in the space
 behind its windows, when its door lies further back than its glass."""
-from . import decor, plans
+from . import aisles, decor, plans
 from .special import M, P, along, piece
 from .trades import ROOMS, SHED, bicycles, built, from_real, lanes
 from .water import islands, outer_door
@@ -48,9 +48,9 @@ def trails(shops, home, spaces, rng, ceiling):
     along(shops, hall, [racks_of_boats(1)[0], *around[:4], paddles(), vests(rng), bikes[1], *racks_of_boats(1), *around[4:]], rng)
     camp = [[P + 'chair_camping_01a', -0.75, 0.35, 0, 150], [P + 'chair_camping_01a', 0.75, 0.35, 0, 210], [P + 'coolbox_01a', 0, 0.75, 0, 180], [P + 'lantern_01a', 0.1, 0.75, 0.51, 0], [P + 'camping_packed_tent_01a', -0.3, -0.75, 0, 80],
             [P + 'camping_packed_tent_01a', 0.55, -0.7, 0, 100], [P + 'camping_stove_01a', 0.05, 0.0, 0, 0], [P + 'backpack_01b', 1.25, -0.35, 0.23, 200]]
-    kayak = [[P + 'boat_covered_kayak_01b', x, 0, 0.02, 0] for x in (-0.62, 0.62)]
-    islands(hall, rng, [(camp, 2.9, 2.4), (kayak, 2.5, 4.0), (camp, 2.9, 2.4), (kayak[:1], 1.2, 4.0)], 2 + int(room.area / 60))
-    from_real(shops, home, hall, rng, ceiling, 150, 120, 'guitar|tv_|hair|chair_metal|notebook|rod_display|gun|ammo|rifle|deer|target|bow|flower|jewel')
+    aisles.stock(shops, home, hall, rng, 'trails')
+    islands(hall, rng, [(camp, 2.9, 2.4)], 1)
+    from_real(shops, home, hall, rng, ceiling, 150, 0, 'guitar|tv_|hair|chair_metal|notebook|rod_display|gun|ammo|rifle|deer|target|bow|flower|jewel')
 
 
 def diver(shops, home, spaces, rng, ceiling):
@@ -68,8 +68,9 @@ def diver(shops, home, spaces, rng, ceiling):
     along(shops, hall, [suits[0]], rng, door=outer_door(hall.room))
     along(shops, hall, [tanks, *around[:3], fins, suits[1], fill, vests(rng), *around[3:]], rng)
     wet = [[P + 'wetsuit_fin_01b', -0.55, 0.2, 0, 10], [P + 'equipment_diving_02a', 0.35, 0.35, 0, 200], [P + 'equipment_diving_01a', 0.6, -0.4, 0, 170], [P + 'coolbox_01a', -0.4, -0.5, 0, 0], [P + 'tank_scuba_01b', 0.95, 0.1, 0, 60]]
-    islands(hall, rng, [(wet, 2.4, 1.8)], 1 + int(hall.room.area / 45))
-    from_real(shops, home, hall, rng, ceiling, 150, 120, 'guitar|tv_|hair|chair_metal|notebook|gun|ammo|rifle|deer|hunt|target|bow|flower|jewel')
+    aisles.stock(shops, home, hall, rng, 'diver')
+    islands(hall, rng, [(wet, 2.4, 1.8)], 1)
+    from_real(shops, home, hall, rng, ceiling, 150, 0, 'guitar|tv_|hair|chair_metal|notebook|gun|ammo|rifle|deer|hunt|target|bow|flower|jewel')
     if 'bench' in spaces:
         along(shops, spaces['bench'], [fill, tanks], rng)
 
