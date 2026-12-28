@@ -26,7 +26,7 @@ import build
 
 UPSTREAM = 'https://github.com/PhialsBasement/vi-interiors'
 ROOT = build.HERE.parent
-IN_ZIP = {build.OUT / 'addon-packs.asi': 'addon-packs.asi', build.HERE / 'install.ps1': 'install.ps1', build.HERE / 'PLAYERS.md': 'README.md',
+IN_ZIP = {build.OUT / 'addon-packs.asi': 'addon-packs.asi', build.HERE / 'install.ps1': 'install.ps1', build.HERE / 'install.cmd': 'install.cmd', build.HERE / 'PLAYERS.md': 'README.md',
           ROOT / 'LICENSE': 'LICENSE'}
 RECIPES = build.HERE / 'recipes'
 

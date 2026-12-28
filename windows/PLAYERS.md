@@ -19,16 +19,15 @@ the same mod, made to run on Windows. The other 28 homes and the people are only
 ## Install
 
 1. Close the game and unpack this zip.
-2. In that folder, open PowerShell and give the folder of your build, the one with `larp.exe`, `vodka.exe` or `victory-amd.exe`:
-
-       powershell -ExecutionPolicy Bypass -File install.ps1 "D:\Games\LarpMoreBetter\bin"
-
+2. Double-click `install.cmd` in that folder, and give the folder of your build: the one with `larp.exe`, `vodka.exe` or `victory-amd.exe`. The window
+   says how many interiors were put in.
 3. **Extensions, if you want more interiors:** unpack the zip of the extension, and put its folder `addon-packs` in `mods` of your build, over the
    one that is there. They are all on the [releases page](https://github.com/CrumbleCode/vi-interiors-win/releases). You can add one now or
    later; the mod need not be installed again.
 4. Start the game **twice**: see below.
 
-Run `install.ps1` again for a newer version, your extensions stay; with `-Remove` after the folder it takes everything away.
+Run `install.cmd` again for a newer version, your extensions stay. To take everything away, run
+`powershell -ExecutionPolicy Bypass -File install.ps1 "D:\Games\LarpMoreBetter" -Remove`.
 
 By hand: put the folder `addon-packs` in `mods` of your build. Put `addon-packs.asi` in `plugins` if you have VISE, else in `mods` beside
 `ViceHook.dll`.
