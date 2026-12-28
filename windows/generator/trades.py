@@ -174,7 +174,7 @@ def pizzeria(shops, home, spaces, rng, ceiling):
     else:
         built(shops, home, hall, rng, ceiling, kitchen, 4.4, 2.8, 2.62)
     welcome = piece([[P + 'menu_stand_cousincarlos_01a', 0.35, 0.35, 0, 180]], 0.7, 0.7, 1.3)
-    games = piece([[P + 'arcade_game_01a', 0.4, 0.05, 0, 180], [P + 'arcade_game_02a', 1.2, 0.05, 0, 180], [P + 'arcade_game_03a', 2.0, 0.05, 0, 180], [P + 'jukebox_01a', 3.0, 0.42, 0, 180]], 3.55, 1.5, 1.9)
+    games = piece([[P + 'arcade_game_04a', 0.4, 0.05, 0, 180], [P + 'arcade_game_04a', 1.22, 0.05, 0, 180], [P + 'jukebox_01a', 2.2, 0.42, 0, 180]], 2.75, 1.5, 1.9)
     drinks = piece([[P + 'drink_dispenser_bigchug_01a', 0.4, 0.04, 0, 180], [P + 'drink_dispenser_slushsquatch_01a', 1.12, 0.04, 0, 180]], 1.5, 1.1, 1.9)
     along(shops, hall, [welcome], rng, door=outer_door(hall.room))
     along(shops, hall, [drinks] if 'games' in spaces else [games, drinks], rng)

@@ -65,7 +65,7 @@ def games(shops, space, kind, rng):
         flat = room.wide >= room.deep
         table = POOL if not flat else [[m, -y, x, z, turn + 90] for m, x, y, z, turn in POOL]
         played = pool(space, table, *((2.95, 1.65) if flat else (1.65, 2.95)))
-    machines = ['arcade_game_hunting_01a'] if drink else ['arcade_game_01a', 'arcade_game_02a', 'arcade_game_03a', 'arcade_game_04a']
+    machines = ['arcade_game_hunting_01a'] if drink else ['arcade_game_04a', 'arcade_game_hunting_01a', 'arcade_game_04a']       # the others have a note 'Out of order'
     back = [space.home.box_of(P + model)[1][1] for model in machines]                  # they do not all have it at 0
     row = piece([[P + model, 0.42 + 0.82 * k, 0.05 + max(0.0, back[k]), 0, 180] for k, model in enumerate(machines)], 0.05 + 0.82 * len(machines), 1.4 if not drink else 1.1, 1.9)
     music = piece([[P + 'jukebox_01a', 0.5, 0.42, 0, 180]], 1.0, 1.0, 1.7)
