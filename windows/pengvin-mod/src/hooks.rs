@@ -13,7 +13,7 @@ use windows_sys::Win32::System::Memory::{
 };
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
-use crate::{after_load, emptied, image, log, vicehook};
+use crate::{after_load, emptied, image, log, plants, vicehook};
 
 /// The registers at the start of a hooked function. What a callback changes here, the function gets.
 #[repr(C)]
@@ -361,6 +361,13 @@ impl Natives {
     /// # Safety
     /// As [`Self::call`].
     pub unsafe fn call_void(&self, native: u64, arguments: &[u64]) -> bool {
+        let grow = |native, values: &[u64]| {
+            // SAFETY: the script thread, as the caller says; the values are those that this native takes.
+            unsafe { vicehook::call(native, values) };
+        };
+        if plants::takes(native, arguments, grow) {
+            return true;
+        }
         if emptied::takes(native, arguments) {
             return true;
         }

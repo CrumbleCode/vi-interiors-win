@@ -23,6 +23,7 @@ mod made;
 mod markers;
 mod packs;
 mod people;
+mod plants;
 #[doc(hidden)]
 mod recipe;
 pub mod runtime;

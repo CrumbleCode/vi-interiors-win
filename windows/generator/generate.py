@@ -35,7 +35,7 @@ import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
 from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
-from windows.generator import annex, colours, doors as doorways, dressing, facade, fakes, finish, front, furnish, garage, inner_doors, kitchens, pairs, plans, raised, reveals, settle, shops, shut_doors, stairway, storeys, story, styles  # noqa: E402
+from windows.generator import annex, colours, doors as doorways, dressing, facade, fakes, finish, front, furnish, garage, ground, inner_doors, kitchens, pairs, plans, raised, reveals, settle, shops, shut_doors, stairway, storeys, story, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -276,11 +276,12 @@ def on_edge(opening, box, origin):
 
 
 def apart(windows, least=0.12):
-    """Without those that overlap a larger one along their wall: panes before one another, as of a window with shutters."""
+    """Without those that overlap a larger one along their wall at the same height: panes before one another, as of a window with shutters."""
     kept = []
     for window in sorted(windows, key=lambda w: -float(np.prod(np.sort(np.subtract(w['high'], w['low']))[1:]))):
         along = 1 if window['side'] in ('west', 'east') else 0
         if not any(o['side'] == window['side'] and o['low'][along] - least < window['high'][along] and window['low'][along] < o['high'][along] + least
+                   and o['low'][2] < window['high'][2] and window['low'][2] < o['high'][2]          # not those of two storeys
                    and abs(o['low'][1 - along] - window['low'][1 - along]) < DEEPEST_WINDOW for o in kept):
             kept.append(window)
     return kept
@@ -643,12 +644,12 @@ def add_annex(home, plan, look, box, start, ceiling, out, called):
     return begin
 
 
-def with_annexes(building, chosen, doors, points, collisions, things, most=3):
+def with_annexes(building, chosen, doors, points, collisions, things, most=3, front_part=True):
     """(the start, its parts that stick out): first the one with the front door in it, then those without a door, one at a side at most. points: how much each door
     looks like the front door; one is only looked for that does so more than all that open already."""
     parts = []
     opened = max((points[number] for number in chosen[0][5] if number < len(points)), default=-99.0)
-    for number in sorted(range(len(points)), key=lambda one: -points[one]):
+    for number in sorted(range(len(points)), key=lambda one: -points[one]) if front_part else ():
         if points[number] <= opened + 0.2:
             break
         chosen, found = annex_with(building, chosen, doors, number, collisions, things)
@@ -1073,10 +1074,9 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         chosen = with_front_door(building, doors, front_door, game.own_places, collisions, things_on_map(game), storey)
         if not isinstance(chosen, str) and chosen[0][0] <= MOST_AREA:
             height = storey
-            chosen, parts = with_annexes(building, chosen, doors, points, collisions, (things_on_map(game), game.own_places))
-            chosen, shut_ = with_shut_doors(building, chosen, doors)
-            made = build(game, name, model, building, chosen, height, {**look, 'annexes': parts, 'shut_doors': shut_}, scheme, called, seed, tries, quiet, below)
-            if made:
+            made = in_shape(building, chosen, doors, points, collisions, (things_on_map(game), game.own_places), 3, lambda chosen, parts, shut_, high: build(
+                game, name, model, building, chosen, height, {**look, 'annexes': parts, 'shut_doors': shut_, 'raise': look.get('raise') if high else None}, scheme, called, seed, tries, quiet, below))
+            if made and not made.startswith('too large'):
                 return made
     storeys.set_height(storeys.CLIMB)
     chosen = None
@@ -1118,10 +1118,43 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         start = chosen[0][2]                             # the first door is that of the shop itself
         turn = lambda o: 9e9 if o.get('window') else math.dist(room_pack.turned(start, [(a + b) / 2 for a, b in zip(o['low'], o['high'])])[:2], part[0][0])
         start['openings'].sort(key=turn)
-    chosen, parts = (chosen, []) if part else with_annexes(building, chosen, doors, points, collisions, (things_on_map(game), game.own_places), 0 if shop else 3)
-    chosen, shut_ = (chosen, []) if part else with_shut_doors(building, chosen, doors)
-    return build(game, name, model, building, chosen, 0, {**look, 'annexes': parts, 'shut_doors': shut_}, scheme, called, seed, tries, quiet, below) or 'no plan for %.0f m2' % chosen[0][0]
+    chosen = ground.lifted(chosen, name)
+    if part:
+        return build(game, name, model, building, chosen, 0, look, scheme, called, seed, tries, quiet, below) or 'no plan for %.0f m2' % chosen[0][0]
+    return in_shape(building, chosen, doors, points, collisions, (things_on_map(game), game.own_places), 0 if shop else 3, lambda chosen, parts, shut_, high: build(
+        game, name, model, building, chosen, 0, {**look, 'annexes': parts, 'shut_doors': shut_, 'raise': look.get('raise') if high else None}, scheme, called, seed, tries, quiet, below)) or 'no plan for %.0f m2' % chosen[0][0]
 
+
+def in_shape(building, chosen, doors, points, collisions, things, most, make):
+    """The home with as many of the parts that stick out as it can have: with one of them its walls can be in the way of the rooms, or no plan fits; and so can what is
+    over a ceiling that is higher than usual. make: builds it from a start, its parts, the doors that stay shut, and whether the ceiling may be so high."""
+    wrong, before = None, None
+    for count in range(most, -1, -1):
+        start, parts = with_annexes(building, chosen, doors, points, collisions, things, count, bool(count) or not most)
+        if before is not None and len(parts) >= before:
+            continue                                     # the same as what did not work
+        before = len(parts)
+        start, shut_ = with_shut_doors(building, start, doors)
+        for high in (True, False):
+            try:
+                made = make(start, parts, shut_, high)
+            except ValueError as problem:
+                wrong = problem
+                continue
+            if made and (not made.startswith('too large') or not parts):
+                return made
+            break
+    if wrong is None:
+        return None
+    print('no wall can be made again: %s' % wrong)       # opening the building says it once more, if that is so
+    WALLS_AGAIN.clear()
+    try:
+        return make(*with_shut_doors(building, chosen, doors)[:1], [], with_shut_doors(building, chosen, doors)[1], False)
+    finally:
+        WALLS_AGAIN.append(True)
+
+
+WALLS_AGAIN = [True]                                     # empty while a home is made without them
 
 def garage_below(game, name, model, building, doors, collisions, look, scheme, seed, home):
     """Makes the garage that is under a home, or beside it, with a door of its own: a room that is not joined to the others. Says what it did."""
@@ -1318,6 +1351,9 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     shapes, floors = ready(game, name, home, plan, space, look, scheme, box, height)
     more = below(home) if below else ''
     fakes.hide(home.interior, Path(game.members_path).parent)
+    if away := doorways.put_away(home.interior, things_on_map(game)):
+        home.interior['hidden'] = [*home.interior.get('hidden', []), *away]
+    ground.without_plants(home.interior, name, room_pack.turned)
     if home.interior.get('cutout'):
         fakes.right_part(home.interior, Path(game.members_path).parent, shapes.of)
         for doorway, wall in fakes.clean_doorways(home.interior, Path(game.members_path).parent, shapes.of):
@@ -1338,7 +1374,7 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
 def walls_again(game, layout):
     """What is solid of the walls that the building loses for its doors: boxes that nobody sees, in the building's own walls."""
     collisions = Collisions(game)
-    for box in doorways.walls_again(layout, lambda _, where: [(key.hex(), resource) for key, resource in collisions.reaching(*loader_data.world_box(layout, where))]):
+    for box in doorways.walls_again(layout, lambda _, where: [(key.hex(), resource) for key, resource in collisions.reaching(*loader_data.world_box(layout, where))]) if WALLS_AGAIN else ():
         middle = np.add(box['low'], box['high']) / 2
         room = min(layout['rooms'], key=lambda room: sum(max(low - v, 0, v - high) for v, low, high in zip(middle, room['low'], room['high'])))
         room.setdefault('floors', []).append(box)

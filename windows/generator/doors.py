@@ -575,8 +575,28 @@ def way_down(layout, files, number):
     return 'on a balcony, %.1f m above the rest, with no way down' % lower if lower > ON_LEGS else None
 
 
+PUT_AWAY = re.compile(r'_tool_(broom|rake|shovel|spade|hoe|sawhorse|pickaxe|dustpan)|_mop_|mopbucket|_bin_int|_umbrella|_crutch')     # what leans on a door or stands before it is not there any more
+
+
+def put_away(layout, things):
+    """[{model, position}] of the tools on the map that stand right before an outer door that opens: they go."""
+    names, which, places = things
+    near = np.nonzero((np.abs(places - layout['origin']) < 40).all(axis=1))[0]
+    place, out = room_pack.in_layout(layout, places[near].astype(float)), {}
+    for doorway in (d for d in layout['doorways'] if 'aside' in d):
+        way = Way(layout, doorway)
+        before = (way.middle[way.across] - place[:, way.across]) * way.inward
+        for one in np.nonzero((before > FRONT[0]) & (before < FRONT[1]) & (np.abs(place[:, way.along] - way.middle[way.along]) < BESIDE) & (np.abs(place[:, 2] - way.level) < 1))[0]:
+            name = str(names[which[near[one]]])
+            if PUT_AWAY.search(name):
+                out[near[one]] = {'model': name, 'position': [round(float(v), 4) for v in places[near[one]]]}
+    return list(out.values())
+
+
 def keeps_shut(name, boxes):
     """Whether one cannot step over a thing or push it aside: a cup, a drill or a bucket keeps no door shut, nor does a hose on the ground."""
+    if PUT_AWAY.search(name):
+        return False
     if name not in boxes:
         return True
     low, high = boxes[name]

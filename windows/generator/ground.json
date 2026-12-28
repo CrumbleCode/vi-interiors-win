@@ -1,0 +1,407 @@
+{
+"bayou_house": {
+"plants": true
+},
+"home_ky_24_building_08": {
+"plants": true
+},
+"home_ky_27_build_17": {
+"plants": true
+},
+"home_ky_27b_build_05": {
+"plants": true
+},
+"home_ky_27b_housestilt_03": {
+"floor": 6.1459,
+"up": 0.018
+},
+"home_ky_29_house01": {
+"plants": true
+},
+"home_ky_29b_smallhouse_02": {
+"plants": true
+},
+"home_ky_32_build_04": {
+"floor": 2.3095,
+"plants": true,
+"up": 0.02
+},
+"home_ky_33_floating_04": {
+"floor": 1.1851,
+"plants": true,
+"up": 0.024
+},
+"home_ky_33_floating_05": {
+"floor": 1.1788,
+"plants": true,
+"up": 0.03
+},
+"home_ky_33_floating_house_02": {
+"plants": true
+},
+"home_ky_34_05": {
+"plants": true
+},
+"home_ky_34_08": {
+"plants": true
+},
+"home_ky_34_house_03": {
+"plants": true
+},
+"home_ky_34_trailer_03": {
+"plants": true
+},
+"home_ky_34_trailer_04": {
+"plants": true
+},
+"home_ky_35_builda_02": {
+"floor": 1.9567,
+"up": 0.031
+},
+"home_ky_35_builda_05": {
+"floor": 2.2594,
+"plants": true,
+"up": 0.029
+},
+"home_ky_35_buildb_00": {
+"floor": 5.0217,
+"up": 0.088
+},
+"home_ky_35_buildb_01": {
+"floor": 5.0635,
+"plants": true,
+"up": 0.024
+},
+"home_ky_35_buildb_02": {
+"floor": 2.0748,
+"plants": true,
+"up": 0.064
+},
+"home_ky_36_02": {
+"plants": true
+},
+"home_ky_37_structures_01": {
+"plants": true
+},
+"home_ky_37_structures_13": {
+"plants": true
+},
+"home_ky_37_trailer11b": {
+"floor": 3.7709,
+"plants": true,
+"up": 0.018
+},
+"home_ky_40_03": {
+"floor": 6.7692,
+"up": 0.018
+},
+"home_ky_40_house_02": {
+"plants": true
+},
+"home_ky_40_stilthouse_01": {
+"floor": 4.9109,
+"plants": true,
+"up": 0.017
+},
+"home_ky_41_house_02": {
+"plants": true
+},
+"home_ky_47_build_01": {
+"floor": 2.9182,
+"up": 0.097
+},
+"home_ky_47_build_03": {
+"floor": 2.8794,
+"up": 0.044
+},
+"home_ky_49_build_07": {
+"plants": true
+},
+"home_lo_afm_021": {
+"plants": true
+},
+"home_lo_orc_01_citrus_trailer_01": {
+"plants": true
+},
+"home_lo_slv_02_hc_cabin_01": {
+"plants": true
+},
+"home_lo_spl_02_rural01": {
+"plants": true
+},
+"home_ma_cfm_05_01": {
+"plants": true
+},
+"home_ma_sfm_11_frm_02": {
+"plants": true
+},
+"home_ma_sfm_14_frm": {
+"plants": true
+},
+"home_nb_tpk_0401": {
+"plants": true
+},
+"home_sb_45_house_04": {
+"floor": 4.8693,
+"plants": true,
+"up": 0.036
+},
+"home_sb_45_house_08": {
+"floor": 4.1398,
+"plants": true,
+"up": 0.16
+},
+"home_sb_45_house_13": {
+"plants": true
+},
+"home_sn_07_03": {
+"plants": true
+},
+"home_sn_07_06": {
+"plants": true
+},
+"home_sn_12_10": {
+"plants": true
+},
+"home_sn_13_trailer_25": {
+"floor": 2.3174,
+"plants": true,
+"up": 0.127
+},
+"home_sn_13_trailer_27": {
+"floor": 2.0289,
+"plants": true,
+"up": 0.114
+},
+"home_sn_14_01": {
+"plants": true
+},
+"home_sn_14_04": {
+"plants": true
+},
+"home_ss_20_house_11": {
+"plants": true
+},
+"home_ss_27_house_03a": {
+"plants": true
+},
+"home_ss_34_house_b": {
+"plants": true
+},
+"home_ss_63_house_03": {
+"plants": true
+},
+"home_ss_63_house_08": {
+"plants": true
+},
+"home_tr_abi_02_house5a": {
+"plants": true
+},
+"home_tw10_02b_05": {
+"plants": true
+},
+"home_tw10_06_02": {
+"floor": 19.812,
+"plants": true,
+"up": 0.16
+},
+"home_tw10_07b_house_010": {
+"plants": true
+},
+"home_tw10_08b_02": {
+"plants": true
+},
+"home_tw10_08d_cabin_01": {
+"plants": true
+},
+"home_tw10_10_house_06": {
+"plants": true
+},
+"home_tw10_10b_14": {
+"floor": 2.8028,
+"plants": true,
+"up": 0.024
+},
+"home_tw10_10d_07": {
+"plants": true
+},
+"home_tw2_05_09": {
+"plants": true
+},
+"home_tw2_08_04": {
+"floor": 9.7932,
+"plants": true,
+"up": 0.028
+},
+"home_tw2_22_02": {
+"plants": true
+},
+"home_tw3_06_house_27b": {
+"floor": 23.4621,
+"up": 0.04
+},
+"home_tw3_06_trailer_056": {
+"floor": 24.4344,
+"plants": true,
+"up": 0.16
+},
+"home_tw3_07_trailer_04": {
+"floor": 28.3738,
+"up": 0.019
+},
+"home_tw3_08_03": {
+"plants": true
+},
+"home_tw3_08_trailer_13": {
+"floor": 22.7197,
+"plants": true,
+"up": 0.16
+},
+"home_tw3_08_trailer_42": {
+"plants": true
+},
+"home_tw3_13_house_5": {
+"plants": true
+},
+"home_tw3_13_house_6": {
+"floor": 22.2387,
+"plants": true,
+"up": 0.16
+},
+"home_tw3_15_14": {
+"floor": 22.1777,
+"plants": true,
+"up": 0.024
+},
+"home_tw4_27_11": {
+"plants": true
+},
+"home_tw4_30": {
+"plants": true
+},
+"home_tw4_30_07": {
+"plants": true
+},
+"home_tw4_31_04b": {
+"plants": true
+},
+"home_tw5_12_a": {
+"plants": true
+},
+"home_tw5_14_lrghouse_02": {
+"floor": 29.3243,
+"up": 0.041
+},
+"home_tw7_09_07": {
+"plants": true
+},
+"home_tw7_15_shack": {
+"floor": 2.3504,
+"plants": true,
+"up": 0.056
+},
+"home_tw7_24_02": {
+"floor": 6.2895,
+"up": 0.018
+},
+"home_tw7_27_10": {
+"floor": 5.1883,
+"up": 0.018
+},
+"home_tw7_27_11": {
+"plants": true
+},
+"home_tw7_27_20": {
+"plants": true
+},
+"home_tw7_27_21": {
+"plants": true
+},
+"home_tw7_27_house_15": {
+"plants": true
+},
+"home_tw7_27_house_17": {
+"plants": true
+},
+"orchard_house": {
+"floor": 68.502,
+"plants": true,
+"up": 0.16
+},
+"shop_ky_23_outfitters": {
+"floor": 2.3555,
+"plants": true,
+"up": 0.025
+},
+"shop_ky_24_gym": {
+"plants": true
+},
+"shop_ky_24_lotus": {
+"floor": 1.9339,
+"plants": true,
+"up": 0.032
+},
+"shop_ky_24_vet": {
+"floor": 3.3503,
+"plants": true,
+"up": 0.104
+},
+"shop_ky_27_community": {
+"plants": true
+},
+"shop_ky_27b_mermaid": {
+"plants": true
+},
+"shop_ky_33_getaway": {
+"floor": 5.351,
+"up": 0.043
+},
+"shop_ky_34_watersports": {
+"plants": true
+},
+"shop_ky_37_diving": {
+"plants": true
+},
+"shop_ky_37_offices": {
+"plants": true
+},
+"shop_ky_40_marine": {
+"floor": 3.6341,
+"up": 0.029
+},
+"shop_ky_42_chips": {
+"floor": 4.017,
+"up": 0.053
+},
+"shop_ky_42_quayline": {
+"plants": true
+},
+"shop_ky_42_supply": {
+"plants": true
+},
+"shop_ky_44_icecream": {
+"floor": 3.4178,
+"up": 0.16
+},
+"shop_ky_47_pawn": {
+"floor": 4.7142,
+"plants": true,
+"up": 0.048
+},
+"shop_ky_49_bait": {
+"plants": true
+},
+"shop_ky_49_builder": {
+"floor": 3.3642,
+"up": 0.146
+},
+"shop_ky_49_motors": {
+"floor": 3.5643,
+"up": 0.049
+},
+"shop_ky_49_pizza": {
+"floor": 3.6458,
+"plants": true,
+"up": 0.045
+}
+}
