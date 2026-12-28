@@ -54,5 +54,21 @@ class LikeAWall(unittest.TestCase):
         self.assertEqual(self.like_wall(board(0, 3.4, 0, 3), board(4.6, 8, 0, 3)), (0.0, 0.0))
 
 
+class RestOfTheGlass(unittest.TestCase):
+    def pane(self, x0, x1, z0=1.0, z1=2.0, y=0.0):
+        return [[[x0, y, z0], [x1, y, z0], [x1, y, z1]], [[x0, y, z0], [x1, y, z1], [x0, y, z1]]]
+
+    def rest(self, *panes):
+        return facade.rest_of_the_glass({'side': 'south', 'low': [1.0, 0, 1.0], 'high': [2.0, 0, 2.0]}, np.array([one for pane in panes for one in pane]))
+
+    def test_glass_that_goes_on_beside_a_narrowed_window_goes_whole(self):
+        box = self.rest(self.pane(0.7, 2.0))
+        self.assertAlmostEqual(box['low'][0], 0.69)
+        self.assertAlmostEqual(box['high'][0], 2.01)
+
+    def test_glass_in_the_opening_and_that_of_the_next_window_are_left_alone(self):
+        self.assertIsNone(self.rest(self.pane(1.0, 2.0), self.pane(2.0, 3.0), self.pane(0.7, 2.0, y=1.0)))
+
+
 if __name__ == '__main__':
     unittest.main()

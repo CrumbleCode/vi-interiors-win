@@ -1534,7 +1534,7 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
         print(f'{name}: {leaves} leaves of a door that never opens are gone')
     if home.interior.get('cutout'):
         facade.windows_first(home.interior, game, shapes)
-    if home.interior.get('cutout') and 'shop' in look and (count := facade.glass_stays(home.interior, game, shapes)):
+    if home.interior.get('cutout') and (count := facade.glass_stays(home.interior, game, shapes)):
         print(f'{name}: {count} windows keep the glass of the building')
     walls_again(game, home.interior)
     home.items[:], up, gone = clothes.hung(beds.made(home.interior['items']), home.box_of)

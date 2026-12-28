@@ -205,6 +205,25 @@ def windows_first(layout, game, shapes):
     return True
 
 
+COVERS, FURTHER, THIN = 0.03, 0.6, 0.01                  # metres: how far glass must come over an opening to count, how far it may go on beside it, and round what is cut
+
+
+def rest_of_the_glass(opening, panes):
+    """The box round the painted glass that is before an opening and goes on beside it, or None. A window that ends before a door is narrower than its glass:
+    what is not wholly in the opening is not cut out with it."""
+    out = room_pack.WAY_OUT[opening['side']][0]
+    flat = [axis for axis in range(3) if axis != out]
+    low, high = np.array(opening['low'], float), np.array(opening['high'], float)
+    first, last = panes.min(axis=1), panes.max(axis=1)
+    before = (np.abs(first[:, out] - low[out]) < 0.059) & (np.abs(last[:, out] - low[out]) < 0.059)
+    before &= ((np.minimum(last, high) - np.maximum(first, low))[:, flat] > COVERS).all(axis=1)
+    beside = (np.maximum(low - first, last - high)[:, flat]).max(axis=1)
+    found = before & (beside > 0.029) & (beside < FURTHER)
+    if not found.any():
+        return None
+    return {'low': [round(float(v), 4) for v in first[found].min(axis=0) - THIN], 'high': [round(float(v), 4) for v in last[found].max(axis=0) + THIN]}
+
+
 def glass_stays(layout, game, shapes):
     """The panes that are not in the part of the building that is cut stay where they are: one looks through them. Gives how many."""
     cut, panes, painted = layout['cutout'], [], []
@@ -224,6 +243,10 @@ def glass_stays(layout, game, shapes):
             continue
         grown = np.full(3, 0.029)
         grown[room_pack.WAY_OUT[opening['side']][0]] = 0.059
+        if box := rest_of_the_glass(opening, panes[painted]):
+            layout['cutout']['boxes'].append(box)
+            left = ~((panes >= box['low']) & (panes <= box['high'])).all(axis=(1, 2))
+            panes, painted = panes[left], painted[left]
         there = ((panes >= np.subtract(opening['low'], grown)) & (panes <= np.add(opening['high'], grown))).all(axis=(1, 2))
         if not (there if opening.get('plain') else there & painted).any():
             opening.pop('plain', None)
