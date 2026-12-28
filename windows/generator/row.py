@@ -83,8 +83,8 @@ def shelf(goods, rng, wide=2.15, tops=(0.92,)):
 def desks(shops, home, space, rng, ceiling, visitors=2):
     """One to sit at with customers, as those of the game's own offices are."""
     real = blocks.desks(home.lists)
-    for away, chairs in (0.35, visitors), (0.0, 1), (0.0, 0):               # a narrow shop has room for one chair, or for none
-        if shops.counter(space, [(home.main, shops.desk(one, rng, away, chairs)) for one in rng.sample(real, min(24, len(real)))], rng, home.main, ceiling):
+    for away, chairs in (0.55, visitors), (0.35, visitors), (0.0, 1), (0.0, 0):               # a narrow shop has room for one chair, or for none
+        if shops.counter(space, [(home.main, shops.desk(one, rng, away, chairs)) for one in rng.sample(real, min(24, len(real)))], rng, home.main, ceiling, 0.6):
             return
     space.lacks['a desk'] = 25
 

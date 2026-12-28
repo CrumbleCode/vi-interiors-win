@@ -40,6 +40,13 @@ class NotDoors(unittest.TestCase):
     def test_doors_to_a_terrace_stay_doors(self):
         self.assertEqual(self.read(0.1, 4), 5)
 
+    def test_what_hangs_right_beside_a_door_is_a_window(self):
+        """A clinic had its entrance in a window 0.7 m up, with the real door beside it: no steps fit there."""
+        real, window = (np.array([0.0, 0, 1.13]), np.array([1.11, 0.08, 2.27])), (np.array([1.3, 0.09, 1.8]), np.array([1.22, 0.01, 2.15]))
+        self.assertEqual(facade.hung_up([real, window]), {1})
+        self.assertEqual(facade.hung_up([real, (np.array([3.0, 0.09, 1.8]), window[1])]), set())       # room for steps
+        self.assertEqual(facade.hung_up([real, (np.array([1.3, 0.09, 1.2]), window[1])]), set())       # as good as level
+
     def test_two_are_no_row(self):
         self.assertEqual(self.read(0.7, 2), 3)
 

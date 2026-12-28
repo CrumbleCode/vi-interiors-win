@@ -372,7 +372,20 @@ def french(building, known):
 
 
 KNEE = 0.6                                               # metres that the glass of a window starts above the floor, and that of a door does not
+NO_STEPS, STEPS_FROM = 1.8, 0.45                         # metres between two doors in one wall that leave no room for steps, and what they differ in height then
 HIGHER_SILL, IN_A_ROW = (0.3, 1.2), 3                   # metres that such a window is over the foot of the real door, and how many there are at least
+
+
+def hung_up(doors):
+    """Numbers of the doors that are windows right beside a real door: in the same wall, so near that no steps go up to them, and their foot well above it."""
+    out = set()
+    for number, (at, size) in enumerate(doors):
+        axis = int(size[1] > size[0])
+        for other, (place, measure) in enumerate(doors):
+            if other != number and int(measure[1] > measure[0]) == axis and abs(at[1 - axis] - place[1 - axis]) < 0.4 and abs(at[axis] - place[axis]) < NO_STEPS \
+                    and STEPS_FROM < (at[2] - size[2] / 2) - (place[2] - measure[2] / 2) < HIGHER_SILL[1]:
+                out.add(number)
+    return out
 
 
 def not_doors(building, doors):
@@ -388,8 +401,9 @@ def not_doors(building, doors):
         return any(abs((pane['low'][axis] + pane['high'][axis]) / 2 - at[axis]) < 0.1 and abs(pane['low'][1 - axis] - at[1 - axis]) < 0.2
                    and pane['low'][2] - foot[number] > 0.05 and pane['low'][2] < at[2] and pane['high'][axis] - pane['low'][axis] < size[axis] - 0.1
                    and any(KNEE < pane['low'][2] - one < 1.5 for one in foot) for pane in panes)
+    windows = hung_up(doors)
     return [door for number, door in enumerate(doors)
-            if not (has_pane(number) and HIGHER_SILL[0] < min((foot[number] - one for one in foot if foot[number] - one > 0.12), default=0) < HIGHER_SILL[1] and sum(alike(number, other) for other in range(len(doors))) >= IN_A_ROW)]
+            if number not in windows and not (has_pane(number) and HIGHER_SILL[0] < min((foot[number] - one for one in foot if foot[number] - one > 0.12), default=0) < HIGHER_SILL[1] and sum(alike(number, other) for other in range(len(doors))) >= IN_A_ROW)]
 
 
 def gates_of(building):

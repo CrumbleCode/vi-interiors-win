@@ -342,8 +342,12 @@ AT_TILL = {'tackle': ([['prop_am_tips_jar_01a', 0], ['prop_am_fishing_box_tackle
                       [['mint_nautical_map_01a', 0.65, 0.02, 1.7, 180], ['mint_chart_diving_01a', 1.85, 0.02, 1.7, 180], ['prop_am_coolbox_01a', 0.6, 0.32, 0, 183], ['prop_am_fishing_tacklebox_01a', 0.62, 0.3, 0.505, 171], ['prop_am_coolbox_01b', 1.85, 0.3, 0, 177]])}
 
 
-def counter(space, options, rng, main, ceiling):
-    """The counter with what is behind it. Gives whether there is one."""
+BACK_TO_DOOR = 18                                        # what it costs when who sells has the door behind them: only when there is no other wall
+
+
+def counter(space, options, rng, main, ceiling, loose=0.0):
+    """The counter with what is behind it. Gives whether there is one. loose: metres that it had better stay off the corners, as a desk does: against the wall
+    beside it, or the window, who sits there cannot get out."""
     room, best = space.room, None
     door = next((d for d in room.doors if getattr(d, 'outer', False)), room.doors[0] if room.doors else None)
     x, y = plans.spot(room, door.side, door.middle)
@@ -365,7 +369,8 @@ def counter(space, options, rng, main, ceiling):
                     continue                             # nobody could get behind it
                 a, b = plans.spot(room, side, start + wide / 2)
                 away = math.hypot(a - x, b - y)
-                price = abs(away - 3.4) + (2.5 if side == plans.OPPOSITE[door.side] else 0 if side != door.side else 6) - (1.6 if source == main else 0) - 0.02 * len(things) - 0.5 * min(wide, 0.5 * (high - low)) * (piece.source == 'made') + min(beside, 0.6) + rng.random() * 0.8
+                price = abs(away - 3.4) + (2.5 if side == plans.OPPOSITE[door.side] else 0 if side != door.side else BACK_TO_DOOR) - (1.6 if source == main else 0) - 0.02 * len(things) - 0.5 * min(wide, 0.5 * (high - low)) * (piece.source == 'made') + min(beside, 0.6) + rng.random() * 0.8
+                price += 12 * max(0.0, loose - beside)
                 if best is None or price < best[0]:
                     best = price, side, start, piece, rect
     if best is None:
