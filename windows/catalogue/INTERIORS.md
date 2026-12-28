@@ -202,7 +202,7 @@ spreadsheet. The value is a guess of ours for the balance of a game, not somethi
 |---|---|---|---|---|---|---|---|
 | `int_shop_ky_23_hatch` | tackle shop | -3317.5, -6644.9, 1.9 | 1 | 1 | 66 | 4 |  |
 | `int_shop_ky_23_outfitters` | outfitter | -3192.6, -6568.9, 2.4 | 2 | 1 | 167 | 6 |  |
-| `int_shop_ky_24_gym` | gym | -3110.0, -6635.8, 2.9 | 1 | 1 | 293 | 9 |  |
+| `int_shop_ky_24_gym` | gym | -3110.0, -6635.8, 5.4 | 1 | 1 | 294 | 9 |  |
 | `int_shop_ky_24_lotus` | bar | -3237.6, -6735.7, 1.9 | 1 | 1 | 162 | 9 |  |
 | `int_shop_ky_24_nautic` | tackle shop | -3257.5, -6752.4, 1.9 | 1 | 1 | 274 | 6 |  |
 | `int_shop_ky_24_renu` | cosmetic clinic | -3217.8, -6690.6, 2.1 | 2 | 1 | 205 | 11 |  |

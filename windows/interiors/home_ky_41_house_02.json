@@ -1338,7 +1338,6 @@
   {"model": "prop_am_magazine_hunting_02a", "position": [-2674.6602, -5926.4001, 11.5], "rotation": [0.0, 0.0, -0.99904, 0.042796]},
   {"model": "prop_am_envelope_01a", "position": [-2674.2794, -5926.5535, 11.497], "rotation": [0.0, 0.0, -0.064106, 0.997959]},
   {"model": "prop_am_orn_girl_01a", "position": [-2675.5372, -5926.4297, 11.5], "rotation": [0.002605, 0.00095, -0.997177, -0.075642]},
-  {"model": "prop_am_cd_disc_01a", "position": [-2674.2023, -5926.5058, 11.505], "rotation": [-0.004799, 0.000102, -0.108334, 0.994115]},
   {"model": "prop_am_orn_figurine_01a", "position": [-2674.1839, -5926.4975, 11.5], "rotation": [0.002306, 0.000251, -0.999865, -0.007633]},
   {"model": "prop_am_cushion_03b", "position": [-2672.0726, -5926.8771, 11.379], "rotation": [-0.023784, 0.003469, -0.31868, 0.947666]},
   {"model": "prop_am_magazine_hunting_01a", "position": [-2675.0403, -5929.1555, 11.101], "rotation": [0.0, 0.0, 0.989696, 0.14361]},

@@ -184,7 +184,7 @@ int_home_tw7_27_house_15,homes,home,house,-4972.61,-2951.92,4.25,3,-4970.08,-294
 int_home_tw7_27_house_17,homes,home,house,-4736.1,-3189.66,6.27,7,-4737.18,-3196.73,6.26,155.9,2,236,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 laundry; 2 bedroom; 1 study; 1 walk-in closet,2,802000
 int_shop_ky_23_hatch,shops,business,tackle shop,-3319.07,-6638.63,1.87,1,-3317.51,-6644.91,1.87,209.9,1,66,,4,
 int_shop_ky_23_outfitters,shops,business,outfitter,-3195.89,-6577.02,2.36,2,-3192.57,-6568.85,2.36,303.6,1,167,,6,
-int_shop_ky_24_gym,shops,business,gym,-3099.48,-6640.01,2.92,1,-3110.04,-6635.83,2.92,125.0,1,293,,9,
+int_shop_ky_24_gym,shops,business,gym,-3099.58,-6640.01,5.37,1,-3110.02,-6635.8,5.37,125.0,1,294,,9,
 int_shop_ky_24_lotus,shops,business,bar,-3235.57,-6728.8,1.93,1,-3237.58,-6735.71,1.93,124.0,1,162,,9,
 int_shop_ky_24_nautic,shops,business,tackle shop,-3249.92,-6745.3,1.88,1,-3257.52,-6752.37,1.88,126.0,1,274,,6,
 int_shop_ky_24_renu,shops,business,cosmetic clinic,-3215.82,-6697.84,2.12,2,-3217.76,-6690.57,2.12,35.0,1,205,,11,

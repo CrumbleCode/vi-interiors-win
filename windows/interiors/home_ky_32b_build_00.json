@@ -1079,7 +1079,6 @@
   {"model": "prop_am_cigarettes_redwood_01a", "position": [-1975.7692, -5645.7893, 3.2656], "rotation": [-0.7062, 0.0357, -0.0357, 0.7062]},
   {"model": "prop_am_spray_squrt_01a", "position": [-1975.5172, -5645.4843, 3.2516], "rotation": [0.0, 0.0, -1.0, 0.0]},
   {"model": "prop_am_ashtray_01b", "position": [-1965.2326, -5649.8636, 2.6486], "rotation": [-0.000591, -0.000609, 0.728061, 0.68557]},
-  {"model": "prop_am_cd_disc_01a", "position": [-1966.0549, -5649.7595, 2.6486], "rotation": [-0.001571, 0.004878, -0.187616, 0.982236]},
   {"model": "prop_am_energy_berserker_can_01b", "position": [-1965.5292, -5649.8462, 2.6486], "rotation": [0.000507, -0.000493, 0.716928, 0.697134]},
   {"model": "prop_am_cigarette_01a", "position": [-1965.4911, -5649.7461, 2.6546], "rotation": [-0.343106, -0.057003, 0.924754, -0.154083]},
   {"model": "prop_am_usb_drive_01a", "position": [-1965.277, -5649.6448, 2.6486], "rotation": [-0.000101, 9.9e-05, -0.835486, 0.549525]},
