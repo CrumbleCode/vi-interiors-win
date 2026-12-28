@@ -6,11 +6,14 @@ of the game changed.
 
 <p align="center">
   <a href="https://aviary.at/open/?mod=vi-interiors"><img src="https://aviary.at/img/install-badge.svg" alt="Install with aVIary" height="36"></a>
+  <br><b>The easiest way to install</b>
 </p>
 
 ## Download
 
-The easiest way is the button above: [aVIary](https://aviary.at), a mod manager for GTA VI, puts the mod in the right place and lets you pick the extensions. Or download them yourself:
+**With [aVIary](https://aviary.at/open/?mod=vi-interiors), the easiest way:** a free mod manager for GTA VI. It puts the mod in the right folder of your build, lets you pick the extensions, and tells you when there is a new version.
+
+**By hand:** download these, and follow [the instructions](../windows/PLAYERS.md). Either way, start the game **twice**: the first time the mod makes its buildings.
 
 | Download | What you can enter | |
 |---|---|---|

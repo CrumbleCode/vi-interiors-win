@@ -18,6 +18,11 @@ the same mod, made to run on Windows. The other 28 homes and the people are only
 
 ## Install
 
+**The easiest way is [aVIary](https://aviary.at/open/?mod=vi-interiors)**, a free mod manager for GTA VI: click Install, pick the extensions you want, and
+everything goes in the right folder. Then start the game **twice**: see "The first start" below.
+
+### By hand
+
 1. Close the game and unpack this zip.
 2. Double-click `install.cmd` in that folder, and give the folder of your build: the one with `larp.exe`, `vodka.exe` or `victory-amd.exe`. The window
    says how many interiors were put in.
@@ -37,6 +42,8 @@ By hand: put the folder `addon-packs` in `mods` of your build. Put `addon-packs.
 There is nothing of the game in this download. At the first start the mod makes the interiors itself, out of the files of your own game:
 load your save, and within a few minutes it says that they are ready. **Start the game again**, and you can walk in. This happens once, and
 again after an update of the mod or a new extension. The interiors take about 90 MB, and 430 MB with all extensions.
+
+If you have Home Invasions too, it may say at that first start that it did not find VI Interiors: there are no buildings yet. That is gone at the second start.
 
 ## In the game
 
