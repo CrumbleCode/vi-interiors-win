@@ -142,9 +142,11 @@ def cut(rect, most, rng, lines):
     if high - low < 4.2:
         flat = not flat
         low, high = (rect[0], rect[1]) if flat else (rect[2], rect[3])
-    for _ in range(6):
+    ends = rect[2:] if flat else rect[:2]
+    taken = [(a, b) for a, b, wall in lines['x' if flat else 'y'] if min(abs(wall - end) for end in ends) < 0.9]       # windows in the walls that it would end in
+    for _ in range(14):
         at = round(rng.uniform(low + 2.0, high - 2.0), 2)
-        if not any(a - 0.12 < at < b + 0.12 for a, b, lo, hi in lines['x' if flat else 'y'] if lo < (rect[3] if flat else rect[1]) + 0.9 and hi > (rect[2] if flat else rect[0]) - 0.9):
+        if not any(a - 0.12 < at < b + 0.12 for a, b in taken):
             break
     else:
         return [rect]
@@ -295,15 +297,18 @@ class Cells:
 
 
 def best_of(fixed, tiles, openings, wanted, rng, tries, most, taken=()):
-    lines = {way: [(first, last, at - 0.6, at + 0.6) for _, side, first, last, at in openings if (side in ('north', 'south')) == (way == 'x')] for way in 'xy'}
+    lines = {way: [(first, last, at) for _, side, first, last, at in openings if (side in ('north', 'south')) == (way == 'x')] for way in 'xy'}
     best = None
-    for _ in range(tries):
-        pieces = [piece for tile in tiles for piece in cut(tile, rng.uniform(0.6, 1.3) * most, rng, lines)]
-        cells = Cells(fixed, pieces, openings, None, taken)
+    for number in range(tries):
+        size_ = rng.uniform(0.6, 1.3) * most
+        # First by chance, and then the best so far with one of its rectangles cut in another way.
+        one = rng.randrange(len(tiles)) if best and number > tries * 0.4 and tiles else None
+        ready = [cut(tile, size_, rng, lines) if one is None or n == one else best[3][n] for n, tile in enumerate(tiles)]
+        cells = Cells(fixed, [piece for pieces in ready for piece in pieces], openings, None, taken)
         found = cells.named(wanted, rng)
         if found and (best is None or found[0] < best[0]):
-            best = found[0], found[1], cells
-    return best
+            best = found[0], found[1], cells, ready
+    return best and best[:3]
 
 
 def design(lower, upper, front, below, above, garage, rng, tries=120, halls_=6):
