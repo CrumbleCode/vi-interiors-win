@@ -26,5 +26,15 @@ class Fill(unittest.TestCase):
         self.assertEqual((gaps.fill(layout, BOXES.__getitem__, random.Random(1)), len(layout['items'])), (0, 1))
 
 
+class OffTheBack(unittest.TestCase):
+    def test_only_what_is_over_the_back_goes(self):
+        sofa = {'model': 'prop_am_sofa_40a_2s', 'position': [2.0, 3.0, 0.0], 'rotation': [0, 0, 0, 1]}
+        thing = lambda model, x, y, z: {'model': model, 'position': [x, y, z], 'rotation': [0, 0, 0, 1]}
+        layout = {'items': [sofa, thing('prop_am_laptop_02a', 2.6, 2.75, 0.71), thing('prop_am_magazine_hunting_01b', 2.0, 2.6, 0.45), thing('prop_am_cushion_02b', 2.2, 2.7, 0.7),
+                            thing('prop_am_laptop_02a', 2.0, 1.5, 0.75)]}
+        self.assertEqual(gaps.off_the_back(layout), 1)
+        self.assertEqual([item['position'][1] for item in layout['items']], [3.0, 2.6, 2.7, 1.5])
+
+
 if __name__ == '__main__':
     unittest.main()

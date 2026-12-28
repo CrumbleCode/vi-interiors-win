@@ -10,6 +10,9 @@ SEAT, TABLE = re.compile(r'chair_arm_|sofa_\w+_1s$'), re.compile(r'table_(coffee
 CHAIRS, TABLES, RUG, BOOKS = ('prop_am_chair_arm_08a', 'prop_am_sofa_34a_1s'), ('prop_am_table_side_02a',), 'mint_rug_18a', ('prop_am_books_02a', 'prop_am_vase_08a')
 FLAT = re.compile(r'rug|mat_|decal|floor(?!_lamp|_torch)|ceiling|beam|socket|switch|cornice|stain')
 MOST = 2
+SOFT = re.compile(r'sofa_|chair_arm_')
+LOOSE = re.compile(r'laptop|notebook|sketchbook|controller|_books?_|magazine|_cup_|plate|phone|bottle|remote|pills|newspaper|glass_|_can_')
+OVER_SEAT = 0.68                                         # metres above the floor: higher than any seat or arm of a chair
 
 
 def bare(layout, box_of, low, high):
@@ -36,12 +39,27 @@ def bare(layout, box_of, low, high):
     return float(free[i, k]), float(xs[i]), float(ys[k])
 
 
+def off_the_back(layout):
+    """Takes away what lies in the air over the back of a sofa: in the rooms of the game that it came from, there was a table behind it. Gives how many."""
+    seats = [item for item in layout['items'] if SOFT.search(item['model'])]
+    away = set()
+    for item in layout['items']:
+        if not LOOSE.search(item['model']):
+            continue
+        for seat in seats:
+            dx, dy, up = (a - b for a, b in zip(item['position'], seat['position']))
+            turn = 2 * math.atan2(seat['rotation'][2], seat['rotation'][3])
+            along, back = dx * math.cos(turn) + dy * math.sin(turn), dy * math.cos(turn) - dx * math.sin(turn)
+            if OVER_SEAT < up < 1.0 and -0.9 < back < 0.05 and abs(along) < (1.2 if '_3s' in seat['model'] else 0.95 if '_2s' in seat['model'] else 0.5):
+                away.add(id(item))
+    layout['items'][:] = [item for item in layout['items'] if id(item) not in away]
+    return len(away)
+
+
 def fill(layout, box_of, rng):
     """Changes the layout. Gives how many places to sit it got."""
     room, origin = layout['rooms'][0], layout['origin']
     low, high = ([v - o for v, o in zip(room[end], origin)] for end in ('low', 'high'))
-    if any(re.search(r'prefab_am_int_stairs', item['model']) for item in layout['items']):       # the hole over a stairway is no floor
-        return 0
     models = sorted({item['model'] for item in layout['items']})
     chairs, tables = [m for m in models if SEAT.search(m)] or CHAIRS, [m for m in models if TABLE.search(m) and max(box_of(m)[1][:2]) < 0.6] or TABLES
     done = 0

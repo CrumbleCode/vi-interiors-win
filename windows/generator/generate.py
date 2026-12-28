@@ -1541,6 +1541,8 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     if up or gone:
         print(f'{name}: {up} clothes came up to their rail, {gone} had none')
     home.interior['items'] = home.items
+    if count := gaps.off_the_back(home.interior):
+        print(f'{name}: {count} things lay in the air over the back of a sofa')
     if 'shop' not in look and (seats := gaps.fill(home.interior, home.box_of, random.Random('gaps ' + name))):
         print(f'{name}: {seats} more places to sit, as its floor was bare')
     turned, moved = loosen.loosen(home.interior, shapes, random.Random('loose ' + name))
