@@ -70,7 +70,15 @@ def games(shops, space, kind, rng):
     row = piece([[P + model, 0.42 + 0.82 * k, 0.05 + max(0.0, back[k]), 0, 180] for k, model in enumerate(machines)], 0.05 + 0.82 * len(machines), 1.4 if not drink else 1.1, 1.9)
     music = piece([[P + 'jukebox_01a', 0.5, 0.42, 0, 180]], 1.0, 1.0, 1.7)
     darts = piece([[P + 'dartboard_01a', 0.6, 0.02, 1.73, 180]], 1.2, 0.3, 2.0)
+    if not drink and room.area > 19:                     # and something to play together in the middle
+        flat = room.wide >= room.deep
+        pool(space, POOL if not flat else [[m, -y, x, z, turn + 90] for m, x, y, z, turn in POOL], *((2.95, 1.65) if flat else (1.65, 2.95)))
     along(shops, space, [row, music] + [darts] * drink, rng, high=2.1)
+    if not drink:
+        extra = piece([[P + 'arcade_game_hunting_01a', 0.5, 0.05 + max(0.0, space.home.box_of(P + 'arcade_game_hunting_01a')[1][1]), 0, 180]], 1.0, 1.2, 1.9)
+        along(shops, space, [extra], rng, high=2.1)
+        from . import trades
+        trades.decorate(space, rng, trades.PICTURES['pizza'])
     if drink:
         smokes = piece([[P + 'vending_cigarettes_01a', 0.3, 0.05, 0, 180]], 0.6, 0.6, 1.65)
         stand = lambda: piece([[P + 'table_16a', 0.95, 0.62, 0, rng.uniform(-20, 20)], [P + 'chair_stool_16a', 0.24, 0.55, 0, 90 + rng.uniform(-15, 15)], [P + 'chair_stool_16a', 1.66, 0.6, 0, 270 + rng.uniform(-15, 15)],
@@ -93,6 +101,7 @@ def party(shops, space, kind, rng):
     turned = [[m, -y, x, z, turn + 90] for m, x, y, z, turn in long]
     for near in ((0.3, 0.3), (0.7, 0.7), (0.5, 0.5)):
         free_middle(space, long, 3.4, 2.6, near) or free_middle(space, turned, 2.6, 3.4, near)
+    pictures(space, rng, 'pizza')
 
 
 def bench(shops, space, kind, rng):
@@ -170,6 +179,14 @@ def cook(shops, space, kind, rng, style, ceiling):
     home = space.home
     real = [(s.name, w) for s, r in shops.rooms_for(style['lists'], ('ffd', 'del'), lambda role: not shops.TOILET.search(role)) for w in r.walls]
     real = shops.only(real, {'goods': shops.KITCHENWARE, 'never': shops.WASHROOM}, 0.15)
+    # A steel table in the middle where the food is made ready, two in a large kitchen; the walls leave room for it.
+    ready = [[P + 'table_metal_01a', 0, 0, 0, 0], [P + 'chopping_board_01a', -0.5, 0.05, 0.86, 8], [P + 'knife_block_01a', -0.8, 0.15, 0.86, 200], [P + 'food_tray_prep_01a', 0.1, 0, 0.86, 90], [P + 'plate_stack_01a', 0.62, 0.05, 0.86, 0]]
+    tables = [near for near in (((0.3, 0.5), (0.7, 0.5)) if space.room.wide > space.room.deep else ((0.5, 0.3), (0.5, 0.7)))][:1 + (space.room.area > 24)]
+    if min(space.room.wide, space.room.deep) > 3.1:
+        flat = space.room.wide > space.room.deep
+        for near in tables:
+            things = [[m, -y, x, z, turn + 90] for m, x, y, z, turn in ready] if not flat else ready
+            free_middle(space, things, *((1.95, 0.9) if flat else (0.9, 1.95)), near)
     shops.fill_walls(space, real, rng, '', ceiling, 1.05, len(home.items) + 90)
 
 
@@ -179,7 +196,9 @@ def exam(shops, space, kind, rng, second=False):
     across = space.room.wide > space.room.deep
     table = [P + ('table_massage_01a' if kind == 'vet' else 'bed_medical_01b'), 0, 0, 0, 0]
     around = [table, [P + 'cart_medical_02a', -0.92, 0.85, 0, 90], [P + 'surgical_tray_01a', -0.92, 0.85, 1.035, 90]]
-    free_middle(space, [[m, -y, x, z, t + 90] for m, x, y, z, t in around] if across else around, 2.4, 2.4)
+    turned = lambda things, turn: [[m, -y, x, z, t + 90] for m, x, y, z, t in things] if turn else things
+    if not free_middle(space, turned(around, across), 2.4, 2.4) and not any(free_middle(space, turned([table], turn), *((2.5, 1.9) if turn else (1.9, 2.5))) for turn in (across, not across)):
+        space.lacks['table to be looked over on'] = 12
     poster = [M + '2d_calendar_animal_0%da' % (4 if second else 1), 0.4, 0.02, 1.6, 180] if kind == 'vet' else [M + 'wall_poster_medical_01' + ('b' if second else 'a'), 0.4, 0.02, 1.65, 180]
     along(shops, space, [piece([[M + 'sink_unit_medical_01a', 1.14, 0.02, 0, 180]], 1.7, 0.7, 2.25), piece([[M + 'storage_medical_01a', 0.57, 0.3, 0, 180]], 1.15, 0.6, 2.1),
                          piece([[P + 'chair_waiting_01a', 0.4, 0.45, 0, 180], poster], 0.8, 0.8, 2.0), piece([[P + 'bin_medical_01a', 0.3, 0.3, 0, 0]], 0.6, 0.6, 0.6)], rng)
@@ -213,6 +232,28 @@ def meeting(shops, space, kind, rng):
     along(shops, space, [piece([[P + 'whiteboard_01a', 1.05, 0.02, 0, 180]], 2.1, 0.2, 2.2), piece([['veg_pot_snakeplant_int_01', 0.35, 0.35, 0, 0]], 0.7, 0.7, 1.9)], rng)
 
 
+def pictures(space, rng, of='office'):
+    from . import trades
+    trades.decorate(space, rng, trades.PICTURES[of], 2.6)
+
+
+ON_THE_WAY = [M + 'picture_frame_18a', M + 'painting_low_02b', M + 'wall_art_m_01a', M + 'wall_art_m_01v', M + '2d_poster_scenic_02a']
+
+
+def passage(space, kind, rng):
+    """Pictures in a long hall, by turns on one side and on the other, away from its doors."""
+    room = space.room
+    long = max(room.wide, room.deep)
+    if long < 3:
+        return
+    sides, pictures = (('south', 'north') if room.wide > room.deep else ('west', 'east')), rng.sample(ON_THE_WAY, len(ON_THE_WAY))
+    for number in range(min(len(pictures), int(long / 2.2))):
+        side = sides[number % 2]
+        for middle in sorted((room.along(side)[0] + 0.5 + 0.1 * k for k in range(int((long - 1) / 0.1))), key=lambda at: abs(at - room.along(side)[0] - long * (number + 0.5) / int(long / 2.2))):
+            if space.hang((pictures[number],), side, middle, 1.6):
+                break
+
+
 def furnish(shops, home, spaces, style, rng, ceiling):
     kind, done = style['shop'], []
     for name, space in spaces.items():
@@ -222,8 +263,11 @@ def furnish(shops, home, spaces, style, rng, ceiling):
             exam(shops, space, kind, rng, name == 'exam2')
         elif name in ('kennel', 'meeting'):
             globals()[name](shops, space, kind, rng)
+            if name == 'meeting':
+                pictures(space, rng)
         elif name in ('desks', 'desks2'):
             desks(shops, space, kind, rng, style, int(5 * space.room.area))
+            pictures(space, rng)
         elif name.startswith('annex'):
             from . import outdoors
             outdoors.window(shops, space, kind, rng, style)
@@ -231,6 +275,7 @@ def furnish(shops, home, spaces, style, rng, ceiling):
             cook(shops, space, kind, rng, style, ceiling)
         elif name == 'hall':
             shops.lights(space, 'spot')
+            passage(space, kind, rng)
         elif name in ('gents', 'ladies'):
             space.lights()
             homes.bathing(space, style, tub=False)

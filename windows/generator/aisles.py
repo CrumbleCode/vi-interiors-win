@@ -20,6 +20,7 @@ DIVE = ['mask_diving_01a', 'clutter_diving_05a', 'book_diving_row_01a', 'clutter
 BEACH = ['bag_beach_02a', 'towel_pile_3h_01a', 'towel_pile_3h_01c', 'towel_pile_4h_01a', 'suncream_stock_01a', 'summer_hat_01a', 'beach_bucket_02a', 'coolbox_03a', 'beach_bucket_stack_01a', 'suncream_eclipse_01a', 'suncream_pharaoh_01a']
 TACKLE = ['fishing_tacklebox_01a', 'fishing_box_tackle_01a', 'coolbox_03a', 'fishing_bucket_01a', 'toolbox_02b', 'summer_hat_01a', 'flask_milk_01a', 'light_lantern_01b', 'suncream_stock_01a', 'con_bag_player_fish_cooler_01a', 'toolbox_03a']
 MARINE = ['auto_oil_oilio_01a', 'auto_oil_greasenation_01a', 'auto_oil_kinetline_01a', 'oil_container_03a', 'jerrycan_01a', 'toolbox_03a', 'toolbox_02b', 'light_lantern_01b', 'fishing_tacklebox_01a', 'coolbox_03a', 'oil_container_01a']
+PET = ['petfood_furries_02a', 'petfood_furries_03a', 'petfood_furries_01b', 'littertray_pet_01a', 'dog_bowl_01a', 'dog_bowl_02a', 'dog_toy_01a', 'dog_toy_03a', 'cage_pet_01a', 'cat_toy_01a', 'dog_foodtray_01a']
 HIGH = {'jerrycan_01a', 'beach_bucket_stack_01a', 'light_oil_lamp_01a', 'cs_gamingbackpack_01a', 'coolbox_03a', 'fishing_bucket_01a'}      # for the top or the lowest board only where they fit
 
 
@@ -136,15 +137,39 @@ def mixed(*kinds):
 BEACHWEAR = dict(goods='swim|bag_beach|souv|towel|sweatshirt|tshirt|basetop', never='leather|dn15b|_bskt|masks|int_clt_[56]|high_01b_coated|dining|pallet', kinds=('clt',))
 OUTDOOR = dict(goods='gmt_(tshirt|pants_cargo|shorts_cargo|shorts_chino|jacket|tank|shirt|hoodie)', never='leather|_bskt|jersey|teams|sports|dress|crop_f|jeans_f|swim|int_clt_[56]|pallet', kinds=('gun', 'clt'))
 # What the racks of a shop hold, what of the game's own shops stands between them, and how many of each by turns.
-STOCK = {'trails': (CAMP, 2, OUTDOOR, 2), 'outdoor': (CAMP, 2, OUTDOOR, 2), 'diver': (DIVE, 2, BEACHWEAR, 2), 'paddler': (BEACH, 2, BEACHWEAR, 2), 'tackle': (TACKLE, 2, OUTDOOR, 1), 'hook': (TACKLE, 2, OUTDOOR, 1),
+STOCK = {'vet': (PET, 1, None, 0), 'trails': (CAMP, 2, OUTDOOR, 2), 'outdoor': (CAMP, 2, OUTDOOR, 2), 'diver': (DIVE, 2, BEACHWEAR, 2), 'paddler': (BEACH, 2, BEACHWEAR, 2), 'tackle': (TACKLE, 2, OUTDOOR, 1), 'hook': (TACKLE, 2, OUTDOOR, 1),
          'baitmart': (TACKLE, 2, None, 0), 'chandler': (MARINE, 2, None, 0), 'nautical': (BEACH, 0, BEACHWEAR, 2)}
 
 
-def stock(shops, home, hall, rng, kind, each=9.0):
+def stock(shops, home, hall, rng, kind, each=6.5):
     """The rows of a shop of this kind: a unit to so many square metres of its floor at most. Gives how many."""
     goods, racks, clothes, rails = STOCK[kind]
     count = max(2, int(hall.room.area / each))
     stands = real(shops, home, **clothes) if clothes else []
     stands = [one for one in stands if one[1] > 0.85]
     rng.shuffle(stands)
-    return rows(hall, mixed(*(((stands, rails), ([rack(home, rng, goods) for _ in range(6)], racks)) if racks else ((stands, rails),))), count)
+    made = rows(hall, mixed(*(((stands, rails), ([rack(home, rng, goods) for _ in range(6)], racks)) if racks else ((stands, rails),))), count)
+    return made + between(hall, [one for one in stands if one[1] <= 1.5 and one[2] <= 1.5] or stands, max(1, int(hall.room.area / 40)))
+
+
+def between(space, units, most, aisle=1.1):
+    """One by one what still fits where the floor is emptiest, with an aisle round it."""
+    room, count = space.room, 0
+    for things, wide, deep in units * (most if units else 0):
+        spots = []
+        for across in (False, True):
+            a, b = (deep, wide) if across else (wide, deep)
+            for i in range(int((room.wide - a - 1) / 0.2) + 1):
+                for k in range(int((room.deep - b - 1) / 0.2) + 1):
+                    x, y = room.x0 + 0.5 + a / 2 + 0.2 * i, room.y0 + 0.5 + b / 2 + 0.2 * k
+                    rect = (x - a / 2, x + a / 2, y - b / 2, y + b / 2)
+                    if any(homes.meets(rect, other) for other in space.clear):
+                        continue
+                    free = min((max(other[0] - rect[1], rect[0] - other[1], other[2] - rect[3], rect[2] - other[3]) for other in space.taken), default=9)
+                    if free >= aisle:
+                        spots.append((free, x, y, across))
+        if spots and count < most:
+            _, x, y, across = max(spots)
+            put(space, (things, wide, deep), x, y, across)
+            count += 1
+    return count

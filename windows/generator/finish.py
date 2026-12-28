@@ -54,7 +54,7 @@ LINING = 0.012                                           # metres that the board
 # Shops: plain boards of a colour that shows no dirt, or of wood; nothing before the windows, as people should look in.
 SHOP = {'paints': GREYS, 'floor': (0.1, 0.014), 'round': (0.06, 0.016), 'sashes': None, 'before': (None,)}
 SHOPS = {'bar': {'paints': BROWNS, 'floor': (0.14, 0.02), 'round': (0.09, 0.022)}, 'coffee': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)},
-         'cafe': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)}, 'pizzeria': {'paints': BROWNS}, 'seafood': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)},
+         'cafe': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)}, 'pizzeria': {'paints': BROWNS}, 'ribs': {'paints': BROWNS}, 'seafood': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)},
          'jeweller': {'paints': WHITES, 'floor': (0.12, 0.018)}, 'clothes': {'paints': WHITES}, 'psychic': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)},
          'renu': {'paints': WHITES}, 'lodge': {'paints': BROWNS, 'floor': (0.12, 0.02)}}
 

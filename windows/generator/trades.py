@@ -195,6 +195,40 @@ def pizzeria(shops, home, spaces, rng, ceiling):
     decorate(hall, rng, PICTURES['pizza'])
 
 
+# --- ribs -------------------------------------------------------------------------------------------------------------
+
+def ribs(shops, home, spaces, rng, ceiling):
+    """A smokehouse: smokers behind a counter with sauces, booths of dark wood, long tables with a roll of paper on them, barrels, and beer signs."""
+    hall = spaces['shop']
+    lanes(hall)
+    shops.lights(hall, 'bowl')
+    top, front = 0.905, 2.6
+    sauces = [[P + 'bottle_sauce_01a', 2.75 + 0.1 * k, front + 0.05, top, rng.uniform(0, 360)] for k in range(5)]
+    pit = [[P + 'bbq_smoker_01a', 1.0, 0.45, 0, 180], [P + 'firewood_pile_01a', 2.4, 0.55, 0, 90], [P + 'firewood_pile_01a', 2.4, 0.55, 0.16, 84], [M + 'counter_deli_06a', 3.6, 0.04, 0, 180], [P + 'chopping_board_01a', 3.35, 0.32, top, 176],
+           [P + 'knife_block_01a', 3.95, 0.25, top, 180], [P + 'plate_stack_01a', 3.7, 0.3, top, 0], [M + 'menu_wall_04a', 3.6, 0.02, 1.85, 180], *[[M + 'counter_deli_06a', 0.62 + 1.2 * k, front - 0.33, 0, 180] for k in range(3)],
+           [P + 'till_01a', 2.1, front, top, 0], [P + 'tips_jar_01a', 2.5, front + 0.1, top, 0], *sauces, [P + 'kitchen_roll_01a', 0.35, front, top, 0], [P + 'food_tray_prep_01a', 1.0, front - 0.05, top, 4], [P + 'plate_stack_01a', 1.45, front, top, 0]]
+    built(shops, home, hall, rng, ceiling, pit, 4.3, 3.0, 2.3, less=2.6)
+    welcome = piece([[P + 'menu_stand_yellowjack_01a', 0.4, 0.4, 0, 180], [P + 'barrel_wood_01a', 1.15, 0.4, 0, 0], [P + 'veg_pot_snakeplant_int_01', 1.15, 0.4, 0.9, 0]][:2], 1.6, 0.8, 1.4)
+    along(shops, hall, [welcome], rng, door=outer_door(hall.room))
+    show = piece([[P + 'sign_thebbqhouse_01a', 0.75, 0.05, 0.75, 180], [P + 'barrel_wood_01a', 0.4, 0.42, 0, 0], [P + 'barrel_wood_01a', 1.15, 0.4, 0, 50]], 1.55, 0.85, 2.5)
+    drinks = piece([[P + 'drink_dispenser_bigchug_01a', 0.4, 0.04, 0, 180], [P + 'drink_dispenser_slushsquatch_01a', 1.12, 0.04, 0, 180]], 1.5, 1.1, 1.9)
+    along(shops, hall, [show, drinks] + [piece([[P + 'jukebox_01a', 0.5, 0.42, 0, 180]], 1.0, 1.0, 1.7)] * ('games' not in spaces), rng)
+    along(shops, hall, shops.booths(rng, max(4, int(hall.room.area / 15)), 'mint_ffl_tables_04b'), rng)
+    paper = lambda x: [[P + 'kitchen_roll_01b', x, 0, 0.752, rng.uniform(0, 360)], [P + 'bottle_sauce_01a', x + 0.16, 0.05, 0.752, 0], [P + 'bottle_sauce_01a', x + 0.17, -0.06, 0.752, 40]]
+    long = [[P + 'table_dining_08a', 0, 0, 0, 0], *paper(-0.6), *paper(0.6)] + [[P + 'chair_wood_13a', x, y, 0, turn + rng.uniform(-9, 9)] for x in (-1.0, 0, 1.0) for y, turn in ((0.85, 0), (-0.85, 180))]
+    long += [[P + 'plate_food_empty_01a', x, y * 0.27, 0.752, 0] for x in (-1.0, 0, 1.0) for y in (1, -1) if rng.random() < 0.7]
+    small = seats(rng, P + 'table_dining_10a', P + 'chair_wood_13a', 4, 0.74, lambda: [[P + 'plate_food_empty_01a', 0, 0.28, 0.752, 0]]) + paper(0)
+    count, want = 0, hall.room.area / 12
+    for number, near in enumerate(sorted(((x, y) for x in (0.15, 0.32, 0.5, 0.68, 0.85) for y in (0.2, 0.5, 0.8)), key=lambda p: rng.random())):
+        if count < want and (number % 2 == 0 and (free_middle(hall, long, 3.5, 2.7, near) or free_middle(hall, turned(long), 2.7, 3.5, near)) or free_middle(hall, small, 2.5, 2.5, near)):
+            count += 1
+    if count < 3:
+        hall.lacks['tables'] = 20
+    for sign in rng.sample(('sign_neon_patriotbeer_01a', 'sign_neon_logger_01a', 'sign_neon_dreich_01a', 'sign_neon_open_02a'), 2):
+        hall.bare_wall([P + sign], 1.8, least=1.4)
+    decorate(hall, rng, PICTURES['ribs'])
+
+
 # --- the coffee house -------------------------------------------------------------------------------------------------
 
 def coffee(rng):
@@ -317,7 +351,11 @@ def propane(shops, home, spaces, rng, ceiling):
     along(shops, hall, [show, cage[0], tall, shelf, piece(second, 3.4, 0.95, 1.5), small, cage[1]], rng)
     heaters = [[P + 'patio_heater_01a', -0.75, 0, 0, 0], [P + 'patio_heater_02a', 0.05, 0.1, 0, 40], [P + 'patio_heater_03a', 0.8, 0, 0, 180]]
     party = [[P + 'bbq_smoker_01a', 0, 0, 0, 0]]
-    islands(hall, rng, [(heaters, 2.4, 0.9), (party, 2.0, 1.0)], 2)
+    # Two rows of barbecues back to back on the floor, and bottles on pallets, as a wholesaler has them.
+    pair = [[P + model, x, y, 0, turn] for (model, _), (x, y, turn) in zip(rng.sample(grills, 4), ((-0.85, 0.42, 180), (0.85, 0.42, 180), (-0.85, -0.42, 0), (0.85, -0.42, 0)))]
+    pallet = lambda model, apart, count: [[P + 'pallet_01a', 0, 0, 0, 0], *[[P + model, apart * (i - (count - 1) / 2), apart * (k - (count - 1) / 2), 0.15, rng.uniform(0, 360)] for i in range(count) for k in range(count)]]
+    bags = [[P + 'pallet_01a', 0, 0, 0, 0], *[[P + 'charcoal_bbq_fireking_01a', x, y, 0.15, rng.uniform(-5, 5)] for x in (-0.27, 0.27) for y in (-0.45, -0.15, 0.15, 0.45)]]
+    islands(hall, rng, [(pair, 3.5, 1.7), (pallet('tank_gas_03b', 0.42, 3), 1.4, 1.5), (heaters, 2.4, 0.9), (bags, 1.3, 1.5), (party, 2.0, 1.0), (pallet('tank_gas_03e', 0.42, 3), 1.4, 1.5)], 6)
     decorate(hall, rng, PICTURES['motors'])
 
 
@@ -500,6 +538,8 @@ def contractor(shops, home, spaces, rng, ceiling):
 ROOMS = ('shop', 'repair', 'store', 'office', 'bath')
 SHED = {'papers': {'repair': 1}, 'more_floors': {'repair': 'garage'}}
 PICTURES = {
+    'ribs': ['2d_poster_scenic_01a', '2d_poster_scenic_05a', '2d_poster_sport_01a', '2d_poster_sport_05a', '2d_calendar_vehicle_01a', 'painting_low_02b', '2d_poster_movie_retro_03a'],
+    'office': ['wall_art_m_01a', 'wall_art_m_01v', 'art_canvas_02a', 'art_canvas_04a', 'art_canvas_05b', 'painting_low_06a'],
     'pizza': ['2d_poster_movie_retro_01a', '2d_poster_movie_retro_02a', '2d_poster_movie_retro_03a', '2d_poster_scenic_01a', '2d_poster_scenic_03a', '2d_poster_scenic_05a', '2d_poster_sport_01a', '2d_poster_sport_03a', 'painting_low_02b', 'painting_low_03c', '2d_poster_softdrink_02a', '2d_poster_softdrink_05a'],
     'pawn': ['2d_poster_game_retro_01a', '2d_poster_game_retro_02b', '2d_poster_game_retro_04a', '2d_poster_jewelry_03a', '2d_poster_jewelry_04b', '2d_poster_movie_retro_02a', '2d_poster_sport_02a', '2d_poster_military_01a', 'sign_pawn_10a', 'sign_pawn_05a'],
     'coffee': ['art_canvas_02a', 'art_canvas_02c', 'art_canvas_03b', 'art_canvas_04a', 'art_canvas_04c', 'art_canvas_05b', 'art_canvas_05c', 'painting_low_06a', 'painting_low_06d'],
@@ -508,6 +548,7 @@ PICTURES = {
 }
 KINDS = {
     'pawnbroker': {'name': 'pawn shop', 'from': ('pwn',), 'floors': ('tiles',), 'paints': (18,), 'back': ('pwn', 'cnv'), 'made': pawnbroker, 'lamp': None, 'rooms': ROOMS, **SHED},
+    'ribs': {'name': 'smokehouse', 'from': ('ffd', 'del'), 'floors': ('walnut',), 'paints': (22,), 'back': ('ffd', 'del'), 'made': ribs, 'lamp': None, 'kitchen': True, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'pizzeria': {'name': 'pizzeria', 'from': ('ffd', 'del'), 'floors': ('ceramic',), 'paints': (22,), 'back': ('ffd', 'del'), 'made': pizzeria, 'lamp': None, 'kitchen': True, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'coffee': {'name': 'coffee house', 'from': ('del',), 'floors': ('wood',), 'paints': (39,), 'back': ('del', 'cnv'), 'made': cafe, 'lamp': None, 'kitchen': True, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
     'paddler': {'name': 'canoes and kayaks', 'from': ('gun',), 'floors': ('wood',), 'paints': (25,), 'back': ('gas', 'cnv'), 'made': paddler, 'lamp': None, 'rooms': ROOMS, **SHED},

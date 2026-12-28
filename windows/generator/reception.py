@@ -2,7 +2,7 @@
 what hangs over them, something to read and to drink. The real hospitals of the game are wards, so nothing of their walls belongs here."""
 import re
 
-from . import plans
+from . import aisles, plans
 from .corner import outer
 from .special import M, P, along, free_middle, piece
 
@@ -56,6 +56,8 @@ def waiting(shops, home, spaces, rng, ceiling):
         model, wide = BENCH
         rows = [[model, 0, 0.02, 0, 180], [model, 0, -0.02, 0, 0]]
         free_middle(hall, rows, wide + 0.1, 1.5) or free_middle(hall, [[m, -y, x, z, turn + 90] for m, x, y, z, turn in rows], 1.5, wide + 0.1)
+    if kind == 'vet':                                    # food and what else an animal needs, where one waits
+        aisles.stock(shops, home, hall, rng, kind, 16)
     shops.lights(hall, 'panel')
 
 

@@ -88,6 +88,19 @@ def psychic(shops, home, spaces, rng, ceiling):
                      [P + 'tips_jar_01a', 0.92, 0.55, 0.905, 0]], 1.4, 0.8, 1.4)
     along(shops, space, [altar, seat, shelf, *beads[:1], candles, counter, *drape], rng)
     room = space.room
+    if room.area > 80:                                   # a large hall: things for sale on tables with a cloth, and a corner to sit in a ring
+        from . import decor
+        magic = [['candle_voodoo_01a', 'candle_voodoo_01c', 'candle_voodoo_01e', 'candles_03a'], ['orn_crystal_02a', 'orn_crystal_ball_01a', 'orn_crystal_02c', 'orn_crystal_02b'], ['orn_skull_01a', 'orn_cat_01a', 'orn_skull_02a', 'orn_pyramid_01a'],
+                 ['orn_spiritual_01a', 'orn_spiritual_02a', 'orn_spiritual_03a', 'orn_elephant_01a']]
+        ring = [[M + 'rug_12a', 0, 0, 0.004, 0], [P + 'table_coffee_12a', 0, 0, 0, 0], [P + 'candles_01a', 0, 0, 0.45, 0], [P + 'card_tarot_deck_01a', 0.25, 0.15, 0.45, 20], *[[P + 'chair_arm_12a', 1.25 * math.sin(math.radians(a)), 1.25 * math.cos(math.radians(a)), 0, -a] for a in (0, 120, 240)]]
+        flat = room.wide > room.deep
+        free_middle(space, ring, 3.4, 3.4, (0.85, 0.5) if flat else (0.5, 0.85))
+        for number, (a, b) in enumerate(((0.28, 0.3), (0.28, 0.7), (0.14, 0.5), (0.68, 0.3), (0.68, 0.7), (0.4, 0.2))[:max(2, int(room.area / 26))]):
+            cloth = decor.table(rng, number, decor.RUGS[number % len(decor.RUGS)] if number % 2 == 0 else None, magic)
+            if flat:
+                free_middle(space, [[m, -y, x, z, t + 90] for m, x, y, z, t in cloth], 2.0, 2.8, (a, b))
+            else:
+                free_middle(space, cloth, 2.8, 2.0, (b, a))
     for x, y in ((room.x0 + 0.3 * room.wide, room.y0 + 0.3 * room.deep), (room.x0 + 0.7 * room.wide, room.y0 + 0.7 * room.deep)):
         home.put(P + 'light_chandelier_semiflush_13a', x, y, ceiling, 0)
     if 'yoga' in spaces:                                 # the studio next door, in the same building
@@ -126,6 +139,11 @@ def renu(shops, home, spaces, rng, ceiling):
              [P + 'chair_modern_14b', 0, 1.25, 0, 0], [P + 'chair_modern_14b', 0, -1.25, 0, 180], [P + 'chair_modern_14a', -1.55, 0.15, 0, 90], [P + 'chair_modern_14a', 1.55, -0.15, 0, 270]]
     if not free_middle(front, group, 4.4, 3.6):
         free_middle(front, group[1:7], 2.6, 3.4)
+    if front.room.area > 60:                             # and one at the other end
+        ends = ((0.2, 0.5), (0.8, 0.5)) if front.room.wide > front.room.deep else ((0.5, 0.2), (0.5, 0.8))
+        used = front.taken[-1]
+        off = lambda end: abs(front.room.x0 + end[0] * front.room.wide - (used[0] + used[1]) / 2) + abs(front.room.y0 + end[1] * front.room.deep - (used[2] + used[3]) / 2)
+        free_middle(front, group, 4.4, 3.6, max(ends, key=off))
     row = piece([[P + 'chair_modern_14b', 0.85, 0.5, 0, 180], [P + 'table_side_15a', 1.95, 0.4, 0, 0], [P + 'vase_18b', 1.95, 0.4, 0.61, 0], [P + 'chair_modern_14b', 3.05, 0.5, 0, 180],
                  [M + '2d_poster_hair_beauty_03a', 0.85, 0.02, 1.7, 180], [M + '2d_poster_hair_beauty_04c', 3.05, 0.02, 1.7, 180]], 3.9, 1.0, 2.1)
     creams = piece([[M + 'shelf_medical_02a', 1.05, 0.02, 0, 180], *[[P + 'lotion_body_pharaoh_01a', 0.25 + 0.13 * k, 0.22, z, 180] for z in (0.62, 1.02) for k in range(12)]], 2.1, 0.5, 2.15)

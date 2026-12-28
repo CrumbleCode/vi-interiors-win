@@ -54,7 +54,7 @@ PARTS = {
 }
 # Square metres that a part can have: outside these it costs, and the more the further.
 PARTS['cafe'] = PARTS['coffee']
-PARTS['food'] = PARTS['pizzeria']
+PARTS['food'] = PARTS['ribs'] = PARTS['pizzeria']
 PARTS['seafood'] = [(0, ('shop', 'cook', 'bath')), (120, ('shop', 'cook', 'store', 'hall', 'gents', 'ladies')), (190, ('shop', 'party', 'cook', 'store', 'office', 'hall', 'gents', 'ladies'))]
 # Who sells things: what is not sold yet, or waits to be mended, is behind the shop.
 PARTS.update({kind: [(0, ('shop',)), (45, ('shop', 'store')), (75, ('shop', 'store', 'bath')), (115, ('shop', 'store', 'office', 'bath')), (190, ('shop', 'store', 'bench', 'office', 'bath', 'hall'))]
@@ -72,7 +72,7 @@ OWN = {'contractor': {'shop': (50, 115), 'repair': (40, 130), 'store': (12, 60)}
 OUT_OF_SIZE = {'shop': 60}                              # what twice too large or too small costs, about; the others OTHERS
 OTHERS = 16
 ELSEWHERE = 60
-COUNTERS = {'pizzeria': 4.4, 'coffee': 5.15, 'icecream': 4.3, 'bar': 4.4}                 # metres of wall that it takes
+COUNTERS = {'pizzeria': 4.4, 'ribs': 4.3, 'coffee': 5.15, 'icecream': 4.3, 'bar': 4.4}                 # metres of wall that it takes
 DEEP_COUNTER, NO_WALL = 4.3, 30                          # metres; and what it costs without
 OF_KIND = {'clinic': 0.8, 'vet': 0.8, 'agency': 0.8}      # they have many small rooms: a waiting room can be somewhat large
 # Between these there is no wall to speak of.

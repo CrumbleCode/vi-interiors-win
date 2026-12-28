@@ -4,7 +4,7 @@ They are one interior, with whole walls between them: nobody walks from one to a
 """
 import re
 
-from . import blocks, furnish as homes, plans
+from . import areas, blocks, furnish as homes, plans
 from .special import M, P, along, free_middle, piece
 
 FRONT = 0.6                                              # of the depth is where the customers come
@@ -103,6 +103,11 @@ def builder(shops, home, front, back, rng, ceiling):
     # What is to be built, on a table to stand round.
     plans_on = [[P + 'table_dining_10a', 0, 0, 0, 0], [P + 'book_architecture_01a', -0.2, 0.12, 0.752, 12], [P + 'book_architecture_stack_01a', 0.24, 0.2, 0.752, -20], [P + 'hardhat_01a', 0.22, -0.22, 0.752, 30], [P + 'clutter_desk_06a', -0.12, -0.2, 0.752, 5]]
     free_middle(front, plans_on, 1.9, 1.9, (0.55, 0.6))
+    if front.room.area > 45:                             # samples: wood on a pallet, rolls and tins
+        from . import water
+        tins = [[P + 'pallet_01a', 0, 0, 0, 0], *[[P + rng.choice(('paint_tin_01a', 'paint_tin_01b')), x, y, 0.15 + 0.32 * k, rng.uniform(0, 360)] for x in (-0.35, 0, 0.35) for y in (-0.45, -0.1, 0.25) for k in range(rng.randrange(1, 3))]]
+        rolls_on = [[P + 'pallet_01a', 0, 0, 0, 0], *[[P + 'insulation_roll_01a', 0, y, 0.15, rng.uniform(0, 360)] for y in (-0.34, 0.34)]]
+        water.islands(front, rng, [(tins, 1.3, 1.5), (rolls_on, 1.3, 1.5)], 3)
     bench = piece([[P + 'workbench_wood_02a', 0.9, 0.42, 0, 180], [P + 'tool_pegboard_01a', 0.9, 0.02, 1.7, 180], [P + 'tool_drill_01a', 0.5, 0.4, 0.9, 200], [P + 'toolbox_02a', 1.2, 0.35, 0.9, 180]], 2.8, 0.85, 2.55)
     cones = piece([[P + 'roadcone_01a', 0.25, 0.3, 0, 0], [P + 'roadcone_01b', 0.7, 0.32, 0, 20], [P + 'paint_tin_01a', 1.15, 0.25, 0, 0], [P + 'paint_tin_01b', 1.48, 0.27, 0, 40], [P + 'paint_tin_01a', 1.3, 0.25, 0.32, 80]], 1.75, 0.6, 1.2)
     along(shops, back, [bench, cones, wood], rng)
@@ -167,6 +172,12 @@ def locksmith(shops, home, front, back, rng, ceiling):
     # The large ones stand back to back, to walk round and look at.
     big = [[P + model, x, y, 0, 180 if y > 0 else 0] for x in (-0.85, 0.0, 0.85) for y, model in ((-0.45, 'rob_safe_large_keypad_01a'), (0.45, 'rob_safe_reinforced_large_01a'))]
     free_middle(front, big, 2.6, 1.9, (0.45, 0.6)) or free_middle(front, [[m, -y, x, z, t + 90] for m, x, y, z, t in big], 1.9, 2.6, (0.45, 0.6))
+    if front.room.area > 45:                             # a table with locks and boxes to try, stands with rings, and the middle sizes
+        from . import water
+        table = [[P + 'table_dining_10a', 0, 0, 0, 0], *[[P + 'rob_lockbox_0%s' % one, x, 0.18, 0.752, 180 + rng.uniform(-8, 8)] for one, x in (('1a', -0.22), ('3a', 0.22))], *[[P + 'padlock_01a', -0.28 + 0.14 * k, -0.2, 0.752, rng.uniform(0, 360)] for k in range(5)]]
+        medium = [[P + 'rob_safe_medium_%s_01a' % kind, x, y, 0, 180 if y > 0 else 0] for kind, x in (('keypad', -0.3), ('keylock', 0.3)) for y in (-0.3, 0.3)]
+        stands = [[P + 'display_keyring_01a', x, 0, 0, turn] for x, turn in ((-0.45, 90), (0.45, 270))]
+        water.islands(front, rng, [(table, 1.7, 1.7), (medium, 1.4, 1.3), (stands, 1.7, 0.8), (medium, 1.4, 1.3)], 4)
     bench = piece([[P + 'workbench_metal_01a', 0.9, 0.42, 0, 180], [P + 'tool_pegboard_01a', 0.9, 0.02, 1.7, 180], [P + 'tool_bench_vice_01a', 0.3, 0.45, 0.9, 180], [P + 'tool_bench_grinder_01a', 0.85, 0.35, 0.9, 180],
                    [M + 'key_holder_01a', 2.5, 0.02, 1.2, 180], [P + 'tool_drillpress_01a', 2.2, 0.45, 0, 180]], 2.8, 0.9, 2.55)
     along(shops, back, [bench, safes], rng)
@@ -185,6 +196,8 @@ def furnish(shops, home, spaces, rng, ceiling):
         if toilet and toilet != 'bath' and toilet in spaces:
             spaces[toilet].lights()
             homes.bathing(spaces[toilet], home.look, tub=False)
+        if unit != 'builder':
+            areas.pictures(spaces[front], rng)
         for name in (front, behind):
             if not spaces[name].taken:
                 spaces[name].lacks['furniture'] = 30

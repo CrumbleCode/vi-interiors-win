@@ -99,6 +99,10 @@ def hook(shops, home, spaces, rng, ceiling):
     shed = spaces['repair']
     shops.lights(shed, 'tube')
     free_middle(shed, [[P + 'outboard_rack_04a', 0, 0.15, 0, 0], [P + 'oil_drain_tank_01a', 1.6, 0.2, 0, 90]], 3.7, 1.5, (0.5, 0.5))
+    if shed.room.area > 55:                              # a boat that is being mended
+        boat = [[P + 'boat_row_03a', 0, 0, 0.62, 0], *[[P + 'pallet_01a', 0, y, 0.15 * k, 90 * (k % 2)] for y in (-0.85, 0.85) for k in range(4)]]
+        ends = ((0.15, 0.5), (0.85, 0.5)) if shed.room.wide > shed.room.deep else ((0.5, 0.15), (0.5, 0.85))
+        any(free_middle(shed, turned(boat) if turn else boat, *((3.4, 1.8) if turn else (1.8, 3.4)), end) for end in rng.sample(ends, 2) for turn in (False, True))
     bench = piece([[P + 'workbench_wood_02a', 0.95, 0.42, 0, 180], [P + 'workbench_wood_02a', 2.75, 0.42, 0, 180], [P + 'cs_tool_wall_01a', 2.2, 0.04, 1.75, 180], [P + 'propeller_01a', 0.5, 0.35, 1.13, 180], [P + 'tool_bench_vice_01a', 1.5, 0.45, 0.9, 180],
                    [P + 'clutter_workshop_03b', 2.6, 0.2, 0.9, 180]], 4.4, 0.85, 2.55)
     cut = piece([[P + 'fishing_table_gutting_02a', 0.8, 0.52, 0, 180], [P + 'fishing_bucket_01a', 1.8, 0.3, 0, 0], [P + 'coolbox_04a', 2.25, 0.4, 0, 0]], 2.6, 1.05, 1.7)
