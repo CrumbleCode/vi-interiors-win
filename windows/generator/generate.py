@@ -1006,7 +1006,8 @@ def make_two(name, model, start, box, ceiling, look, seed, folder, height):
 def cover_floors(home, plan, look, shapes, box, hole=None):
     """Pieces of floor over what the notches in the edges of the others leave bare, on the storey that everything goes into now. hole: that of the stairs."""
     origin = np.array(home.interior['origin']) + [0, 0, home.base]
-    whole_room = [{'low': (origin + [box[0], box[2], 0]).tolist(), 'high': (origin + [box[1], box[3], 2]).tolist()}]
+    parts = [(r.x0, r.x1, r.y0, r.y1) for r in plan.rooms.values()] if look.get('villa') else [box]      # a villa is not one rectangle
+    whole_room = [{'low': (origin + [a, c, 0]).tolist(), 'high': (origin + [b, d, 2]).tolist()} for a, b, c, d in parts]
     over_hole = [] if hole is None else [({'model': 'floor of a hole'}, np.array([[(hole[0], hole[2], 0), (hole[1], hole[2], 0), (hole[1], hole[3], 0)], [(hole[0], hole[2], 0), (hole[1], hole[3], 0), (hole[0], hole[3], 0)]], float))]
     for number in range(4):
         items = [(item, shapes.placed(item, origin)) for item in home.items if check.is_floor(item['model'])] + over_hole
@@ -1193,6 +1194,8 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         customers = [*pairs.measured(building, model), *pairs.of_glass(doors)]
         customers += [one for one in facade.french(building, doors) if not near(one, customers)]
         doors = [one for one in doors if not near(one, customers)] + customers
+        windows = [doors[number] for number in facade.hung_up(doors)]
+        customers, doors = ([one for one in some if not any(one is other for other in windows)] for some in (customers, doors))
     building.behind = facade.boxes_behind(building, customers)
     if not doors:
         return 'no fake door'
@@ -1516,7 +1519,12 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
         other = build(game, name, model, building, ((area, chosen[0][1] - 1, less, box, ceiling, []), {**why, 'more': 'it would come out in a bathroom'}), height, look, scheme, called, seed, tries, quiet, below)
         if other:
             return other
-    cost, home, plan, shut, space, lacks = best
+    return complete(game, name, building, best, look, scheme, called, box, height, area, ceiling, why, folder, quiet, below)
+
+
+def complete(game, name, building, made, look, scheme, called, box, height, area, ceiling, why, folder, quiet=True, below=None):
+    """Everything that is left once the rooms are furnished: makes the file of the interior, and gives a line about it. height: of the lower of two storeys."""
+    cost, home, plan, shut, space, lacks = made
     shapes, floors = ready(game, name, home, plan, space, look, scheme, box, height)
     more = below(home) if below else ''
     fakes.hide(home.interior, Path(game.members_path).parent)
@@ -1561,7 +1569,6 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     return called + ': cost %.1f, %.0f m2%s, ceiling %.2f, %d doors, %d windows, %s%s' % (
         cost, area, ' twice, %.2f m high' % height if height else '', ceiling, len(floors[0][1].doors), sum(len(around.windows) for _, around, _ in floors), ' / '.join(' '.join(one.rooms) for one, _, _ in floors),
         ', NOT REACHED: ' + ' '.join(shut) if shut else '') + (', LACKS: ' + ', '.join(lacks) if lacks else '') + more + ''.join(', door %s stays shut: %s' % one for one in why.items())
-
 
 
 def open_porch(layout):

@@ -39,7 +39,7 @@ SOLD = re.compile(r'fridge_com|chiller|freezer|water_raine|soda|drinks_disp|ecol
 KINDS.update({
     'gifts': {'name': 'gift shop', 'from': ('clt',), 'floors': ('wood', 'ceramic', 'tiles'), 'paints': (44, 23, 28, 39, 14, 52), 'back': ('clt', 'cnv'),
               'goods': re.compile(r'towel_beach|surfboard|inflatable|postcard|summer_hat|leaflets_tourism|tshirt|tank_casual|sunglass|snorkel|ornament|_orn_|hat_')},
-    'tackle': {'name': 'tackle shop', 'from': ('gun',), 'floors': ('wood', 'tiles', 'ceramic'), 'paints': (39, 44, 14, 48, 46, 37), 'back': ('cnv', 'gas'),
+    'tackle': {'name': 'tackle shop', 'from': ('gun',), 'floors': ('wood',), 'paints': ('boards', 'panels'), 'back': ('cnv', 'gas'),
                'goods': re.compile(r'bait|tackle|rod_|fish|cooler|trophy|crate_ice|gmt_|hat_|boots?_'), 'never': re.compile(r'gun|ammo|bullet|target|rifle|pistol|holster|weapon|shell_box|silencer|scope_|knife|crossbow|bow_')},
     'salon': {'name': 'hair salon', 'from': ('har',), 'floors': ('diamond', 'tiles', 'ceramic', 'wood'), 'paints': (17, 30, 25, 36, 6), 'back': ('har', 'cnv')},
     'cafe': {'name': 'cafe', 'from': ('del',), 'floors': ('diamond', 'tiles', 'wood'), 'paints': (39, 25, 17, 28, 14, 52), 'back': ('del', 'cnv')},

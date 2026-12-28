@@ -15,7 +15,7 @@ from .people import check
 SQUARE = 0.6                                             # degrees: what is turned more than this was meant to be
 CELL, HIGH = 0.05, 0.12
 # What it is, how far it is turned as a rule (the spread, in degrees), and how many of ten may stand anyhow.
-STAY = re.compile(r'door|window|win_|curtain|blind|bed_|bunk|sofa_(?!.*_1s)|fridge|freezer|cooker|oven|toilet|bath|shower|sink|counter|kitchen|bar_|shelf|shelving|cabinet|wardrobe|'
+STAY = re.compile(r'door|fishing_buoys|window|win_|curtain|blind|bed_|bunk|sofa_(?!.*_1s)|fridge|freezer|cooker|oven|toilet|bath|shower|sink|counter|kitchen|bar_|shelf|shelving|cabinet|wardrobe|'
                   r'closet|locker|coldstorage|chiller|vending|atm|safe|stair|lift_|light_(?!table|floor)|railing|piano|pool_table|rug|mat_|decal|stain|poster|art_|frame_photo_wall|'
                   r'clock_wall|switch|socket|skirt|board_|sign_|rod_rack|barrier|vehicle|car_|boat|kayak|slat|console|tv_|monitor|keyboard|reception|gym_|weight_|machine|garment|gmt_(?!rail)|garage_clutter|clutter_workshop')
 LOOSE = ((re.compile(r'veg_|plant|pot_|barrel|stool|ball|bucket|buoy'), 180, 0),
@@ -27,6 +27,7 @@ LOOSE = ((re.compile(r'veg_|plant|pot_|barrel|stool|ball|bucket|buoy'), 180, 0),
          (re.compile(r'table_(?!light)'), 3, 0),
          (re.compile(r'cup_|mug|bottle|glass_|jar|vase|bowl|candle|orn_|phone|book|magazine|newspaper|leaflet|folder|clutter|till|food_|toy_|radio|ashtray|remote|plate|tray|tin_|can_'), 9, 2))
 SEAT, TABLE = re.compile(r'chair_|stool_|sofa_.*_1s'), re.compile(r'table_(?!light|clutter|console|side)')
+IN_WALL = 0.03                                           # metres that something may touch an outer wall
 BEHIND = 0.62                                            # metres between a table and the wall that somebody who sits there needs
 
 
@@ -63,7 +64,7 @@ class Room:
     """What fills which part of the air: how many things there are in every cell."""
 
     def __init__(self, shapes, items, origin):
-        self.origin, self.items, self.points, self.own, those = origin, items, {}, {}, []
+        self.origin, self.items, self.points, self.own, self.boxes, those = origin, items, {}, {}, [], []
         for item in items:
             triangles = shapes.placed(item, origin)
             if triangles is None or check.is_floor(item['model']):
@@ -84,6 +85,14 @@ class Room:
         at = np.floor((points - self.low) / (CELL, CELL, HIGH)).astype(np.int64)
         at = at[((at >= 0) & (at < self.size)).all(axis=1)]
         return np.unique((at[:, 0] * self.size[1] + at[:, 1]) * self.size[2] + at[:, 2])
+
+    def sticks_out(self, points):
+        """How many metres a thing goes out of the rooms."""
+        if not self.boxes:
+            return 0.0
+        places = points[:, None, :2]
+        low, high = (np.array([box[end][:2] for box in self.boxes]) - self.origin[:2] for end in ('low', 'high'))
+        return float(np.maximum(low - places, places - high).max(axis=2).min(axis=1).max())
 
     def group(self, base):
         """A thing with all that stands on it, or on that."""
@@ -106,6 +115,8 @@ class Room:
         c, s = math.cos(angle), math.sin(angle)
         keys = [id(i) for i in those if id(i) in self.points]
         after = {key: (self.points[key] - (*about, 0)) @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) + (about[0] + dx, about[1] + dy, 0) for key in keys}
+        if any(self.sticks_out(after[key]) > max(IN_WALL, self.sticks_out(self.points[key]) + 0.01) for key in keys):
+            return False                                 # a chair may go into the opening of a window, but not through the wall under it
         cells = {key: self.cells(points) for key, points in after.items()}
         for key in keys:
             self.count[self.own[key]] -= 1
@@ -163,6 +174,7 @@ def loosen(layout, shapes, rng):
     origin = np.array(layout['origin'], dtype=float)
     items = passage.items_of(layout)
     room = Room(shapes, items, origin)
+    room.boxes = [box for one in layout.get('rooms', ()) for box in one.get('boxes', [one])]
     room.wall = {id(i) for i in items if re.search(r'wall_|_wall|plaster|partition', i['model']) and not i['model'].startswith('prop_')}
     moved, turned, done = off_the_wall(room, layout), 0, set()
     base = [i for i in items if id(i) in room.points and not any(k in i for k in ('door', 'at_door', 'stretch', 'laid', 'outside', 'holes'))]

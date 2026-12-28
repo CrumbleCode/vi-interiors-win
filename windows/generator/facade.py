@@ -372,7 +372,7 @@ def french(building, known):
 
 
 KNEE = 0.6                                               # metres that the glass of a window starts above the floor, and that of a door does not
-NO_STEPS, STEPS_FROM = 1.8, 0.45                         # metres between two doors in one wall that leave no room for steps, and what they differ in height then
+NO_STEPS, STEPS_FROM = 1.1, 0.45                         # metres of wall between two doors that leave no room for steps, and what they differ in height then
 HIGHER_SILL, IN_A_ROW = (0.3, 1.2), 3                   # metres that such a window is over the foot of the real door, and how many there are at least
 
 
@@ -382,7 +382,7 @@ def hung_up(doors):
     for number, (at, size) in enumerate(doors):
         axis = int(size[1] > size[0])
         for other, (place, measure) in enumerate(doors):
-            if other != number and int(measure[1] > measure[0]) == axis and abs(at[1 - axis] - place[1 - axis]) < 0.4 and abs(at[axis] - place[axis]) < NO_STEPS \
+            if other != number and int(measure[1] > measure[0]) == axis and abs(at[1 - axis] - place[1 - axis]) < 0.4 and abs(at[axis] - place[axis]) - (size[axis] + measure[axis]) / 2 < NO_STEPS \
                     and STEPS_FROM < (at[2] - size[2] / 2) - (place[2] - measure[2] / 2) < HIGHER_SILL[1]:
                 out.add(number)
     return out

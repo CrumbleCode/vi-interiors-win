@@ -1,0 +1,431 @@
+"""Villas: large houses whose shape is not one rectangle. Their rooms are given by hand (windows/homes/villas.py), storey by storey, up to the walls that the
+building has; from those this makes outer walls along the real outline, with every window and glass door that is in them, a hall as high as the house, and
+stairs in it. The rooms are then furnished and finished as those of the other homes."""
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from windows.generator import generate  # noqa: F401, first: it sets up the tools
+import build_room_pack as room_pack
+import rooms as walls
+import survey_building as survey
+from windows.generator import plans, storeys
+
+HALF = plans.THICK / 2
+TOUCH = 0.01                                             # metres
+WAY = {'west': (-1, 0), 'east': (1, 0), 'south': (0, -1), 'north': (0, 1)}
+VOID = 'void'                                            # what a room upstairs is called that is the upper part of the hall
+RAIL_HIGH, RAIL_THICK = 0.95, 0.1
+
+
+@dataclass
+class Storey:
+    """rooms: {name: [(x0, x1, y0, y1), ...]}: to the middle of the walls between them, and to the inner face of the outer ones. A room of more than one part has
+    no wall between those. open: pairs of rooms that are one to a guest. ways: pairs with a doorway, and where along the wall it is, or None for the middle."""
+    rooms: dict
+    ways: list
+    open: list = field(default_factory=list)
+
+
+@dataclass
+class Villa:
+    model: str
+    floor: float                                         # the ground floor, from the origin of the building
+    height: float                                        # of the lower storey
+    ceiling: float                                       # of the upper one
+    below: Storey
+    above: Storey
+    stairs: tuple                                        # x, y, and where they go up to
+    doors: list                                          # (side, middle along the wall, the wall, foot over the ground floor, wide, high); the front door first
+    panes: list = field(default_factory=list)            # (side, low, high) from the origin of the building
+
+
+def part_name(name, number):
+    return name if not number else '%s_%d' % (name, number + 1)
+
+
+def rects_of(storey):
+    """{name of a part: rectangle}. The second part of a kitchen is kitchen_2."""
+    return {part_name(name, number): rect for name, parts in storey.rooms.items() for number, rect in enumerate(parts)}
+
+
+def face(rect, side):
+    return rect[{'west': 0, 'east': 1, 'south': 2, 'north': 3}[side]]
+
+
+def along(rect, side):
+    return (rect[2], rect[3]) if side in ('west', 'east') else (rect[0], rect[1])
+
+
+def touching(one, other, side):
+    """(from, to) of what two rectangles share of that side of the first one, or None."""
+    if abs(face(one, side) - face(other, plans.OPPOSITE[side])) > TOUCH:
+        return None
+    (a, b), (c, d) = along(one, side), along(other, side)
+    first, last = max(a, c), min(b, d)
+    return (first, last) if last - first > TOUCH else None
+
+
+def without(start, end, taken):
+    """The parts of a length that none of these take."""
+    out, at = [], start
+    for first, last in sorted(taken):
+        if first > at + TOUCH:
+            out.append((at, first))
+        at = max(at, last)
+    return out + ([(at, end)] if end > at + TOUCH else [])
+
+
+def outline(rects):
+    """[(side, from, to, face, whether it goes on round a corner at its start, and at its end)] of the outer walls."""
+    found = []
+    for name, rect in rects.items():
+        for side in WAY:
+            taken = [shared for other, one in rects.items() if other != name and (shared := touching(rect, one, side))]
+            found += [[side, *part, face(rect, side)] for part in without(*along(rect, side), taken)]
+    joined = []
+    for side, start, end, at in sorted(found, key=lambda one: (one[0], one[3], one[1])):
+        if joined and joined[-1][0] == side and abs(joined[-1][3] - at) < TOUCH and start < joined[-1][2] + TOUCH:
+            joined[-1][2] = max(end, joined[-1][2])
+        else:
+            joined.append([side, start, end, at])
+
+    def inside(x, y):
+        return any(a < x < b and c < y < d for a, b, c, d in rects.values())
+    out = []
+    for side, start, end, at in joined:
+        behind = at - 0.05 * sum(WAY[side])
+        corners = [not (inside(place, behind) if side in ('north', 'south') else inside(behind, place)) for place in (start - 0.05, end + 0.05)]
+        out.append((side, start, end, at, *corners))
+    return out
+
+
+def shrunk(rects):
+    """The rooms as they are between their walls: half a wall less on each side where another room is."""
+    out = {}
+    for name, rect in rects.items():
+        inner = {side: any(other != name and touching(rect, one, side) and not same(name, other) for other, one in rects.items()) for side in WAY}
+        out[name] = (rect[0] + HALF * inner['west'], rect[1] - HALF * inner['east'], rect[2] + HALF * inner['south'], rect[3] - HALF * inner['north'])
+    return out
+
+
+def same(one, other):
+    """Whether these are parts of one room."""
+    return base(one) == base(other)
+
+
+def base(name):
+    head, _, tail = name.rpartition('_')
+    return head if tail.isdigit() and head else name
+
+
+def plan_of(storey, doors, windows):
+    """A plan, as the generator makes them itself, with the walls between the rooms, their doorways, and the openings of the outer walls."""
+    rects, inner = rects_of(storey), {}
+    small = shrunk(rects)
+    rooms = {name: plans.Room(name, *small[name]) for name in rects}
+    plan = plans.Plan(rooms, [], 0.0, [])
+    wanted = {frozenset(way[:2]): (way[2] if len(way) > 2 else None) for way in storey.ways}
+    opened = {frozenset(pair) for pair in storey.open}
+    for one in rects:
+        for other in rects:
+            for side in ('east', 'north'):
+                shared = touching(rects[one], rects[other], side) if one != other else None
+                if not shared:
+                    continue
+                inner[one, other] = side, shared
+    for (one, other), (side, (start, end)) in inner.items():
+        way, at, pair = 'y' if side == 'east' else 'x', face(rects[one], side), frozenset((one, other))
+        if same(one, other):
+            plan.open.append((way, at, start, end))
+            opening = plans.Opening(side, start, end)
+            continue
+        if VOID in (base(one), base(other)) and pair in opened:
+            continue                                     # a rail stands there
+        if pair in opened:
+            first, last = start + 0.35, end - 0.35
+            plan.walls += [(way, a, b, at, []) for a, b in ((start, first), (last, end))]
+            plan.open.append((way, at, first, last))
+            link(plan, one, other, side, first, last)
+        elif pair in wanted:
+            middle = wanted[pair] if wanted[pair] is not None else (start + end) / 2
+            plan.walls.append((way, start, end, at, [middle]))
+            link(plan, one, other, side, middle - plans.DOOR / 2, middle + plans.DOOR / 2)
+        else:
+            plan.walls.append((way, start, end, at, []))
+    for kind, openings in (('doors', doors), ('windows', windows)):
+        for opening, at in openings:
+            for name, rect in rects.items():
+                first, last = along(rect, opening.side)
+                if first - TOUCH < opening.middle < last + TOUCH and -0.05 < (at - face(rect, opening.side)) * sum(WAY[opening.side]) < 0.95:
+                    getattr(rooms[name], kind).append(opening)
+                    break
+    return plan
+
+
+def link(plan, one, other, side, first, last):
+    plan.rooms[one].doors.append(plans.Opening(side, first, last))
+    plan.rooms[other].doors.append(plans.Opening(plans.OPPOSITE[side], first, last))
+    plan.links.append((one, other))
+
+
+def frame(building, villa):
+    """The layout's origin and heading: the building's own, at the height of the ground floor."""
+    x, y, z = building.layout['origin']
+    return {'origin': [round(x, 4), round(y, 4), round(z + villa.floor, 4)], 'heading': building.layout['heading']}
+
+
+def start_of(building, villa):
+    """The part of the interior file about the building: its doors, and all of its windows that are in a wall of ours."""
+    layout, origin = frame(building, villa), np.array(building.layout['origin'], float)
+    doors = []
+    for side, middle, wall, foot, wide, high in villa.doors:
+        at = [middle, wall] if side in ('north', 'south') else [wall, middle]
+        size = np.array([wide, 0.05, high] if side in ('north', 'south') else [0.05, wide, high], float)
+        door = survey.Door(building, origin + [*at, villa.floor + foot + high / 2], size, layout)
+        if door.side != side:                            # which side the rooms are on is known here, and not to be guessed
+            raise ValueError('the door at %s opens to the %s' % (at, door.side))
+        doors.append(door)
+    windows = []
+    for side, low, high in villa.panes:
+        place = {end: [round(float(v), 4) for v in np.array(one) + origin] for end, one in (('low', low), ('high', high))}
+        window = {'room': 0, 'side': side, **place, 'window': True}
+        if not any(covers(door.opening, window) for door in doors):
+            windows.append(window)
+    return survey.start_of_interior(doors, windows)
+
+
+def covers(door, window):
+    """Whether a pane is of that door."""
+    axis = 0 if door['side'] in ('north', 'south') else 1
+    middle = [(a + b) / 2 for a, b in zip(window['low'], window['high'])]
+    return door['side'] == window['side'] and abs(door['low'][1 - axis] - middle[1 - axis]) < 0.4 and door['low'][axis] - 0.1 < middle[axis] < door['high'][axis] + 0.1 \
+        and door['low'][2] - 0.2 < middle[2] < door['high'][2] + 0.1
+
+
+def openings_of(start, up, ceiling):
+    """((doors, windows) of one storey, each with the wall it is in)."""
+    origin, doors, windows = start['origin'], [], []
+    for one in start['openings']:
+        axis = 0 if one['side'] in ('north', 'south') else 1
+        first, last, at = one['low'][axis] - origin[axis], one['high'][axis] - origin[axis], one['low'][1 - axis] - origin[1 - axis]
+        low, high = one['low'][2] - origin[2] - up, one['high'][2] - origin[2] - up
+        if one.get('window'):
+            if low > 0 and high < ceiling:
+                windows.append((plans.Opening(one['side'], first, last, low, high), at))
+        elif abs(low) < 0.8:
+            door = plans.Opening(one['side'], first, last)
+            door.up, door.outer = low + up, not up
+            doors.append((door, at))
+    return doors, windows
+
+
+def holes_in(rect, holes):
+    """The parts of a rectangle that are not in a hole."""
+    parts = [rect]
+    for a, b, c, d in holes:
+        cut = []
+        for x0, x1, y0, y1 in parts:
+            if a >= x1 - TOUCH or b <= x0 + TOUCH or c >= y1 - TOUCH or d <= y0 + TOUCH:
+                cut.append((x0, x1, y0, y1))
+                continue
+            a_, b_, c_, d_ = max(a, x0), min(b, x1), max(c, y0), min(d, y1)
+            cut += [one for one in ((x0, a_, y0, y1), (b_, x1, y0, y1), (a_, b_, y0, c_), (a_, b_, d_, y1)) if one[1] - one[0] > TOUCH and one[3] - one[2] > TOUCH]
+        parts = cut
+    return parts
+
+
+def shell(home, villa, start):
+    """Outer walls, the floors and the ceilings, and the stairs. In place of home.shell, which makes one rectangle."""
+    below, above = rects_of(villa.below), rects_of(villa.above)
+    home.top_ceiling, home.storeys, home.candidates = villa.ceiling, 2, [one for one in home.candidates]
+    everything = [*below.values(), *above.values()]
+    home.space = tuple(pick(rect[k] for rect in everything) for k, pick in enumerate((min, max, min, max)))
+    x0, x1, y0, y1 = home.space
+    home.interior['rooms'] = [{'low': home.place(x0, y0, 0), 'high': home.place(x1, y1, villa.height + villa.ceiling), 'boxes': [
+        *({'low': home.place(a, c, 0), 'high': home.place(b, d, villa.height)} for a, b, c, d in below.values()),
+        *({'low': home.place(a, c, villa.height), 'high': home.place(b, d, villa.height + villa.ceiling)} for a, b, c, d in above.values())]}]
+    home.interior['openings'], kept, half = [], [], walls.WALL_THICK / 2
+    voids = [rect for name, rect in above.items() if base(name) == VOID]
+    for number, rects in enumerate((below, above)):
+        home.storey(number)
+        for side, first, last, at, begins, ends in outline(rects):
+            kept += outer_wall(home, side, first, last, at, begins, ends)
+    home.interior['openings'] += [one for one in home.candidates if one in kept]
+    home.storey(1)
+    for rect in above.values():
+        home.sheets(*wider(rect, above, half), villa.ceiling + half)
+    for rect in [*(rect for name, rect in above.items() if base(name) != VOID), *left_over(below, above)]:
+        for part in holes_in(wider(rect, {**above, **below}, half), voids):
+            home.sheets(*part, -half - walls.UNDER_UPPER_FLOOR - walls.SHEET_LIFT)
+    home.storey(0)
+    for rect in below.values():
+        home.ground(*wider(rect, below, half))
+    return kept
+
+
+def left_over(below, above):
+    """What the lower storey has that nothing is above: its ceiling."""
+    return [part for rect in below.values() for part in holes_in(rect, list(above.values()))]
+
+
+def wider(rect, others, half):
+    """The rectangle, half a wall wider on the sides where nothing else of the house is."""
+    grow = {side: half * (not any(other != rect and touching(rect, other, side) for other in others.values())) for side in WAY}
+    return rect[0] - grow['west'], rect[1] + grow['east'], rect[2] - grow['south'], rect[3] + grow['north']
+
+
+def outer_wall(home, side, start, end, inner, begins, ends):
+    """As home.outer_wall_with, of a part of a side that may end at an inner corner of the outline."""
+    way, half, holes, kept = 'x' if side in ('north', 'south') else 'y', home.outer / 2, [], []
+    for opening in sorted((one for one in home.candidates if one['side'] == side), key=lambda one: bool(one.get('window'))):
+        hole = home.opened(opening, way, start, end, inner, holes, walls.DEEPEST_WINDOW)
+        if hole and start - TOUCH < hole.start and hole.end < end + TOUCH:
+            holes.append(hole)
+            kept.append(opening)
+    round_corner = home.outer if way == 'x' else 0
+    home.thinner = home.outer / walls.WALL_THICK
+    home.pierced(way, start - round_corner * begins, end + round_corner * ends, inner + half * sum(WAY[side]), home.pairs_as_one(holes))
+    home.thinner = 1
+    return kept
+
+
+def stairs(home, villa):
+    """The flight in the hall, and a rail along the void upstairs where the landing is open to it."""
+    x, y, up = villa.stairs
+    home.storey(1)
+    home.holes[1] = storeys.Stairs(x, y, up).hole
+    home.storey(0)
+    home.put(walls.STAIRS, x, y, 0, walls.UP[up])
+    flight, rects, opened = storeys.Stairs(x, y, up), rects_of(villa.above), {frozenset(pair) for pair in villa.above.open}
+    home.storey(1)
+    for one, rect in rects.items():
+        for other, void in rects.items():
+            if base(other) != VOID or frozenset((one, other)) not in opened:
+                continue
+            for side in WAY:
+                shared = touching(rect, void, side)
+                if not shared:
+                    continue
+                gap = along(flight.hole, side)
+                steps = [gap] if plans.OPPOSITE[side] == up and abs(face(flight.hole, up) - face(rect, side)) < 0.3 else []
+                for first, last in without(*shared, steps):
+                    home.panel('y' if side in ('west', 'east') else 'x', first, last, face(rect, side), 0, RAIL_HIGH, hanging=True, thin=RAIL_THICK / walls.WALL_THICK)
+    home.storey(0)
+    return flight
+
+
+PANE = 0.25, 9.0                                         # metres that a pane is wide or high at least, and at most
+
+
+def panes_of(building):
+    """[(side, low, high)] of all glass of the building, from its origin."""
+    kept, survey.WINDOW_SIZE = survey.WINDOW_SIZE, PANE
+    painted, building.painted = building.painted, [*building.painted, *building.glass]
+    try:
+        found = survey.windows_of(building, building.layout)
+    finally:
+        survey.WINDOW_SIZE, building.painted = kept, painted
+    origin = np.array(building.layout['origin'], float)
+    return [(one['side'], *((np.array(one[end], float) - origin).tolist() for end in ('low', 'high'))) for one in found]
+
+
+def make(game, name, villa, seed=1, tries=3):
+    """Makes the villa and writes it. Gives a line about it."""
+    import contextlib  # noqa: F401
+    import json
+    import math
+    import random
+    from pathlib import Path
+
+    from windows.generator import colours, doors as doorways, facade, finish, furnish, generate as gen, inner_doors, kitchens, reveals, shut_doors, stairway, story, styles
+    import check
+    storeys.set_height(villa.height)
+    styles.extend(walls)
+    lists = str(Path(game.members_path).parent)
+    building = survey.find_building(None, villa.model, lists)
+    plans.CHOOSER.clear()
+    collisions = gen.Collisions(game)
+    survey.solid_pieces, building.game = collisions.pieces, game
+    villa.panes = villa.panes or panes_of(building)
+    start = start_of(building, villa)
+    corners = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)) - building.layout['origin']
+    yard = story.round_house(lists, building.layout['origin'], building.layout['heading'], corners.min(axis=0), corners.max(axis=0))
+    tale = story.of(name, villa.model, 'villa', story.beside(yard) | story.quarter(lists, *building.layout['origin'][:2]))
+    tale.yard = tuple(yard)
+    called, look = styles.look_for('villa', name)
+    look, scheme = colours.paint({**look, 'called': called, 'story': tale, 'plain': bool(building.glass), 'gates': [], 'villa': True}, called, name, walls)
+    look['sets'] = kitchens.read(Path(lists), check.Shapes(game))
+    for part in ('papers', 'floors'):
+        for storey in (villa.below, villa.above):
+            for one in rects_of(storey):
+                look[part].setdefault(one, look[part].get(base(one), look[part]['living']))
+    layout = {**start, 'rooms': [{'low': [villa_ + v for villa_, v in zip(start['origin'], (a, c, up))], 'high': [villa_ + v for villa_, v in zip(start['origin'], (b, d, up + high))]}
+                                 for storey, up, high in ((villa.below, 0, villa.height), (villa.above, villa.height, villa.ceiling)) for a, b, c, d in rects_of(storey).values()]}
+    layout['rooms'] = [{'low': np.min([room['low'] for room in layout['rooms']], axis=0).tolist(), 'high': np.max([room['high'] for room in layout['rooms']], axis=0).tolist(), 'boxes': layout['rooms']}]
+    try:
+        refused = doorways.refused(layout, lambda _, where: [(key.hex(), resource) for key, resource in collisions.reaching(*gen.loader_data.world_box(layout, where))], gen.things_on_map(game), [])
+    except ValueError as problem:
+        refused = {'all': str(problem)}
+    print(name, 'doors that nobody can come in by:', refused or 'none', flush=True)
+    folder, best = gen.HERE / 'work' / 'starts', None
+    folder.mkdir(parents=True, exist_ok=True)
+    for number in range(tries):
+        made = one_try(name, villa, start, look, random.Random('%s %d' % (name, seed + number)), folder, gen, finish, furnish, inner_doors, reveals, shut_doors, stairway)
+        if best is None or made[0] < best[0]:
+            best = made
+    x0, x1, y0, y1 = best[1].space
+    area = sum((b - a) * (d - c) for storey in (villa.below, villa.above) for one, (a, b, c, d) in rects_of(storey).items() if base(one) != VOID)
+    return gen.complete(game, name, building, best, look, scheme, called, (x0, x1, y0, y1), villa.height, area, villa.ceiling, {}, folder)
+
+
+def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_doors, reveals, shut_doors, stairway):
+    """As generate.make_two."""
+    lower = plan_of(villa.below, *openings_of(start, 0, villa.height - storeys.STAIRS_THICK))
+    upper = plan_of(villa.above, *openings_of(start, villa.height, villa.ceiling))
+    voids = {one: upper.rooms.pop(one) for one in list(upper.rooms) if base(one) == VOID}
+    upper.links = [pair for pair in upper.links if not set(pair) & set(voids)]
+    interior = gen.interior_of(name, start, 'A villa, made by the generator: %s; upstairs %s.' % (gen.rooms_of(whole(lower)), gen.rooms_of(whole(upper))), villa.height)
+    home = gen.home_of(interior, name, folder)
+    for number, plan in enumerate((lower, upper)):
+        for room in plan.rooms.values():
+            home.paper_of(number, look['papers'][room.name], room.x0 - HALF, room.x1 + HALF, room.y0 - HALF, room.y1 + HALF)
+    for room in voids.values():
+        home.paper_of(1, look['papers']['hall'], room.x0 - HALF, room.x1 + HALF, room.y0 - HALF, room.y1 + HALF)
+    shell(home, villa, start)
+    reveals.close(home)
+    flight = stairs(home, villa)
+    cost, shut, lacks, around = 0, [], set(), []
+    for number, (plan, begin, end) in enumerate(((lower, gen.inside_of(lower, lower_door(lower)), flight.foot()), (upper, flight.top(), None))):
+        home.storey(number)
+        shut_doors.mark(plan, [])
+        for way, first, last, at, middles in plan.walls:
+            home.wall(way, first, last, at, middles)
+        for one, room in plan.rooms.items():
+            home.floor(look['floors'][one] if look['floors'][one] not in gen.styles.SHEETS else 'large_tiles_floor' if False else look['floors'][one],
+                       room.x0 - HALF, room.x1 + HALF, room.y0 - HALF, room.y1 + HALF)
+        holds = next((one for one, room in plan.rooms.items() if storeys.within(flight.hole, room)), None) or min(plan.rooms, key=lambda one: abs(flight.top()[0] - (plan.rooms[one].x0 + plan.rooms[one].x1) / 2)
+                                                                                                                 + abs(flight.top()[1] - (plan.rooms[one].y0 + plan.rooms[one].y1) / 2))
+        space = furnish.furnish(home, plan, look, rng, {holds: (flight.hole, flight.step_off if number else flight.step_on, [] if number else storeys.shut_off(plan.rooms[holds], flight.hole))})
+        finish.finish(home, plan, look.get('called'), name, 0)
+        shut_doors.hang(home, plan, name)
+        inner_doors.hang(home, plan, space, look.get('called'), 0, name)
+        away = furnish.cannot_reach(plan, space, begin, end)
+        cost += gen.price_of(plan, space, away)
+        shut += [('upstairs ' if number else '') + one for one in away]
+        lacks |= {('upstairs ' if number else '') + what for one in space.values() for what in one.lacks}
+        x0, x1, y0, y1 = home.space
+        around.append(plans.Box(x0, x1, y0, y1, [door for room in plan.rooms.values() for door in room.doors if getattr(door, 'outer', None) is not None], [one for room in plan.rooms.values() for one in room.windows]))
+    storeys.without_lights(home, flight)
+    storeys.stretched(home, villa.height)
+    return cost, home, (lower, upper, flight), shut, tuple(around), sorted(lacks)
+
+
+def lower_door(plan):
+    return next(door for room in plan.rooms.values() for door in room.doors if getattr(door, 'outer', False))
+
+
+def whole(plan):
+    """The plan with a room of more than one part as one, for its description."""
+    from types import SimpleNamespace
+    return SimpleNamespace(rooms={one: room for one, room in plan.rooms.items() if base(one) == one})

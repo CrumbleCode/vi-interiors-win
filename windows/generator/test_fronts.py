@@ -29,7 +29,7 @@ class Glass(unittest.TestCase):
 class NotDoors(unittest.TestCase):
     def read(self, sill, count):
         doors = [(np.array([0.0, 0, 1.1]), np.array([1.0, 0.05, 2.2]))]
-        doors += [(np.array([2.0 + 2 * k, 0, sill + 1.05]), np.array([0.95, 0.05, 2.1])) for k in range(count)]
+        doors += [(np.array([2.6 + 2 * k, 0, sill + 1.05]), np.array([0.95, 0.05, 2.1])) for k in range(count)]
         panes = [{'side': 'south', 'low': [at[0] - 0.39, 0, sill + 0.11], 'high': [at[0] + 0.39, 0, sill + 2.0]} for at, _ in doors[1:]]
         with mock.patch.object(facade.survey, 'windows_of', lambda building, layout: panes):
             return len(facade.not_doors(SimpleNamespace(layout=None), doors))
