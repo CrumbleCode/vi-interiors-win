@@ -67,7 +67,7 @@ FARM = {**USUAL,
     'bed': named(P, 'bed_queen_04a bed_double_02a bed_queen_02a'), 'drawers': named(P, 'drawers_unit_01c drawers_unit_01f drawers_unit_01e drawers_unit_02a'),
     'desk': [P + 'desk_wood_01a'],
     'painting': named(M, 'painting_low_02a painting_low_02c painting_low_02e painting_low_02h painting_low_02d'),
-    'painting_small': [M + 'painting_low_01a', M + 'painting_low_03a', M + 'painting_low_03c', M + 'frame_photo_02c', P + 'trophy_fish_02a', P + 'clock_wall_01a'],
+    'painting_small': [M + 'painting_low_01a', M + 'painting_low_03a', M + 'painting_low_03c', M + 'frame_photo_02c', M + 'painting_low_06a', P + 'clock_wall_01a'],
     'papers': {'great': 'plain', 'living': 'living', 'studio': 'plain', 'kitchen': 'kitchen', 'bed': 'bedroom', 'bed2': 'hall', 'bed3': 'living', 'bath': 'tiles', 'bath2': 'tiles',
                'laundry': 'plain', 'study': 'living', 'hall': 'hall'},
 }
