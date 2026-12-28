@@ -25,6 +25,11 @@ class Parts(unittest.TestCase):
             self.assertFalse({'store', 'office'} & set(way), plan.links)
         self.assertLess(plan.rooms['store'].area, 34)
 
+    def test_an_animal_doctor_has_room_for_a_table(self):
+        plan, _ = planned('vet', 10.9, 14.0, [('north', 1.9, 3.4), ('south', 8.8, 10.5), ('south', 0.4, 2.1), ('north', 7.5, 9.1)])
+        self.assertGreater(min(plan.rooms['exam'].area, plan.rooms['exam2'].area), 9.0)
+        self.assertGreater(min(plan.rooms['exam'].wide, plan.rooms['exam'].deep, plan.rooms['exam2'].wide, plan.rooms['exam2'].deep), 2.4)
+
     def test_a_large_pawn_shop_is_no_hall(self):
         plan, _ = planned('pawnbroker', 16.5, 14.3, [('west', 6.6, 7.8)])
         self.assertLess(plan.rooms['shop'].area, 125)

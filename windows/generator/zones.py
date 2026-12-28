@@ -69,9 +69,9 @@ PARTS['agency'] = [(0, ('shop', 'bath')), (60, ('shop', 'desks', 'bath')), (110,
                    (160, ('shop', 'desks', 'desks2', 'meeting', 'office', 'hall', 'bath')), (190, ('shop', 'desks', 'desks2', 'meeting', 'office', 'store', 'hall', 'gents', 'ladies'))]
 SIZES = {'shop': (35, 110), 'store': (6, 60), 'office': (6, 14), 'bath': (3.4, 7), 'gents': (3.4, 7), 'ladies': (3.4, 7), 'cook': (12, 42), 'nook': (12, 30), 'games': (16, 34),
          'party': (20, 46), 'bench': (10, 24), 'hall': (2, 9), 'repair': (24, 85), 'exam': (9, 18), 'exam2': (9, 18), 'kennel': (10, 26), 'desks': (16, 42), 'desks2': (14, 38), 'meeting': (14, 30)}
-OWN = {'contractor': {'shop': (50, 115), 'repair': (40, 130), 'store': (12, 60)}, 'icecream': {'shop': (45, 120), 'cook': (12, 55), 'store': (6, 24), 'party': (20, 60)}, **{kind: {'shop': (45, 125), 'store': (10, 95)} for kind in ('tackle', 'outdoor', 'gifts', 'clothes', 'chandler', 'baitmart', 'paddler', 'trails', 'diver', 'decor')}, 'pawnbroker': {'shop': (45, 95), 'store': (12, 75)}, 'corner': {'shop': (45, 130)}, 'coffee': {'shop': (45, 95)}, **{kind: {'shop': (18, 62)} for kind in ('vet', 'agency')},
+OWN = {'contractor': {'shop': (50, 115), 'repair': (40, 130), 'store': (12, 60)}, 'icecream': {'shop': (45, 120), 'cook': (12, 55), 'store': (6, 24), 'party': (20, 60)}, **{kind: {'shop': (45, 125), 'store': (10, 95)} for kind in ('tackle', 'outdoor', 'gifts', 'clothes', 'chandler', 'baitmart', 'paddler', 'trails', 'diver', 'decor')}, 'pawnbroker': {'shop': (45, 95), 'store': (12, 75)}, 'corner': {'shop': (45, 130)}, 'coffee': {'shop': (45, 95)}, **{kind: {'shop': (18, 62)} for kind in ('vet', 'agency')}, 'vet': {'shop': (18, 62), 'exam': (10, 22), 'exam2': (10, 20), 'kennel': (10, 28)},
        'clinic': {'shop': (18, 84), 'store': (8, 26), 'exam': (9, 26), 'exam2': (9, 26), 'office': (6, 20)}}
-OUT_OF_SIZE = {'shop': 60}                              # what twice too large or too small costs, about; the others OTHERS
+OUT_OF_SIZE = {'shop': 60, 'exam': 48, 'exam2': 48}                              # what twice too large or too small costs, about; the others OTHERS
 OTHERS = 16
 LARGE_STORE = {'clinic': 50, 'vet': 40}                   # what theirs costs in place of that: a clinic had a store of 60 square metres
 ELSEWHERE = 60
