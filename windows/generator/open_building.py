@@ -42,6 +42,26 @@ def files_with_occluders(game, missing):
     return found
 
 
+BEYOND_GLASS = 0.05                                      # metres
+
+
+def to_the_glass(layout):
+    """The layout with its rooms as wide as to the building's own doors and windows. What hides things can lie between those and our walls, all round the
+    rooms and without touching one: then who is inside sees all, and who looks in from outside sees through the house."""
+    rooms = [{**room, 'low': list(room['low']), 'high': list(room['high'])} for room in layout['rooms']]
+    for opening in layout['openings']:
+        room = rooms[opening.get('room', 0)]
+        axis, end, way = {'west': (0, 'low', -1), 'east': (0, 'high', 1), 'south': (1, 'low', -1), 'north': (1, 'high', 1)}[opening['side']]
+        if 'to' not in opening:
+            room[end][axis] = way * max(way * room[end][axis], way * opening['low'][axis] + BEYOND_GLASS)
+    return {**layout, 'rooms': rooms}
+
+
+SHAPES, BOXES = loader_data.occluder_shapes, loader_data.occluder_boxes
+loader_data.occluder_shapes = lambda layout, *file: SHAPES(to_the_glass(layout), *file)
+loader_data.occluder_boxes = lambda layout, *file: BOXES(to_the_glass(layout), *file)
+
+
 def main(copies, tables, release, lists, name, layout_path, out):
     game, missing = generate.game_of(copies, tables, release, lists), []
     collisions = generate.Collisions(game)

@@ -255,11 +255,39 @@ def walls_again(layout, files):
     return again
 
 
+def thin_ones(layout, doorway, files, panels):
+    """The panels that take away, into the ground or over the roof, all that is thin and reaches into a doorway, also what goes on beside it: a porch has one sheet from post to post."""
+    out, low, high = [], np.array(doorway['low']) + 0.05, np.array(doorway['high']) - 0.05
+    across = int(np.argmin((high - low)[:2]))
+    low[across], high[across] = doorway['low'][across], doorway['high'][across]
+    for name, resource in files(layout, {'low': low, 'high': high}):
+        for part, at, transform in doorway_panels.geometries(resource, 0, np.eye(4)):
+            pieces = doorway_panels.Pieces(layout, resource, part, at, transform)
+            gone = {corner[0] for panel in panels if panel['file'] == name and tuple(panel['part']) == tuple(part) for corner in panel['corners']}
+            there = np.flatnonzero((pieces.lows < high).all(axis=1) & (pieces.highs > low).all(axis=1) & (pieces.highs[:, across] - pieces.lows[:, across] < THIN))
+            for piece in there:
+                corners = np.array([c for c in np.unique(pieces.owned[piece]) if int(c) not in gone], int)
+                if not len(corners):
+                    continue
+                up = np.array([0.0, 0.0, 1.0]) @ np.linalg.inv(pieces.transform[:3, :3]) / pieces.scale              # as far down or up as the file can say
+                shift = next((s for s in (np.round(up * metres).astype(int) for metres in (-8, 8, -6, 6, -4.5, 4.5, -3.5, 3.5)) if np.abs(pieces.stored[corners] + s).max() <= doorway_panels.STEP_LIMIT), None)
+                if shift is not None:
+                    gone |= {int(c) for c in corners}
+                    out.append({'file': name, 'part': list(part), 'shift': shift.tolist(), 'corners': [[int(c), *pieces.stored[c].tolist()] for c in corners]})
+    return out
+
+
+THIN = 0.25                                              # metres
+
+
 def clear(layout, data, files, again=None):
     """Adds to the building's panels what opens its doors. The doors that stay shut: [(which, how many pieces are in the way)]. again: a list that gets the boxes
     that have to stand in the place of walls that are taken away; without it no such wall is."""
     panels, shut, rebuilt = data['building']['panels'], [], set()
-    ways = [Way(layout, doorway) for doorway in layout['doorways'] if 'aside' in doorway]
+    ways = [Way(layout, doorway) for doorway in layout['doorways'] if 'aside' in doorway and not doorway.get('whole')]
+    for doorway in layout['doorways']:
+        if doorway.get('whole'):
+            panels += thin_ones(layout, doorway, files, panels)
     for number, way in enumerate(ways):
         left = 0
         for name, resource in files(layout, {'low': way.low, 'high': way.high}):

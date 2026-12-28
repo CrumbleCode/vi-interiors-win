@@ -51,6 +51,9 @@ SEEN_SHUT = {
     'ky_41_house_04': {0: 'a piece of wall beside the front door', 1: 'a piece of wall beside the front door'},
     'tr_abi_02_house10a': {0: 'a piece of wall beside the front door', 1: 'a piece of wall beside the front door'},
 }
+# Doors of a porch that is shut all round, which nobody could go through: they are taken out. {model: [(middle on the map, width, height)]}, square to the building.
+PORCH_DOORS = {'ky_34_trailer_yellow': [((-2191.624, -5428.968, 4.315), 'y', 1.14, 2.28)]}
+PORCH_NETS = {'ky_34_trailer_yellow': [('ky_34_trailer_yellow_net', [-2188.155, -5430.043, 4.559]), ('ky_34_trailer_yellow_net_sp', [-2188.155, -5430.043, 4.559])]}      # the gauze is one piece, in front of that door too
 LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a home on one floor
 FRONT_LEAST = 0.6                                        # of the largest rooms there can be, those behind the front door are at least so large
 GOOD = 22                                                # what a plan of rooms may cost before more are tried
@@ -1499,6 +1502,7 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
         home.interior['cutout']['boxes'] += [{end: [round(float(v), 4) for v in middle + at + far] for end, at, far in (('low', low, -0.01), ('high', high, 0.01))} for low, high in getattr(building, 'behind', ())]
         for doorway, wall in fakes.clean_doorways(home.interior, Path(game.members_path).parent, shapes.of):
             print(f'{name}: something of the building stays in doorway {doorway}, as {wall} m2 of the wall is part of it')
+    open_porch(home.interior)
     if home.interior.get('cutout') and 'shop' in look and (count := facade.glass_stays(home.interior, game, shapes)):
         print(f'{name}: {count} windows keep the glass of the building')
     walls_again(game, home.interior)
@@ -1512,6 +1516,16 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
         cost, area, ' twice, %.2f m high' % height if height else '', ceiling, len(floors[0][1].doors), sum(len(around.windows) for _, around, _ in floors), ' / '.join(' '.join(one.rooms) for one, _, _ in floors),
         ', NOT REACHED: ' + ' '.join(shut) if shut else '') + (', LACKS: ' + ', '.join(lacks) if lacks else '') + more + ''.join(', door %s stays shut: %s' % one for one in why.items())
 
+
+
+def open_porch(layout):
+    """Takes the door of a shut porch out of the building, to be seen and to walk through."""
+    for place, along, wide, high in PORCH_DOORS.get(layout['cutout']['model'], ()) if layout.get('cutout') else ():
+        middle, half = room_pack.in_layout(layout, np.array([place]))[0], np.array([0.1, wide / 2, high / 2] if along == 'y' else [wide / 2, 0.1, high / 2])
+        box = {end: [round(float(v), 4) for v in middle + way * half] for end, way in (('low', -1), ('high', 1))}
+        layout['cutout']['boxes'].append(box)
+        layout['doorways'].append({**box, 'aside': layout['doorways'][0]['aside'], 'whole': True})
+        layout['hidden'] = [*layout.get('hidden', []), *({'model': model, 'position': at} for model, at in PORCH_NETS.get(layout['cutout']['model'], ()))]
 
 
 def walls_again(game, layout):

@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+import building_cut  # noqa: E402
 import interior_files  # noqa: E402
 from windows.generator.kept import kept  # noqa: E402
 from windows.generator.loose import pieces  # noqa: E402
@@ -181,6 +182,9 @@ def in_the_map(layout, model, place, shape):
     triangles = np.asarray(shape(model), float)
     at = np.stack([triangles[..., 0] * math.cos(own) - triangles[..., 1] * math.sin(own) + x,
                    triangles[..., 0] * math.sin(own) + triangles[..., 1] * math.cos(own) + y, triangles[..., 2] + z], -1) - origin
+    cutout = layout.get('cutout') or {}
+    if model == cutout.get('model') and max(map(abs, cutout.get('rotation', (0, 0))[:2])) > 1e-4:      # a trailer that has sunk at one end
+        at = building_cut.placed(cutout, triangles.reshape(-1, 3)).reshape(-1, 3, 3) - origin
     return np.stack([at[..., 0] * math.cos(turn) + at[..., 1] * math.sin(turn), at[..., 1] * math.cos(turn) - at[..., 0] * math.sin(turn), at[..., 2]], -1) + origin
 
 
@@ -259,10 +263,14 @@ def clean_doorways(layout, lists, shape):
             more, told = left_over(in_the_map(layout, cutout['model'], place, shape), cutout['boxes'])
             cut_also(layout, lists, shape)
             cutout['boxes'] += more
-            if 'also' in cutout:                         # what is only in the other part cannot be taken out of this one
-                own = in_the_map(layout, cutout['model'], place, shape)
-                held = [box for box in cutout['boxes'] if ((own >= np.array(box['low']) + 2e-4) & (own <= np.array(box['high']) - 2e-4)).all(axis=(1, 2)).any()]
-                cutout['boxes'] = held or cutout['boxes']
+            # What is only in the other part cannot be taken out of this one, nor what an earlier box has taken already.
+            own, held = in_the_map(layout, cutout['model'], place, shape), []
+            for box in cutout['boxes']:
+                inside = ((own >= np.array(box['low']) + 2e-4) & (own <= np.array(box['high']) - 2e-4)).all(axis=(1, 2))
+                if inside.any() or not (more or 'also' in cutout):
+                    held.append(box)
+                    own = own[~((own >= np.array(box['low']) - 1e-3) & (own <= np.array(box['high']) + 1e-3)).all(axis=(1, 2))]
+            cutout['boxes'] = held or cutout['boxes']
             return told
     return []
 
