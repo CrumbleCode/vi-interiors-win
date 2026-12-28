@@ -394,6 +394,9 @@ def worked_on(box, names, rng, judged, best, starts, steps):
     return best
 
 
+WORKING = [True]                                         # empty: only what chance gives, which is much faster
+
+
 def best_plan(box, rng, names=None, tries=TRIES, entry=None, fits=None, shut=None, work=WORK):
     """work: how much to do on a plan that chance did not make good enough. entry: as for evaluate. fits: gives what rooms cost besides, None when they will not do. shut: gives {room: [(side, start, end)]}, where no door can be."""
     names, best = names or (program(box.area - GARAGE, rng) + ('garage',) if box.gates and box.area > 2 * GARAGE else program(box.area, rng)), None
@@ -413,7 +416,7 @@ def best_plan(box, rng, names=None, tries=TRIES, entry=None, fits=None, shut=Non
         found = judged(rooms)
         if found and (best is None or found[0] < best[0]):
             best = found[0], rooms, walls, found[1]
-    if len(names) > 3 and (best is None or best[0] > ROUGH):
+    if WORKING and len(names) > 3 and (best is None or best[0] > ROUGH):
         best = worked_on(box, names, rng, judged, best, *work)
     if best is None or best[0] >= NEVER:
         return None

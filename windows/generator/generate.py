@@ -56,6 +56,7 @@ PORCH_DOORS = {'ky_34_trailer_yellow': [((-2191.624, -5428.968, 4.315), 'y', 1.1
 PORCH_NETS = {'ky_34_trailer_yellow': [('ky_34_trailer_yellow_net', [-2188.155, -5430.043, 4.559]), ('ky_34_trailer_yellow_net_sp', [-2188.155, -5430.043, 4.559])]}      # the gauze is one piece, in front of that door too
 LEAST_AREA, MOST_AREA = 16, 190                          # square metres of a home on one floor
 FRONT_LEAST = 0.6                                        # of the largest rooms there can be, those behind the front door are at least so large
+GOOD_SHOP = 30
 GOOD = 22                                                # what a plan of rooms may cost before more are tried
 MORE_TRIES = 5                                           # times as many plans are tried while the best one still lacks something
 LEAST_DEEP = 6.0                                         # metres that is left of a space that was too large
@@ -1476,9 +1477,13 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     folder, best = HERE / 'work' / 'starts', None
     folder.mkdir(parents=True, exist_ok=True)
     for number in range(tries * MORE_TRIES):
-        if number >= tries and best and not best[3] and not best[5] and (best[0] < GOOD or 'shop' in look or number >= 2 * tries):
+        if number >= tries and best and not best[3] and not best[5] and (best[0] < (GOOD_SHOP if 'shop' in look else GOOD) or number >= 2 * tries):
             break                                        # every room can be reached and has what it needs, and the rooms are as those of a real home
-        made = make_two(name, model, start, box, ceiling, look, seed + number, folder, height) if height else make(name, model, start, box, ceiling, look, seed + number, folder)
+        plans.WORKING[:] = [True] * (number >= tries)    # by chance first: most homes have a good plan then
+        try:
+            made = make_two(name, model, start, box, ceiling, look, seed + number, folder, height) if height else make(name, model, start, box, ceiling, look, seed + number, folder)
+        finally:
+            plans.WORKING[:] = [True]
         if made and (best is None or made[0] < best[0]):
             best = made
     if best is None:
