@@ -36,6 +36,16 @@ class Luxury(unittest.TestCase):
         x0, x1, y0, y1 = one.taken[-1]
         self.assertTrue(x0 >= 0.89 and x1 <= 5.11 and y0 >= 0.7 + 0.89 and y1 <= 7 - 0.89, one.taken[-1])
 
+    def test_a_large_hall_has_a_table_that_one_can_walk_round(self):
+        one = space(6.0, 7.0, [plans.Opening('north', 2.5, 3.5)])
+        one.bare_wall = lambda *_, **__: None
+        self.assertTrue(luxury.entrance(one))
+        x0, x1, y0, y1 = one.taken[-1]
+        self.assertTrue(x0 >= 0.99 and x1 <= 5.01 and y0 >= 0.99 and y1 <= 6.01)
+        table, vase = one.home.items[0], one.home.items[1]
+        self.assertEqual(table[1:3], vase[1:3])
+        self.assertGreater(vase[3], 0.5)
+
     def test_no_island_in_a_small_kitchen(self):
         one = space(3.2, 3.2, [plans.Opening('north', 1.0, 2.0)])
         one.taken.append((0.0, 3.2, 0.0, 0.7))

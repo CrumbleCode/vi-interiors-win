@@ -906,6 +906,8 @@ def luxury_in(space, name):
         return luxury.island(space)
     if name == 'den':
         luxury.bar(space)
+    if name == 'hall' and space.room.area > 14 and any(getattr(door, 'outer', False) for door in space.room.doors):
+        luxury.entrance(space)
     if name in ('hall', 'living', 'great'):
         luxury.art(space, 2 if space.room.area > 30 else 1)
     return False

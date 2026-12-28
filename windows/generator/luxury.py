@@ -136,6 +136,22 @@ def bar(space):
     return False
 
 
+def entrance(space):
+    """In the middle of the hall that one comes into a table with a tall vase on a round rug, and against a wall a mirror as high as somebody."""
+    rng, home = space.rng, space.home
+    place = free_place(space, 1.3, 1.3, clear=1.0)
+    if place:
+        x, y, rect = place
+        angle = rng.uniform(0, 90)
+        home.put(P + 'table_ornate_01a', x, y, 0, angle)
+        home.put(P + rng.choice(('vase_02a', 'vase_17a', 'art_vase_01a')), x, y, home.box_of(P + 'table_ornate_01a')[1][2], rng.uniform(0, 360))
+        a, b = turned(x, y, angle, 0.38, 0.12)
+        home.put(P + 'bowl_fruit_02a', a, b, home.box_of(P + 'table_ornate_01a')[1][2], rng.uniform(0, 360))
+        space.take(rect)
+    space.bare_wall([M + 'mirror_wall_l_13a', M + 'mirror_wall_l_02a'], 1.35)
+    return bool(place)
+
+
 def art(space, count=1):
     """Sculptures with their back to a wall."""
     done = 0
@@ -145,11 +161,11 @@ def art(space, count=1):
     return done
 
 
-def chandelier(home, x, y, ceiling, room):
-    """The largest that fits: 2.4 m of air under it, 0.9 m to the walls."""
+def chandelier(home, x, y, ceiling, room, below=0.0):
+    """The largest that fits: 2.4 m of air under it, 0.9 m to the walls. below: how much lower the floor under it is than that of this storey."""
     for model in ('light_chandelier_02a', 'light_chandelier_03a', 'light_chandelier_04a', 'light_chandelier_01a'):
         low, high = home.box_of(P + model)
-        if ceiling + low[2] > 2.4 and min(room.wide, room.deep) > high[0] - low[0] + 1.8:
+        if ceiling + below + low[2] > 2.4 and min(room.wide, room.deep) > high[0] - low[0] + 1.8:
             home.put(P + model, x, y, ceiling, 0)
             return True
     return False

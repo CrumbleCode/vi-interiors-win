@@ -10,7 +10,7 @@ from windows.generator import generate  # noqa: F401, first: it sets up the tool
 import build_room_pack as room_pack
 import rooms as walls
 import survey_building as survey
-from windows.generator import plans, storeys
+from windows.generator import garage, luxury, plans, storeys
 
 HALF = plans.THICK / 2
 TOUCH = 0.01                                             # metres
@@ -39,6 +39,7 @@ class Villa:
     stairs: tuple                                        # x, y, and where they go up to
     doors: list                                          # (side, middle along the wall, the wall, foot over the ground floor, wide, high); the front door first
     panes: list = field(default_factory=list)            # (side, low, high) from the origin of the building
+    gates: list = field(default_factory=list)            # (side, first, last, how high): the garage doors, on the ground floor; panes in them are theirs
     low: dict = field(default_factory=dict)              # {room of the ground floor under a roof of its own: how high its ceiling is}
 
 
@@ -202,9 +203,23 @@ def start_of(building, villa):
     for side, low, high in villa.panes:
         place = {end: [round(float(v), 4) for v in np.array(one) + origin] for end, one in (('low', low), ('high', high))}
         window = {'room': 0, 'side': side, **place, 'window': True}
-        if not any(covers(door.opening, window) for door in doors):
+        if not any(covers(door.opening, window) for door in doors) and not in_gate(villa, side, low, high):
             windows.append(window)
     return survey.start_of_interior(doors, windows)
+
+
+def in_gate(villa, side, low, high):
+    """Whether a pane is in a garage door: that is shown shut, of boards."""
+    axis = 0 if side in ('north', 'south') else 1
+    return any(side == one and first - 0.2 < low[axis] and high[axis] < last + 0.2 and high[2] < villa.floor + tall + 0.2 for one, first, last, tall in villa.gates)
+
+
+def with_gates(plan, villa):
+    """Gives the rooms that are garages their doors."""
+    for name, room in plan.rooms.items():
+        if garage.is_garage(name):
+            room.gates = [plans.Opening(side, first, last, 0.0, tall) for side, first, last, tall in villa.gates]
+    return plan
 
 
 def covers(door, window):
@@ -415,7 +430,7 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
 
 def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_doors, reveals, shut_doors, stairway):
     """As generate.make_two."""
-    lower = plan_of(villa.below, *openings_of(start, 0, villa.height - storeys.STAIRS_THICK))
+    lower = with_gates(plan_of(villa.below, *openings_of(start, 0, villa.height - storeys.STAIRS_THICK)), villa)
     upper = plan_of(villa.above, *openings_of(start, villa.height, villa.ceiling))
     voids = {one: upper.rooms.pop(one) for one in list(upper.rooms) if base(one) == VOID}
     upper.links = [pair for pair in upper.links if not set(pair) & set(voids)]
@@ -440,6 +455,7 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
         holds = next((one for one, room in plan.rooms.items() if storeys.within(flight.hole, room)), None) or nearest(plan.rooms, flight.top())
         space = furnish.furnish(home, plan, look, rng, {holds: (flight.hole, flight.step_off if number else flight.step_on, [] if number else storeys.shut_off(plan.rooms[holds], flight.hole))})
         finish.finish(home, plan, look.get('called'), name, 0)
+        garage.doors(home, plan, name)
         shut_doors.hang(home, plan, name)
         inner_doors.hang(home, plan, space, look.get('called'), 0, name)
         away = furnish.cannot_reach(plan, space, begin, end)
@@ -448,6 +464,8 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
         lacks |= {('upstairs ' if number else '') + what for one in space.values() for what in one.lacks}
         x0, x1, y0, y1 = home.space
         around.append(plans.Box(x0, x1, y0, y1, [door for room in plan.rooms.values() for door in room.doors if getattr(door, 'outer', None) is not None], [one for room in plan.rooms.values() for one in room.windows]))
+    for room in voids.values():                          # over two storeys of hall
+        luxury.chandelier(home, (room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2, villa.ceiling, room, villa.height)
     storeys.without_lights(home, flight)
     storeys.stretched(home, villa.height)
     return cost, home, (lower, upper, flight), shut, tuple(around), sorted(lacks)
