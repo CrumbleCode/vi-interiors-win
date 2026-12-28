@@ -4,7 +4,13 @@ Enterable buildings for GTA VI on the Windows builds: **LarpMoreBetter, VODKA an
 thirteen floors, a church, a motel, an asylum, shops, bars and more than a hundred homes, with people in them. Real doors, no loading screen, and no file
 of the game changed.
 
+<p align="center">
+  <a href="https://aviary.at/open/?mod=vi-interiors"><img src="https://aviary.at/img/install-badge.svg" alt="Install with aVIary" height="36"></a>
+</p>
+
 ## Download
+
+The easiest way is the button above: [aVIary](https://aviary.at), a mod manager for GTA VI, puts the mod in the right place and lets you pick the extensions. Or download them yourself:
 
 | Download | What you can enter | |
 |---|---|---|
