@@ -213,6 +213,9 @@ def furnish(shops, home, spaces, style, rng, ceiling):
             globals()[name](shops, space, kind, rng)
         elif name in ('desks', 'desks2'):
             desks(shops, space, kind, rng, style, int(5 * space.room.area))
+        elif name.startswith('annex'):
+            from . import outdoors
+            outdoors.window(shops, space, kind, rng, style)
         elif name == 'cook':
             cook(shops, space, kind, rng, style, ceiling)
         elif name == 'hall':

@@ -152,7 +152,6 @@ def boxes_behind(building, doors):
     return out
 
 
-SHOP_FRONT = re.compile(r'_(shopfront(_[a-z])?|shop[a-z]|dtl|details?)$')      # models that go with a building and can have the panes of its shop windows
 WIDEST, PIER, TALLEST = 3.2, 0.1, 5.0                    # metres of glass that is one window; half of what stays between two; what is higher is none
 
 
@@ -160,7 +159,7 @@ def fronts_of(building, game, shapes):
     """[(n, 3, 3) corners in the world] of the plain glass in the models that a building has beside its own."""
     places, model, out = fakes.of_buildings(str(Path(game.members_path).parent)), building.cutout['model'], []
     plain = fakes.PARTS.sub('', model)
-    names = [name for name in places if name.startswith(plain + '_') and name != model and SHOP_FRONT.search(name)]
+    names = [name for name in places if name.startswith(plain + '_') and name != model and fakes.SHOP_FRONT.search(name)]
     shapes.ready(names)
     for name in names:
         place = next((one for one in places[name] if math.dist(one[:2], building.cutout['position'][:2]) < 25), None)
@@ -175,6 +174,33 @@ def fronts_of(building, game, shapes):
                 own, turn = np.asarray(mesh.positions, float)[:, :3][np.asarray(mesh.triangles)], 2 * math.atan2(place[3], place[4])
                 out.append(np.stack([own[..., 0] * math.cos(turn) - own[..., 1] * math.sin(turn) + place[0], own[..., 0] * math.sin(turn) + own[..., 1] * math.cos(turn) + place[1], own[..., 2] + place[2]], -1))
     return out
+
+
+def glass_stays(layout, game, shapes):
+    """The panes that are not in the part of the building that is cut stay where they are: one looks through them. Gives how many."""
+    cut, panes, painted = layout['cutout'], [], []
+    place = min((one for one in fakes.of_buildings(str(Path(game.members_path).parent)).get(cut['model'], ())), key=lambda one: math.dist(one[:2], cut['position'][:2]), default=None)
+    shapes.ready([cut['model']])
+    if place is None or shapes.members.get(cut['model']) is None:
+        return 0
+    content, system_size = game.read_content(None, shapes.members[cut['model']])
+    for lod, _, _, mesh in rpf9_model.drawable_meshes(rpf9_model.Resource(content, system_size)):
+        if lod == 0 and (building_cut.is_plain_glass(mesh) or building_cut.is_painted_window(mesh)):
+            own = np.asarray(mesh.positions, float)[:, :3][np.asarray(mesh.triangles)]
+            panes.append(fakes.in_the_map(layout, cut['model'], place, lambda _: own))
+            painted.append(np.full(len(own), bool(building_cut.is_painted_window(mesh))))
+    panes, painted, count = np.concatenate(panes) if panes else np.zeros((0, 3, 3)), np.concatenate(painted) if painted else np.zeros(0, bool), 0
+    for opening in layout['openings']:
+        if not opening.get('window') or opening.get('glass'):
+            continue
+        grown = np.full(3, 0.029)
+        grown[room_pack.WAY_OUT[opening['side']][0]] = 0.059
+        there = ((panes >= np.subtract(opening['low'], grown)) & (panes <= np.add(opening['high'], grown))).all(axis=(1, 2))
+        if not (there if opening.get('plain') else there & painted).any():
+            opening.pop('plain', None)
+            opening['glass'] = True
+            count += 1
+    return count
 
 
 def windows_of(building, layout):

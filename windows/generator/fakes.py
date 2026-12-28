@@ -129,12 +129,28 @@ def of_buildings(lists):
     return out
 
 
+SHOP_FRONT = re.compile(r'_(shopfront(_[a-z])?|shop[a-z]|dtl\d?|details?\d?|glass|windows?)$')      # the front of a shop can be a model of its own
+
+
+def parts_of(cutout, lists):
+    """The names of all that a building is made of: its walls, what is on them, and its shop front."""
+    known, base = of_buildings(str(lists)), PARTS.sub('', cutout['model'])
+    base = next((name for name in (SHOP_FRONT.sub('', base),) if name in known), base)
+    names = [cutout['model'], base, *(name + end for name in (base, cutout['model']) for end in ('_dtl', '_details', '_detail'))]
+    return dict.fromkeys(names + sorted(name for name in known if name.startswith(base + '_') and SHOP_FRONT.search(name)))
+
+
+def turned_as(place):
+    """What a cut says of how a part stands: each can be turned in its own way."""
+    return {} if abs(place[3]) < 1e-6 else {'rotation': [0.0, 0.0, round(place[3], 8), round(place[4], 8)]}
+
+
 def right_part(layout, lists, shape):
     """The old doors have to be taken out of the part of the building that they are in. The rooms can have been found with the other part. shape: gives
     the triangles of a model. Puts the right part in the layout, and gives its name if that is another."""
     cutout, origin, turn = layout['cutout'], np.array(layout['origin']), math.radians(layout['heading'])
-    base, best = PARTS.sub('', cutout['model']), None
-    for model in dict.fromkeys((cutout['model'], base, base + '_dtl', base + '_details', base + '_detail')):
+    best = None
+    for model in parts_of(cutout, lists):
         for x, y, z, qz, qw in of_buildings(str(lists)).get(model, ()):
             if math.dist((x, y), cutout['position'][:2]) > 20:
                 continue
@@ -149,9 +165,11 @@ def right_part(layout, lists, shape):
             large = np.linalg.norm(np.cross(at[:, 1] - at[:, 0], at[:, 2] - at[:, 0]), axis=1) / 2
             area = sum(float(large[((at > np.array(box['low']) - 0.02) & (at < np.array(box['high']) + 0.02)).all(axis=(1, 2))].sum()) for box in cutout['boxes'])
             if best is None or area > best[0] + 1:           # square metres: a door has two sides of two
-                best = area, model, [x, y, z]
+                best = area, model, [x, y, z], turned_as((x, y, z, qz, qw))
     if best and best[1] != cutout['model']:
-        cutout['model'], cutout['position'] = best[1:]
+        cutout['model'], cutout['position'] = best[1:3]
+        cutout.pop('rotation', None)
+        cutout.update(best[3])
         return best[1]
     return None
 
@@ -241,6 +259,10 @@ def clean_doorways(layout, lists, shape):
             more, told = left_over(in_the_map(layout, cutout['model'], place, shape), cutout['boxes'])
             cut_also(layout, lists, shape)
             cutout['boxes'] += more
+            if 'also' in cutout:                         # what is only in the other part cannot be taken out of this one
+                own = in_the_map(layout, cutout['model'], place, shape)
+                held = [box for box in cutout['boxes'] if ((own >= np.array(box['low']) + 2e-4) & (own <= np.array(box['high']) - 2e-4)).all(axis=(1, 2)).any()]
+                cutout['boxes'] = held or cutout['boxes']
             return told
     return []
 
@@ -249,8 +271,7 @@ def cut_also(layout, lists, shape):
     """A building is in two parts or more: its walls, and what is on them. The ironwork and the panels of an old door can be in the second, and would hang in the
     open doorway. So that is cut too, in the same doorways."""
     cutout, also = layout['cutout'], []
-    base = PARTS.sub('', cutout['model'])
-    for model in dict.fromkeys((base, *(name + end for name in (base, cutout['model']) for end in ('_dtl', '_details', '_detail')))):
+    for model in parts_of(cutout, lists):
         for place in of_buildings(str(lists)).get(model, ()) if model != cutout['model'] else ():
             if math.dist(place[:2], cutout['position'][:2]) > 20:
                 continue
@@ -261,7 +282,7 @@ def cut_also(layout, lists, shape):
             whole = [box for box in cutout['boxes'] if ((triangles >= np.array(box['low'])) & (triangles <= np.array(box['high']))).all(axis=(1, 2)).any()]
             boxes = whole + left_over(triangles, cutout['boxes'])[0]
             if boxes:
-                also.append({'model': model, 'position': [round(v, 4) for v in place[:3]], 'boxes': boxes, **({'rotation': cutout['rotation']} if 'rotation' in cutout else {})})
+                also.append({'model': model, 'position': [round(v, 4) for v in place[:3]], 'boxes': boxes, **turned_as(place)})
             break
     cutout.pop('also', None)
     if also:

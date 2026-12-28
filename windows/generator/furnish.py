@@ -657,7 +657,7 @@ def bathing(space, style, tub=True):
     home.items.extend(items)
     space.lacks.update({what: 10 for what in ('toilet', 'basin') if not found[what]})
     if tub:
-        space.lacks.update({} if found['bath'] else {'bath': 4})
+        space.lacks.update({} if found['bath'] else {'bath': 16})
         space.add(style['laundry_basket'], 0)
     return bool(found['toilet'] and found['basin'])
 

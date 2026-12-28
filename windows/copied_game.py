@@ -31,6 +31,7 @@ import build_room_pack as room_pack  # noqa: E402
 import pso_decode  # noqa: E402
 from pres_decode import ParsedResource  # noqa: E402
 import room_collision  # noqa: E402
+import fewer  # noqa: E402
 import rooms  # noqa: E402
 import rpf9_bounds  # noqa: E402
 import solid_copy  # noqa: E402
@@ -165,7 +166,7 @@ def with_colours(items):
             out.append(item)
             continue
         along, thick, high = item['stretch']
-        out.append({k: v for k, v in item.items() if k not in ('paper', 'paper_at', 'tint')} | {'stretch': [along, round(thick * CORE, 5), high]})
+        out.append({k: v for k, v in item.items() if k not in ('paper', 'paper_at', 'tint')} | {'stretch': [along, round(thick * CORE, 5), high], 'core': True})
         out.append({'model': item['paper'], 'position': item['position'], 'rotation': item['rotation'], 'scale': [1, 1], 'tint': item['tint'],
                     'stretch': [round(rooms.WALL_LONG * along, 4), round(PLASTER_THICK * thick + 2 * SKIN, 4), round(rooms.WALL_HIGH * rooms.PLASTERED * high, 4)]})
     return out
@@ -462,7 +463,7 @@ class Game:
 
     def build(self, new, layout_path, out):
         layout = room_pack.read_room_layout(layout_path)
-        layout['items'] = with_colours([unit_turn(item) for item in layout['items']])
+        layout['items'] = fewer.shared(with_colours([unit_turn(item) for item in layout['items']]))
         wanted = {item['model'] for item in layout['items']} | {part['model'] for part in room_pack.cutouts(layout)}
         models = layout_pack.read_models(self.models_path, wanted)
         pack.write_pack(new, room_pack.build(self, new, layout, models, self.members_path), out)

@@ -83,10 +83,17 @@ class Home(Rooms):
                 hole.high = self.ceiling
         super().pierced(along, start, end, at, holes)
 
+    def way(self, side, middle, width, high):
+        super().way(side, middle, width, high)
+        self.every_way = [*getattr(self, 'every_way', ()), (side, self.ways[side])]
+
     def outer_wall_with(self, side, start, end, inner, deepest, corner):
         """As the builder's, but as thick as this home has them."""
         along, half, kept = 'x' if side in ('north', 'south') else 'y', self.outer / 2, []
-        holes = [self.ways[side]] if side in self.ways and not self.base else []            # the way to another part is on the ground floor
+        ways = [self.ways[side]] if side in self.ways else []
+        if not self.room_number:                         # of the first part, that can have more than one in a wall
+            ways = [way for other, way in getattr(self, 'every_way', ()) if other == side]
+        holes = ways if not self.base else []            # the way to another part is on the ground floor
         for opening in sorted((o for o in self.candidates if o['side'] == side), key=lambda o: bool(o.get('window'))):
             hole = self.opened(opening, along, start, end, inner, holes, deepest)
             if hole:

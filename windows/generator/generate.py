@@ -669,6 +669,7 @@ def add_annex(home, plan, look, box, start, ceiling, out, called):
     against = next(room for room in plan.rooms.values() if any(door.side == out.side and abs(door.start - out.first) < 1e-6 for door in room.doors))
     x0, x1, y0, y1 = out.box(box)
     home.paper(look['papers'][against.name], x0 - 0.1, x1 + 0.1, y0 - 0.1, y1 + 0.1)
+    home.ways = {side: way for side, way in getattr(home, 'every_way', ()) if side == out.side and abs(way.start - out.first) < 0.01}
     home.hall(out.side, out.first, out.last, out.length, ceiling)
     doors, windows = openings_of(start, (x0, x1, y0, y1))
     room = plans.Room(called, x0, x1, y0, y1, [door for door in doors if door.outer], [w for w in windows if w.high < ceiling + 0.05])
@@ -717,6 +718,53 @@ def with_annexes(building, chosen, doors, points, collisions, things, most=3, fr
             break
         parts.append(found)
     return chosen, parts
+
+
+BAY, BAYS, SHALLOW = 3.2, 3, 0.75                         # metres that the space behind a shop window goes on beyond the wall with the door, at most and at least, and how many
+MOST_OF_IT, OF_GLASS = 0.5, 0.9                          # of a window that is seen from a room; and metres of it at least
+
+
+def within(windows, rects, origin):
+    """The windows, each no wider than the wall of the room that it is in: glass goes on behind the wall at its side."""
+    out = []
+    for window in windows:
+        along = 1 if window['side'] in ('west', 'east') else 0
+        low, high = list(window['low']), list(window['high'])
+        for rect in rects if not any(on_edge(window, rect, origin) for rect in rects) else ():
+            first, last = (rect[2 * along + k] + origin[along] + (1 - 2 * k) * (IN_CORNER + 0.01) for k in (0, 1))
+            first, last = max(first, low[along]), min(last, high[along])
+            part = {**window, 'low': [first if k == along else low[k] for k in range(3)], 'high': [last if k == along else high[k] for k in range(3)]}
+            if last - first > max(OF_GLASS, MOST_OF_IT * (high[along] - low[along])) and on_edge(part, rect, origin):
+                window = part
+                break
+        out.append(window)
+    return out
+
+
+def with_bays(building, chosen, collisions, things, parts):
+    """The same for the spaces behind the windows of a shop whose door lies further back than its glass: that is where it shows what it has."""
+    (area, count, start, box, ceiling, numbers), why = chosen
+    parts, origin = list(parts), np.array(start['origin'])
+    outer = [o for o in start['openings'] if not o.get('window')]
+    walls_ = walls_there(building, start, ceiling, ((np.array(outer[0]['low']) + outer[0]['high']) / 2 - origin)[:2])
+    start = {**start, 'openings': [*outer, *within([o for o in start['openings'] if o.get('window')], [box, *(part.box(box) for part in parts)], origin)]}
+    for window in sorted((o for o in start['openings'] if o.get('window')), key=lambda o: -float(np.max(np.subtract(o['high'], o['low'])[:2]))):
+        if walls_ is None or len(parts) >= BAYS or any(on_edge(window, rect, origin) for rect in (box, *(part.box(box) for part in parts))):
+            continue
+        low, high = (np.array(window[end], float) - origin for end in ('low', 'high'))
+        found = annex.find(walls_, box, (((low + high) / 2)[:2], window['side'], float(max((high - low)[:2])) / 2), largest, SHALLOW)
+        if found is None or found.side != window['side'] or found.length > BAY or any(touch(found.box(box), one.box(box)) for one in parts) or area + found.area > MOST_SHOP:
+            continue
+        rooms_ = [{'low': [*(origin[:2] + (a, c)), origin[2]], 'high': [*(origin[:2] + (b, d)), origin[2] + ceiling]} for a, b, c, d in (box, *(one.box(box) for one in (*parts, found)))]
+        try:
+            refused = doorways.refused({**start, 'rooms': rooms_}, lambda _, where: [(key.hex(), resource) for key, resource in collisions.reaching(*loader_data.world_box(start, where))], things[0], [])
+        except ValueError:
+            continue
+        if not refused:
+            parts.append(found._replace(door=False))
+            area += found.area
+            start['openings'] = [*outer, *within([o for o in start['openings'] if o.get('window')], [box, *(part.box(box) for part in parts)], origin)]
+    return ((area, count, start, box, ceiling, numbers), why), parts
 
 
 def touch(a, b):
@@ -1211,8 +1259,10 @@ def in_shape(building, chosen, doors, points, collisions, things, most, make):
     """The home with as many of the parts that stick out as it can have: with one of them its walls can be in the way of the rooms, or no plan fits; and so can what is
     over a ceiling that is higher than usual. make: builds it from a start, its parts, the doors that stay shut, and whether the ceiling may be so high."""
     wrong, before = None, None
-    for count in range(most, -1, -1):
-        start, parts = with_annexes(building, chosen, doors, points, collisions, things, count, bool(count) or not most)
+    for count in (range(most, -1, -1) if most else (1, 0)):
+        start, parts = with_annexes(building, chosen, doors, points, collisions, things, count if most else 0, bool(count) or not most)
+        if not most and count:                           # a shop
+            start, parts = with_bays(building, start, collisions, things, parts)
         if before is not None and len(parts) >= before:
             continue                                     # the same as what did not work
         before = len(parts)
@@ -1442,6 +1492,8 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
         home.interior['cutout']['boxes'] += [{end: [round(float(v), 4) for v in middle + at + far] for end, at, far in (('low', low, -0.01), ('high', high, 0.01))} for low, high in getattr(building, 'behind', ())]
         for doorway, wall in fakes.clean_doorways(home.interior, Path(game.members_path).parent, shapes.of):
             print(f'{name}: something of the building stays in doorway {doorway}, as {wall} m2 of the wall is part of it')
+    if home.interior.get('cutout') and 'shop' in look and (count := facade.glass_stays(home.interior, game, shapes)):
+        print(f'{name}: {count} windows keep the glass of the building')
     walls_again(game, home.interior)
     home.save()
     rooms = {('up_' if number else '') + n: [round(v, 3) for v in (r.x0, r.x1, r.y0, r.y1)] + [number * height] * bool(number) for number, (one, _, _) in enumerate(floors) for n, r in one.rooms.items()}
