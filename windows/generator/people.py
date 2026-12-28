@@ -13,7 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import finish, generate, story, styles
+from . import generate                                    # first: it puts the tools on the path
+from . import finish, story, styles  # noqa: E402
 
 check = generate.check
 
