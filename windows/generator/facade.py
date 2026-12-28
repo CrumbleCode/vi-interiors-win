@@ -154,6 +154,8 @@ def boxes_behind(building, doors):
 
 POCKET_FEW, POCKET_DEEP, POCKET_AT = (4, 120), (0.25, 1.3), 0.12      # triangles, and metres deep, of a box behind a window; metres between its front and the glass
 
+ROUND_POCKET, MOST_THERE = (0.35, 0.45), 4000                                 # metres beside a pane, and over and under it, that such a box can be larger; triangles
+
 
 def panes_of(building):
     """[(low, high, axis through it)] of the panes of a building, from the middle of its layout."""
@@ -199,6 +201,24 @@ def pockets_behind(building):
         if any(is_pocket(low, high, pane) for pane in panes):
             out.append((low, high))
             gone |= of_it
+    # One that is joined to the wall is no loose piece of the building, but it is one of what lies wholly behind the window.
+    lowest, highest = own.min(axis=1), own.max(axis=1)
+    for pane in panes:
+        if any(is_pocket(low, high, pane) for low, high in out):
+            continue
+        reach = np.array([ROUND_POCKET[0], ROUND_POCKET[0], ROUND_POCKET[1]])
+        reach[pane[2]] = POCKET_DEEP[1]
+        there = np.flatnonzero(~gone & (lowest > pane[0] - reach).all(axis=1) & (highest < pane[1] + reach).all(axis=1))
+        if not POCKET_FEW[0] <= len(there) <= MOST_THERE:
+            continue
+        number = pieces(own[there])
+        for one in np.unique(number):
+            of_it = there[number == one]
+            low, high = lowest[of_it].min(axis=0), highest[of_it].max(axis=0)
+            if len(of_it) <= POCKET_FEW[1] and is_pocket(low, high, pane):
+                out.append((low, high))
+                gone[of_it] = True
+                break
     if out:
         building.triangles = building.triangles[~gone]
         building.__dict__.pop('points', None), building.__dict__.pop('walls_known', None)
