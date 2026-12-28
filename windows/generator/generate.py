@@ -1574,6 +1574,12 @@ def things_on_map(game):
     return found['names'], found['which'], found['places']
 
 
+# What is in none of the lists, but stands in the running game: a closed box with its own doors at the back of a building. Who is inside it sees nothing of
+# ours that is outside. Found by looking for such boxes at every building that we have; (x, y, z, turn, box), and the box 40 cm larger as below.
+# This one is as wide as the building, so that the shop keeps the front with the entrance.
+FOUND_IN_THE_GAME = [(-2497.597, -6016.304, 3.65, math.radians(-28.6765), (-5.2, 4.0, 0, 12.9, 13.5, 3.6))]             # behind ky_42_building_02
+
+
 @functools.lru_cache(maxsize=2)
 def own_rooms(game):
     """[(x, y, z, turn, box)] of every room that the game itself has on the map. They have no name in the list, but their floor is 2 cm below their
@@ -1594,7 +1600,7 @@ def own_rooms(game):
                     x, y, z, _, _, turn, w = map(float, f[2:9])
                     out.append((x, y, z, -2 * math.atan2(turn, w), boxes[f[1]]))
         kept.write_text(json.dumps(out))
-    return json.loads(kept.read_text())
+    return [*json.loads(kept.read_text()), *FOUND_IN_THE_GAME]
 
 
 def has_own_room(game, start, box, height):
