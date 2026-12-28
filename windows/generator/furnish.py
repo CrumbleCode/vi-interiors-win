@@ -512,19 +512,20 @@ def loose_kitchen(space, style):
     return True
 
 
-def eating(space, style):
-    """A table with chairs in the middle of the free floor."""
+def eating(space, style, small=False):
+    """A table with chairs in the middle of the free floor; for two where there is no room for more."""
     home, room, rng = space.home, space.room, space.rng
     found = []
-    for table in pick(space, style, 'dining_table'):
+    tables = [(table, 0.35, 0.3) for table in pick(space, style, 'dining_table')] if not small else [(table, 0.15, 0.1) for table in SMALL_TABLES]
+    for table, behind, beside in tables:
         wide, deep, _ = space.size(table)
-        chair = style['dining_chair'][style['dining_table'].index(table) % len(style['dining_chair'])]
+        chair = style['dining_chair'][style['dining_table'].index(table) % len(style['dining_chair']) if not small else 0]
         depth = space.size(chair)[1]
         seats_long = max(1, int(wide / 0.72))
         along = tuple((i + 0.5) / seats_long * wide - wide / 2 for i in range(seats_long))
         for facing in (0, 90):
             for sides, ends in ((along, (-1, 1)), (along, ()), ((), (-1, 1))):
-                half = [wide / 2 + (depth - 0.18 + 0.35 if ends else 0.3), deep / 2 + (depth - 0.18 + 0.35 if sides else 0.05)]
+                half = [wide / 2 + (depth - 0.18 + behind if ends else beside), deep / 2 + (depth - 0.18 + behind if sides else 0.05)]
                 solid = [wide / 2 + (depth - 0.18 if ends else 0), deep / 2 + (depth - 0.18 if sides else 0)]             # the table with its chairs
                 if facing:
                     half, solid = half[::-1], solid[::-1]
@@ -543,7 +544,7 @@ def eating(space, style):
                         found.append((cost, len(found), table, chair, x, y, facing, sides, ends, (x - solid[0], x + solid[0], y - solid[1], y + solid[1])))
     best = next((one for one in sorted(found)[:60] if kitchens.leaves_a_way(space, [one[-1]])), None)
     if best is None:
-        return False
+        return not small and eating(space, style, True)
     _, _, table, chair, x, y, facing, sides, ends, rect = best
     place = origin(space, table, x, y, facing)
     spot = home.dining(*place, table, chair, ends=ends, sides=sides, facing=facing, plates=pick(space, style, 'plate')[0] if rng.random() < 0.5 else None)
@@ -644,8 +645,9 @@ def bathing(space, style, tub=True):
     """A bath, a toilet and a basin; without the first where nobody lives. A small room has only a few ways to hold all three, so several are tried."""
     home, best = space.home, None
     before = len(home.items), list(space.taken), list(space.clear), list(space.on_wall), list(space.goals)
-    for bath_first, freedom in ((True, 0), (True, 1), (True, 2), (False, 0), (True, 3), (False, 1), (False, 2), (False, 3), *(((True, 5), (False, 5)) * 6 if tub else ())):
-        found = fixtures(space, style, bath_first, freedom, tub)
+    for bath_first, freedom in ((True, 0), (True, 1), (True, 2), (False, 0), (True, 3), (False, 1), (False, 2), (False, 3), *(((True, 5), (False, 5)) * 6 if tub else ()),
+                                *((first, far) for far in (6, 7, 8, 9, 10, 11) * 3 for first in (True, False) if tub and 'called' in style)):
+        found = fixtures(space, style, bath_first, freedom % 6, tub, stand=freedom > 5)
         worth = 4 * bool(found['toilet']) + 3 * bool(found['basin']) + 2 * bool(found.get('bath'))
         if best is None or worth > best[0]:
             best = worth, found, home.items[before[0]:], space.taken, space.clear, space.on_wall, space.goals
@@ -662,13 +664,13 @@ def bathing(space, style, tub=True):
     return bool(found['toilet'] and found['basin'])
 
 
-def fixtures(space, style, bath_first, freedom, tub=True):
-    """One way to put them. freedom: how far from its best place each may be."""
+def fixtures(space, style, bath_first, freedom, tub=True, stand=False):
+    """One way to put them. freedom: how far from its best place each may be. stand: a shower, also where a bath by itself would fit."""
     rng, found = space.rng, {}
     free = lambda: freedom * 0.6 * rng.random()
 
     def bath():
-        found['bath'] = space.add(pick(space, style, 'bath'), BY_FIXTURE, lambda s, m, w: space.corner(s, m, w) + 0.3 * bool(space.windows(s, m - w / 2, m + w / 2)) + free()) or space.add(style['shower'], BY_FIXTURE) or (bathrooms.shower(space) if 'called' in style else None)
+        found['bath'] = bathrooms.shower(space, freedom > 2) if stand else space.add(pick(space, style, 'bath'), BY_FIXTURE, lambda s, m, w: space.corner(s, m, w) + 0.3 * bool(space.windows(s, m - w / 2, m + w / 2)) + free()) or space.add(style['shower'], BY_FIXTURE) or (bathrooms.shower(space) if 'called' in style else None)
 
     if bath_first and tub:
         bath()
@@ -761,6 +763,7 @@ def entrance(space, style, door):
             break
 
 
+SMALL_TABLES = 'prop_am_table_dining_10a', 'prop_am_table_dining_06a'
 SEEN = 0.8, 4.5                                           # metres from the front of a sofa at which a television beside it can be watched
 
 
@@ -790,6 +793,14 @@ def lounge(space, style):
     sitting(space, style)
     if not any(item['model'] in style['tv'] for item in space.home.items[before:]):
         space.lacks['television'] = 5
+
+
+def table_elsewhere(spaces, style):
+    """A table where they sit, in a home whose kitchen has no room for one."""
+    without = [space for space in spaces.values() if 'table' in space.lacks]
+    if without and any(eating(spaces[name], style, small) for name in ('living', 'great', 'study') if name in spaces for small in (False, True)):
+        for space in without:
+            del space.lacks['table']
 
 
 def furnish(home, plan, style, rng, stairs=None):
@@ -874,6 +885,8 @@ def furnish(home, plan, style, rng, stairs=None):
             space.bare_wall(style['painting_small'], 1.65)
         if name in LIVED_IN and state < 2:
             fill(space, style, name)
+    if state < 3:
+        table_elsewhere(spaces, style)
     if style.get('story') and state < 3:
         touches.bring_in(spaces, style['story'].yard, style['story'].signs, rng)
     mess = style['story'].mess if style.get('story') and state < 3 else 0
