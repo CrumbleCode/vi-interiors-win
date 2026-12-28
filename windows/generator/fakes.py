@@ -210,8 +210,10 @@ def left_over(triangles, boxes):
         loose = pieces(triangles[around := np.flatnonzero(((triangles.min(axis=1) < high + LOOSE_BESIDE) & (triangles.max(axis=1) > low - LOOSE_BESIDE)).all(axis=1))])
         piece = np.full(len(triangles), -1)
         piece[around] = loose
-        for one in np.unique(piece[spots]):              # each loose thing by itself: a blind that is wider than its door hangs before the wall and is not of it
+        for one in sorted(np.unique(piece[spots]), key=lambda one: -areas[piece == one].sum()):         # the largest first, as the bars of a door go with it. Each loose thing by itself: a blind that is wider than its door hangs before the wall and is not of it
             whole = piece == one
+            if not (stays & whole & ~gone).any():
+                continue
             new_low, new_high = triangles[whole].min(axis=(0, 1)), triangles[whole].max(axis=(0, 1))
             hangs = one >= 0 and (new_high - new_low <= high - low + HANGS_BESIDE).all()
             if not hangs:

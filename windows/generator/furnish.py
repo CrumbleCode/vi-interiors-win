@@ -327,6 +327,70 @@ def sitting(space, style):
         space.hang(pick(space, style, 'painting'), opposite, middle, 1.75)
 
 
+ROUND_GROUP, TO_TABLE = 0.75, 0.36                        # metres to walk round seats in the middle of a room, and from a seat to its low table
+
+
+def gather(space, style):
+    """Seats round a low table on a rug, in the middle of what is still free of a large room: a sofa and two armchairs, or four of those. Whether there was room."""
+    home, room, rng = space.home, space.room, space.rng
+    chairs, tables = pick(space, style, 'armchair'), [t for t in pick(space, style, 'coffee_table') if space.size(t)[1] <= space.size(t)[0]]
+    if not chairs or not tables:
+        return False
+    chair, table = chairs[0], tables[0]
+    two = 2 * space.size(chair)[0] + 0.12
+    sofas = [s for s in pick(space, style, 'sofa_small') or pick(space, style, 'sofa') if space.size(s)[0] < 2.3]
+    for first in (*sofas[:1], None, 'pair'):
+        wide = max(space.size(first)[0] if first in sofas else 0, two, space.size(table)[0]) if first != 'pair' else two
+        backs = space.size(first)[1] if first in sofas else space.size(chair)[1]
+        deep = backs + 2 * TO_TABLE + space.size(table)[1] + space.size(chair)[1] if first != 'pair' else space.size(chair)[1] + TO_TABLE + space.size(table)[1] + 0.1
+        best = None
+        for side in ('north', 'west', 'south', 'east'):
+            half_x, half_y = (wide / 2, deep / 2) if side in ('north', 'south') else (deep / 2, wide / 2)
+            for x in np.arange(room.x0 + half_x + ROUND_GROUP, room.x1 - half_x - ROUND_GROUP + 1e-6, 0.15):
+                for y in np.arange(room.y0 + half_y + ROUND_GROUP, room.y1 - half_y - ROUND_GROUP + 1e-6, 0.15):
+                    rect = x - half_x, x + half_x, y - half_y, y + half_y
+                    if any(meets(rect, other) for other in space.clear):
+                        continue
+                    near = min([rect[0] - room.x0, room.x1 - rect[1], rect[2] - room.y0, room.y1 - rect[3],
+                                *(math.hypot(max(a - rect[1], rect[0] - b, 0), max(c - rect[3], rect[2] - d, 0)) for a, b, c, d in space.taken)])
+                    if near >= ROUND_GROUP and (best is None or min(near, 1.4) + rng.random() * 0.02 > best[0]):
+                        best = min(near, 1.4), side, float(x), float(y), rect
+        if best and kitchens.leaves_a_way(space, [best[4]], []):
+            break
+    else:
+        return False
+    _, side, x, y, rect = best
+    away = {'north': (0, 1), 'south': (0, -1), 'east': (1, 0), 'west': (-1, 0)}[side]     # to where the backs of the first are
+    aside = (-away[1], away[0])
+
+    def put(model, back, along, facing):
+        facing += 180 * home.is_reversed(model)
+        return home.set(model, *origin(space, model, x + away[0] * back + aside[0] * along, y + away[1] * back + aside[1] * along, facing), facing=facing)
+    rug = next((r for r in pick(space, style, 'rug') if max(space.size(r)[:2]) < max(wide, deep) + 0.9), None)
+    middle = deep / 2 - backs - TO_TABLE - space.size(table)[1] / 2
+    if rug:
+        size = space.size(rug)
+        turn = BACK_TO[side] + (90 if (size[0] < size[1]) != (wide < deep) else 0)
+        home.set(rug, *origin(space, rug, x + away[0] * middle, y + away[1] * middle, turn), RUG, turn)
+    low = put(table, middle, 0, BACK_TO[side])
+    for right, kind in ((-0.26, 'magazine'), (0.05, 'table_thing'), (0.3, 'mug')):
+        if things := pick(space, style, kind):
+            low.on(things[0], right * space.size(table)[0] / 1.2, rng.uniform(-0.05, 0.05), rng.choice((0, 15, 40, 70)))
+    spread, at = two / 4 + 0.03, space.size(chair)[1] / 2
+    if first in sofas:
+        couch = put(first, deep / 2 - backs / 2, 0, BACK_TO[side])
+        for right, cushion in zip((-0.6, 0.6), pick(space, style, 'cushion')):
+            couch.on(cushion, right * (space.size(first)[0] / 2 - 0.2), 0.05, z=0.56)
+    else:
+        for way in (-1, 1):
+            put(chair, deep / 2 - at, way * spread, BACK_TO[side] + rng.uniform(-9, 9))
+    if first != 'pair':
+        for way in (-1, 1):
+            put(chair, at - deep / 2, way * spread, BACK_TO[OPPOSITE[side]] + rng.uniform(-9, 9))
+    space.take(rect)
+    return True
+
+
 def at_side(room, side, away, along):
     """x, y of a place so far from a wall."""
     sign = 1 if side in ('west', 'south') else -1
@@ -652,7 +716,7 @@ def passing(space, style):
 def sitting_out(space, style):
     """The part that sticks out, where one comes in: hooks and a cabinet, and if it is large enough somewhere to sit at its windows."""
     board(space, style)
-    if space.room.area > 7:
+    if space.room.area > 7 and not (space.room.area > MIDDLE and gather(space, style)):
         space.add(pick(space, style, 'armchair'), 0.6)
     if space.room.area > 14:
         space.add(pick(space, style, 'armchair'), 0.6)
@@ -661,13 +725,17 @@ def sitting_out(space, style):
     space.bare_wall(style['painting_small'], 1.65, count=2, least=1.3)
 
 
+MIDDLE = 14.0                                            # square metres from which on a room is not furnished along its walls only
+
+
 def side_room(space, style):
     """The part that sticks out, without a door outside: a corner that is open to the living room, with something to do in it."""
     if space.room.area > 8 and style.get('story') and dens.furnish(space, style, pick, without=('guests', 'store')):
         space.bare_wall(style['painting_small'], 1.65)
     else:
+        if not (space.room.area > MIDDLE and gather(space, style)):
+            space.add(pick(space, style, 'armchair'), 0.6)
         space.add(pick(space, style, 'bookcase'), 0.6)
-        space.add(pick(space, style, 'armchair'), 0.6)
         space.add(pick(space, style, 'floor_lamp'), 0)
         space.bare_wall(style['painting_small'], 1.65, count=2)
     fill(space, style, 'side', SMALL_SIDE)
@@ -779,6 +847,8 @@ def furnish(home, plan, style, rng, stairs=None):
             space.bare_wall(style['painting'], 1.65, count=2)
         if name == 'den':                                # a home has one place to sit round a television
             home.den = dens.furnish(space, style, pick)
+            if home.den != 'store' and space.room.area > MIDDLE and bare(space) > EMPTY:
+                gather(space, style)
             if home.den in ('library', 'guests', 'hobby'):
                 space.bare_wall(style['painting_small'], 1.65)
         if name == 'closet':
@@ -797,6 +867,8 @@ def furnish(home, plan, style, rng, stairs=None):
             space.add(pick(space, style, 'floor_lamp'), 0)
             space.add(pick(space, style, 'plant'), 0)
             space.bare_wall(style['painting_small'], 1.7, count=2)
+            if state < 2 and space.room.area > 34 and bare(space) > EMPTY:
+                gather(space, style)
         if name in ('bed', 'bed2', 'bed3', 'studio'):
             space.bare_wall(style['painting_small'], 1.65)
         if name in LIVED_IN and state < 2:
@@ -809,7 +881,7 @@ def furnish(home, plan, style, rng, stairs=None):
     return spaces
 
 
-LIVED_IN = {'living', 'great', 'study', 'bed', 'bed2', 'bed3', 'dining', 'hall', 'kitchen'}
+LIVED_IN = {'den', 'living', 'great', 'study', 'bed', 'bed2', 'bed3', 'dining', 'hall', 'kitchen'}
 EMPTY, LARGE = 0.68, 13.0                                # what part of a floor may be bare; and the square metres from which on that is looked at
 MORE = {'living': 'armchair bookcase drawers plant armchair bookcase', 'den': 'armchair bookcase plant', 'study': 'bookcase armchair drawers plant bookcase',
         'dining': 'drawers plant bookcase', 'hall': 'drawers plant', 'kitchen': 'plant drawers'}

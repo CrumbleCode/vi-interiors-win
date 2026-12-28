@@ -55,6 +55,22 @@ class Wood(unittest.TestCase):
                 self.assertAlmostEqual(high - low, stairway.RISE * tall, places=3)
             self.assertAlmostEqual(tops[-1], home.base + 0.02 * tall, places=1)
 
+    def test_walls_under_them_reach_into_the_low_walls_but_not_over_them(self):
+        for facing, room, count in ((0, (-2, 8, -3, 5), 2), (90, (-3, 8, -4, 6), 2), (180, (0, 9, 0.4, 5), 1)):         # the last is along a wall
+            home, panels = Home(facing, 1.1, 3.31 * 1.1), []
+            home.panel = lambda *where, **how: panels.append((home.base, *where))
+            stairway.of_wood(home, 'family', 'x', type('Room', (), dict(zip(('x0', 'x1', 'y0', 'y1'), room))))
+            self.assertEqual({one[0] for one in panels}, {0.0})
+            self.assertAlmostEqual(home.base, 3.31 * 1.1)
+            slope = stairway.RISE / stairway.RUN * 1.1
+            sides = [one for one in panels if abs(one[3] - one[2] - 2 * stairway.SIDE) > 1e-6]
+            self.assertEqual(len({one[4] for one in sides}), count)
+            for _, along, start, end, at, low, high in sides:
+                ends = [(v - (2.0 if along == 'x' else 1.0)) * (1 if facing < 180 else -1) for v in (start, end)]
+                self.assertGreater(high, 3.31 * 1.1 + slope * max(ends) + stairway.UNDER * 1.1)
+                self.assertLess(high, 3.31 * 1.1 + slope * min(ends) + stairway.TOP * 1.1)
+                self.assertLess(high, 3.31 * 1.1)
+
     def test_steel_only_where_it_belongs(self):
         self.assertTrue(stairway.keeps_steel('worn', 3, 'x'))
         self.assertFalse(any(stairway.keeps_steel('grandma', 0, str(n)) for n in range(20)))

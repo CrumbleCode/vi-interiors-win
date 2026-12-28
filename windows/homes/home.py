@@ -28,7 +28,7 @@ NORTH, EAST, SOUTH, WEST = 180, 90, 0, 270
 HOLED = ('int_con_3b_bathroom_floor_3', 'int_brm_2_floor_tile', 'int_con_1_gfa_bathroom_floor_1', 'int_con_1_gfa_bathroom_floor_6', 'int_con_1_gfa_bed_floor_carpet',
          'int_hse_2_gfa_bathroom_floor', 'int_hse_5_gfa_grg_1_floor_1')      # floors that are open where the game has a vent; the first in the middle
 HIGHEST_OVER_DOOR = 1.4                                  # metres of wall over a door that can be one piece under another storey
-LAP = 0.03                                               # metres that parts of a floor go under each other
+LAP = 0.15                                               # metres that parts of a floor go under each other: a carpet of the game has a notch of 7 cm in its edge
 INNER_WALL = 0.12                                        # metres: boards on both sides of a stud
 HALF_WALL = INNER_WALL / 2
 RUG = 0.03

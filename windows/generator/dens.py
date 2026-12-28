@@ -99,6 +99,9 @@ def guests(space, style, pick, sleeping=None, **_):
     return True
 
 
+ARCADE = 'arcade_game_01a', 'arcade_game_02a', 'arcade_game_04a', 'arcade_game_01b'
+
+
 def games(space, style, pick, **_):
     """A pool table if one can play at it, else a machine; and darts."""
     room, table, played = space.room, P + 'pool_table_01a', False
@@ -114,9 +117,11 @@ def games(space, style, pick, **_):
                     space.home.set(table, x, y, facing=turn)
                     space.take(around)
                     played = True
-    if not played:
-        played = bool(along_wall(space, passions.SETS['arcade']['floor']))
+    if not played:                                       # a row of them, each another
+        machines = space.rng.sample(ARCADE, len(ARCADE))[:1 + (room.area > 11) + (room.area > 17)]
+        played = any([bool(along_wall(space, [[P + model, 0, 0.03, 0, 0]])) for model in machines])
     if played:
+        seat(space, style, pick)
         space.bare_wall([P + 'dartboard_01a'], 1.73, least=1.2)
         space.bare_wall(passions.SETS['arcade']['pictures'], 1.65, count=2)
     return played

@@ -23,14 +23,59 @@ def keeps_steel(called, state, name):
     return state > 2 or called in LOFTS and random.Random('stairs ' + name).random() < STEEL
 
 
-def of_wood(home, called, name):
-    """Gives how many boards."""
+def of_wood(home, called, name, room=None):
+    """Gives how many boards. room: the one downstairs that they are in, for the walls under them."""
     how, before = finish.style(called), len(home.items)
     paint = random.Random('boards ' + name).choice(how['paints'])
     wood = random.Random('treads ' + name).choice(finish.BROWNS)
     for stairs in [item for item in home.items if item['model'] == walls.STAIRS]:
         clad(home, stairs, paint, wood)
+        if room is not None:
+            close_under(home, stairs, paint, how['floor'], room)
     return len(home.items) - before
+
+
+SLICE, THIN = 0.8, 0.062                                 # metres of a wall under them, whose top is in the low wall, and that is thinner than that
+AT_WALL = 0.2
+
+
+def close_under(home, stairs, paint, skirting, room):
+    """Walls from the floor to the stairs, as in a house: the space under them is a cupboard. The builder's hang in the room."""
+    tall = stairs.get('stretch', (1, 1, 1))[2]
+    turn = 2 * math.atan2(stairs['rotation'][2], stairs['rotation'][3])
+    c, s = round(math.cos(turn)), round(math.sin(turn))
+    x0, y0, z0 = (a - b for a, b in zip(stairs['position'], home.place(0, 0, 0)))
+    slope, floor, (high, thick) = RISE / RUN * tall, FOOT * tall, skirting
+    first, last = (FOOT - UNDER) * tall / slope + 0.03, END - THIN / 2
+    base = home.base
+    home.base = round(z0 + floor, 2)                     # the ground floor: papers are looked up by it
+
+    def spot(along, aside):
+        return x0 + along * c - aside * s, y0 + along * s + aside * c
+
+    def wall(a, b, up):
+        (ax, ay), (bx, by) = a, b
+        along = 'y' if abs(ax - bx) < 1e-6 else 'x'
+        start, end = sorted((ay, by) if along == 'y' else (ax, bx))
+        home.panel(along, start, end, ax if along == 'y' else ay, 0, up, hanging=True, thin=THIN / walls.WALL_THICK)
+
+    def foot_board(a, b, out):
+        long = math.dist(a, b)
+        way = ((b[0] - a[0]) / long, (b[1] - a[1]) / long, 0)
+        finish.board(home, a[0] + out[0] * (THICK + thick) / 2, a[1] + out[1] * (THICK + thick) / 2, high / 2, way, (*out, 0), long, high, thick, paint)
+    count = math.ceil((last - first) / SLICE)
+    for side in (-SIDE, SIDE):
+        x, y = spot(last, side)
+        away = min(abs(x - room.x0), abs(room.x1 - x)) if c == 0 else min(abs(y - room.y0), abs(room.y1 - y))
+        if away < AT_WALL:
+            continue
+        for i in range(count):
+            a, b = first + (last - first) * i / count, first + (last - first) * (i + 1) / count
+            wall(spot(a, side), spot(b, side), UNDER * tall + slope * b - floor + 0.06)
+        foot_board(spot(first, side), spot(END, side), (-s * (1 if side > 0 else -1), c * (1 if side > 0 else -1)))
+    wall(spot(last, -SIDE), spot(last, SIDE), UNDER * tall - floor + 0.06)
+    foot_board(spot(END - THICK / 2, -SIDE - THICK / 2), spot(END - THICK / 2, SIDE + THICK / 2), (c, s))
+    home.base = base
 
 
 def clad(home, stairs, paint, wood):

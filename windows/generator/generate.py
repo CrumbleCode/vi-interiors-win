@@ -864,7 +864,7 @@ def make_two(name, model, start, box, ceiling, look, seed, folder, height):
     storeys.without_lights(home, stairs)
     storeys.stretched(home, height)
     if not stairway.keeps_steel(look.get('called'), look['story'].state, name):
-        stairway.of_wood(home, look.get('called'), name)
+        stairway.of_wood(home, look.get('called'), name, next(room for room in lower.rooms.values() if storeys.within(stairs.hole, room)))
     return cost, home, (lower, upper, stairs), shut, (spaces_below, spaces_above), sorted(lacks)
 
 
