@@ -35,7 +35,7 @@ import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
 from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
-from windows.generator import annex, colours, doors as doorways, dressing, facade, fakes, finish, front, furnish, garage, ground, inner_doors, kitchens, pairs, plans, raised, reveals, settle, shops, shut_doors, stairway, storeys, story, styles  # noqa: E402
+from windows.generator import annex, colours, doors as doorways, dressing, facade, fakes, finish, front, furnish, garage, ground, inner_doors, kitchens, pairs, passage, plans, raised, reveals, settle, shops, shut_doors, stairway, storeys, story, styles  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -1513,6 +1513,10 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     if home.interior.get('cutout') and 'shop' in look and (count := facade.glass_stays(home.interior, game, shapes)):
         print(f'{name}: {count} windows keep the glass of the building')
     walls_again(game, home.interior)
+    if gone := passage.clear(home.interior, shapes):
+        print(f'{name}: stood in the way and is gone: {gone}')
+    if left := [one for one in passage.shut_off(home.interior, shapes) if one[3] < 1]:
+        print(f'{name}: SHUT OFF {left}')
     home.save()
     rooms = {('up_' if number else '') + n: [round(v, 3) for v in (r.x0, r.x1, r.y0, r.y1)] + [number * height] * bool(number) for number, (one, _, _) in enumerate(floors) for n, r in one.rooms.items()}
     (folder / (name + '.plan.json')).write_text(json.dumps(rooms))
