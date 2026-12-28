@@ -1233,6 +1233,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         windows = [doors[number] for number in facade.hung_up(doors)]
         customers, doors = ([one for one in some if not any(one is other for other in windows)] for some in (customers, doors))
     building.behind = facade.boxes_behind(building, customers)
+    building.pockets = [] if shop or part else facade.pockets_behind(building)
     if not doors:
         return 'no fake door'
     doors = pairs.whole(doors)
@@ -1580,6 +1581,10 @@ def complete(game, name, building, made, look, scheme, called, box, height, area
         facade.windows_first(home.interior, game, shapes)
     if home.interior.get('cutout') and (count := facade.glass_stays(home.interior, game, shapes)):
         print(f'{name}: {count} windows keep the glass of the building')
+    if home.interior.get('cutout') and getattr(building, 'pockets', ()):
+        there = room_pack.in_layout(home.interior, np.array([building.layout['origin']]))[0]
+        count, blind = facade.without_pockets(home.interior, [(low + there, high + there) for low, high in building.pockets])
+        print(f'{name}: {count} of {len(building.pockets)} boxes behind windows are gone' + (f', of which without an opening of ours: {blind}' if blind else ''))
     walls_again(game, home.interior)
     home.items[:], up, gone = clothes.hung(beds.made(home.interior['items']), home.box_of)
     if up or gone:

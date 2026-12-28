@@ -152,6 +152,75 @@ def boxes_behind(building, doors):
     return out
 
 
+POCKET_FEW, POCKET_DEEP, POCKET_AT = (4, 120), (0.25, 1.3), 0.12      # triangles, and metres deep, of a box behind a window; metres between its front and the glass
+
+
+def panes_of(building):
+    """[(low, high, axis through it)] of the panes of a building, from the middle of its layout."""
+    out = []
+    for corners in [*building.painted, *building.glass]:
+        if not len(corners):
+            continue
+        own = room_pack.in_layout(building.layout, np.asarray(corners).reshape(-1, 3)).reshape(-1, 3, 3) - building.layout['origin']
+        number = pieces(own)
+        for one in np.unique(number):
+            low, high = own[number == one].min(axis=(0, 1)), own[number == one].max(axis=(0, 1))
+            size, through = high - low, int(np.argmin((high - low)[:2]))
+            if size[through] < 0.12 and size[1 - through] > 0.35 and size[2] > 0.3:
+                out.append((low, high, through))
+    for one in survey.windows_of(building, building.layout):      # those of a few slats or panes too, as a whole
+        out.append((np.array(one['low'], float) - building.layout['origin'], np.array(one['high'], float) - building.layout['origin'], 0 if one['side'] in ('west', 'east') else 1))
+    return out
+
+
+def is_pocket(low, high, pane):
+    """Whether a loose piece is the box that the game has behind a pane: it starts at the glass, goes on away from it, and is as wide and as high or more."""
+    first, last, through = pane
+    size, along = high - low, 1 - through
+    if not POCKET_DEEP[0] <= size[through] <= POCKET_DEEP[1] or size[along] > 4:
+        return False
+    over = [min(high[k], last[k]) - max(low[k], first[k]) for k in (along, 2)]
+    if over[0] < 0.7 * (last[along] - first[along]) or over[1] < 0.7 * (last[2] - first[2]):
+        return False
+    middle = (first[through] + last[through]) / 2
+    return min(abs(low[through] - middle), abs(high[through] - middle)) < POCKET_AT
+
+
+def pockets_behind(building):
+    """[(low, high)] from the middle of the building's layout, of the boxes that the game has behind windows, with a painted room or nothing in them. A room of
+    ours had to stay behind them, so that all its walls looked as thick as a box is deep. Their triangles are taken from the building."""
+    panes = panes_of(building)
+    own = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)).reshape(-1, 3, 3) - building.layout['origin']
+    piece, out, gone = pieces(own), [], np.zeros(len(own), bool)
+    count = np.bincount(piece)
+    for number in np.flatnonzero((count >= POCKET_FEW[0]) & (count <= POCKET_FEW[1])):
+        of_it = piece == number
+        low, high = own[of_it].min(axis=(0, 1)), own[of_it].max(axis=(0, 1))
+        if any(is_pocket(low, high, pane) for pane in panes):
+            out.append((low, high))
+            gone |= of_it
+    if out:
+        building.triangles = building.triangles[~gone]
+        building.__dict__.pop('points', None), building.__dict__.pop('walls_known', None)
+    return out
+
+
+def without_pockets(layout, pockets, near=0.3):
+    """Takes the boxes behind windows out of the building where a room of the layout is: (how many, places of those with no opening before them)."""
+    if not pockets:
+        return 0, []
+    middle, count, blind = np.zeros(3), 0, []
+    rooms = [part for room in layout['rooms'] for part in (room, *room.get('boxes', ()))]
+    for low, high in pockets:
+        if not any((np.array(low) < np.array(part['high']) + near).all() and (np.array(high) > np.array(part['low']) - near).all() for part in rooms):
+            continue
+        layout['cutout']['boxes'].append({'low': [round(float(v) - 0.01, 4) for v in low], 'high': [round(float(v) + 0.01, 4) for v in high]})
+        count += 1
+        if not any((np.array(low) - 0.1 < o['high']).all() and (np.array(high) + 0.1 > o['low']).all() for o in layout['openings'] if o.get('window')):
+            blind.append([round(float(v), 1) for v in (np.array(low) + high) / 2 - layout['origin']])
+    return count, blind
+
+
 WIDEST, PIER, TALLEST = 3.2, 0.1, 5.0                    # metres of glass that is one window; half of what stays between two; what is higher is none
 
 
