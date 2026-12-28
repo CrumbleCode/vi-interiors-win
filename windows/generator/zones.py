@@ -39,6 +39,7 @@ plans.LINKS.update({
     ('shop', 'gents'): 3, ('shop', 'ladies'): 3,
 })
 plans.LINKS.update({(one, room): price for room in ('exam', 'exam2', 'kennel', 'desks', 'desks2', 'meeting') for one, price in (('hall', 0), ('shop', 0.6), ('store', 1.5))})
+plans.LINKS.update({('store', room): 14 for room in ('exam', 'exam2')})                  # nobody goes to a doctor by way of the boxes
 plans.BACK_DOOR.update({'cook': 0, 'party': 1, 'nook': 2, 'games': 2, 'bench': 0, 'kennel': 0, 'desks': 1, 'desks2': 1, 'meeting': 1, 'exam': 12, 'exam2': 12})
 
 # For each kind: from how many square metres it has which parts.
@@ -68,9 +69,11 @@ PARTS['agency'] = [(0, ('shop', 'bath')), (60, ('shop', 'desks', 'bath')), (110,
                    (160, ('shop', 'desks', 'desks2', 'meeting', 'office', 'hall', 'bath')), (190, ('shop', 'desks', 'desks2', 'meeting', 'office', 'store', 'hall', 'gents', 'ladies'))]
 SIZES = {'shop': (35, 110), 'store': (6, 60), 'office': (6, 14), 'bath': (3.4, 7), 'gents': (3.4, 7), 'ladies': (3.4, 7), 'cook': (12, 42), 'nook': (12, 30), 'games': (16, 34),
          'party': (20, 46), 'bench': (10, 24), 'hall': (2, 9), 'repair': (24, 85), 'exam': (9, 18), 'exam2': (9, 18), 'kennel': (10, 26), 'desks': (16, 42), 'desks2': (14, 38), 'meeting': (14, 30)}
-OWN = {'contractor': {'shop': (50, 115), 'repair': (40, 130), 'store': (12, 60)}, 'icecream': {'shop': (45, 120), 'cook': (12, 55), 'store': (6, 24), 'party': (20, 60)}, **{kind: {'shop': (45, 125), 'store': (10, 95)} for kind in ('tackle', 'outdoor', 'gifts', 'clothes', 'chandler', 'baitmart', 'paddler', 'trails', 'diver', 'decor')}, 'pawnbroker': {'shop': (45, 95), 'store': (12, 75)}, 'corner': {'shop': (45, 130)}, 'coffee': {'shop': (45, 95)}, **{kind: {'shop': (18, 62)} for kind in ('clinic', 'vet', 'agency')}}
+OWN = {'contractor': {'shop': (50, 115), 'repair': (40, 130), 'store': (12, 60)}, 'icecream': {'shop': (45, 120), 'cook': (12, 55), 'store': (6, 24), 'party': (20, 60)}, **{kind: {'shop': (45, 125), 'store': (10, 95)} for kind in ('tackle', 'outdoor', 'gifts', 'clothes', 'chandler', 'baitmart', 'paddler', 'trails', 'diver', 'decor')}, 'pawnbroker': {'shop': (45, 95), 'store': (12, 75)}, 'corner': {'shop': (45, 130)}, 'coffee': {'shop': (45, 95)}, **{kind: {'shop': (18, 62)} for kind in ('vet', 'agency')},
+       'clinic': {'shop': (18, 84), 'store': (8, 26), 'exam': (9, 26), 'exam2': (9, 26), 'office': (6, 20)}}
 OUT_OF_SIZE = {'shop': 60}                              # what twice too large or too small costs, about; the others OTHERS
 OTHERS = 16
+LARGE_STORE = {'clinic': 50, 'vet': 40}                   # what theirs costs in place of that: a clinic had a store of 60 square metres
 ELSEWHERE = 60
 COUNTERS = {'pizzeria': 4.4, 'ribs': 4.3, 'coffee': 5.15, 'icecream': 4.3, 'bar': 4.4}                 # metres of wall that it takes
 DEEP_COUNTER, NO_WALL = 4.3, 30                          # metres; and what it costs without
@@ -102,8 +105,10 @@ def sizes_of(kind):
 @contextlib.contextmanager
 def sized(kind, names):
     """Shares the floor as the sizes of the parts are to each other, not as in a shop that is nearly all hall."""
-    before, sizes = dict(plans.KINDS), sizes_of(kind)
+    before, sizes, links = dict(plans.KINDS), sizes_of(kind), dict(plans.LINKS)
     want = {name: 0.35 * sizes[name][0] + 0.65 * sizes[name][1] for name in names if name in sizes}
+    if 'exam' in names:                                  # the way to the doctor is not by the boxes
+        plans.LINKS.update({(one, room): 14 for one in ('store', 'office') for room in ('hall', 'exam', 'exam2') if (one, room) in links})
     try:
         for name, metres in want.items():
             plans.KINDS[name] = dataclasses.replace(plans.KINDS[name], share=metres / sum(want.values()))
@@ -111,13 +116,15 @@ def sized(kind, names):
     finally:
         plans.KINDS.clear()
         plans.KINDS.update(before)
+        plans.LINKS.clear()
+        plans.LINKS.update(links)
 
 
 def cost(kind, rooms):
     out, sizes = 0.0, sizes_of(kind)
     for name, room in rooms.items():
         low, high = sizes.get(name, (room.area, room.area))
-        out += OUT_OF_SIZE.get(name, OTHERS) * OF_KIND.get(kind, 1) * (max(0.0, math.log(low / room.area)) + max(0.0, math.log(room.area / high)))
+        out += (LARGE_STORE.get(kind) if name == 'store' and kind in LARGE_STORE else OUT_OF_SIZE.get(name, OTHERS)) * OF_KIND.get(kind, 1) * (max(0.0, math.log(low / room.area)) + max(0.0, math.log(room.area / high)))
         if name not in GUESTS:        # their light is wasted, and one looks in at the boxes
             out += sum((window.end - window.start) * (3 if window.low < 1.3 else 0.2) for window in room.windows)
     if 'shop' in rooms:

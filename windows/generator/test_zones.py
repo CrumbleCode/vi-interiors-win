@@ -15,6 +15,16 @@ def planned(kind, wide, deep, doors):
 
 
 class Parts(unittest.TestCase):
+    def test_a_doctor_is_not_seen_by_way_of_the_store(self):
+        plan, _ = planned('clinic', 10.8, 17.4, [('east', 6.0, 7.9), ('south', 8.0, 9.9)])
+        came_from = {inner: outer for outer, inner in plan.links}
+        for room in ('exam', 'exam2'):
+            way = [room]
+            while way[-1] in came_from:
+                way.append(came_from[way[-1]])
+            self.assertFalse({'store', 'office'} & set(way), plan.links)
+        self.assertLess(plan.rooms['store'].area, 34)
+
     def test_a_large_pawn_shop_is_no_hall(self):
         plan, _ = planned('pawnbroker', 16.5, 14.3, [('west', 6.6, 7.8)])
         self.assertLess(plan.rooms['shop'].area, 125)

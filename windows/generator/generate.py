@@ -293,7 +293,7 @@ IN_THE_CORNER = 0.01                                     # metres from the insid
 IN_CORNER = 0.07                                         # metres of wall beside an outer door, at least
 
 
-def on_edge(opening, box, origin):
+def on_edge(opening, box, origin, deepest=DEEPEST_WINDOW):
     """Whether an outer door is in a wall of the box: (side, start, end) in its metres, or None."""
     x0, x1, y0, y1 = box
     low, high = np.array(opening['low']) - origin, np.array(opening['high']) - origin
@@ -304,7 +304,7 @@ def on_edge(opening, box, origin):
     beyond = (low[through] + high[through]) / 2 - wall
     if side in ('west', 'south'):
         beyond = -beyond
-    if not 0 <= beyond < DEEPEST_WINDOW or low[along] < first + IN_CORNER or high[along] > last - IN_CORNER:
+    if not 0 <= beyond < deepest or low[along] < first + IN_CORNER or high[along] > last - IN_CORNER:
         return None
     return side, float(low[along]), float(high[along])
 
@@ -562,15 +562,17 @@ def by_front(chosen, points):
     return (area, count, start, box, ceiling, [numbers[n] for n in order]), why
 
 
-def storey_heights(building, doors):
-    """How high the lower of two storeys can be behind any of the doors, the likeliest first."""
+def storey_heights(building, doors, front_door=None):
+    """How high the lower of two storeys can be behind any of the doors, the likeliest first. front_door: the number of the one that counts for three."""
     votes = {}
-    for door in doors:
+    for number, door in enumerate(doors):
+        if number in getattr(building, 'shut_by_hand', {}):
+            continue
         first = survey.Door(building, *door)
         floor = first.layout['origin'][2]
         levels = [survey.Door(building, *other, first.layout).opening['low'][2] for other in doors]
         for place, height in enumerate(storeys.heights_of(apart(survey.windows_of(building, first.layout)), levels, floor, survey.EYE + first.clear()['up'])[:3]):
-            votes[height] = votes.get(height, 0) + 3 - place
+            votes[height] = votes.get(height, 0) + (3 - place) * (3 if number == front_door else 1)
     return sorted(votes, key=lambda height: (-votes[height], height))
 
 
@@ -748,6 +750,7 @@ def with_annexes(building, chosen, doors, points, collisions, things, most=3, fr
     return chosen, parts
 
 
+DEEP_IN_A_HOME, NICHE = 0.42, 0.2                         # metres from the face of a wall to the glass that are too many; and that a niche goes on at least
 BAY, BAYS, SHALLOW = 3.2, 3, 0.75                         # metres that the space behind a shop window goes on beyond the wall with the door, at most and at least, and how many
 MOST_OF_IT, OF_GLASS = 0.5, 0.9                          # of a window that is seen from a room; and metres of it at least
 
@@ -769,18 +772,19 @@ def within(windows, rects, origin):
     return out
 
 
-def with_bays(building, chosen, collisions, things, parts):
-    """The same for the spaces behind the windows of a shop whose door lies further back than its glass: that is where it shows what it has."""
+def with_bays(building, chosen, collisions, things, parts, deepest=DEEPEST_WINDOW, shallow=SHALLOW):
+    """The same for the spaces behind the windows of a shop whose door lies further back than its glass: that is where it shows what it has. In a home, for windows
+    that would be deeper in the wall than `deepest`, as if in that of a bunker: there the room goes on to them, from floor to ceiling."""
     (area, count, start, box, ceiling, numbers), why = chosen
     parts, origin = list(parts), np.array(start['origin'])
     outer = [o for o in start['openings'] if not o.get('window')]
     walls_ = walls_there(building, start, ceiling, ((np.array(outer[0]['low']) + outer[0]['high']) / 2 - origin)[:2])
     start = {**start, 'openings': [*outer, *within([o for o in start['openings'] if o.get('window')], [box, *(part.box(box) for part in parts)], origin)]}
     for window in sorted((o for o in start['openings'] if o.get('window')), key=lambda o: -float(np.max(np.subtract(o['high'], o['low'])[:2]))):
-        if walls_ is None or len(parts) >= BAYS or any(on_edge(window, rect, origin) for rect in (box, *(part.box(box) for part in parts))):
+        if walls_ is None or len(parts) >= BAYS or any(on_edge(window, rect, origin, deepest) for rect in (box, *(part.box(box) for part in parts))):
             continue
         low, high = (np.array(window[end], float) - origin for end in ('low', 'high'))
-        found = annex.find(walls_, box, (((low + high) / 2)[:2], window['side'], float(max((high - low)[:2])) / 2), largest, SHALLOW)
+        found = annex.find(walls_, box, (((low + high) / 2)[:2], window['side'], float(max((high - low)[:2])) / 2), largest, shallow, *([shallow] if shallow < SHALLOW else []))
         if found is None or found.side != window['side'] or found.length > BAY or any(touch(found.box(box), one.box(box)) for one in parts) or area + found.area > MOST_SHOP:
             continue
         rooms_ = [{'low': [*(origin[:2] + (a, c)), origin[2]], 'high': [*(origin[:2] + (b, d)), origin[2] + ceiling]} for a, b, c, d in (box, *(one.box(box) for one in (*parts, found)))]
@@ -1220,7 +1224,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         doors = [min(doors, key=lambda one: math.dist(one[0][:2], place)) for place in part[0]]
     below = None if shop else lambda home: garage_below(game, name, model, building, doors, collisions, look, scheme, seed, home)
     height = 0
-    for storey in storey_heights(building, doors)[:2] if most > 1 else ():
+    for storey in storey_heights(building, doors, front_door)[:2] if most > 1 else ():
         chosen = with_front_door(building, doors, front_door, game.own_places, collisions, things_on_map(game), storey)
         if not isinstance(chosen, str) and chosen[0][0] <= MOST_AREA:
             height = storey
@@ -1296,8 +1300,8 @@ def in_shape(building, chosen, doors, points, collisions, things, most, make):
     wrong, before = None, None
     for count in (range(most, -1, -1) if most else (1, 0)):
         start, parts = with_annexes(building, chosen, doors, points, collisions, things, count if most else 0, bool(count) or not most)
-        if not most and count:                           # a shop
-            start, parts = with_bays(building, start, collisions, things, parts)
+        if count:
+            start, parts = with_bays(building, start, collisions, things, parts, **({'deepest': DEEP_IN_A_HOME, 'shallow': NICHE} if most else {}))
         if before is not None and len(parts) >= before:
             continue                                     # the same as what did not work
         before = len(parts)

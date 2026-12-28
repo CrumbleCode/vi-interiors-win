@@ -838,6 +838,8 @@ def furnish(home, plan, style, rng, stairs=None):
             space.lacks['table'] = 4
         if name == 'living':
             lounge(space, style)
+            if style.get('villa') and state < 2 and space.room.area > 34:
+                luxury.piano(space)                      # after the sofas, that need a wall for the television
         if name in ('bed', 'bed2', 'bed3'):
             if not sleeping(space, style, name):
                 space.lacks['bed'] = 25
@@ -902,8 +904,6 @@ def luxury_in(space, name):
     """The large free-standing things of a villa, before the ordinary furniture takes the floor. Gives whether there is a kitchen island."""
     if name == 'kitchen':
         return luxury.island(space)
-    if name in ('living', 'great') and space.room.area > 34:
-        luxury.piano(space)
     if name == 'den':
         luxury.bar(space)
     if name in ('hall', 'living', 'great'):

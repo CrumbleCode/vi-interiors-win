@@ -30,8 +30,8 @@ VILLAS = {
             rooms={'hall': [(-9.45, -4.4, -2.1, 3.55), (-9.45, -4.4, -4.95, -2.1)], 'living': [(-4.4, 4.95, -1.2, 3.55)], 'dining': [(-4.4, 4.95, -4.95, -1.2)],
                    'kitchen': [(-3.2, 2.75, 3.55, 8.15)], 'garage': [(-11.35, -3.2, 3.55, 9.85)], 'den': [(-14.35, -9.45, -9.6, -2.6)], 'bath': [(-9.45, -7.1, -9.6, -4.95)],
                    'laundry': [(-7.1, -5.4, -9.6, -4.95)], 'study': [(-5.4, 1.7, -9.6, -4.95)]},
-            open=[('hall', 'hall_2'), ('hall', 'living'), ('living', 'dining'), ('living', 'kitchen')],
-            ways=[('hall_2', 'den'), ('hall_2', 'bath'), ('hall_2', 'laundry'), ('dining', 'study'), ('garage', 'kitchen')]),
+            open=[('hall', 'hall_2'), ('hall', 'living'), ('living', 'kitchen')],
+            ways=[('living', 'dining', 3.6), ('hall_2', 'dining'), ('hall_2', 'den'), ('hall_2', 'bath'), ('hall_2', 'laundry'), ('dining', 'study'), ('garage', 'kitchen')]),
         above=Storey(
             rooms={'void': [(-9.45, -5.2, -2.1, 3.55)], 'hall': [(-5.2, -3.2, -5.0, 3.55)], 'bed': [(-9.45, -3.95, 3.55, 9.85)], 'closet': [(-3.95, -0.8, 3.55, 5.9)],
                    'bath': [(-3.95, -0.8, 5.9, 8.55)], 'bath2': [(-3.2, -0.6, 0.9, 3.55)], 'study': [(-3.2, -0.6, -5.0, 0.9)], 'bed2': [(-9.45, -5.2, -9.6, -2.1)],

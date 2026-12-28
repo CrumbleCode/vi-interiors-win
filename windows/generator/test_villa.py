@@ -49,6 +49,13 @@ class Parts(unittest.TestCase):
         self.assertEqual((heights.at(1, 1), heights.at(7, 1)), (3.2, 3.9))
 
 
+class Steps(unittest.TestCase):
+    def test_the_room_at_the_top_of_the_stairs(self):
+        from types import SimpleNamespace as Room
+        rooms = {'hall': Room(x0=-5.2, x1=-3.2, y0=-5.0, y1=3.55), 'bath2': Room(x0=-3.2, x1=-0.6, y0=0.9, y1=3.55)}      # the middle of the bathroom is nearer
+        self.assertEqual(villa.nearest(rooms, (-5.25, 2.8)), 'hall')
+
+
 class Given(unittest.TestCase):
     def test_the_rooms_of_the_villas_do_not_overlap(self):
         from windows.homes.villas import VILLAS

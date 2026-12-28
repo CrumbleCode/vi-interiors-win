@@ -394,8 +394,8 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
         for storey in (villa.below, villa.above):
             for one in rects_of(storey):
                 look[part].setdefault(one, look[part].get(base(one), look[part]['living']))
-    layout = {**start, 'rooms': [{'low': [villa_ + v for villa_, v in zip(start['origin'], (a, c, up))], 'high': [villa_ + v for villa_, v in zip(start['origin'], (b, d, up + high))]}
-                                 for storey, up, high in ((villa.below, 0, villa.height), (villa.above, villa.height, villa.ceiling)) for a, b, c, d in rects_of(storey).values()]}
+    layout = {**start, 'rooms': [{'low': [villa_ + v for villa_, v in zip(start['origin'], (a, c, up))], 'high': [villa_ + v for villa_, v in zip(start['origin'], (b, d, up + (high if up else villa.low.get(base(one), high))))]}
+                                 for storey, up, high in ((villa.below, 0, villa.height), (villa.above, villa.height, villa.ceiling)) for one, (a, b, c, d) in rects_of(storey).items()]}
     layout['rooms'] = [{'low': np.min([room['low'] for room in layout['rooms']], axis=0).tolist(), 'high': np.max([room['high'] for room in layout['rooms']], axis=0).tolist(), 'boxes': layout['rooms']}]
     try:
         refused = doorways.refused(layout, lambda _, where: [(key.hex(), resource) for key, resource in collisions.reaching(*gen.loader_data.world_box(layout, where))], gen.things_on_map(game), [])
@@ -437,8 +437,7 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
             home.wall(way, first, last, at, middles)
         for one, room in plan.rooms.items():
             home.floor(look['floors'][one], room.x0 - HALF, room.x1 + HALF, room.y0 - HALF, room.y1 + HALF)
-        holds = next((one for one, room in plan.rooms.items() if storeys.within(flight.hole, room)), None) or min(plan.rooms, key=lambda one: abs(flight.top()[0] - (plan.rooms[one].x0 + plan.rooms[one].x1) / 2)
-                                                                                                                 + abs(flight.top()[1] - (plan.rooms[one].y0 + plan.rooms[one].y1) / 2))
+        holds = next((one for one, room in plan.rooms.items() if storeys.within(flight.hole, room)), None) or nearest(plan.rooms, flight.top())
         space = furnish.furnish(home, plan, look, rng, {holds: (flight.hole, flight.step_off if number else flight.step_on, [] if number else storeys.shut_off(plan.rooms[holds], flight.hole))})
         finish.finish(home, plan, look.get('called'), name, 0)
         shut_doors.hang(home, plan, name)
@@ -452,6 +451,11 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
     storeys.without_lights(home, flight)
     storeys.stretched(home, villa.height)
     return cost, home, (lower, upper, flight), shut, tuple(around), sorted(lacks)
+
+
+def nearest(rooms, point):
+    """The room that somebody at that place is in, or that is the first to step into."""
+    return min(rooms, key=lambda one: max(rooms[one].x0 - point[0], point[0] - rooms[one].x1, 0) + max(rooms[one].y0 - point[1], point[1] - rooms[one].y1, 0))
 
 
 def lower_door(plan):

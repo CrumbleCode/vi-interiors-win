@@ -113,7 +113,7 @@ def beside(walls, box, roofed, largest, taken=()):
     return best
 
 
-def find(walls, box, opening, largest, short=SHORT):
+def find(walls, box, opening, largest, short=SHORT, least=LEAST):
     """opening: (middle, side, how wide) of the door that should be in it. largest: finds the largest empty rectangle round a place."""
     middle, side_of_door, _ = opening
     spot = np.array(middle, float) - np.array(WAY_OUT[side_of_door], float) * INSIDE
@@ -149,6 +149,6 @@ def find(walls, box, opening, largest, short=SHORT):
             continue
         length = min(high[axis] - low[axis], LONGEST)
         one = Annex(side, round(float(low[other]), 3), round(float(high[other]), 3), round(float(length), 3))
-        if one.last - one.first >= NARROW and length >= short and one.area >= LEAST and on_its_edge(opening, *one.box(box)) and (best is None or one.area > best.area):
+        if one.last - one.first >= NARROW and length >= short and one.area >= least and on_its_edge(opening, *one.box(box)) and (best is None or one.area > best.area):
             best = one
     return best
