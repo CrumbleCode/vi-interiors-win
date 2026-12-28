@@ -1,4 +1,5 @@
-//! A door on the map at every interior, so that one can find them. `map_markers = 0` in `settings.ini` takes them away.
+//! A door on the map at every interior, so that one can find them. `map_markers = 0` in `settings.ini` takes them away, and `map_markers_within = 250` leaves
+//! only those of the interiors that are that near.
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -9,6 +10,8 @@ use crate::log;
 const BLIP_ADD_FOR_COORDS: u64 = 0x0969_2FFD_AAB2_62AC;
 const SET_BLIP_SPRITE: u64 = 0xF812_ADA3_8B08_B2CD;
 const DOES_BLIP_EXIST: u64 = 0xBF7F_4C4E_327D_05E8;
+const GET_ENTITY_COORDS: u64 = 0x6C66_0BB2_5792_A0F9;
+const REMOVE_BLIP: u64 = 0xB855_5AB5_0D3C_3625;
 const STYLE: u32 = hash(b"blip_style_safehouse");
 const DOOR: u32 = hash(b"blip_door");
 
@@ -33,6 +36,15 @@ struct Marker {
 }
 
 static MARKERS: Mutex<Vec<Marker>> = Mutex::new(Vec::new());
+/// How near an interior must be; more than that, and its marker goes when one is this much further, so that none comes and goes at the edge.
+static WITHIN: Mutex<Option<f32>> = Mutex::new(None);
+const FURTHER: f32 = 1.15;
+
+/// Whether a place has to be marked for who is somewhere, given whether it is now.
+fn wanted(place: [f32; 3], player: Option<[f32; 3]>, within: Option<f32>, now: bool) -> bool {
+    let (Some(within), Some(player)) = (within, player) else { return within.is_none() || now };
+    (place[0] - player[0]).hypot(place[1] - player[1]) < if now { within * FURTHER } else { within }
+}
 
 /// A place inside each interior in the mod's folder. Upstream's part of the mod tells what is wrong with a file.
 fn places(mod_dir: &Path) -> Vec<[f32; 3]> {
@@ -46,23 +58,47 @@ fn places(mod_dir: &Path) -> Vec<[f32; 3]> {
     files.filter(|path| path.extension().is_some_and(|kind| kind == "json")).filter_map(place).collect()
 }
 
-/// Reads where the interiors are.
-pub fn prepare(mod_dir: &Path) {
+/// Reads where the interiors are. within: how near they must be to be marked, in metres.
+pub fn prepare(mod_dir: &Path, within: Option<f32>) {
+    *WITHIN.lock().unwrap_or_else(|broken| broken.into_inner()) = within;
     let found = places(mod_dir).into_iter().map(|place| Marker { place, blip: None });
     *MARKERS.lock().unwrap_or_else(|broken| broken.into_inner()) = found.collect();
 }
 
-/// Puts the markers on the map that are not there: the first time, and after a save was loaded.
+/// Where somebody is.
+///
+/// # Safety
+/// On the script thread, with the handle of somebody who is there.
+pub unsafe fn place_of(player: [u64; 2]) -> Option<[f32; 3]> {
+    // SAFETY: the caller's; an entity's 16-byte handle, and a flag.
+    let [xy, z] = unsafe { Natives.call::<2>(GET_ENTITY_COORDS, &[player[0], player[1], 1]) }?;
+    Some([xy as u32, (xy >> 32) as u32, z as u32].map(f32::from_bits))
+}
+
+/// Whether [`keep`] needs to know where the player is.
+pub fn by_distance() -> bool {
+    WITHIN.lock().unwrap_or_else(|broken| broken.into_inner()).is_some()
+}
+
+/// Puts the markers on the map that are not there: the first time, and after a save was loaded; and takes those away that are too far from the player.
 ///
 /// # Safety
 /// On the script thread, with the player in the world.
-pub unsafe fn keep() {
+pub unsafe fn keep(player: Option<[f32; 3]>) {
+    let within = *WITHIN.lock().unwrap_or_else(|broken| broken.into_inner());
     let mut markers = MARKERS.lock().unwrap_or_else(|broken| broken.into_inner());
     let mut made = 0;
     for marker in markers.iter_mut() {
         // SAFETY: the caller's; the values are what these natives take: a style and a 16-byte place, and a marker's number.
         unsafe {
-            if marker.blip.is_some_and(|blip| Natives.call::<1>(DOES_BLIP_EXIST, &[blip]).is_some_and(|[there]| there as u8 != 0)) {
+            let there = marker.blip.is_some_and(|blip| Natives.call::<1>(DOES_BLIP_EXIST, &[blip]).is_some_and(|[there]| there as u8 != 0));
+            if !wanted(marker.place, player, within, there) {
+                if let (true, Some(mut blip)) = (there, marker.blip.take()) {
+                    Natives.call_void(REMOVE_BLIP, &[std::ptr::from_mut(&mut blip) as u64]);
+                }
+                continue;
+            }
+            if there {
                 continue;
             }
             let [x, y, z] = marker.place.map(|value| u64::from(value.to_bits()));
@@ -74,7 +110,7 @@ pub unsafe fn keep() {
             }
         }
     }
-    if made > 0 {
+    if made > 0 && within.is_none() {
         log::info(&format!("{made} interiors marked on the map"));
     }
 }
@@ -82,6 +118,16 @@ pub unsafe fn keep() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_what_is_near_is_marked_when_that_is_asked() {
+        let (near, far, me) = ([100.0, 0.0, 5.0], [260.0, 0.0, 5.0], Some([0.0, 0.0, 90.0]));
+        assert!(wanted(far, me, None, false) && wanted(far, None, None, false), "all of them, when nothing is asked");
+        assert!(wanted(near, me, Some(250.0), false) && !wanted(far, me, Some(250.0), false));
+        assert!(wanted(far, me, Some(250.0), true), "it stays a little longer than it takes to come");
+        assert!(!wanted([300.0, 0.0, 5.0], me, Some(250.0), true));
+        assert!(wanted(near, None, Some(250.0), true) && !wanted(near, None, Some(250.0), false), "as it is, while nobody knows where one is");
+    }
 
     #[test]
     fn the_hash_is_the_games() {

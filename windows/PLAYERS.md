@@ -60,6 +60,9 @@ is empty.
 `mods\addon-packs\settings.ini` turns the doors on the map off with `map_markers = 0`, and the people with `people = 0`. The file is made
 at the first start.
 
+Rather see only the doors near you? Add the line `map_markers_within = 250`: you then see those of the interiors within 250 metres. Restart
+the game after a change.
+
 ## Remove one interior
 
 Delete `recipes\int_NAME.recipe` in `mods\addon-packs`. From the next start on the building is as it was. Without `int_NAME.people.json`

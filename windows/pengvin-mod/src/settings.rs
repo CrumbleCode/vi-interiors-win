@@ -5,6 +5,7 @@ use std::path::Path;
 const FILE: &str = "settings.ini";
 const FIRST: &str = "; Settings of VI Interiors for Windows. The game reads them as it starts.\r\n\r\n\
     ; A door on the map at every interior: 1 or 0.\r\nmap_markers = 1\r\n\r\n\
+    ; How near you must be to see that door, in metres. 0: you see all of them, all the time.\r\nmap_markers_within = 0\r\n\r\n\
     ; People in the interiors: 1 or 0.\r\npeople = 1\r\n\r\n\
     ; How many of every hundred ordinary homes are locked until you break in, 0 to 100. Shops and the like are open.\r\nlocked_homes = 80\r\n\r\n\
     ; What goes in addon-packs.log: normal, or full for more detail when you look for a fault.\r\nlog = normal\r\n";
@@ -31,6 +32,11 @@ impl Settings {
         self.is_on("map_markers")
     }
 
+    /// How near an interior has to be for its mark on the map, in metres; None: however far.
+    pub fn map_markers_within(&self) -> Option<f32> {
+        self.value("map_markers_within").and_then(|value| value.parse::<f32>().ok()).filter(|metres| metres.is_finite() && *metres > 0.0)
+    }
+
     /// Whether there are people in the interiors; so unless it says no.
     pub fn people(&self) -> bool {
         self.is_on("people")
@@ -53,6 +59,13 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn markers_are_seen_from_afar_unless_the_settings_say_how_near() {
+        let within = |text: &str| Settings(text.into()).map_markers_within();
+        assert!(within(FIRST).is_none() && within("").is_none() && within("map_markers_within = far").is_none() && within("map_markers_within = -5").is_none());
+        assert_eq!(within("Map_Markers_Within = 250"), Some(250.0));
+    }
 
     #[test]
     fn markers_are_on_unless_the_settings_say_no() {
