@@ -11,20 +11,23 @@ L = 'prop_am_light_'
 BULB = 'mint_light_hangingbulb_01a'
 CEILING = re.compile(L + r'(flush|fan|pendant|chandelier)|mint_light_hangingbulb')
 # By look: against the ceiling; fans; over a table; in a high room; over a mirror.
-# Not flush_bowl_04a: it shines in a narrow cone, with hard bright arches on the walls and the rest of the room dark.
+# Measured in the game, one of each in a shut white room at night (how red against blue, and how uneven on the walls): these are soft and light the whole room.
+# Not flush_bowl_04a, flush_bowl_01a, flush_bowl_03b, flush_drum_01a and flush_round: hard arches or only the ceiling, and dark below; nor vanity_01a, 04a, 05a
+# and 06a, a white spot on the wall in a dark room; nor pendant_barn_01b, that makes all red, and pendant_drum_07a, with hard shadows.
+WET = 'flush_box_01a', 'panel_fluoro_01b'               # of a bathroom: white light, or its tiles look brown
 KINDS = {
-    'havana': ('flush_bowl_03b flush_bowl_01a', 'fan_06a fan_01a', 'pendant_shade_08a pendant_shade_12a pendant_shade_20a', 'chandelier_semiflush_13a', 'vanity_04a'),
-    'modern': ('flush_circle_01a flush_box_01a', 'fan_08a fan_07a', 'pendant_drum_07a pendant_orb_02b chandelier_semiflush_11a', 'chandelier_semiflush_11a', 'vanity_07a vanity_03a'),
-    'patio': ('flush_circle_01a flush_bowl_01a', 'fan_04a fan_10a', 'pendant_shade_03a pendant_bowl_01a pendant_shade_13a', 'chandelier_01a', 'vanity_06a'),
-    'family': ('flush_bowl_02a flush_bowl_01a', 'fan_10a fan_06a', 'pendant_bowl_01a pendant_shade_20a chandelier_semiflush_10a', 'chandelier_01a', 'vanity_04a vanity_02a'),
-    'lodge': ('flush_bowl_03b flush_bowl_01a', 'fan_04a fan_01a', 'chandelier_06a pendant_barn_01b', 'chandelier_semiflush_01a', 'vanity_06a'),
-    'cottage': ('flush_bowl_03b flush_bowl_01a', 'fan_06a fan_01a', 'pendant_shade_10a pendant_shade_12a pendant_barn_01b', 'chandelier_semiflush_13a', 'vanity_05a'),
-    'grandma': ('flush_bowl_03b', 'fan_01a fan_10a', 'pendant_shade_10a pendant_shade_12a chandelier_semiflush_10a', 'chandelier_semiflush_13a', 'vanity_05a vanity_04a'),
-    'panelled': ('flush_bowl_02a flush_bowl_02b', 'fan_09a fan_07a', 'pendant_shade_08a pendant_barn_01b', 'pendant_bowl_01a', 'vanity_01a'),
-    'faded': ('flush_bowl_02a flush_bowl_03b', 'fan_01a fan_09a', 'pendant_shade_10a pendant_shade_13a', 'pendant_bowl_01a', 'vanity_01a vanity_02a'),
-    'riviera': ('flush_circle_01a flush_box_01a', 'fan_08a fan_10a', 'chandelier_semiflush_02a chandelier_semiflush_05a', 'chandelier_01a chandelier_semiflush_02a', 'vanity_07a'),
-    'gallery': ('flush_box_01a flush_circle_01a', 'fan_08a fan_07a', 'pendant_drum_07a chandelier_semiflush_06a', 'chandelier_semiflush_06a chandelier_semiflush_05a', 'vanity_07a vanity_03a'),
-    'worn': ('flush_bowl_02a flush_bowl_02b', 'fan_09a fan_01a', 'pendant_shade_08a pendant_shade_20a', 'pendant_bowl_01a', 'vanity_01a'),
+    'havana': ('flush_bowl_02b flush_box_01a', 'fan_06a fan_01a', 'pendant_shade_08a pendant_shade_12a pendant_shade_20a', 'chandelier_semiflush_13a', 'vanity_02a vanity_07a'),
+    'modern': ('flush_circle_01a flush_box_01a', 'fan_08a fan_07a', 'pendant_orb_02b chandelier_semiflush_14a chandelier_semiflush_11a', 'chandelier_semiflush_11a', 'vanity_07a vanity_03a'),
+    'patio': ('flush_circle_01a flush_bowl_02a', 'fan_04a fan_10a', 'pendant_shade_03a pendant_bowl_01a pendant_shade_13a', 'chandelier_01a', 'vanity_07a vanity_02a'),
+    'family': ('flush_bowl_02a flush_box_01a', 'fan_10a fan_06a', 'pendant_bowl_01a pendant_shade_20a chandelier_semiflush_10a', 'chandelier_01a', 'vanity_02a vanity_07a'),
+    'lodge': ('flush_bowl_02b flush_box_01a', 'fan_04a fan_01a', 'chandelier_06a pendant_shade_03a', 'chandelier_semiflush_01a', 'vanity_07a vanity_02a'),
+    'cottage': ('flush_bowl_02b flush_box_01a', 'fan_06a fan_01a', 'pendant_shade_10a pendant_shade_12a pendant_shade_03a', 'chandelier_semiflush_13a', 'vanity_07a'),
+    'grandma': ('flush_bowl_02b flush_circle_01a', 'fan_01a fan_10a', 'pendant_shade_10a pendant_shade_12a chandelier_semiflush_10a', 'chandelier_semiflush_13a', 'vanity_02a'),
+    'panelled': ('flush_bowl_02a flush_bowl_02b', 'fan_09a fan_07a', 'pendant_shade_08a pendant_shade_03a', 'pendant_bowl_01a', 'vanity_02a'),
+    'faded': ('flush_bowl_02a flush_circle_01a', 'fan_01a fan_09a', 'pendant_shade_10a pendant_shade_13a', 'pendant_bowl_01a', 'vanity_02a vanity_03a'),
+    'riviera': ('flush_circle_01a flush_box_01a', 'fan_08a fan_10a', 'chandelier_semiflush_02a chandelier_semiflush_05a', 'chandelier_01a chandelier_semiflush_02a', 'vanity_07a vanity_03a'),
+    'gallery': ('flush_box_01a flush_circle_01a', 'fan_08a fan_07a', 'chandelier_semiflush_06a pendant_orb_02b', 'chandelier_semiflush_06a chandelier_semiflush_05a', 'vanity_07a vanity_03a'),
+    'worn': ('flush_bowl_02a flush_bowl_02b', 'fan_09a fan_01a', 'pendant_shade_08a pendant_shade_20a', 'pendant_bowl_01a', 'vanity_02a'),
 }
 GLOOMY = 'flush_bowl_01a', 'flush_bowl_03b'            # these light the walls near the ceiling: a small room without a window stays black under them
 NARROW = 1.9                                             # metres
@@ -68,7 +71,7 @@ def hang(space, style, name, state=0):
         count = max(1, round(max(room.wide, room.deep) / 3.2))
     across = max(1, min(count, round(math.sqrt(count * room.wide / room.deep))))
     along = max(1, round(count / across))
-    flat = kind(space, style, 0)[0]
+    flat = kind(space, style, 0)[0] if name not in ('bath', 'bath2') else L + WET[0]
     if not room.windows and flat.endswith(GLOOMY):
         flat = L + 'flush_bowl_02a'
     middle, at, over = flat, ((room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2), raised.highest(home, room)

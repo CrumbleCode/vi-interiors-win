@@ -121,18 +121,38 @@ TRAILER = 'int_trl_3_gfa_'
 MORE_PAPERS = {
     'flowers': TRAILER + 'trailer_bed_wall', 'leaves': TRAILER + 'trailer_bed_wall_3', 'stripes': TRAILER + 'trailer_wall_2', 'boards': TRAILER + 'bath_walls_3',
     'panels': TRAILER + 'bed_wall_3', 'terracotta': TRAILER + 'bath_walltiles', 'white_tiles': 'int_hse_4_gfa_bth_1_wall_tile',
+    'mint_tiles': 'int_hse_7_gfa_bth_2_tiles', 'cream_tiles': 'int_hse_7_gfa_bth_1_tiles', 'large_tiles': 'int_hse_2_gfa_bathroomtiles', 'rose_tiles': 'int_hse_6_gfa_bth_1_tiles',
+    'small_tiles': 'int_hse_5_gfa_bth_1_tiles_1',
+}
+# The part of each that has no notch, as measured: they were made for one room, with its doorways.
+WHOLE = {
+    'wood': [('int_man_7_roomtv_floor_wood_01', (-0.065, 0.062), (8.151, 3.83)), ('int_brm_3_ba_floor_wood', (0.04, 0), (5.094, 4.2))],
+    'tiles': [('int_hse_2_gfa_bathroom_floor', (0.337, -0.035), (3.075, 2.18)), ('int_con_1_gfa_bathroom_floor_1', (0.107, 0), (1.737, 2.474))],
 }
 MORE_FLOORS = {
     # Without the one from the motel, int_pot1b_floor_carpet: a piece of tiled floor is part of that model.
-    'carpet': [('int_con_1_gfa_bed_floor_carpet', (0, 0), (4.05, 2.55))],
-    'walnut': [('int_man_7_roomtv_floor_wood_02', (0, 0), (8.28, 3.954))],
-    'cherry': [(TRAILER + 'bed_floor_2', (0, 0), (3.62, 5.98))],
-    'clay': [('int_brm_2_floor_tile', (0, 0.06), (5.1, 4.46))],
-    'cuban': [('int_con_1_gfa_bathroom_floor_6', (0, 0), (1.95, 2.474))],
-    'diamond': [('int_con_3b_bathroom_floor_3', (0, 0), (2.25, 1.95))],
-    'grey': [('int_con_3b_bed1_floor_3', (0, 0), (3.68, 3.0))],
-    'ceramic': [('int_con_3b_bed1_floor_2', (0, 0), (3.68, 3.0))],
-    'beige': [(TRAILER + 'bed_floor_3', (0, 0), (3.62, 5.98))],
+    'carpet': [('int_con_1_gfa_bed_floor_carpet', (-0.475, 0.04), (3.1, 2.47))],
+    'walnut': [('int_man_7_roomtv_floor_wood_02', (-0.065, 0.062), (8.151, 3.83))],
+    'cherry': [(TRAILER + 'bed_floor_2', (-0.024, 0), (3.565, 5.97))],
+    'clay': [('int_brm_2_floor_tile', (0.004, -0.012), (5.1, 4.18))],
+    'cuban': [('int_con_1_gfa_bathroom_floor_6', (0.107, 0), (1.737, 2.474))],
+    'diamond': [('int_con_3b_bathroom_floor_3', (0.035, -0.107), (2.18, 1.737))],
+    'grey': [('int_con_3b_bed1_floor_3', (0, -0.047), (3.675, 2.906))],
+    'ceramic': [('int_con_3b_bed1_floor_2', (0, -0.047), (3.675, 2.906))],
+    'beige': [(TRAILER + 'bed_floor_3', (-0.024, 0), (3.565, 5.97))],
+    # of bathrooms and kitchens
+    'circles': [('int_con_1_gfa_bathroom_floor_2', (0.107, 0), (1.737, 2.474))],
+    'pebbles': [('int_con_1_gfa_bathroom_floor_5', (0.107, 0), (1.737, 2.474))],
+    'zigzag': [('int_con_2_gfa_bathroom_floor', (0.107, 0), (1.737, 2.474))],
+    'cream': [('int_con_2_gfa_bathroom_floor_a', (0.107, 0), (1.737, 2.474))],
+    'squares': [('int_con_3b_bathroom_floor_2', (0.035, -0.107), (2.18, 1.737))],
+    'stars': [('int_con_3b_kitchen_floor_3', (0.456, 0.035), (2.162, 2.93))],
+    'terrazzo': [('int_hse_2_gfa_kitchen_floor_cuba', (-0.619, 0.029), (3.713, 3.691))],
+    'sand': [('int_hse_5_gfa_bth_1_floor_1', (-0.062, 0.037), (2.361, 3.475))],
+    'stone': [('int_hse_7_gfa_bth_1_floor', (-0.006, 0.037), (3.181, 2.475))],
+    'old_tiles': [('int_hse_kitchen_floor_pattern_01', (-0.458, -0.903), (2.534, 3.062))],
+    'red': [('int_trl_2_gfa_bath_floor_02', (0, -0.108), (2.375, 1.754))],
+    'dark': [(TRAILER + 'trailer_bath_floor_3', (0, -0.108), (2.375, 1.754))],
     'marble': [('int_grg_6_marble_floor', (0, 0), (13.6, 8.1))],
     'garage': [('int_hse_5_gfa_grg_1_floor_1', (0, 0), (5.34, 8.2)), ('int_brm_3_ba_floor_concrete', (0, 0), (5.174, 4.2))],
 }
@@ -178,6 +198,27 @@ LOOKS = {
 }
 
 
+# The tiles of a bathroom, wall and floor, and the floor of a kitchen: a home has one of those that go with its look, and a second bathroom another.
+BATHS = {
+    'havana': 'white_tiles/circles cream_tiles/old_tiles small_tiles/zigzag rose_tiles/squares cream_tiles/terrazzo',
+    'modern': 'white_tiles/diamond small_tiles/sand tiles/dark large_tiles/stone',
+    'patio': 'terracotta/ceramic cream_tiles/terrazzo white_tiles/old_tiles large_tiles/clay',
+    'family': 'tiles/tiles small_tiles/squares cream_tiles/cream white_tiles/pebbles large_tiles/zigzag',
+    'lodge': 'boards/ceramic boards/dark white_tiles/stone cream_tiles/clay',
+    'cottage': 'white_tiles/diamond small_tiles/squares boards/pebbles cream_tiles/zigzag',
+    'grandma': 'rose_tiles/cream tiles/squares cream_tiles/pebbles rose_tiles/pebbles cream_tiles/old_tiles',
+    'panelled': 'boards/ceramic boards/red small_tiles/dark cream_tiles/red',
+    'faded': 'boards/tiles tiles/squares cream_tiles/dark rose_tiles/tiles',
+    'worn': 'terracotta/ceramic boards/dark small_tiles/red terracotta/clay',
+    'riviera': 'white_tiles/ceramic large_tiles/sand small_tiles/stone white_tiles/circles',
+    'gallery': 'white_tiles/diamond large_tiles/dark small_tiles/stone tiles/sand',
+}
+KITCHEN_FLOORS = {
+    'havana': 'cuban old_tiles circles zigzag terrazzo', 'modern': 'diamond sand stone', 'patio': 'clay terrazzo old_tiles', 'family': 'ceramic tiles zigzag cream',
+    'lodge': 'ceramic clay stone', 'cottage': 'diamond zigzag ceramic', 'grandma': 'clay cream old_tiles', 'panelled': 'ceramic red', 'faded': 'tiles dark ceramic', 'worn': 'ceramic red clay',
+}
+
+
 # Kitchens of the game's own homes (kitchens.py) that go with a look; when none of them fits, any other that is as good.
 OWN_KITCHENS = {'havana': 'pink green white_small', 'modern': 'white bar white_small', 'patio': 'lilac green white', 'family': 'oak white bar',
                 'lodge': 'oak oak_row cabin_row', 'cottage': 'green lilac white_small', 'grandma': 'pink oak lilac',
@@ -213,7 +254,7 @@ def own_kitchens(style, chosen, name):
 def extend(rooms):
     """Makes the looks above known to the builder of rooms."""
     rooms.WALLPAPERS.update(MORE_PAPERS)
-    rooms.FLOORS.update(MORE_FLOORS)
+    rooms.FLOORS.update({**WHOLE, **MORE_FLOORS})
     rooms.MADE_TO_SIZE.update({kind: (MORE_FLOORS[kind][0][0], MORE_FLOORS[kind][0][2]) for kind in SHEETS})
 
 
@@ -222,6 +263,11 @@ def look_for(style, name, wanted=None):
     looks = LOOKS[style]
     chosen = wanted or random.Random('look ' + name).choice(sorted(looks))
     look = {**STYLES[style], **looks[chosen]}
+    look = {**look, 'papers': dict(look['papers']), 'floors': dict(look['floors'])}
+    for room, tiles in zip(('bath', 'bath2'), random.Random('tiles ' + name).sample(BATHS[chosen].split(), 2)):
+        look['papers'][room], look['floors'][room] = tiles.split('/')
+    if chosen in KITCHEN_FLOORS:
+        look['floors']['kitchen'] = look['floors']['laundry'] = random.Random('kitchen floor ' + name).choice(KITCHEN_FLOORS[chosen].split())
     for part in ('papers', 'floors'):                    # rooms that not every home has are as those beside them
         look[part] = {'dining': look[part]['living'], 'den': look[part]['study'], 'closet': look[part]['bed'], 'garage': 'garage' if part == 'floors' else 'plain', **look[part]}
     furniture = {kind: named(P, models) for kind, models in FURNITURE[chosen].items()}

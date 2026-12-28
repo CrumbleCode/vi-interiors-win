@@ -124,6 +124,34 @@ def parts_of(building, game, shapes):
     return (np.concatenate(triangles), np.concatenate(stuff)) if triangles else (np.zeros((0, 3, 3)), np.zeros(0, int))
 
 
+FEW, SHALLOW, BEHIND_DOOR = 60, (0.4, 2.6), 0.25          # triangles, and metres deep, of a box behind a glass door; metres between the door and where it starts
+
+
+def boxes_behind(building, doors):
+    """[(low, high)] from the middle of the building's layout, of what the game has behind a glass door that does not open: a box with nothing in it, so that one
+    does not look into the building. The triangles of each are taken from the building."""
+    own = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)).reshape(-1, 3, 3) - building.layout['origin']
+    piece, out, gone = pieces(own), [], np.zeros(len(own), bool)
+    count = np.bincount(piece)
+    for number in np.flatnonzero((count > 4) & (count <= FEW)):
+        of_it = piece == number
+        low, high = own[of_it].min(axis=(0, 1)), own[of_it].max(axis=(0, 1))
+        for middle, size in doors:
+            at = np.asarray(middle, float) - building.layout['origin']
+            along = int(size[1] > size[0])
+            through = 1 - along
+            if not (low[along] < at[along] - 0.3 and high[along] > at[along] + 0.3 and low[2] < at[2] < high[2] and SHALLOW[0] < high[through] - low[through] < SHALLOW[1]):
+                continue
+            if min(abs(low[through] - at[through]), abs(high[through] - at[through])) < BEHIND_DOOR and high[along] - low[along] < 4:
+                out.append((low, high))
+                gone |= of_it
+                break
+    if out:
+        building.triangles = building.triangles[~gone]
+        building.__dict__.pop('points', None), building.__dict__.pop('walls_known', None)
+    return out
+
+
 SHOP_FRONT = re.compile(r'_(shopfront(_[a-z])?|shop[a-z]|dtl|details?)$')      # models that go with a building and can have the panes of its shop windows
 WIDEST, PIER, TALLEST = 3.2, 0.1, 5.0                    # metres of glass that is one window; half of what stays between two; what is higher is none
 

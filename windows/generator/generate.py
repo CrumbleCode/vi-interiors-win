@@ -102,7 +102,7 @@ OFF_BITS, A_WALL = 0.14, 0.25                             # metres from what sti
 UNDER_ROOF = 0.35                                        # metres
 BY_THE_DOOR = 0.7                                        # metres: a wall of the room is no further than this from its door
 OVERHEAD = 0.18                                          # what part of the floor it is worth that no window is cut off by the ceiling
-LOWER, WORTH = (0, 0.1, 0.2, 0.3, 0.4), 0.5                    # metres under the height that suits the house; what part of the floor a metre of height is worth
+LOWER, WORTH = (0, 0.1, 0.2, 0.3, 0.4, 0.5), 0.5                    # metres under the height that suits the house; what part of the floor a metre of height is worth
 
 
 def best_box(start, clear, building, heads, above, openings):
@@ -122,7 +122,7 @@ def best_box(start, clear, building, heads, above, openings):
                     continue
                 (x0, y0), (x1, y1) = found[:2]
                 shut = [on_edge(one, (x0, x1, y0, y1), np.array(start['origin'])) is None for one in openings]
-                worth = not shut[0], -sum(shut), (x1 - x0) * (y1 - y0) * (1 - WORTH * less - (OVERHEAD if tops is under else 0))
+                worth = not shut[0], -sum(shut), ((x1 - x0) * (y1 - y0) + FRONT_WORTH[0] * glass_of(start, (x0, x1, y0, y1))) * (1 - WORTH * less - (OVERHEAD if tops is under else 0))
                 if best is None or worth > best[0]:
                     best = worth, found
                 if not any(shut) and (tops is under or not lower):
@@ -132,7 +132,26 @@ def best_box(start, clear, building, heads, above, openings):
     return best and best[1]
 
 
-def largest(low, high, spot, walls, held=None, thin=False):
+def glass_of(start, box):
+    """Metres of low windows in the walls of a box."""
+    found = [on_edge(o, box, np.array(start['origin'])) for o in start['openings'] if o.get('window') and o['low'][2] - start['origin'][2] < 1.2] if FRONT_WORTH[0] else []
+    return sum(last - first for _, first, last in filter(None, found))
+
+
+FRONT_WORTH = [0]                                        # square metres of floor that a metre of shop window is worth; in a home nothing
+
+
+def seen_glass(west, east, south, north, panes):
+    """Metres of glass in the walls of each of these boxes. panes: (axis through it, which way is out, where it is, from, to)."""
+    out = np.zeros(np.broadcast_shapes(west.shape, south[:, None].shape, north[None].shape))
+    for axis, way, at, first, last in panes:
+        wall = (east if way > 0 else west) if axis == 0 else (north[None] if way > 0 else south[:, None])
+        inside = (south[:, None] < first) & (north[None] > last) if axis == 0 else (west < first) & (east > last)
+        out += (last - first) * (inside & (np.abs(wall - at) < DEEPEST_WINDOW))
+    return out
+
+
+def largest(low, high, spot, walls, held=None, thin=False, panes=()):
     """The largest box within low and high with the spot in it: OFF_WALLS from what is a wall along it, and OFF_BITS from what only sticks out somewhere.
     None if there is none. thin: OFF_BITS from walls too, for a door that is in the corner of a house. held: (axis, which way is out, how far in the wall on that side may come), for one that stays by its door."""
     off, cell = OFF_BITS, 0.05
@@ -165,6 +184,9 @@ def largest(low, high, spot, walls, held=None, thin=False):
     if not fits.any():
         return None
     area = np.where(fits, (east - west) * (north[None] - south[:, None]), -1)
+    if panes and FRONT_WORTH[0]:
+        moved = [(axis, way, at - spot[axis], first - spot[1 - axis] + off, last - spot[1 - axis] - off) for axis, way, at, first, last in panes]
+        area = np.where(fits, area + FRONT_WORTH[0] * seen_glass(west, east, south, north, moved), -1)
     i, k = np.unravel_index(area.argmax(), area.shape)
     low, high = np.array([west[i, k] + spot[0], south[i] + spot[1]]), np.array([east[i, k] + spot[0], north[k] + spot[1]])
     for axis in range(0 if thin else 2):
@@ -219,7 +241,9 @@ def empty_box(start, clear, building, heads, above, hold=False, thin=False):
     low, high = start_interior.behind_doors(start, low, high)
     spot, axis = door - out * start_interior.INSIDE, int(out[1] != 0)
     held = axis, out[axis], door[axis] - out[axis] * BY_THE_DOOR
-    found = largest(low, high, spot, walls, held if hold else None, thin)
+    panes = [(axis_, sum(start_interior.WAY_OUT[o['side']]), o['low'][axis_] - origin[axis_], o['low'][1 - axis_] - origin[1 - axis_], o['high'][1 - axis_] - origin[1 - axis_])
+             for o in start['openings'] if o.get('window') and o['low'][2] - origin[2] < 1.2 for axis_ in (int(o['side'] in ('north', 'south')),)]
+    found = largest(low, high, spot, walls, held if hold else None, thin, panes)
     return found and (*start_interior.behind_doors(start, *found), ceiling)
 
 
@@ -278,8 +302,11 @@ def on_edge(opening, box, origin):
     return side, float(low[along]), float(high[along])
 
 
-def apart(windows, least=0.12):
-    """Without those that overlap a larger one along their wall at the same height: panes before one another, as of a window with shutters."""
+def apart(windows, floor=None, least=0.12):
+    """Without those that overlap a larger one along their wall at the same height: panes before one another, as of a window with shutters. floor: where
+    one stands: glass that goes down into the ground there begins just over it."""
+    if floor is not None:
+        windows = [{**w, 'low': [*w['low'][:2], floor + OVER_FLOOR]} if floor - INTO_GROUND < w['low'][2] <= floor and w['high'][2] > floor + 1 else w for w in windows]
     kept = []
     for window in sorted(windows, key=lambda w: -float(np.prod(np.sort(np.subtract(w['high'], w['low']))[1:]))):
         along = 1 if window['side'] in ('west', 'east') else 0
@@ -288,6 +315,9 @@ def apart(windows, least=0.12):
                    and abs(o['low'][1 - along] - window['low'][1 - along]) < DEEPEST_WINDOW for o in kept):
             kept.append(window)
     return kept
+
+
+OVER_FLOOR, INTO_GROUND = 0.03, 0.3                      # metres
 
 
 def too_near(door, other):
@@ -338,7 +368,7 @@ def starts_of(building, doors, own_places, shut=(), storey=0):
         if max(size[:2]) < survey.HUNG_DOOR - 0.12 or first.beside(own_places).any():
             continue
         floor = first.layout['origin'][2]
-        windows = [w for w in apart(survey.windows_of(building, first.layout)) if floor < w['low'][2] and w['high'][2] < floor + storey + start_interior.HIGHEST_WINDOW]
+        windows = [w for w in apart(survey.windows_of(building, first.layout), floor) if floor < w['low'][2] and w['high'][2] < floor + storey + start_interior.HIGHEST_WINDOW]
         others = []
         for k, other in enumerate(doors):
             if k != number and k not in shut:
@@ -436,6 +466,7 @@ def in_order(found, seconds):
 LEAST_PART, MOST_PART = 60, {'renu': 215}                # square metres of a shop in a part of a building; the others at most 300
 WING = 0.45                                             # of the first rectangle, a part with a door that is not the front door: it is one room
 MORE_ROOM = 1.08                                         # times the rooms with the front door in them
+GLASS_WORTH = 9.0                                        # square metres for each metre of the glass that a shop shows its goods behind
 CUSTOMERS = 2.5                                          # points for a glass door of two leaves
 SHOP_LEAST, ALIKE = 0.4, 1.0                             # of the largest rooms, those behind the door of a shop; how much less than the best a door may look like its front
 
@@ -1068,6 +1099,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
     collisions = Collisions(game)
     survey.solid_pieces = collisions.pieces
     building.game = None if shop else game
+    FRONT_WORTH[0] = GLASS_WORTH if shop else 0
     if not shop:
         size = np.ptp(room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)), axis=0)
         start_interior.HIGHEST = max(start_interior.LOWEST, wanted_height(model, float(size[0] * size[1])))
@@ -1086,6 +1118,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         customers = [*pairs.measured(building, model), *pairs.of_glass(doors)]
         customers += [one for one in facade.french(building, doors) if not near(one, customers)]
         doors = [one for one in doors if not near(one, customers)] + customers
+    building.behind = facade.boxes_behind(building, customers)
     if not doors:
         return 'no fake door'
     doors = pairs.whole(doors)
@@ -1405,6 +1438,8 @@ def build(game, name, model, building, chosen, height, look, scheme, called, see
     ground.without_plants(home.interior, name, room_pack.turned)
     if home.interior.get('cutout'):
         fakes.right_part(home.interior, Path(game.members_path).parent, shapes.of)
+        middle = room_pack.in_layout(home.interior, np.array([building.layout['origin']]))[0]
+        home.interior['cutout']['boxes'] += [{end: [round(float(v), 4) for v in middle + at + far] for end, at, far in (('low', low, -0.01), ('high', high, 0.01))} for low, high in getattr(building, 'behind', ())]
         for doorway, wall in fakes.clean_doorways(home.interior, Path(game.members_path).parent, shapes.of):
             print(f'{name}: something of the building stays in doorway {doorway}, as {wall} m2 of the wall is part of it')
     walls_again(game, home.interior)

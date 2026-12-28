@@ -17,6 +17,10 @@ LEAVES = {2.8: 'prop_am_door_res_10a', 2.2: 'prop_am_door_res_08a'}     # by how
 # The middle of the foot of the doorway, what it measures along the wall and through it, and how high its leaves are.
 MEASURED = {
     'tw5_14_lrghouse_03': [((-6.52, 0.80, -4.56), (0.10, 2.08), 2.8)],
+    'ky_24_sea_dragon_str': [((7.84, -2.99, -2.843), (0.10, 1.9), 2.2)],    # on the terrace, between the panes
+    'ky_23_outfitters_01': [((1.054, -6.627, -3.033), (1.11, 0.08), 2.2), ((2.404, -6.627, -3.033), (1.11, 0.08), 2.2)],    # two in a niche
+    'ky_49_construction': [((-3.35, 8.38, -2.80), (1.88, 0.10), 2.1)],      # under the arch; the one beside it is for employees only
+    'ky_24_vet001': [((-2.79, 7.845, -2.723), (1.1, 0.08), 2.2)],           # under the name
     'ky_24_nautic_store': [((-5.525, 9.687, -4.274), (1.9, 0.10), 2.2)],    # the red ones under Come aboard
     'ky_49_pizza': [((-4.255, 7.357, -3.994), (1.88, 0.10), 2.2)],           # under the awning; the doors above are those of the staff
 }
