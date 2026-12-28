@@ -642,7 +642,7 @@ def make(name, model, start, box, ceiling, look, seed, folder, names=None):
         shut_doors.hang(home, plan, name)
         inner_doors.hang(home, plan, spaces, 'shop', 0, name, inner_doors.AT_WORK)
     else:
-        finish.finish(home, plan, look.get('called'), name)
+        finish.finish(home, plan, look.get('called'), name, look['story'].state)
         garage.doors(home, plan, name)
         shut_doors.hang(home, plan, name)
         inner_doors.hang(home, plan, spaces, look.get('called'), look['story'].state, name)
@@ -988,7 +988,7 @@ def make_two(name, model, start, box, ceiling, look, seed, folder, height):
             begin = add_annexes(home, plan, look, box, start, rooms.BETWEEN) or begin
         holds = next(n for n, room in plan.rooms.items() if storeys.within(stairs.hole, room))
         spaces = furnish.furnish(home, plan, look, rng, {holds: (stairs.hole, stairs.step_off if number else stairs.step_on, storeys.shut_off(plan.rooms[holds], stairs.hole))})
-        finish.finish(home, plan, look.get('called'), name)
+        finish.finish(home, plan, look.get('called'), name, look['story'].state)
         garage.doors(home, plan, name)
         shut_doors.hang(home, plan, name)
         inner_doors.hang(home, plan, spaces, look.get('called'), look['story'].state, name)

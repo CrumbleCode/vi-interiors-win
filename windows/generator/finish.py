@@ -49,6 +49,7 @@ BEFORE = {
 WIDER, NARROWER, LONGER = 0.2, 0.06, 0.35                 # metres that one of its own size can be wider or narrower than the window with its frame, and go on below it
 MOST = 2 / 3                                             # of the windows that a kind has to fit for a home to have it
 TWO_DEEP = 0.12                                          # metres of wall before the glass that it takes for two sashes, one before the other
+NEGLECTED = 2                                            # the state of a home from which on nobody looks after it
 FILLING = 0.05                                           # metres that the boards beside and over the frame of a double door are thick
 NICHE = 0.3                                              # metres from our wall to the glass: such a sill has something on it
 ON_SILL = ('veg_pot_succulent_int_05', 'veg_pot_succulent_int_01', 'veg_pot_flowervase_int_01', 'veg_pot_grass_int_01', 'prop_am_books_02a', 'prop_am_books_03a', 'prop_am_books_05a', 'prop_am_vase_08a',
@@ -380,9 +381,11 @@ def shop(home, plan, kind, name):
     switches(home, plan, how, rng)
 
 
-def finish(home, plan, called, name):
+def finish(home, plan, called, name, state=0):
     """Everything of the storey that things go into now; after its furniture."""
     how, rng = {**style(called), 'sills': True}, random.Random(f'finish {name} {home.base}')
+    if state < NEGLECTED:                                # a torn curtain is for who does not care
+        how['before'] = tuple('curtain' if kind == 'torn' else kind for kind in how['before'])
     how['paint'] = random.Random('boards ' + name).choice(how['paints'])
     sizes = [(max(o['high'][0] - o['low'][0], o['high'][1] - o['low'][1]) + 0.1, o['high'][2] - o['low'][2] + 0.08) for o in home.interior['openings'] if o.get('window')]
     how['closed'] = kind_for(sizes, how['before'], random.Random('windows ' + name))       # one home has one kind
