@@ -7,7 +7,7 @@ import random
 
 USUAL = 'veg_pot_birdofparadise_sml_01'
 OTHERS = ['veg_pot_' + one + '_01' for one in ('aspidistra_int', 'snakeplant_int', 'anthurium_int', 'birdsofpara_int', 'bromeliad_int')] + [
-    'veg_pot_' + one + '_02' for one in ('snakeplant_int', 'corn_int', 'croton_int')]
+    'veg_pot_' + one + '_02' for one in ('snakeplant_int', 'corn_int')]           # not the croton: with it the game stops where many plants stand close by
 BEFORE_GLASS = 0.7                                       # metres: what stands so near a window keeps under its sill, or a hand over it
 OVER_SILL = 0.25
 LEAVES = 0.08                                            # that may stick out a little further than those of the usual one
