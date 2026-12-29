@@ -1599,6 +1599,7 @@ def complete(game, name, building, made, look, scheme, called, box, height, area
         count, blind = facade.without_pockets(home.interior, [(low + there, high + there) for low, high in building.pockets])
         print(f'{name}: {count} of {len(building.pockets)} boxes behind windows are gone' + (f', of which without an opening of ours: {blind}' if blind else ''))
     walls_again(game, home.interior)
+    kitchens.make_solid(home.interior, look.get('sets') or {})
     home.items[:], up, gone = clothes.hung(beds.made(home.interior['items']), home.box_of)
     if up or gone:
         print(f'{name}: {up} clothes came up to their rail, {gone} had none')

@@ -363,3 +363,42 @@ def put(space, kitchen, quarters, x, y):
                     space.before_wall.append((side, *along, high))
                     if part is upper:
                         space.on_wall.append((side, *along))
+
+
+INSIDE, TOP = 0.05, 0.92                                 # metres that what is solid stays within the cabinets; and how high they are if nothing stands on them
+
+
+def solid(layout, sets):
+    """[{low, high}] of the units in a finished building, that one walks through otherwise: what the game built as a part of a room has its walls for that. The
+    cooker and the fridge have something solid of their own."""
+    origin, out = np.array(layout['origin'], float), []
+    for item in layout['items']:
+        for kitchen in sets.values():
+            main = kitchen.items[0]
+            if item['model'] != main[0]:
+                continue
+            turn, at = item['rotation'], np.array(item['position'], float) - origin
+            quarters = round(2 * math.atan2(turn[2], turn[3]) / (math.pi / 2)) % 4
+            x, y, z = at - np.array(spun(turn, main[1:4]))
+            on_top = [t[3] for t in kitchen.items if 0.8 < t[3] < 1.05 and not SINK.match(t[0])]
+            top = min(on_top, default=TOP) - 0.005
+            own = [t for t in kitchen.items if APPLIANCES['cooker'].match(t[0]) or APPLIANCES['fridge'].match(t[0])]
+            for rect in kitchen.base:
+                a, b, c, d = moved(turned(rect, quarters), x, y)
+                if any(a < u < b and c < v < d and (b - a) * (d - c) < 0.9 for u, v in ((spun(turn, t[1:4])[0] + x, spun(turn, t[1:4])[1] + y) for t in own)):
+                    continue                             # mostly the appliance
+                if min(b - a, d - c) > 2 * INSIDE + 0.05:
+                    out.append({'low': [round(float(v + o), 4) for v, o in zip((a + INSIDE, c + INSIDE, z), origin)],
+                                'high': [round(float(v + o), 4) for v, o in zip((b - INSIDE, d - INSIDE, z + top), origin)]})
+            break
+    return out
+
+
+def make_solid(layout, sets):
+    """Adds those to the rooms that they are in. Gives how many."""
+    boxes = solid(layout, sets)
+    for box in boxes:
+        middle = np.add(box['low'], box['high']) / 2
+        room = min(layout['rooms'], key=lambda room: sum(max(low - v, 0, v - high) for v, low, high in zip(middle, room['low'], room['high'])))
+        room.setdefault('floors', []).append(box)
+    return len(boxes)
