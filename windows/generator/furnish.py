@@ -415,6 +415,9 @@ def origin(space, model, x, y, facing):
     return x - a * math.cos(turn) + b * math.sin(turn), y - a * math.sin(turn) - b * math.cos(turn)
 
 
+BUILT_IN = {('cooker', 'beach_house')}                  # its oven and hob are part of the cabinets
+
+
 def cooking(space, style):
     """One of the game's own kitchens; or a kitchen in one piece with a cooker and a fridge beside it; or else one of loose pieces."""
     cooker, fridge = (pick(space, style, kind)[0] for kind in ('cooker', 'fridge'))
@@ -423,7 +426,7 @@ def cooking(space, style):
     if named:
         cabinets = space.taken[-len(sets[named].base):]
         for kind, model in (('cooker', cooker), ('fridge', fridge)):
-            if kind not in sets[named].has and not space.add([model], AISLE, lambda side, middle, wide: to(space.strip(side, middle - wide / 2, middle + wide / 2, 0.7), cabinets)):
+            if kind not in sets[named].has and (kind, named) not in BUILT_IN and not space.add([model], AISLE, lambda side, middle, wide: to(space.strip(side, middle - wide / 2, middle + wide / 2, 0.7), cabinets)):
                 space.lacks[kind] = 6
         for side in OPPOSITE:
             if space.hang(pick(space, style, 'calendar'), side, sum(space.room.along(side)) / 2, 1.6):
