@@ -200,6 +200,26 @@ def as_list(t):
     return [t.model, *(round(v, 4) for v in t.at), *(round(v, 5) for v in t.turn)]
 
 
+ONE_SIDED = re.compile(r'shelf_supermarket_0')
+
+
+def both_sides(piece):
+    """A piece for the middle of a shop. Of shelves with a bare back there are two, back to back, each with its goods."""
+    if len(piece.parts) != 1:
+        return piece
+    first, last, things = piece.parts[0]
+    turns = [(thing[2], round(2 * math.degrees(math.atan2(thing[6], thing[7]))) % 360) for thing in things if ONE_SIDED.search(thing[0])]
+    if not turns or max(at for at, _ in turns) - min(at for at, _ in turns) > 0.1 or len({turn for _, turn in turns}) > 1 or turns[0][1] not in (0, 180):
+        return piece
+    back = turns[0][0]
+    if turns[0][1] == 0 and any(thing[2] > back + 0.05 for thing in things) or turns[0][1] == 180 and any(thing[2] < back - 0.05 for thing in things):
+        return piece                                     # there is something behind them already
+    other = [[thing[0], round(first + last - thing[1], 4), round(2 * back - thing[2], 4), thing[3], *(round(v, 5) for v in times((0, 0, 1, 0), thing[4:8])), *thing[8:]] for thing in things]
+    near = max(0.0, piece.deep - 2 * back) if turns[0][1] == 180 else 0.0       # it has to begin at nought still
+    things, other = ([[*thing[:2], round(thing[2] + near, 4), *thing[3:]] for thing in some] for some in (things, other))
+    return Piece([(first, last, [*things, *other])], piece.deep + near if near else max(2 * back, piece.deep), piece.high, piece.source)
+
+
 def cut_room(shell, things, boxes, source):
     """A Room of the pieces in the room of a shell."""
     x0, y0, z0, x1, y1, z1 = shell

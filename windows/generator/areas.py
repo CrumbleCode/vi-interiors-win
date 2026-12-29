@@ -174,11 +174,8 @@ def racks(shops, space, options, rng, ceiling):
     return placed or shops.fill_middle(space, [('made', one) for one in rng.sample(PILES, min(len(PILES), max(1, int(space.room.area / 9))))], rng, 'made', ceiling, most, 0.85)
 
 
-def cook(shops, space, kind, rng, style, ceiling):
-    shops.lights(space, 'panel')
-    home = space.home
-    real = [(s.name, w) for s, r in shops.rooms_for(style['lists'], ('ffd', 'del'), lambda role: not shops.TOILET.search(role)) for w in r.walls]
-    real = shops.only(real, {'goods': shops.KITCHENWARE, 'never': shops.WASHROOM}, 0.15)
+def made_ready(space):
+    """The tables in the middle of a kitchen."""
     # A steel table in the middle where the food is made ready, two in a large kitchen; the walls leave room for it.
     ready = [[M + 'kitchen_table_01a', 0, 0, 0, 0], [P + 'chopping_board_01a', -0.35, 0.05, 0.905, 8], [P + 'knife_block_01a', -0.65, 0.12, 0.905, 200], [P + 'food_tray_prep_01a', 0.18, 0, 0.905, 86], [P + 'plate_stack_01a', 0.6, 0.05, 0.905, 0]]
     tables = [near for near in (((0.3, 0.5), (0.7, 0.5)) if space.room.wide > space.room.deep else ((0.5, 0.3), (0.5, 0.7)))][:1 + (space.room.area > 24)]
@@ -187,7 +184,47 @@ def cook(shops, space, kind, rng, style, ceiling):
         for near in tables:
             things = [[m, -y, x, z, turn + 90] for m, x, y, z, turn in ready] if not flat else ready
             free_middle(space, things, *((1.95, 0.9) if flat else (0.9, 1.95)), near)
+
+
+def cook(shops, space, kind, rng, style, ceiling):
+    shops.lights(space, 'panel')
+    home = space.home
+    real = [(s.name, w) for s, r in shops.rooms_for(style['lists'], ('ffd', 'del'), lambda role: not shops.TOILET.search(role)) for w in r.walls]
+    real = shops.only(real, {'goods': shops.KITCHENWARE, 'never': shops.WASHROOM}, 0.15)
+    made_ready(space)
     shops.fill_walls(space, real, rng, '', ceiling, 1.05, len(home.items) + 90)
+
+
+MEDICAL_SHELF, MEDICAL_BOARDS = M + 'shelf_medical_02a', (0.38, 0.67, 0.96, 1.25, 1.54, 1.83)
+MEDICAL_BOXES = ('01a', '02a', '04a', '05a', '06a')
+
+
+def medical_shelf(rng, full=0.7):
+    """An open cabinet with boxes of what a clinic uses."""
+    things = [[MEDICAL_SHELF, 1.05, 0.02, 0, 180]]
+    for board in MEDICAL_BOARDS[:-1]:
+        for k in range(4):
+            if rng.random() < full:
+                model = P + 'gloves_latex_01c' if rng.random() < 0.12 else P + 'box_cardboard_medical_' + rng.choice(MEDICAL_BOXES)
+                things.append([model, round(0.3 + 0.5 * k + rng.uniform(-0.03, 0.03), 3), 0.23, board, 180 + rng.uniform(-6, 6)])
+    return piece(things, 2.1, 0.5, 2.15)
+
+
+def medical_store(shops, space, rng):
+    """What a clinic keeps: cabinets full of boxes, carts, a stretcher."""
+    deep = min(space.room.wide, space.room.deep)
+    cart = piece([[P + 'cart_medical_03a', 0.5, 0.35, 0, 180], [P + 'defibrillator_02a', 1.3, 0.05, 0, 180]], 1.65, 0.72, 1.05)
+    stretcher = piece([[P + 'gurney_01a', 1.05, 0.4, 0, 90], [M + '2d_poster_health_02a', 1.05, 0.02, 1.6, 180]], 2.1, 0.8, 1.9)
+    crutches = piece([[P + 'wheelchair_folded_01a', 0.3, 0.1, 0, 0], [P + 'crutch_01a', 0.75, 0.08, 0, 176], [P + 'crutch_01a', 1.0, 0.08, 0, 184]], 1.2, 1.2, 1.3)
+    boxes = piece([[P + 'box_cardboard_medical_04a', 0.3, 0.25, 0, 184], [P + 'box_cardboard_medical_02a', 0.28, 0.25, 0.25, 176], [P + 'box_cardboard_medical_05a', 0.75, 0.3, 0, 8], [P + 'bin_medical_01a', 1.25, 0.3, 0, 0]], 1.55, 0.6, 0.6)
+    some = [medical_shelf(rng, 0.85), medical_shelf(rng, 0.7), cart, medical_shelf(rng, 0.8), *([stretcher] if deep > 2.1 else []), boxes, *([crutches] if deep > 2.4 else []), medical_shelf(rng, 0.6)]
+    along(shops, space, some, rng)
+
+
+def health(rng, count=3):
+    """Posters in a row over a small table with leaflets."""
+    wide = 0.52 * count + 0.2
+    return piece([[M + '2d_poster_health_01' + one, 0.36 + 0.52 * k, 0.02, 1.6, 180] for k, one in enumerate('abc'[:count])], wide, 0.12, 2.0)
 
 
 def exam(shops, space, kind, rng, second=False):
@@ -201,7 +238,8 @@ def exam(shops, space, kind, rng, second=False):
         space.lacks['table to be looked over on'] = 12
     poster = [M + '2d_calendar_animal_0%da' % (4 if second else 1), 0.4, 0.02, 1.6, 180] if kind == 'vet' else [M + 'wall_poster_medical_01' + ('b' if second else 'a'), 0.4, 0.02, 1.65, 180]
     along(shops, space, [piece([[M + 'sink_unit_medical_01a', 1.14, 0.02, 0, 180]], 1.7, 0.7, 2.25), piece([[M + 'storage_medical_01a', 0.57, 0.3, 0, 180]], 1.15, 0.6, 2.1),
-                         piece([[P + 'chair_waiting_01a', 0.4, 0.45, 0, 180], poster], 0.8, 0.8, 2.0), piece([[P + 'bin_medical_01a', 0.3, 0.3, 0, 0]], 0.6, 0.6, 0.6)], rng)
+                         piece([[P + 'chair_waiting_01a', 0.4, 0.45, 0, 180], poster], 0.8, 0.8, 2.0), piece([[P + 'bin_medical_01a', 0.3, 0.3, 0, 0]], 0.6, 0.6, 0.6),
+                         medical_shelf(rng, 0.6), piece([[P + 'com_station_firstaid_01a', 0.3, 0.02, 1.2, 180], [P + 'cart_medical_03a', 0.95, 0.35, 0, 180]], 1.45, 0.72, 1.85), health(rng, 3), health(rng, 2)], rng)
 
 
 def kennel(shops, space, kind, rng):
@@ -210,7 +248,7 @@ def kennel(shops, space, kind, rng):
     row = lambda n: piece([[P + 'cage_pet_01a', 0.35 + 0.62 * k, 0.4, 0.42 * high, 180] for k in range(n) for high in range(3)], 0.1 + 0.62 * n, 0.8, 1.35)
     large = piece([[P + 'cage_animal_l_02a', 0.75, 0.55, 0, 90], [P + 'bed_animal_m_01a', 2.0, 0.5, 0, 0], [P + 'dog_bowl_01a', 1.75, 1.0, 0, 0]], 2.5, 1.15, 1.0)
     food = piece([[P + 'animal_feedbag_01a', 0.25, 0.25, 0, 0], [P + 'animal_feedbag_01a', 0.62, 0.27, 0, 15], [P + 'littertray_pet_01a', 1.15, 0.3, 0, 0]], 1.5, 0.6, 0.5)
-    along(shops, space, [large, row(4), row(3), piece([[M + 'sink_unit_medical_01a', 1.14, 0.02, 0, 180]], 1.7, 0.7, 2.25), food], rng)
+    along(shops, space, [large, row(4), row(3), piece([[M + 'sink_unit_medical_01a', 1.14, 0.02, 0, 180]], 1.7, 0.7, 2.25), food, medical_shelf(rng, 0.5), row(4), row(3), health(rng, 2), row(2)], rng)
 
 
 def desks(shops, space, kind, rng, style, most):
@@ -261,6 +299,8 @@ def furnish(shops, home, spaces, style, rng, ceiling):
             globals()[name](shops, space, kind, rng)
         elif name in ('exam', 'exam2'):
             exam(shops, space, kind, rng, name == 'exam2')
+        elif name == 'store' and kind == 'clinic':
+            medical_store(shops, space, rng)
         elif name in ('kennel', 'meeting'):
             globals()[name](shops, space, kind, rng)
             if name == 'meeting':

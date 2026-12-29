@@ -40,7 +40,7 @@ KINDS.update({
     'gifts': {'name': 'gift shop', 'from': ('clt',), 'floors': ('wood', 'ceramic', 'tiles'), 'paints': (44, 23, 28, 39, 14, 52), 'back': ('clt', 'cnv'),
               'goods': re.compile(r'towel_beach|surfboard|inflatable|postcard|summer_hat|leaflets_tourism|tshirt|tank_casual|sunglass|snorkel|ornament|_orn_|hat_')},
     'tackle': {'name': 'tackle shop', 'from': ('gun',), 'floors': ('wood',), 'paints': ('boards', 'panels'), 'back': ('cnv', 'gas'),
-               'goods': re.compile(r'bait|tackle|rod_|fish|cooler|trophy|crate_ice|gmt_|hat_|boots?_'), 'never': re.compile(r'gun|ammo|bullet|target|rifle|pistol|holster|weapon|shell_box|silencer|scope_|knife|crossbow|bow_')},
+               'goods': re.compile(r'bait|tackle|rod_|fish|cooler|trophy|crate_ice|gmt_|hat_|boots?_'), 'never': re.compile(r'gun|ammo|bullet|target|rifle|pistol|holster|weapon|shell_box|silencer|scope_|knife|crossbow|bow_|guitar|violin|trumpet')},
     'salon': {'name': 'hair salon', 'from': ('har',), 'floors': ('diamond', 'tiles', 'ceramic', 'wood'), 'paints': (17, 30, 25, 36, 6), 'back': ('har', 'cnv')},
     'cafe': {'name': 'cafe', 'from': ('del',), 'floors': ('diamond', 'tiles', 'wood'), 'paints': (39, 25, 17, 28, 14, 52), 'back': ('del', 'cnv')},
     'clinic': {'name': 'clinic', 'from': ('hsp',), 'floors': ('grey', 'ceramic'), 'paints': (0, 1, 36, 6, 43), 'back': ('hsp', 'cnv'), 'never': SOLD},
@@ -589,13 +589,15 @@ def furnish(home, plan, style, rng, ceiling):
         look['made'](sys.modules[__name__], home, spaces, rng, ceiling)
         areas.furnish(sys.modules[__name__], home, spaces, style, rng, ceiling)
         areas.doors_of_toilets(home, plan)
-        if 'store' in spaces:
+        if 'store' in spaces and style['shop'] != 'clinic':    # that has things of its own there
             cooks = look.get('kitchen') and 'cook' not in spaces                         # else the kitchen is a room of its own, and this holds what it uses
             if cooks:
                 stock = only([(s.name, w) for s, r in rooms_for(lists, ('ffd', 'del'), lambda role: not TOILET.search(role)) for w in r.walls], {'goods': KITCHENWARE, 'never': WASHROOM}, 0.15)
             else:
                 stock = [(s.name, w) for s, r in rooms_for(lists, look['back'] + (('cnv',) if look.get('kitchen') else ()), STOCK.search) for w in r.walls]
                 stock = only(stock, {'never': MOTOR if look.get('kitchen') else look['no_stock']}, 0) if look.get('kitchen') or 'no_stock' in look else stock
+            if cooks:
+                areas.made_ready(spaces['store'])
             fill_walls(spaces['store'], stock, rng, main, ceiling, 1.05 if cooks else 0.8, len(home.items) + 60 + max(30 if cooks else 0, int(3 * spaces['store'].room.area)))
             if not cooks:
                 areas.racks(sys.modules[__name__], spaces['store'], stock, rng, ceiling)
@@ -653,6 +655,7 @@ def furnish(home, plan, style, rng, ceiling):
             # A large hall with a few tables looks deserted.
             if style['shop'] in aisles.STOCK:
                 aisles.stock(sys.modules[__name__], home, space, rng, style['shop'])
+            stands = [(source, blocks.both_sides(one)) for source, one in stands]
             fill_middle(space, stands, rng, main, ceiling, most_things(space.room) + (0.9 * space.room.area if style['shop'] in ('food', 'cafe') else 0))
         elif name == 'store':
             if style['shop'] in ('food', 'cafe') and 'cook' not in spaces:        # where they cook
@@ -660,6 +663,8 @@ def furnish(home, plan, style, rng, ceiling):
             else:
                 stock = [(s.name, w) for s, r in rooms_for(lists, look['back'], STOCK.search) for w in r.walls]
             stock = only(stock, {'never': behind})
+            if style['shop'] in ('food', 'cafe') and 'cook' not in spaces:
+                areas.made_ready(space)
             fill_walls(space, stock, rng, main, ceiling, 1.05 if style['shop'] in ('food', 'cafe') and 'cook' not in spaces else 0.8, len(home.items) + 90)
             if 'cook' in spaces:
                 areas.racks(sys.modules[__name__], space, stock, rng, ceiling)

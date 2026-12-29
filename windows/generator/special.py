@@ -152,6 +152,7 @@ def yoga(shops, home, space, rng, ceiling):
 
 def renu(shops, home, spaces, rng, ceiling):
     """Dermatology and cosmetic surgery: a cool front with design chairs and creams for sale, rooms to be treated in, and one to be operated in."""
+    from . import areas                                  # that begins with this file
     front = spaces['shop']
     desk = piece([[M + 'reception_desk_03a', 1.62, 1.35, 0, 0], [P + 'monitor_lcd_01a', 1.15, 1.3, 0.9, 0], [P + 'pc_keyboard_01a', 1.15, 1.02, 0.9, 0], [P + 'phone_desk_01a', 1.9, 1.05, 0.9, 0],
                   [P + 'vase_18a', 0.45, 1.68, 1.05, 0], [P + 'leaflet_medical_02a', 2.1, 1.68, 1.05, 180], [P + 'chair_office_03a', 1.4, 0.55, 0, 186], [M + 'wall_art_l_01h', 1.62, 0.02, 0.6, 180]], 3.3, 2.0, 2.65)
@@ -173,6 +174,11 @@ def renu(shops, home, spaces, rng, ceiling):
     stand = [piece([[P + 'sun_lotion_display_01a', 0.35, 0.03, 0, 180]], 0.7, 0.4, 1.6), piece([['veg_pot_bamboo_int_02', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9), piece([['veg_pot_corn_int_02', 0.45, 0.45, 0, 0]], 0.9, 0.9, 1.9)]
     mirrors = [piece([[M + 'mirror_wall_l_07a', 1.65, 0.05, 1.3, 180]], 3.25, 0.12, 2.55)]
     along(shops, front, [creams, row, *mirrors, *stand, piece([[P + 'vase_06a', 0.3, 0.3, 0, 0]], 0.6, 0.6, 1.1)], rng)
+    if front.room.area > 60:                             # a large front has more of all that
+        lotions = piece([[M + 'shelf_medical_02a', 1.05, 0.02, 0, 180], *[[P + rng.choice(('lotion_body_pharaoh_01a', 'box_cardboard_medical_01a')) if k % 3 == 0 else P + 'lotion_body_pharaoh_01a', 0.25 + 0.2 * k, 0.22, z, 180] for z in (0.67, 0.96, 1.25) for k in range(8)]], 2.1, 0.5, 2.15)
+        water = piece([[P + 'watercooler_01a', 0.3, 0.02, 0, 180], [P + 'magazine_rack_02a', 1.0, 0.2, 0, 180]], 1.4, 0.45, 1.6)
+        sofa = piece([[P + 'chair_modern_14b', 0.7, 0.5, 0, 180], [P + 'table_side_15a', 1.55, 0.4, 0, 0], [P + 'chair_modern_14b', 2.4, 0.5, 0, 180], [M + 'wall_art_l_01h', 1.55, 0.02, 0.6, 180]], 3.1, 1.0, 2.5)
+        along(shops, front, [sofa, lotions, water, sofa, areas.health(rng, 3), *stand[1:]], rng)
     shops.lights(front, 'spot')
     for name, space in spaces.items():
         if name.startswith('treat'):
@@ -184,7 +190,8 @@ def renu(shops, home, spaces, rng, ceiling):
             free_middle(space, [[m, -y, x, z, t + 90] for m, x, y, z, t in around] if across else around, 2.5, 2.5)
             along(shops, space, [piece([[M + 'sink_unit_medical_01a', 1.14, 0.02, 0, 180]], 1.7, 0.7, 2.25), piece([[M + 'storage_medical_01a', 0.57, 0.3, 0, 180]], 1.15, 0.6, 2.1),
                                  piece([*([[P + 'chair_waiting_01a', 0.4, 0.4, 0, 180]] if name == 'treat' else []), [M + 'wall_poster_medical_01' + ('a' if name == 'treat' else 'b'), 0.4, 0.02, 1.65, 180]], 0.8, 0.75, 2.0),
-                                 piece([[M + '2d_poster_hair_beauty_0' + ('6a' if name == 'treat' else '7a'), 0.3, 0.02, 1.6, 180]], 0.6, 0.1, 2.0), piece([[P + 'bin_medical_01a', 0.3, 0.3, 0, 0]], 0.6, 0.6, 0.6)], rng)
+                                 piece([[M + '2d_poster_hair_beauty_0' + ('6a' if name == 'treat' else '7a'), 0.3, 0.02, 1.6, 180]], 0.6, 0.1, 2.0), piece([[P + 'bin_medical_01a', 0.3, 0.3, 0, 0]], 0.6, 0.6, 0.6),
+                                 areas.medical_shelf(rng, 0.5), areas.health(rng, 3), areas.health(rng, 2)], rng)
         elif name == 'surgery':
             shops.lights(space, 'panel')
             across = space.room.wide > space.room.deep

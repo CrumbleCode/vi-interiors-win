@@ -288,6 +288,19 @@ class Collisions:
                 for box in geometry.boxes:
                     yield (np.c_[bounds.box_corners(geometry.vertices[box]), np.ones(8)] @ transform)[:, :3]
 
+    def triangles(self, low, high):
+        """(n, 3, 3) of all that is solid in a box of the world, boxes as well."""
+        out = [np.zeros((0, 3, 3))]
+        for _, resource in self.reaching(low, high):
+            for _, at, transform in doorway_panels.geometries(resource, 0, np.eye(4)):
+                geometry = bounds.read_bound(resource, at)
+                placed = lambda points: (np.c_[points, np.ones(len(points))] @ transform)[:, :3]  # noqa: E731
+                if len(geometry.triangles):
+                    out.append(placed(geometry.vertices)[geometry.triangles])
+                out += [placed(bounds.box_corners(geometry.vertices[box]))[np.array(bounds.BOX_FACES)] for box in geometry.boxes]
+        every = np.concatenate(out)
+        return every[(every.min(axis=1) < high).all(axis=1) & (every.max(axis=1) > low).all(axis=1)]
+
 
 IN_THE_CORNER = 0.01                                     # metres from the inside of the building's walls for a door right in the corner of it: our wall goes into theirs, which is thicker
 IN_CORNER = 0.07                                         # metres of wall beside an outer door, at least

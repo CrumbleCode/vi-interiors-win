@@ -216,6 +216,20 @@ def gathered(building, model, lists, near=30.0):
     return missing
 
 
+REACH = 0.95                                             # metres between a room and an outer door that leads into it
+
+
+def leads_in(villa, door):
+    """Whether there is a room right behind an outer door. One before which the rooms end sooner, as a roof or a chimney is there, stays the shut door that it is in the game."""
+    side, middle, wall, foot, wide, _ = door
+    storey = villa.above if foot > villa.height / 2 else villa.below
+    for one, rect in rects_of(storey).items():
+        low, high = along(rect, side)
+        if base(one) != VOID and low < middle - wide / 4 and middle + wide / 4 < high and -0.3 < (wall - face(rect, side)) * sum(WAY[side]) < REACH:
+            return True
+    return False
+
+
 def start_of(building, villa):
     """The part of the interior file about the building: its doors, and all of its windows that are in a wall of ours."""
     layout, origin = frame(building, villa), np.array(building.layout['origin'], float)
@@ -300,7 +314,7 @@ def holes_in(rect, holes):
 def shell(home, villa, start):
     """Outer walls, the floors and the ceilings, and the stairs. In place of home.shell, which makes one rectangle."""
     below, above = rects_of(villa.below), rects_of(villa.above)
-    home.top_ceiling, home.storeys, home.candidates = villa.ceiling, 2, [one for one in home.candidates]
+    home.top_ceiling, home.storeys, home.candidates = villa.ceiling, 2 if above else 1, [one for one in home.candidates]
     everything = [*below.values(), *above.values()]
     home.space = tuple(pick(rect[k] for rect in everything) for k, pick in enumerate((min, max, min, max)))
     x0, x1, y0, y1 = home.space
@@ -443,6 +457,9 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
     collisions = gen.Collisions(game)
     survey.solid_pieces, building.game = collisions.pieces, game
     villa.panes = villa.panes or panes_of(building)
+    if shut := [door for door in villa.doors if not leads_in(villa, door)]:
+        print(name, 'doors that stay shut, with no room right behind them:', [door[:4] for door in shut])
+        villa.doors = [door for door in villa.doors if door not in shut]
     start = start_of(building, villa)
     corners = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)) - building.layout['origin']
     yard = story.round_house(lists, building.layout['origin'], building.layout['heading'], corners.min(axis=0), corners.max(axis=0))
@@ -471,7 +488,7 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
             best = made
     x0, x1, y0, y1 = best[1].space
     area = sum((b - a) * (d - c) for storey in (villa.below, villa.above) for one, (a, b, c, d) in rects_of(storey).items() if base(one) != VOID)
-    return gen.complete(game, name, building, best, look, scheme, called, (x0, x1, y0, y1), villa.height, area, villa.ceiling, {}, folder)
+    return gen.complete(game, name, building, best, look, scheme, called, (x0, x1, y0, y1), 0 if villa.stairs is None else villa.height, area, villa.ceiling, {}, folder)
 
 
 def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_doors, reveals, shut_doors):
@@ -480,7 +497,9 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
     upper = plan_of(villa.above, *openings_of(start, villa.height, villa.ceiling))
     voids = {one: upper.rooms.pop(one) for one in list(upper.rooms) if base(one) == VOID}
     upper.links = [pair for pair in upper.links if not set(pair) & set(voids)]
-    interior = gen.interior_of(name, start, 'A villa, made by the generator: %s; upstairs %s.' % (gen.rooms_of(whole(lower)), gen.rooms_of(whole(upper))), villa.height)
+    single = villa.stairs is None
+    said = 'A villa, made by the generator: %s' % gen.rooms_of(whole(lower)) + ('.' if single else '; upstairs %s.' % gen.rooms_of(whole(upper)))
+    interior = gen.interior_of(name, start, said, 0 if single else villa.height)
     home = gen.home_of(interior, name, folder)
     for number, plan in enumerate((lower, upper)):
         for room in plan.rooms.values():
@@ -489,22 +508,23 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
         home.paper_of(1, look['papers']['hall'], room.x0 - HALF, room.x1 + HALF, room.y0 - HALF, room.y1 + HALF)
     shell(home, villa, start)
     reveals.close(home)
-    flight = stairs(home, villa)
+    flight = None if single else stairs(home, villa)
     cost, shut, lacks, around, kept, steps = 0, [], set(), [], {}, []
     for door in stoop.of_doors(villa.doors, villa.height):
         one, *room = stoop.before(rects_of(villa.below), door)
         wall = {'north': room[3], 'south': room[2], 'west': room[0], 'east': room[1]}[door[0]]
         steps.append((stoop.blocks(door[0], door[1], wall, door[4], door[3], room), door[0]))
         kept.setdefault(one, []).append((door[0], door[1], stoop.ground(steps[-1][0])))
-    for number, (plan, begin, end) in enumerate(((lower, gen.inside_of(lower, lower_door(lower)), flight.foot()), (upper, flight.top(), None))):
+    ways = [(lower, gen.inside_of(lower, lower_door(lower)), None if single else flight.foot())] + ([] if single else [(upper, flight.top(), None)])
+    for number, (plan, begin, end) in enumerate(ways):
         home.storey(number)
         shut_doors.mark(plan, [])
         for way, first, last, at, middles in plan.walls:
             home.wall(way, first, last, at, middles)
         for one, room in plan.rooms.items():
             home.floor(look['floors'][one], room.x0 - HALF, room.x1 + HALF, room.y0 - HALF, room.y1 + HALF)
-        holds = next((one for one, room in plan.rooms.items() if storeys.within(flight.hole, room)), None) or nearest(plan.rooms, flight.top())
-        space = furnish.furnish(home, plan, look, rng, kept={} if number else kept, stairs={holds: (flight.hole, flight.step_off if number else flight.step_on, [] if number else storeys.shut_off(plan.rooms[holds], flight.hole))})
+        holds = None if single else next((one for one, room in plan.rooms.items() if storeys.within(flight.hole, room)), None) or nearest(plan.rooms, flight.top())
+        space = furnish.furnish(home, plan, look, rng, kept={} if number else kept, stairs={} if single else {holds: (flight.hole, flight.step_off if number else flight.step_on, [] if number else storeys.shut_off(plan.rooms[holds], flight.hole))})
         finish.finish(home, plan, look.get('called'), name, 0)
         garage.doors(home, plan, name)
         shut_doors.hang(home, plan, name)
@@ -517,11 +537,14 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
         around.append(plans.Box(x0, x1, y0, y1, [door for room in plan.rooms.values() for door in room.doors if getattr(door, 'outer', None) is not None], [one for room in plan.rooms.values() for one in room.windows]))
     for room in voids.values():                          # over two storeys of hall
         luxury.chandelier(home, (room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2, villa.ceiling, room, villa.height)
-    storeys.without_lights(home, flight)
-    storeys.stretched(home, villa.height)
+    if not single:
+        storeys.without_lights(home, flight)
+        storeys.stretched(home, villa.height)
     home.storey(0)
     for made, side in steps:
         stoop.show(home, made, side, *stairway.colours_for(look.get('called'), name))
+    if single:
+        return cost, home, lower, shut, around[0], sorted(lacks)
     return cost, home, (lower, upper, flight), shut, tuple(around), sorted(lacks)
 
 

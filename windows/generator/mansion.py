@@ -17,6 +17,7 @@ ROOMS = {'hall': (18, 60, 3.0, 0), 'living': (34, 95, 4.6, 14), 'dining': (17, 4
          'bath2': (5, 14, 1.9, 0)}
 LOWER = ['living', 'kitchen', 'dining', 'bath', 'den', 'study', 'laundry']
 UPPER = ['bed', 'bath', 'bed2', 'closet', 'bath2', 'bed3', 'study', 'laundry', 'den']
+FLAT = ['living', 'kitchen', 'bed', 'bath', 'dining', 'bed2', 'closet', 'bath2', 'study', 'den', 'bed3', 'laundry']       # all on one floor
 GUESTS = (310, ['bed3', 'bath2']), (400, ['bed2', 'closet'])                                # a floor of so many square metres has rooms for guests too
 WISHES = {('living', 'kitchen'): 6, ('living', 'hall'): 4, ('dining', 'kitchen'): 5, ('bed', 'closet'): 5}      # that they are next to each other, else it costs this
 OPEN = {('hall', 'living'): 3.2, ('living', 'kitchen'): 2.6, ('living', 'dining'): 3.0}                        # pairs that are one to a guest, when they share so many metres
@@ -26,7 +27,10 @@ FLIGHT = storeys.LONG                                    # metres of floor that 
 BEFORE, HALF_WIDE = 1.1, 0.78                            # metres before their foot; and from their middle to the wall they stand against
 CORRIDOR = 1.5, 2.7
 BESIDE = 0.8                                             # metres of the hall at least to each side of the middle of the front door
+GALLERY, NARROWEST_VOID = 1.7, 2.6
 NOT_REACHED = 80
+SAME_WALL = 0.12                                         # metres
+DEEP = 4                                                 # of the halls with their stairs, how many are worked out
 
 
 class Draft(NamedTuple):
@@ -69,21 +73,22 @@ def size(rect):
     return (rect[1] - rect[0]) * (rect[3] - rect[2])
 
 
-def halls(table, door, rng, count=8000, keep=8):
+def halls(table, door, rng, count=8000, keep=8, sizes=(20, 62), wish=36):
     """Rectangles behind the front door, (side, middle, where its wall is), that are all floor: different ones, the best shaped first."""
     side, middle, at = door
     found = {}
     way = villa.WAY[side]
     for _ in range(count):
-        wide, deep = rng.uniform(4.2, 8.0), rng.uniform(4.2, 9.0)
+        least = 4.2 if sizes[0] >= 20 else 3.0           # those with stairs in them have to be wide
+        wide, deep = rng.uniform(least, 8.0), rng.uniform(least, 9.0)
         first = middle - rng.uniform(BESIDE, wide - BESIDE)
         inner = at - sum(way) * rng.choice((0.2, 0.3, 0.4, 0.5))
         rect = [first, first + wide, inner, inner + deep] if way == (0, -1) else [first, first + wide, inner - deep, inner] if way == (0, 1) \
             else [inner, inner + deep, first, first + wide] if way == (-1, 0) else [inner - deep, inner, first, first + wide]
         rect = table.snapped(rect)
-        if 20 <= size(rect) <= 62 and table.full(rect):
+        if sizes[0] <= size(rect) <= sizes[1] and table.full(rect):
             found.setdefault(tuple(round(v * 1.2) for v in rect), rect)
-    return sorted(found.values(), key=lambda rect: abs(size(rect) - 36) + rng.random() * 12)[:keep]
+    return sorted(found.values(), key=lambda rect: abs(size(rect) - wish) + rng.random() * 12)[:keep]
 
 
 def flights(hall, door, upper, rng, steps=None):
@@ -118,7 +123,12 @@ def flights(hall, door, upper, rng, steps=None):
                     else:
                         continue
                 stairs = (round(end - 0.05 * sum(way), 2), round(across, 2), up) if flat else (round(across, 2), round(end - 0.05 * sum(way), 2), up)
-                for _ in range(24):
+                across_void = void[3] - void[2] if flat else void[1] - void[0]
+                for turn in range(24):
+                    if turn == 12:                       # half of them with a gallery along the void, to what is on its other side
+                        if across_void - GALLERY < NARROWEST_VOID:
+                            break
+                        void = shorter(void, flat, wall == begin, GALLERY, sum(way) > 0)
                     wide = rng.uniform(*CORRIDOR)
                     first, last = across - rng.uniform(0.9, 9.0), across + rng.uniform(0.9, 9.0)
                     near, far = end, end + sum(way) * wide
@@ -174,7 +184,11 @@ def largest_first(rects):
     stays bare."""
     if len(rects) < 2:
         return rects
-    xs, ys = (sorted({round(v, 3) for rect in rects for v in rect[k:k + 2]}) for k in (0, 2))
+    xs, ys = ([], [])
+    for k, ends in ((0, xs), (2, ys)):                   # two walls that are hardly apart are one
+        for v in sorted({round(float(v), 3) for rect in rects for v in rect[k:k + 2]}):
+            if not ends or v - ends[-1] > SAME_WALL:
+                ends.append(v)
     full = np.array([[any(r[0] - 1e-6 <= (a + b) / 2 <= r[1] + 1e-6 and r[2] - 1e-6 <= (c + d) / 2 <= r[3] + 1e-6 for r in rects) for c, d in zip(ys, ys[1:])] for a, b in zip(xs, xs[1:])])
     out = []
     while full.any():
@@ -202,7 +216,7 @@ def largest_first(rects):
 class Cells:
     """The pieces of one storey: which is beside which, and what openings each has. The fixed ones, with their names, come first."""
 
-    def __init__(self, fixed, pieces, openings, gates, taken=()):
+    def __init__(self, fixed, pieces, openings, gates, taken=(), most=None, rng=None):
         self.names = [name for name, _ in fixed]
         whole = [rect for _, rect in fixed] + [rect for rect in pieces if min(rect[1] - rect[0], rect[3] - rect[2]) >= NARROW and size(rect) >= SMALL]
         self.parts = [[rect] for rect in whole]
@@ -213,7 +227,9 @@ class Cells:
                 if near and max(near)[0] > 1.0:
                     self.parts[max(near)[1]].append(rect)
                     small.remove(rect)
+        self.join(len(fixed), most, rng)
         self.parts = [parts if n < len(fixed) else largest_first(parts) for n, parts in enumerate(self.parts)]
+        self.apart()
         self.lost = sum(map(size, small))
         self.area = [sum(map(size, parts)) for parts in self.parts]
         self.ways = {}
@@ -241,6 +257,36 @@ class Cells:
                 self.gates[home] += 1
             else:
                 self.light[home] += last - first
+
+    def apart(self):
+        """Draws in what goes a hand's breadth into another room, as walls that hardly differ were made one."""
+        for n, parts in enumerate(self.parts):
+            for k, rect in enumerate(parts):
+                rect = list(rect)
+                for m, others in enumerate(self.parts):
+                    for other in others if m != n else ():
+                        over = min(rect[1], other[1]) - max(rect[0], other[0]), min(rect[3], other[3]) - max(rect[2], other[2])
+                        if min(over) < 1e-6:
+                            continue
+                        axis = 0 if over[0] < over[1] else 2
+                        if rect[axis] < other[axis]:
+                            rect[axis + 1] = min(rect[axis + 1], other[axis])
+                        else:
+                            rect[axis] = max(rect[axis], other[axis + 1])
+                parts[k] = tuple(rect)
+
+    def join(self, fixed, most, rng):
+        """Makes one room of a small piece and what it is beside, until there are no more than most: there is a name for each."""
+        while most and len(self.parts) - fixed > most:
+            order = sorted(range(fixed, len(self.parts)), key=lambda n: sum(map(size, self.parts[n])))
+            for one in ([rng.choice(order[:3])] if rng else []) + order:
+                near = [(shared[2] - shared[1], n) for n in range(fixed, len(self.parts)) if n != one for a in self.parts[one] for b in self.parts[n] if (shared := beside(a, b))]
+                if near and max(near)[0] > 1.4:
+                    self.parts[max(near)[1]] += self.parts[one]
+                    del self.parts[one]
+                    break
+            else:
+                return
 
     def at(self, side, middle, wall):
         for n, parts in enumerate(self.parts):
@@ -320,7 +366,8 @@ class Cells:
             if way and way[3] - way[2] >= least:
                 opened.append((tell(where[one], way[0]), tell(where[other], way[1])))
         if villa.VOID in where:
-            opened.append((villa.VOID, 'hall'))
+            void = rooms[villa.VOID][0]                  # a gallery along it is a part of the hall that is open to it too
+            opened += [(villa.VOID, villa.part_name('hall', k)) for k, part in enumerate(rooms['hall']) if not k or beside(part, void)]
         there = {frozenset(map(villa.base, pair)) for pair in opened}
         links, _ = self.links(names)
         for one, other in links:
@@ -333,25 +380,40 @@ class Cells:
         return villa.Storey(rooms=rooms, ways=ways, open=opened)
 
 
-def best_of(fixed, tiles, openings, wanted, rng, tries, most, taken=()):
+def best_of(fixed, tiles, openings, wanted, rng, tries, most, taken=(), best=None):
+    """best: what it gave before, to go on with."""
     lines = {way: [(first, last, at) for _, side, first, last, at in openings if (side in ('north', 'south')) == (way == 'x')] for way in 'xy'}
-    best = None
+    going = best is not None
     for number in range(tries):
         size_ = rng.uniform(0.6, 1.3) * most
         # First by chance, and then the best so far with one of its rectangles cut in another way.
-        one = rng.randrange(len(tiles)) if best and number > tries * 0.4 and tiles else None
+        one = rng.randrange(len(tiles)) if best and (going or number > tries * 0.4) and tiles else None
         ready = [cut(tile, size_, rng, lines) if one is None or n == one else best[3][n] for n, tile in enumerate(tiles)]
-        cells = Cells(fixed, [piece for pieces in ready for piece in pieces], openings, None, taken)
+        cells = Cells(fixed, [piece for pieces in ready for piece in pieces], openings, None, taken, rng.randint(max(3, len(wanted) - 3), len(wanted)), rng)
         found = cells.named(wanted, rng)
         if found and (best is None or found[0] < best[0]):
             best = found[0], found[1], cells, ready
-    return best and best[:3]
+    return best
+
+
+def flat(plane, front, openings, rng, tries=120, halls_=6):
+    """As design, of a villa with one floor: no stairs, and the rooms to sleep in beside the others."""
+    down, begun, out = Table(plane), [], []
+    for hall in halls(down, front, rng, keep=halls_, sizes=(12, 40), wish=20):
+        tiles = shape.rectangles(down.without(hall), least=1.2)
+        how = dict(openings=openings, wanted=FLAT, rng=rng, most=36)
+        if first := best_of([('hall', hall)], tiles, tries=max(20, tries // 3), **how):
+            begun.append((first[0], len(begun), first, hall, tiles, how))
+    for _, _, first, hall, tiles, how in sorted(begun, key=lambda one: one[:2])[:DEEP]:
+        found = best_of([('hall', hall)], tiles, tries=3 * tries, best=first, **how)
+        out.append((found[0], Draft(found[2].storey(found[1]), villa.Storey({}, [], []), None, '%.0f, one floor' % found[0])))
+    return sorted(out, key=lambda one: one[0])
 
 
 def design(lower, upper, front, below, above, garage, rng, tries=120, halls_=6, foot=0.0, wide=1.2):
     """front: (side, middle, wall) of the front door. below, above: [(kind, side, first, last, at)] of the doors, windows and garage doors of each storey.
     foot, wide: how high the threshold of the front door is over the floor, and how wide it is."""
-    down, up, out = Table(lower), Table(upper), []
+    down, up, out, begun = Table(lower), Table(upper), [], []
     for hall in halls(down, front, rng, keep=halls_):
         wall = {'north': hall[3], 'south': hall[2], 'west': hall[0], 'east': hall[1]}[front[0]]
         steps = stoop.ground(stoop.blocks(front[0], front[1], wall, wide, foot, hall)) if stoop.is_high(foot, 3.4) else None
@@ -368,13 +430,18 @@ def design(lower, upper, front, below, above, garage, rng, tries=120, halls_=6, 
             end = stairs[0] if flat else stairs[1]
             back = end - sum(villa.WAY[stairs[2]]) * FLIGHT
             wanted = LOWER[:2] + (['garage'] if garage else []) + LOWER[2:] + [name for least, names in GUESTS for name in names if lower.area > least]
-            first = best_of([('hall', hall)], tiles, below, wanted, rng, tries, 36, taken=[(wall, *sorted((back, end)), 0)])
-            second = None
-            for void, corridor in rng.sample(ones, min(14, len(ones))):
-                rest = shape.rectangles(up.without(void, corridor), least=1.2)
-                found = best_of([('hall', corridor), (villa.VOID, void)], rest, above, UPPER, rng, max(8, tries // 5), 26)
-                if found and (second is None or found[0] < second[0]):
-                    second = found
-            if first and second:
-                out.append((first[0] + second[0], Draft(first[2].storey(first[1]), second[2].storey(second[1], {}), stairs, '%.0f below, %.0f above' % (first[0], second[0]))))
+            how = dict(openings=below, wanted=wanted, rng=rng, most=36, taken=[(wall, *sorted((back, end)), 0)])
+            first = best_of([('hall', hall)], tiles, tries=max(20, tries // 3), **how)
+            if first:
+                begun.append((first[0], len(begun), first, [('hall', hall)], tiles, how, ones, stairs))
+    for _, _, first, fixed, tiles, how, ones, stairs in sorted(begun, key=lambda one: one[:2])[:DEEP]:       # the best of them again, longer
+        first, tops = best_of(fixed, tiles, tries=2 * tries, best=first, **how), []
+        for void, corridor in rng.sample(ones, min(14, len(ones))):
+            up_ = [('hall', corridor), (villa.VOID, void)], shape.rectangles(up.without(void, corridor), least=1.2), above, UPPER, rng
+            found = best_of(*up_, max(8, tries // 6), 26)
+            if found:
+                tops.append((found[0], len(tops), found, up_))
+        for _, _, found, up_ in sorted(tops, key=lambda one: one[:2])[:3]:
+            second = best_of(*up_, tries, 26, best=found)
+            out.append((first[0] + second[0], Draft(first[2].storey(first[1]), second[2].storey(second[1], {}), stairs, '%.0f below, %.0f above' % (first[0], second[0]))))
     return sorted(out, key=lambda one: one[0])
