@@ -38,9 +38,9 @@ Extensions add more interiors to the mod. Take as many as you like: they go in t
 |---|---|---|
 | The minimart | The café | The pizzeria |
 
-| ![The hotel's lobby](../windows/pictures/tour_hotel.jpg) | ![The church](../windows/pictures/tour_church.jpg) | ![The farmhouse](../windows/pictures/tour_farmhouse.jpg) |
+| ![A yellow living room with a green sofa](../windows/pictures/tour_base_yellow.jpg) | ![A pink living room](../windows/pictures/tour_base_living.jpg) | ![The living room of a trailer](../windows/pictures/tour_base_trailer.jpg) |
 |---|---|---|
-| The hotel | The church | The farmhouse |
+| Patterned floors and painted walls | Rooms that lead into each other | Trailers too |
 
 This is a fork of [PhialsBasement/vi-interiors](https://github.com/PhialsBasement/vi-interiors), which makes the interiors and the mod for Linux
 (PengVIn). It goes its own way now: ordinary buildings of Leonida, furnished to fit what they are, with people in them. Repairs of upstream are taken in where they help.
