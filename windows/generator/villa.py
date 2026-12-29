@@ -441,6 +441,15 @@ def own_ceiling(room, above, high, storey):
     return left_over(room, above) if high + SHEET > storey - 0.02 else list(room.values())
 
 
+def holding(rooms, rect):
+    """The room that most of a rectangle is in; None if no room has half of it."""
+    def share(room):
+        wide, deep = min(rect[1], room.x1) - max(rect[0], room.x0), min(rect[3], room.y1) - max(rect[2], room.y0)
+        return max(wide, 0) * max(deep, 0) / ((rect[1] - rect[0]) * (rect[3] - rect[2]))
+    one = max(rooms, key=lambda name: share(rooms[name]))
+    return one if share(rooms[one]) > 0.5 else None
+
+
 def wider(rect, others, half):
     """The rectangle, half a wall wider on the sides where nothing else of the house is."""
     grow = {side: half * (not any(other != rect and touching(rect, other, side) for other in others.values())) for side in WAY}
@@ -634,7 +643,7 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
             home.wall(way, first, last, at, middles)
         for one, room in plan.rooms.items():
             home.floor(look['floors'][one], room.x0 - HALF, room.x1 + HALF, room.y0 - HALF, room.y1 + HALF)
-        holds = None if single else next((one for one, room in plan.rooms.items() if storeys.within(flight.hole, room)), None) or nearest(plan.rooms, flight.top())
+        holds = None if single else holding(plan.rooms, flight.hole) or nearest(plan.rooms, flight.top() if number else flight.foot())
         space = furnish.furnish(home, plan, look, rng, kept={} if number else kept, stairs={} if single else {holds: (flight.hole, flight.step_off if number else flight.step_on, [] if number else storeys.shut_off(plan.rooms[holds], flight.hole))})
         finish.finish(home, plan, look.get('called'), name, 0)
         garage.doors(home, plan, name)

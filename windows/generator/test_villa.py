@@ -1,4 +1,5 @@
 """The rooms of a villa and its outline; needs nothing of the game.  python -m unittest windows.generator.test_kitchens windows.generator.test_villa"""
+import collections
 import unittest
 
 import numpy as np
@@ -90,6 +91,14 @@ class Bands(unittest.TestCase):
         house = villa.Villa(model='x', floor=0, height=3.6, ceiling=2.5, below=villa.Storey({'living': [(0, 5, 0, 5)], 'kitchen': [(5, 9, 1, 5)]}, open=[('living', 'kitchen')], ways=[]),
                             above=villa.Storey({}, [], []), stairs=None, doors=[], low={'kitchen': 3.0})
         self.assertEqual([(way, *(round(v, 3) for v in rest)) for way, *rest in villa.bands(house, 3.45, 0.1)], [('y', 1, 5, 5, 3.0, 3.55)])
+
+
+class Holding(unittest.TestCase):
+    def test_the_hall_has_the_stairs_that_end_at_its_edge(self):
+        Room = collections.namedtuple('Room', 'x0 x1 y0 y1')
+        rooms = {'living': Room(7.65, 10.45, -13.75, -5.75), 'hall': Room(3.05, 7.65, -13.75, -5.75)}
+        self.assertEqual(villa.holding(rooms, (4.24, 7.665, -7.13, -5.93)), 'hall')
+        self.assertIsNone(villa.holding(rooms, (0.0, 3.4, 0.0, 1.0)))
 
 
 class OwnCeiling(unittest.TestCase):
