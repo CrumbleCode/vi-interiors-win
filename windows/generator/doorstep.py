@@ -27,6 +27,14 @@ def key(layout, opening):
     return '%s %.1f %.1f' % (opening['side'], middle[0], middle[1])
 
 
+def measured(layout, opening, known):
+    """What was measured before a door, also when the plan moved a little since."""
+    side, x, y = key(layout, opening).split()
+    near = [(math.dist((float(x), float(y)), tuple(map(float, one.split()[1:]))), heights) for one, heights in known.items() if one.split()[0] == side]
+    away, heights = min(near, key=lambda one: one[0], default=(9, None))
+    return heights if away < 0.4 else None
+
+
 def too_high(heights):
     """How high the highest step up to the door is, if it is more than an easy one; else 0."""
     known = [0.0, *(v for v in heights if v is not None)]
@@ -60,7 +68,7 @@ def add(layout, name, known=None):
     layout['items'] = [item for item in layout['items'] if not (item['model'] == BOX and item.get('outside'))]
     before = len(layout['items'])
     for opening in outer(layout):
-        heights = known.get(name, {}).get(key(layout, opening))
+        heights = measured(layout, opening, known.get(name, {}))
         if not heights:
             continue
         way = OUT[opening['side']]
