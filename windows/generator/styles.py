@@ -224,7 +224,7 @@ KITCHEN_FLOORS = {
 OWN_KITCHENS = {'havana': 'pink green white_small', 'modern': 'white bar white_small', 'patio': 'lilac green white', 'family': 'oak white bar',
                 'lodge': 'oak oak_row cabin_row', 'cottage': 'green lilac white_small', 'grandma': 'pink oak lilac',
                 'panelled': 'wood cabin_row trailer motel_row', 'faded': 'motel_green trailer grey', 'worn': 'grey trailer wood',
-                'riviera': 'mansion_white mansion', 'gallery': 'mansion mansion_white'}
+                'riviera': 'beach_house', 'gallery': 'beach_house'}      # those of the mansion are two rows across from each other, and fit no room but their own
 OTHERS = {'suburb': 'white_small oak bar lilac trailer oak_row', 'farm': 'oak oak_row white_small wood cabin_row', 'poor': 'trailer wood oak_row motel_row grey cabin_row', 'villa': 'white bar white_small'}
 
 

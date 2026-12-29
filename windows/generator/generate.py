@@ -1614,6 +1614,7 @@ def complete(game, name, building, made, look, scheme, called, box, height, area
         print(f'{name}: {gone} rugs lay over another and are gone')
         home.items[:] = home.interior['items']
     greens.varied(home.interior, home.box_of, name)
+    home.interior['items'] = [item for item in home.interior['items'] if not dressing.CRASHES.search(item['model'])]
     if gone := passage.clear(home.interior, shapes):
         print(f'{name}: stood in the way and is gone: {gone}')
         home.items[:] = home.interior['items']           # which is what is saved

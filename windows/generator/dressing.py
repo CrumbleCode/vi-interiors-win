@@ -18,6 +18,7 @@ FURNITURE = re.compile(r'^(mint|prop_am)_.*(sofa|chair_arm|armchair|_bed_|drawer
 NOT_FURNITURE = re.compile(r'lod|cushion|pillow|blanket|light_|poster|painting|bedside_lamp|fan_desk|phone_desk|lamp_desk')
 # Not in anybody's home: what belongs to a mission or to the player, what a room has of itself, and what is for sale.
 # A single compact disc is so thin that the physics of the game went away on it, in one home each time (28 December 2026).
+CRASHES = re.compile(r'cd_disc|_cs_photo')                    # the game stops as it loads a room with one, or may: they belong to a scene of the story
 NEVER = re.compile(r'lod|cd_disc|erotic|adult|condom|dildo|weapon|_gun_|ammo|grenade|explosive|_drug|cocaine|meth_|heroin|money|cash|_gold_|_rob_|safe_|_mis_|csc|_ld_|toiletroll|sofa|chair|_door|window|shelf_wall|debris|dirt|stain|decal|blood|'
                    r'rubbish|_conv_|display|price|_ped_|backpack|_bag_|tv_0|_tv_|kitchen|cooker|fridge|table_(side|coffee|dining|console)|desk_wood|drawers|cable|socket|box_cardboard|tool_|plaster')
 TRIES, MANY = 5, 12                                          # sets to choose the richest from, and how many of its own are enough
