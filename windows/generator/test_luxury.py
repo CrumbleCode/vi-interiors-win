@@ -67,5 +67,26 @@ class Luxury(unittest.TestCase):
         self.assertIn('02a', one.home.items[0][0])
 
 
+class Dressing(unittest.TestCase):
+    def test_both_have_a_rack_that_is_full(self):
+        BOXES[luxury.RACK] = ((-0.76, -0.38, 0), (0.76, 0.40, 1.42))
+        one, hung = space(3.6, 3.6, [plans.Opening('north', 1.5, 2.5)]), []
+
+        class Spot:
+            def __init__(self, model):
+                self.model = model
+
+            def on(self, model, right=0, front=0, turn=0, z=None):
+                hung.append((self.model, model, right, z))
+
+        one.home.is_reversed = lambda model: False
+        one.home.stand = lambda side, wall, middle, model, backwards=False: Spot(model)
+        self.assertEqual(luxury.dressing(one, ['wardrobe'], ['drawers']), 2)
+        clothes = [each for each in hung if each[0] == luxury.RACK]
+        self.assertTrue(18 <= len(clothes) <= 24)
+        self.assertTrue(all(abs(right) < 0.7 and z == luxury.HANGERS for _, _, right, z in clothes))
+        self.assertTrue({model for _, model, _, _ in clothes} & set(luxury.HERS) and {model for _, model, _, _ in clothes} & set(luxury.HIS))
+
+
 if __name__ == '__main__':
     unittest.main()

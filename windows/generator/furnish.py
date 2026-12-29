@@ -711,7 +711,11 @@ def washing(space, style):
 
 
 def closet(space, style):
-    """To walk into: wardrobes, chests of drawers and a basket along its walls."""
+    """To walk into: wardrobes, chests of drawers and a basket along its walls. Of a villa: what hangs there is to be seen."""
+    if style.get('villa'):
+        luxury.dressing(space, pick(space, style, 'wardrobe'), pick(space, style, 'drawers'))
+        space.add(pick(space, style, 'laundry_basket'), 0)
+        return
     for kind in ('wardrobe', 'drawers', 'wardrobe', 'laundry_basket'):
         space.add(pick(space, style, kind), 0.55 if kind != 'laundry_basket' else 0)
 

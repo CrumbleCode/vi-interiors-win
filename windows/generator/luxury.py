@@ -168,3 +168,36 @@ def chandelier(home, x, y, ceiling, room, below=0.0):
             home.put(P + model, x, y, ceiling, 0)
             return True
     return False
+
+
+RACK, HANGERS = P + 'rack_clothes_01a', 1.38             # and how high its rail is
+G = 'gmt_'
+HERS = [G + one for one in ('dress_cocktail_f_hang_01a', 'dress_cocktail_f_hang_01b', 'dress_mini_f_hang_01a', 'dress_mini_f_hang_02a', 'skirt_maxi_f_hang_01a', 'shirt_blouse_f_hang_01a',
+                            'shirt_blouse_f_hang_02a', 'jacket_blazer_f_hang_01a', 'shirt_office_f_hang_01a')]
+HIS = [G + one for one in ('shirt_office_m_hang_01a', 'shirt_office_m_hang_01b', 'jacket_blazer_m_hang_01a', 'jacket_shacket_m_hang_01a', 'shirt_casual_u_hang_01a', 'pants_chino_u_hang_01a')]
+SHOES = [P + 'shoe_box_1_2m_01a', P + 'shoe_box_1m_02a', P + 'shoe_box_1m_01c']
+
+
+def dressing(space, wardrobes, drawers):
+    """A walk-in closet: a rack of hers and one of his, sorted by kind as people do, shoes, and in a large one a stool in the middle to put them on. How many racks."""
+    rng, racks = space.rng, 0
+    for clothes in (HERS, HIS, HERS, HIS)[:4 if space.room.area > 14 else 2]:
+        found = space.add([RACK], 0.6)
+        if not found:
+            break
+        racks += 1
+        kinds, count = rng.sample(clothes, 4), rng.randint(9, 12)
+        for number in range(count):                      # some hang close, and one here and there a little turned
+            found[0].on(kinds[number * len(kinds) // count], -0.62 + 1.24 * number / (count - 1) + rng.uniform(-0.02, 0.02), 0, 90 + rng.gauss(0, 4), HANGERS)
+    chest = space.add(drawers, 0.55)
+    if chest:
+        chest[0].on(rng.choice([P + 'summer_hat_01a', P + 'com_handbag_carry_01a']), rng.uniform(-0.15, 0.15), 0, rng.uniform(-20, 20))
+    for _ in range(2 if space.room.area > 9 else 1):
+        space.add(rng.sample(SHOES, len(SHOES)), 0.4)
+    space.add(wardrobes, 0.55)
+    place = free_place(space, 0.45, 0.8, clear=0.6)
+    if place:
+        x, y, rect = place
+        space.home.put(P + 'stool_shoe_01a', x, y, 0, rng.choice((0, 90)) + rng.uniform(-8, 8))
+        space.take(rect)
+    return racks
