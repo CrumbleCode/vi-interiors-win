@@ -125,7 +125,7 @@ impl Hooks {
             log::error("this version of the mod needs a hook that the Windows layer does not have yet");
             return false;
         }
-        let (before, user) = packs::with_shared(address, before, user);
+        let (before, user) = packs::with_bundles(address, before, user);
         // SAFETY: the caller's.
         unsafe { self.stage_before(address, expected, before, user, true) }
     }
