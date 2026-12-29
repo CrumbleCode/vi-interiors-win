@@ -223,6 +223,8 @@ def leads_in(villa, door):
     """Whether there is a room right behind an outer door. One before which the rooms end sooner, as a roof or a chimney is there, stays the shut door that it is in the game."""
     side, middle, wall, foot, wide, _ = door
     storey = villa.above if foot > villa.height / 2 else villa.below
+    if not any(way == side and first - 0.04 < middle - wide / 2 and middle + wide / 2 < last + 0.04 and abs(at - wall) < REACH for way, first, last, at, *_ in outline(rects_of(storey))):
+        return False                                     # a corner of the house is in it
     for one, rect in rects_of(storey).items():
         low, high = along(rect, side)
         if base(one) != VOID and low < middle - wide / 4 and middle + wide / 4 < high and -0.3 < (wall - face(rect, side)) * sum(WAY[side]) < REACH:
