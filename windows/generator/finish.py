@@ -58,7 +58,7 @@ LINING = 0.012                                           # metres that the board
 
 
 # Shops: plain boards of a colour that shows no dirt, or of wood; nothing before the windows, as people should look in.
-SHOP = {'paints': GREYS, 'floor': (0.1, 0.014), 'round': (0.06, 0.016), 'sashes': None, 'before': (None,)}
+SHOP = {'paints': GREYS, 'floor': (0.1, 0.014), 'round': (0.06, 0.016), 'sashes': 'row', 'before': (None,)}
 SHOPS = {'bar': {'paints': BROWNS, 'floor': (0.14, 0.02), 'round': (0.09, 0.022)}, 'coffee': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)},
          'cafe': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)}, 'pizzeria': {'paints': BROWNS}, 'ribs': {'paints': BROWNS}, 'seafood': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)},
          'jeweller': {'paints': WHITES, 'floor': (0.12, 0.018)}, 'clothes': {'paints': WHITES}, 'psychic': {'paints': (*WHITES, *BROWNS), 'floor': (0.12, 0.018)},
@@ -242,12 +242,18 @@ def windows_of(home):
     return out
 
 
+PANE_OF_SHOP = 1.5                                      # metres that one of its panes is wide, about
+
+
 def sashes(home, side, first, last, low, high, glass, kind):
     """Frames with glass, right behind the building's own window, that shows from outside only."""
     first, last, low, high = first - SASH_ROUND, last + SASH_ROUND, low - SASH_ROUND, high + SASH_ROUND
     wide, tall = last - first, high - low
-    kind = 'one' if min(wide, tall) < 0.55 or abs(side.at - glass) < TWO_DEEP else 'sliding' if kind != 'one' and wide > 1.35 * tall else 'hung' if kind == 'sliding' and tall > 1.35 * wide else kind
-    parts = {'one': ((0, 0, 1, 1, 0),), 'hung': ((0, 0, 1, 0.52, SASH_APART), (0, 0.48, 1, 0.52, 0)), 'sliding': ((0, 0, 0.52, 1, SASH_APART), (0.48, 0, 0.52, 1, 0))}[kind]
+    kind = 'row' if kind == 'row' else 'one' if min(wide, tall) < 0.55 or abs(side.at - glass) < TWO_DEEP else 'sliding' if kind != 'one' and wide > 1.35 * tall else 'hung' if kind == 'sliding' and tall > 1.35 * wide else kind
+    if kind == 'row':                                    # the front of a shop: panes beside each other in one frame
+        count = max(1, round(wide / PANE_OF_SHOP))
+        parts = [(n / count, 0, 1 / count, 1, 0) for n in range(count)]
+    parts = parts if kind == 'row' else {'one': ((0, 0, 1, 1, 0),), 'hung': ((0, 0, 1, 0.52, SASH_APART), (0, 0.48, 1, 0.52, 0)), 'sliding': ((0, 0, 0.52, 1, SASH_APART), (0.48, 0, 0.52, 1, 0))}[kind]
     for left, foot, share, height, on in parts:
         x, y = side.place(first + wide * (left + share / 2))
         place = glass + side.into * (SASH_IN + on)

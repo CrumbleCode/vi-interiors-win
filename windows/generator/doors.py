@@ -102,7 +102,7 @@ def sills(layout):
         level = way.level
         wall = part_of(layout, doorway)['low' if way.inward > 0 else 'high'][way.across]
         ends = sorted((float(way.middle[way.across]) - way.inward * OUTSIDE, wall))
-        if ends[1] - ends[0] - OUTSIDE < FLOOR_BEYOND:
+        if ends[1] - ends[0] - OUTSIDE < FLOOR_BEYOND and not doorway.get('raised'):       # steps are always needed, or one sinks into them
             continue
         low, high = [0.0, 0.0, level - THICK], [0.0, 0.0, level]
         low[way.across], high[way.across] = ends
@@ -113,7 +113,9 @@ def sills(layout):
             part, ground = part_of(layout, doorway), layout['origin'][2]
             side = (('west', 'east') if way.across == 0 else ('south', 'north'))[way.inward < 0]
             wide = float(doorway['high'][way.along] - doorway['low'][way.along]) - 2 * survey.ROUND_FRAME
-            for block in stoop.blocks(side, float(way.middle[way.along]), wall, wide, level - ground, (part['low'][0], part['high'][0], part['low'][1], part['high'][1])):
+            x, y = layout['origin'][:2]                  # a whole hall (stoop.foyer) is kept as it is in the plan
+            kept = [stoop.Block(a + x, b + x, c + y, d + y, top) for a, b, c, d, top in doorway.get('steps', ())]
+            for block in kept or stoop.blocks(side, float(way.middle[way.along]), wall, wide, level - ground, (part['low'][0], part['high'][0], part['low'][1], part['high'][1])):
                 room['floors'].append({'low': [block.x0, block.y0, round(ground - THICK, 4)], 'high': [block.x1, block.y1, round(ground + block.top, 4)]})
                 count += 1
     return count

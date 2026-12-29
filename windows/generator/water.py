@@ -98,6 +98,8 @@ def hook(shops, home, spaces, rng, ceiling):
     islands(hall, rng, [COOLERS, TRAPS], 2)
     goods(shops, home, hall, rng, ceiling, 330, 0)
     # Where motors are taken apart, and fish is cut.
+    if 'repair' not in spaces:
+        return
     shed = spaces['repair']
     shops.lights(shed, 'tube')
     free_middle(shed, [[P + 'outboard_rack_04a', 0, 0.15, 0, 0], [P + 'oil_drain_tank_01a', 1.6, 0.2, 0, 90]], 3.7, 1.5, (0.5, 0.5))
@@ -135,5 +137,6 @@ def chandler(shops, home, spaces, rng, ceiling):
 
 KINDS = {
     'hook': {'name': 'tackle and charters', 'from': ('gun',), 'floors': ('wood',), 'paints': (25,), 'back': ('gas', 'cnv'), 'made': hook, 'lamp': None, 'rooms': ('shop', 'repair', 'store', 'office', 'bath'), 'papers': {'repair': 1}, 'more_floors': {'repair': 'garage'}},
+    'hatch': {'name': 'tackle shop', 'from': ('gun',), 'floors': ('wood',), 'paints': (25,), 'back': ('gas', 'cnv'), 'made': hook, 'lamp': None, 'rooms': ('shop', 'store', 'office', 'bath')},
     'chandler': {'name': 'boat supplies', 'from': ('gun',), 'floors': ('ceramic',), 'paints': (14,), 'back': ('gas', 'cnv'), 'made': chandler, 'lamp': None, 'rooms': ('shop', 'store', 'office', 'bath'), 'papers': {}, 'more_floors': {}},
 }

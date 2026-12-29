@@ -53,6 +53,9 @@ def rack(home, rng, goods):
     return things, WIDE, DEEP
 
 
+ON_WALLS = re.compile(r'trophy_|shark_jaw|_wall_0')        # in its own shop there was a wall behind it
+
+
 def real(shops, home, goods, never='', wide=(0.8, 3.3), deep=(0.35, 1.45), high=2.0, least=4, kinds=None):
     """What stands free in shops of the game and has things like these on it, the fullest first."""
     goods, never = re.compile(goods), re.compile(NEVER + ('|' + never if never else ''))
@@ -63,7 +66,7 @@ def real(shops, home, goods, never='', wide=(0.8, 3.3), deep=(0.35, 1.45), high=
             names = [thing[0] for thing in things]
             if wide[0] <= one.wide <= wide[1] and deep[0] <= one.deep <= deep[1] and one.high <= high and len(names) >= least and not any(never.search(name) for name in names) \
                     and sum(bool(goods.search(name)) for name in names) >= 0.4 * len(names):
-                out.append(([[model, x - one.wide / 2, y - one.deep / 2, z, q] for model, x, y, z, *q in things], one.wide, one.deep))
+                out.append(([[model, x - one.wide / 2, y - one.deep / 2, z, q] for model, x, y, z, *q in things if not ON_WALLS.search(model)], one.wide, one.deep))
     return sorted(out, key=lambda one: -len(one[0]))
 
 

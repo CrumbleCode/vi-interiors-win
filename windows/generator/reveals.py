@@ -44,7 +44,8 @@ def close(home):
         if opening.get('window'):
             continue
         # A balcony door upstairs: everything of it is as far up as its floor.
-        base = walls.STOREY * round(low[2] / walls.STOREY) if low[2] > 1.5 else 0.0
+        # And one that is higher than the floor behind it (stoop.py): else the board over a door of the usual height went through its pane.
+        base = walls.STOREY * round(low[2] / walls.STOREY) if low[2] > 1.5 else opening.get('raised', 0.0)
         low, high = [*low[:2], low[2] - base], [*high[:2], high[2] - base]
         x0, x1, y0, y1 = home.space_of(opening) if hasattr(home, 'space_of') else home.space
         side = opening['side']

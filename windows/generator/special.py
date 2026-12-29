@@ -266,26 +266,24 @@ def oil_on_floor(home, room):
 
 
 def bodyshop(shops, home, spaces, rng, ceiling):
-    """Where dents are taken out and cars are painted: one on the lift, one without its bonnet and with its engine on the hoist, tyres, tools, paint."""
+    """Where dents are taken out and cars are painted: one up between the posts of the lift, one with its engine on the hoist, tyres, tools, paint."""
     hall = spaces['shop']
     shops.lights(hall, 'tube')
     oil_on_floor(home, hall.room)
-    lift, car = [[M + 'car_lift_alignment_01a', 0, 0, 0, 0]], [[P + 'wreck_muscle_vamos_01a', 0, 0.45, 0.03, 0], [P + 'engine_hoist_01a', 0.1, -2.75, 0, 180], [P + 'scrap_car_engine_v8_01a', 1.5, -1.9, 0, 20], [P + 'car_creeper_01a', 1.45, 0.6, 0, 10]]
-    # Each needs 7.7 m of length with the bench or a way past it, and together 9 m beside each other with a way round both.
     from .trades import lanes                            # which has this module among its own
     lanes(hall)
-    along_wide = hall.room.wide > hall.room.deep and not (hall.room.deep >= 7.7 and hall.room.wide >= 9)
-    ways = [(0.5, 0.2, 0.5, 0.8), (0.5, 0.8, 0.5, 0.2)] if along_wide else [(0.25, 0.5, 0.75, 0.5), (0.75, 0.5, 0.25, 0.5)]
-    one = rng.choice(ways)
-    if max(one[:2]) > 0.5:                               # what lies beside the car is on the side of the middle, not before a door in the wall
-        car = [[m, -x, y, z, -t] for m, x, y, z, t in car]
-    turned = [[m, -y, x, z, t + 90] for m, x, y, z, t in car]
-    if along_wide:                                       # side by side, both along the room
-        free_middle(hall, turned, 6.1, 3.3, one[:2]) or free_middle(hall, [[P + 'wreck_muscle_vamos_01a', 0, 0, 0.03, 90]], 5.0, 2.1, one[:2])
-        free_middle(hall, lift, 6.4, 2.75, one[2:])
-    else:
-        hall.room.area > 100 and free_middle(hall, car, 3.3, 6.1, one[:2]) or free_middle(hall, car[:1], 2.1, 5.3, one[:2])
-        free_middle(hall, [[m, -y, x, z, t + 90] for m, x, y, z, t in lift], 2.75, 6.4, one[2:])
+    lifted = 0.95
+    # A car up between the two posts, with what is being done under and beside it: never a lift with nothing on it.
+    lift = [[P + 'postlift_01b', 0, 0, 0, 0], [P + 'wreck_muscle_vamos_01a', 0, 0.1, lifted, 0], [P + 'oil_drain_tank_01a', 0.1, 1.35, 0, 20], [P + 'worklight_01b', -0.75, 1.9, 0, 200],
+            [P + 'car_creeper_01a', 0.35, -1.0, 0, 8], [P + 'tool_impactbox_01a', -0.7, -1.6, 0, 100], [M + 'decal_waterpuddle_01a', 0.2, 0.9, 0.006, 30], [M + 'decal_grunge_01b', 0, -0.4, 0.004, 0]]
+    def across(things):
+        return [[m, -y, x, z, t + 90] for m, x, y, z, t in things]
+    # In the middle, so that the walls stay free for what is needed at it.
+    if not free_middle(hall, lift, 3.85, 5.1, (0.5, 0.42)):
+        free_middle(hall, across(lift), 5.1, 3.85, (0.42, 0.5))
+    for item in home.items:                              # the posts of the game are for halls that are higher than most
+        if item['model'] == P + 'postlift_01b' and ceiling < 3.65:
+            item['stretch'] = [1, 1, round((ceiling - 0.04) / 3.61, 4)]
     bench = piece([[P + 'workbench_metal_01a', 0.95, 0.42, 0, 180], [P + 'workbench_metal_01a', 2.75, 0.42, 0, 180], [P + 'cs_tool_wall_01a', 2.0, 0.04, 1.75, 180], [P + 'tool_bench_vice_01a', 0.3, 0.45, 0.9, 180],
                    [P + 'clutter_workshop_03b', 1.2, 0.2, 0.9, 180], [P + 'clutter_workshop_06b', 2.7, 0.4, 0.9, 180], [P + 'auto_oil_greasenation_01a', 3.4, 0.35, 0.9, 180]], 4.2, 0.85, 2.55)
     trolleys = piece([[P + 'tool_trolley_stickered_01a', 0.75, 0.05, 0, 180], [P + 'tool_trolley_01a', 2.15, 0.05, 0, 180], [M + 'licenceplates_wall_01a', 1.45, 0.02, 1.75, 180]], 2.9, 0.55, 2.4)
@@ -294,7 +292,8 @@ def bodyshop(shops, home, spaces, rng, ceiling):
                    [P + 'barrel_metal_01a', 0.4, 0.4, 0, 0], [P + 'barrel_metal_01a', 1.05, 0.38, 0, 40], [P + 'clutter_paint_01a', 2.5, 0.45, 0, 90]], 3.3, 0.85, 2.2)
     rest = [piece([[P + 'tyre_changer_01a', 0.95, 0.85, 0, 180]], 1.4, 1.5, 2.2) if ceiling < 2.9 else piece([[P + 'tyre_changer_01a', 0.95, 0.85, 0, 180]], 1.4, 1.5, 2.9), piece([[P + 'compressor_01a', 0.95, 0.36, 0, 180]], 1.85, 0.7, 1.3),
             piece([[P + 'tyre_new_01b', 0.45, 0.45, 0, 0], [P + 'tyre_new_01c', 1.35, 0.45, 0, 0]], 1.8, 0.9, 2.2), piece([[P + 'welder_trolley_01a', 0.55, 0.32, 0, 180], [P + 'tank_welder_oxy_01a', 1.5, 0.35, 0, 180]], 1.95, 0.7, 1.4),
-            piece([[P + 'scrap_car_door_01a', 0.7, 0.2, 0, 180], [P + 'scrap_car_door_01a', 2.0, 0.22, 0, 176]], 2.7, 0.5, 1.2), piece([[M + '2d_calendar_vehicle_01a', 0.3, 0.02, 1.9, 180]], 0.6, 0.1, 2.0)]
+            piece([[P + 'wheel_balancer_01a', 0.72, 0.55, 0, 180]], 1.45, 1.1, 1.2), piece([[P + 'tool_drawer_01c', 1.1, 0.46, 0, 180]], 2.2, 0.9, 1.6),
+            piece([[P + 'scrap_car_door_01a', 0.7, 0.2, 0, 180], [P + 'scrap_car_door_01b', 2.0, 0.22, 0, 176], [M + 'banner_souv_racing_01a', 1.35, 0.04, 2.3, 180]], 2.7, 0.5, 2.35), piece([[M + '2d_calendar_vehicle_01a', 0.3, 0.02, 1.9, 180]], 0.6, 0.1, 2.0)]
     if ceiling < 2.9:                                    # it is as high as the room
         rest = rest[1:]
     oil = piece([[P + 'oil_drain_tank_01a', 0.35, 0.4, 0, 190], [P + 'barrel_metal_01a', 1.0, 0.4, 0, 70], [P + 'barrel_oildrum_rack_01a', 2.1, 0.5, 0, 180], [P + 'jerrycan_01a', 1.42, 0.3, 0, 25], [M + 'wall_signs_auto_of_02a', 0.75, 0.02, 1.8, 180]], 2.9, 1.0, 2.3)
@@ -302,7 +301,15 @@ def bodyshop(shops, home, spaces, rng, ceiling):
     signs = [piece([[M + 'poster_garage_0%s' % one, 0.45, 0.02, 1.7, 180 + rng.uniform(-2, 2)]], 0.9, 0.1, 2.2) for one in ('5a', '1a', '3a')]
     shelves = [garage_shelf(rng, ceiling) for _ in range(max(2, int(hall.room.area / 32)))]
     missing = along(shops, hall, [bench, tyres, trolleys, shelves[0], paint, oil, *shelves[1:], *rest, scrap, *signs], rng)
-    if bench in missing or not any('lift' in item['model'] for item in home.items):
+    # What is being worked on in the room that is left: a bonnet that is sprayed, an engine on the hoist, and a second car where the hall is large.
+    spray = [[P + 'tool_sawhorse_01a', -0.5, 0, 0, 90], [P + 'tool_sawhorse_01a', 0.5, 0, 0, 90], [P + 'scrap_car_bonnet_01c', 0, 0, 0.86, 90], [P + 'garage_spraygun_01a', 0.25, 0.1, 0.94, 40], [P + 'paint_tin_01a', 0.95, 0.5, 0, 0],
+             [P + 'worklight_01b', -0.95, 0.65, 0, 150], [P + 'compressor_03a', 0.95, -0.45, 0, 200], [M + 'decal_grunge_01c', 0, 0, 0.004, 90]]
+    engine = [[P + 'engine_hoist_02a', 0, 0.1, 0, 0], [P + 'scrap_car_engine_v8_01a', 0, 0.95, 0, 90], [P + 'toolbox_01a', 0.75, 0.6, 0, 30], [P + 'tool_trolley_01a', -0.75, -0.75, 0, 80], [M + 'decal_waterpuddle_01a', 0.1, 0.8, 0.006, 70]]
+    body = [[P + 'wreck_sedan_emperor_01a', 0, 0, 0.05, 0], [M + 'decal_grunge_01b', 0, -1.6, 0.004, 0]]
+    hall.room.area > 85 and (free_middle(hall, body, 2.3, 5.6, (0.85, 0.5)) or free_middle(hall, across(body), 5.6, 2.3, (0.5, 0.85)))
+    for things, wide, deep, near in ((spray, 2.3, 1.7, (0.2, 0.9)), (engine, 1.9, 2.4, (0.85, 0.1))):
+        free_middle(hall, things, wide, deep, near) or free_middle(hall, across(things), deep, wide, near)
+    if bench in missing or not any('postlift' in item['model'] for item in home.items):
         hall.lacks['a lift and a bench'] = 40
 
 

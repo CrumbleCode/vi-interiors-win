@@ -17,6 +17,15 @@ class Clothes(unittest.TestCase):
         self.assertAlmostEqual(out[1]['position'][2], 1.17)
         self.assertIs(out[2], right)
 
+    def test_a_low_rail_comes_up_to_what_hangs_over_it(self):
+        boxes = {**BOXES, 'gmt_rail_wall_low_01a': ((-0.46, -0.38, -0.04), (0.43, 0, 0.04))}
+        rail = at('gmt_rail_wall_low_01a', 0, 0, 0.92)
+        shirts, stray = [at('gmt_sweatshirt_crew_u_hang_01a', x, -0.36, 1.31) for x in (-0.3, 0, 0.3)], at('gmt_sweatshirt_crew_u_hang_01a', 0.55, -0.3, 0.89)
+        items = [rail, *shirts, stray]
+        clothes.to_the_hangers(items, boxes.get)
+        self.assertAlmostEqual(rail['position'][2], 1.30)
+        self.assertEqual(len(items), 4)
+
     def test_the_lower_row_of_a_wall_stays_where_it_is(self):
         out, up, gone = clothes.hung([at('gmt_rail_wall_low_01a', 0, 0, 1.6), at('gmt_tshirt_crew_u_hang_01a', 0, -0.1, 1.2)], BOXES.get)
         self.assertEqual((len(out), up, gone), (2, 0, 0))

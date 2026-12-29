@@ -485,8 +485,8 @@ def stairs(home, villa):
     x, y, up = villa.stairs
     home.storey(1)
     home.holes[1] = storeys.Stairs(x, y, up).hole
+    home.put(walls.STAIRS, x, y, 0, walls.UP[up])       # their origin is the top step
     home.storey(0)
-    home.put(walls.STAIRS, x, y, 0, walls.UP[up])
     flight, rects, opened = storeys.Stairs(x, y, up), rects_of(villa.above), {frozenset(pair) for pair in villa.above.open}
     home.storey(1)
     for one, rect in rects.items():
@@ -580,7 +580,10 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
     start = start_of(building, villa)
     corners = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)) - building.layout['origin']
     villa.falls = falls(villa, corners.reshape(-1, 3, 3))
-    print(name, 'doors upstairs with no balcony, that get a railing:', [door[:4] for door in villa.falls] or 'none')
+    if villa.falls:                                      # nobody builds a door there; where it has glass, that is a window then
+        print(name, 'doors upstairs with no balcony, that are left out:', [door[:4] for door in villa.falls])
+        villa.doors, villa.falls = [door for door in villa.doors if door not in villa.falls], []
+        start = start_of(building, villa)
     yard = story.round_house(lists, building.layout['origin'], building.layout['heading'], corners.min(axis=0), corners.max(axis=0))
     tale = story.of(name, villa.model, 'villa', story.beside(yard) | story.quarter(lists, *building.layout['origin'][:2]))
     tale.yard = tuple(yard)
@@ -633,7 +636,13 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
     for door in stoop.of_doors(villa.doors, villa.height):
         one, *room = stoop.before(rects_of(villa.below), door)
         wall = {'north': room[3], 'south': room[2], 'west': room[0], 'east': room[1]}[door[0]]
-        steps.append((stoop.blocks(door[0], door[1], wall, door[4], door[3], room), door[0]))
+        ways = [(other.side, other.middle) for name_, inner in lower.rooms.items() if same(name_, one) for other in inner.doors if getattr(other, 'outer', None) is None]
+        made_ = stoop.foyer(door[0], door[1], wall, door[4], door[3], room, ways, None if single else flight.hole) if door is villa.doors[0] else stoop.blocks(door[0], door[1], wall, door[4], door[3], room)
+        steps.append((made_, door[0], look['floors'][one]))
+        axis = 0 if door[0] in ('north', 'south') else 1     # what one stands on (doors.sills) is made from the doorway, long after this
+        nearest_ = min((one for one in interior['doorways'] if one.get('raised')),
+                       key=lambda one: abs((one['low'][axis] + one['high'][axis]) / 2 - interior['origin'][axis] - door[1]) + abs((one['low'][1 - axis] + one['high'][1 - axis]) / 2 - interior['origin'][1 - axis] - door[2]))
+        nearest_['steps'] = [[float(v) for v in block] for block in made_]
         kept.setdefault(one, []).append((door[0], door[1], stoop.ground(steps[-1][0])))
     ways = [(lower, gen.inside_of(lower, lower_door(lower)), None if single else flight.foot())] + ([] if single else [(upper, flight.top(), None)])
     for number, (plan, begin, end) in enumerate(ways):
@@ -661,8 +670,8 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
         storeys.without_lights(home, flight)
         storeys.stretched(home, villa.height)
     home.storey(0)
-    for made, side in steps:
-        stoop.show(home, made, side, *stairway.colours_for(look.get('called'), name))
+    for made, side, laid in steps:
+        stoop.show(home, made, side, *stairway.colours_for(look.get('called'), name), laid)
     for side, middle, wall, foot, wide, _ in villa.falls:
         railing.add(home, 'x' if side in ('north', 'south') else 'y', middle - wide / 2, middle + wide / 2, wall, sum(WAY[side]), foot, reveals.PLASTER)
     if single:

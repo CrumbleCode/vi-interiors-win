@@ -35,7 +35,7 @@ import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
 from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
-from windows.generator import annex, beds, clothes, colours, doors as doorways, doorstep, dressing, facade, fakes, finish, front, furnish, gaps, garage, greens, ground, inner_doors, kitchens, loosen, pairs, passage, plans, raised, reveals, settle, shops, shut_doors, stairway, storeys, story, styles, sun_room  # noqa: E402
+from windows.generator import annex, beds, clothes, colours, doors as doorways, doorstep, dressing, facade, fakes, finish, front, furnish, gaps, garage, greens, ground, inner_doors, kitchens, loosen, pairs, passage, plans, raised, reveals, settle, shops, shut_doors, stairway, stoop, storeys, story, styles, sun_room  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -396,6 +396,18 @@ def not_too_large(low, high, side):
     return low, high
 
 
+def panes_left(building, layout, floor):
+    """The panes beside a glass door that were taken for doors as well, as windows of the layout. Those that windows_of finds too are left to it."""
+    out, known = [], survey.windows_of(building, layout) if getattr(building, 'large_panes', None) else []
+    for at, size in getattr(building, 'large_panes', ()):
+        one = {**survey.Door(building, at, size, layout).opening, 'window': True}
+        axis = int(one['side'] in ('west', 'east'))
+        one['low'][2] = max(one['low'][2], round(floor + 0.06, 4))
+        if not any(w['side'] == one['side'] and w['low'][axis] < one['high'][axis] and w['high'][axis] > one['low'][axis] for w in known):
+            out.append(one)
+    return out
+
+
 def starts_of(building, doors, own_places, shut=(), storey=0):
     """[(area, how many doors, start, box, ceiling, their numbers)]: the empty space behind each of the building's fake doors. shut: the numbers of
     those that stay as they are. storey: for a home of two, how high the lower one is; the ceiling is then that of the upper one."""
@@ -409,7 +421,7 @@ def starts_of(building, doors, own_places, shut=(), storey=0):
         if max(size[:2]) < survey.HUNG_DOOR - 0.12 or first.beside(own_places).any():
             continue
         floor = first.layout['origin'][2]
-        windows = [w for w in apart(survey.windows_of(building, first.layout), floor) if floor < w['low'][2] and w['high'][2] < floor + storey + start_interior.HIGHEST_WINDOW]
+        windows = [w for w in apart([*survey.windows_of(building, first.layout), *panes_left(building, first.layout, floor)], floor) if floor < w['low'][2] and w['high'][2] < floor + storey + start_interior.HIGHEST_WINDOW]
         others = []
         for k, other in enumerate(doors):
             if k != number and k not in shut:
@@ -510,6 +522,9 @@ MORE_ROOM = 1.08                                         # times the rooms with 
 GLASS_WORTH = 9.0                                        # square metres for each metre of the glass that a shop shows its goods behind
 CUSTOMERS = 2.5                                          # points for a glass door of two leaves
 SHOP_LEAST, ALIKE = 0.4, 1.0                             # of the largest rooms, those behind the door of a shop; how much less than the best a door may look like its front
+
+
+ENTRANCES = {'shop_ky_24_renu': (-3211.14, -6687.89)}     # in the building's own coordinates (re/doorsof.py)
 
 
 def with_shop_front(points, start, usable=lambda found: True):
@@ -655,7 +670,7 @@ def make(name, model, start, box, ceiling, look, seed, folder, names=None):
     spaces = shops.furnish(home, plan, look, rng, ceiling) if 'shop' in look else furnish.furnish(home, plan, look, rng)
     if 'shop' in look:
         finish.shop(home, plan, look['shop'], name)
-        shut_doors.hang(home, plan, name)
+        shut_doors.hang(home, plan, name, shop=True)
         inner_doors.hang(home, plan, spaces, 'shop', 0, name, inner_doors.AT_WORK)
     else:
         finish.finish(home, plan, look.get('called'), name, look['story'].state)
@@ -1078,7 +1093,7 @@ def flatten(interior, shapes, level=0.0):
     the one before, which in a large hall comes to 13 cm, and to a step of 9 between two rows. Here each is only as high as those it touches ask for."""
     base, laid, pieces = interior['origin'][2] + level, [], []
     for item in interior['items']:
-        if check.is_floor(item['model']) and abs(item['position'][2] - base) < 0.3 and (shape := shapes.placed(item, interior['origin'])) is not None:
+        if check.is_floor(item['model']) and item.get('laid') != stoop.STEP and abs(item['position'][2] - base) < 0.3 and (shape := shapes.placed(item, interior['origin'])) is not None:
             (x0, y0), (x1, y1) = shape.reshape(-1, 3).min(axis=0)[:2], shape.reshape(-1, 3).max(axis=0)[:2]
             pieces.append((item, (x0, x1, y0, y1)))
 
@@ -1245,8 +1260,9 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         customers = [*pairs.measured(building, model), *pairs.of_glass(doors)]
         customers += [one for one in facade.french(building, doors) if not near(one, customers)]
         doors = [one for one in doors if not near(one, customers)] + customers
-        windows = [doors[number] for number in facade.hung_up(doors)]
+        windows = [doors[number] for number in facade.hung_up(doors, *facade.AT_A_SHOP)]
         customers, doors = ([one for one in some if not any(one is other for other in windows)] for some in (customers, doors))
+        building.large_panes = windows                   # they are windows all the same, down to the floor
     building.behind = facade.boxes_behind(building, customers)
     building.pockets = [] if shop or part else facade.pockets_behind(building)
     if not doors:
@@ -1266,6 +1282,9 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         doors = shown
     points = front.scores(building.layout, doors, Path(game.members_path).parent)
     points = [one + CUSTOMERS * is_customers(door) for one, door in zip(points, doors)]
+    if name in ENTRANCES:                                # told by who walked there: the door with the shop's own name on it
+        there = min(range(len(doors)), key=lambda one: math.dist(doors[one][0][:2], ENTRANCES[name]))
+        points[there] += 20
     front_door = max(range(len(points)), key=lambda one: points[one]) if points else None
     if part:
         doors = [min(doors, key=lambda one: math.dist(one[0][:2], place)) for place in part[0]]
@@ -1295,7 +1314,9 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
                     chosen = found
                     break
     if shop and not part and chosen is None:             # customers come in through the large door, if there is one
-        for wide in (*pairs.doors_of(building, model), *pairs.of_glass(doors)):
+        among = [*pairs.doors_of(building, model), *pairs.of_glass(doors)]
+        high = facade.hung_up([*among, *doors], *facade.AT_A_SHOP)
+        for wide in [one for number, one in enumerate(among) if number not in high]:
             one = start_with_doors(building, [wide], game.own_places, collisions, things_on_map(game))
             if not isinstance(one, str) and (chosen is None or one[0][0] > chosen[0][0]):
                 chosen = one
@@ -1594,7 +1615,7 @@ def complete(game, name, building, made, look, scheme, called, box, height, area
         print(f'{name}: {leaves} leaves of a door that never opens are gone')
     if home.interior.get('cutout'):
         facade.windows_first(home.interior, game, shapes)
-    if home.interior.get('cutout') and (count := facade.glass_stays(home.interior, game, shapes)):
+    if home.interior.get('cutout') and (count := facade.glass_stays(home.interior, game, shapes, 'shop' in look)):
         print(f'{name}: {count} windows keep the glass of the building')
     if home.interior.get('cutout') and getattr(building, 'pockets', ()):
         there = room_pack.in_layout(home.interior, np.array([building.layout['origin']]))[0]
@@ -1606,9 +1627,10 @@ def complete(game, name, building, made, look, scheme, called, box, height, area
     if up or gone:
         print(f'{name}: {up} clothes came up to their rail, {gone} had none')
     home.interior['items'] = home.items
+    gaps.on_the_seat(home.interior['items'])
     if count := gaps.off_the_back(home.interior):
         print(f'{name}: {count} things lay in the air over the back of a sofa')
-    if 'shop' not in look and (seats := gaps.fill(home.interior, home.box_of, random.Random('gaps ' + name))):
+    if 'shop' not in look and (seats := gaps.fill(home.interior, home.box_of, random.Random('gaps ' + name), {n: (r.x0, r.x1, r.y0, r.y1) for n, r in floors[0][0].rooms.items()})):
         print(f'{name}: {seats} more places to sit, as its floor was bare')
     turned, moved = loosen.loosen(home.interior, shapes, random.Random('loose ' + name))
     print(f'{name}: {turned} things stand less square, {moved} tables came off the wall')

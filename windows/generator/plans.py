@@ -484,7 +484,7 @@ def drawing(box, plan, step=0.33):
 
 
 # What a mansion has more of than any other home; each is as the room that it is called after here.
-AS = {'bed4': 'bed2', 'bed5': 'bed3', 'bath3': 'bath2', 'bath4': 'bath2', 'closet2': 'closet', 'den2': 'den', 'study2': 'study'}
+AS = {'bed4': 'bed2', 'bed5': 'bed3', 'bath3': 'bath2', 'bath4': 'bath2', 'closet2': 'closet', 'den2': 'den', 'den3': 'den', 'den4': 'den', 'study2': 'study'}
 
 
 def like(name):

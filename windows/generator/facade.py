@@ -313,7 +313,24 @@ def rest_of_the_glass(opening, panes):
     return {'low': [round(float(v), 4) for v in first[found].min(axis=0) - THIN], 'high': [round(float(v), 4) for v in last[found].max(axis=0) + THIN]}
 
 
-def glass_stays(layout, game, shapes):
+def rest_of_the_blind(opening, triangles):
+    """The box round the slats that hang behind a pane and go on past its edges, or None: cut with the opening alone, a fringe of them stays at the top and the foot."""
+    out, towards_high = room_pack.WAY_OUT[opening['side']]
+    flat = [axis for axis in range(3) if axis != out]
+    low, high, at = np.array(opening['low'], float), np.array(opening['high'], float), opening['low'][out]
+    first, last = triangles.min(axis=1), triangles.max(axis=1)
+    behind = (at - triangles[:, :, out]) * (1 if towards_high else -1)
+    found = (behind.min(axis=1) > -0.01) & (behind.max(axis=1) < BEHIND_PANE) & (np.maximum(low - first, last - high)[:, flat].max(axis=1) < FRINGE) & (np.maximum(low - first, last - high)[:, flat].max(axis=1) > 0.029)
+    found &= ((np.minimum(last, high) - np.maximum(first, low))[:, flat] > 0).all(axis=1) & ((last - first)[:, 2] < 0.12)      # slats lie flat; a frame stands up
+    if found.sum() < MANY_SLATS:
+        return None
+    return {'low': [round(float(v), 4) for v in first[found].min(axis=0) - THIN], 'high': [round(float(v), 4) for v in last[found].max(axis=0) + THIN]}
+
+
+BEHIND_PANE, FRINGE, MANY_SLATS = 0.2, 0.25, 12           # metres behind the glass; past the opening; triangles that are more than a bit of frame
+
+
+def glass_stays(layout, game, shapes, shop=False):
     """The panes that are not in the part of the building that is cut stay where they are: one looks through them. Gives how many."""
     cut, panes, painted = layout['cutout'], [], []
     place = min((one for one in fakes.of_buildings(str(Path(game.members_path).parent)).get(cut['model'], ())), key=lambda one: math.dist(one[:2], cut['position'][:2]), default=None)
@@ -321,7 +338,11 @@ def glass_stays(layout, game, shapes):
     if place is None or shapes.members.get(cut['model']) is None:
         return 0
     content, system_size = game.read_content(None, shapes.members[cut['model']])
+    others = []
     for lod, _, _, mesh in rpf9_model.drawable_meshes(rpf9_model.Resource(content, system_size)):
+        if shop and lod == 0 and not building_cut.is_plain_glass(mesh) and not building_cut.is_painted_window(mesh):
+            own = np.asarray(mesh.positions, float)[:, :3][np.asarray(mesh.triangles)]
+            others.append(fakes.in_the_map(layout, cut['model'], place, lambda _: own))
         if lod == 0 and (building_cut.is_plain_glass(mesh) or building_cut.is_painted_window(mesh)):
             own = np.asarray(mesh.positions, float)[:, :3][np.asarray(mesh.triangles)]
             panes.append(fakes.in_the_map(layout, cut['model'], place, lambda _: own))
@@ -341,6 +362,8 @@ def glass_stays(layout, game, shapes):
             opening.pop('plain', None)
             opening['glass'] = True
             count += 1
+        elif others and (box := rest_of_the_blind(opening, np.concatenate(others))):
+            layout['cutout']['boxes'].append(box)
     return count
 
 
@@ -462,17 +485,18 @@ def french(building, known):
 
 KNEE = 0.6                                               # metres that the glass of a window starts above the floor, and that of a door does not
 NO_STEPS, STEPS_FROM = 1.1, 0.45                         # metres of wall between two doors that leave no room for steps, and what they differ in height then
+AT_A_SHOP = 2.0, 0.25                                    # the same two for the glass front of a shop, whose panes are as large as its door: a kerb is lower than that
 HIGHER_SILL, IN_A_ROW = (0.3, 1.2), 3                   # metres that such a window is over the foot of the real door, and how many there are at least
 
 
-def hung_up(doors):
+def hung_up(doors, no_steps=None, steps_from=None):
     """Numbers of the doors that are windows right beside a real door: in the same wall, so near that no steps go up to them, and their foot well above it."""
-    out = set()
+    no_steps, steps_from, out = no_steps or NO_STEPS, steps_from or STEPS_FROM, set()
     for number, (at, size) in enumerate(doors):
         axis = int(size[1] > size[0])
         for other, (place, measure) in enumerate(doors):
-            if other != number and int(measure[1] > measure[0]) == axis and abs(at[1 - axis] - place[1 - axis]) < 0.4 and abs(at[axis] - place[axis]) - (size[axis] + measure[axis]) / 2 < NO_STEPS \
-                    and STEPS_FROM < (at[2] - size[2] / 2) - (place[2] - measure[2] / 2) < HIGHER_SILL[1]:
+            if other != number and int(measure[1] > measure[0]) == axis and abs(at[1 - axis] - place[1 - axis]) < 0.6 and abs(at[axis] - place[axis]) - (size[axis] + measure[axis]) / 2 < no_steps \
+                    and steps_from < (at[2] - size[2] / 2) - (place[2] - measure[2] / 2) < HIGHER_SILL[1]:
                 out.add(number)
     return out
 

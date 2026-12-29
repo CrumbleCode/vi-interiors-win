@@ -892,7 +892,9 @@ def furnish(home, plan, style, rng, stairs=None, kept=None):
             space.add(pick(space, style, 'plant'), 0)
             space.bare_wall(style['painting'], 1.65, count=2)
         if name == 'den':                                # a home has one place to sit round a television
-            home.den = dens.furnish(space, style, pick)
+            home.dens = getattr(home, 'dens', ())        # a villa has a few of them, each for something else
+            home.den = dens.furnish(space, style, pick, home.dens)
+            home.dens = (*home.dens, home.den)
             if home.den != 'store' and space.room.area > MIDDLE and bare(space) > EMPTY:
                 gather(space, style)
             if home.den in ('library', 'guests', 'hobby'):

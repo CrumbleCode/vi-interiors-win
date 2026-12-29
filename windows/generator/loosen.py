@@ -20,8 +20,9 @@ OF_THE_HOUSE = re.compile(r'^(int_con|prefab_am_wall)|socket|lightswitch|skirtin
 STAY = re.compile(r'door|fishing_buoys|window|win_|curtain|blind|bed_|bunk|sofa_(?!.*_1s)|fridge|freezer|cooker|oven|toilet|bath|shower|sink|counter|kitchen|bar_|shelf|shelving|cabinet|wardrobe|'
                   r'closet|locker|coldstorage|chiller|vending|atm|safe|stair|lift_|light_(?!table|floor)|railing|piano|pool_table|rug|mat_|decal|stain|poster|art_|frame_photo_wall|'
                   r'clock_wall|switch|socket|skirt|board_|sign_|rod_rack|barrier|vehicle|car_|boat|kayak|slat|console|tv_|monitor|keyboard|reception|gym_|weight_|machine|garment|gmt_(?!rail)|garage_clutter|clutter_workshop')
-LOOSE = ((re.compile(r'veg_|plant|pot_|barrel|stool|ball|bucket|buoy'), 180, 0),
+LOOSE = ((re.compile(r'veg_|plant|pot_|barrel|ball|bucket|buoy'), 180, 0),
          (re.compile(r'chair_office'), 24, 3),
+         (re.compile(r'stool'), 4, 0),       # those at a bar have a back, and somebody sits on them
          (re.compile(r'chair_arm|sofa_.*_1s|chair_modern'), 7, 1),
          (re.compile(r'chair_wood|chair_metal|chair_plastic|chair_dining|chair_'), 8, 2),
          (re.compile(r'basket|box_|_box|crate|cardboard|bag_|_bag|coolbox|toolbox|bin_|_bin|canister|cone|suitcase|pack_|stock_'), 7, 1),

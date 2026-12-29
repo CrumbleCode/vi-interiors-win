@@ -22,8 +22,34 @@ def rail_of(item, rails, box_of):
     return best
 
 
+def to_the_hangers(items, box_of):
+    """Rails on a wall that hangers are over: copied from a shop with a second rail higher up, they ran through the middle of the clothes. They come up to them.
+    What hung on the low one goes."""
+    hangers = [item for item in items if HANGS.search(item['model'])]
+    for rail in list(items):
+        if not LOW_RAIL.search(rail['model']):
+            continue
+        (x0, y0, _), (x1, y1, top) = box_of(rail['model'])
+        turn, over, on = 2 * math.atan2(rail['rotation'][2], rail['rotation'][3]), [], []
+        for item in hangers:
+            dx, dy = (a - b for a, b in zip(item['position'][:2], rail['position'][:2]))
+            x, y = dx * math.cos(turn) + dy * math.sin(turn), dy * math.cos(turn) - dx * math.sin(turn)
+            if x0 - 0.2 < x < x1 + 0.2 and y0 - 0.1 < y < y1 + 0.1:
+                higher = item['position'][2] + UNDER - rail['position'][2] - top
+                over += [higher] if HIGHER < higher < LOWER and x0 - 0.05 < x < x1 + 0.05 else []
+                on += [id(item)] if -0.1 < higher <= HIGHER else []
+        if len(over) >= 2 and not any(other is not rail and LOW_RAIL.search(other['model']) and math.dist(other['position'][:2], rail['position'][:2]) < 0.3
+                                      and abs(other['position'][2] - rail['position'][2] - min(over)) < 0.1 for other in items) and len(on) < len(over):
+            rail['position'] = [*rail['position'][:2], round(rail['position'][2] + min(over), 4)]
+            items[:] = [item for item in items if id(item) not in on]
+
+
+LOW_RAIL = re.compile(r'gmt_rail_wall_(low|high)')
+
+
 def hung(items, box_of):
     """(the things with every hanger on its rail, how many came up to it, how many had none and are gone)."""
+    to_the_hangers(items, box_of)
     rails, out, up, gone = [item for item in items if RAIL.search(item['model']) and not HANGS.search(item['model'])], [], 0, 0
     for item in items:
         if HANGS.search(item['model']):

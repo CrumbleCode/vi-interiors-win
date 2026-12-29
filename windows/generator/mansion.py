@@ -20,7 +20,7 @@ LOWER = ['living', 'kitchen', 'dining', 'bath', 'den', 'study', 'laundry']
 UPPER = ['bed', 'bath', 'bed2', 'closet', 'bath2', 'bed3', 'study', 'laundry', 'den']
 FLAT = ['living', 'kitchen', 'bath', 'bed', 'dining', 'bed2', 'closet', 'bath2', 'study', 'den', 'bed3', 'laundry']       # all on one floor
 GUESTS_UP = (230, ['bed4', 'bath3']), (300, ['bed5', 'closet2', 'bath4'])
-GUESTS = (310, ['bed3', 'bath2']), (400, ['bed2', 'closet']), (480, ['den2', 'bath3', 'study2'])                                # a floor of so many square metres has rooms for guests too
+GUESTS = (310, ['bed3', 'bath2']), (400, ['bed2', 'closet']), (480, ['den2', 'bath3', 'study2']), (560, ['den3', 'bed4']), (640, ['den4', 'bath4', 'bed5'])                                # a floor of so many square metres has rooms for guests too
 WISHES = {('living', 'kitchen'): 6, ('living', 'hall'): 4, ('dining', 'kitchen'): 5, ('bed', 'closet'): 5}      # that they are next to each other, else it costs this
 OPEN = {('hall', 'living'): 3.2, ('living', 'kitchen'): 2.6, ('living', 'dining'): 3.0}                        # pairs that are one to a guest, when they share so many metres
 LANDING = 8, 24, 1.5, 0                                  # the hall upstairs
@@ -33,6 +33,7 @@ BESIDE = 0.8                                             # metres of the hall at
 GALLERY, NARROWEST_VOID = 1.7, 2.6
 NOT_REACHED = 80
 FORGOTTEN, WITHOUT = 0.5, {'bath': 60, 'bed': 60, 'kitchen': 60}      # for a square metre that is no room; for a house without one
+SERVING = 'bath', 'bath2', 'closet', 'laundry'           # that stay bare when they are too large: a bathroom of 40 square metres is a hall with a bath in it
 SAME_WALL = 0.12                                         # metres
 DEEP = 4                                                 # of the halls with their stairs, how many are worked out
 
@@ -339,7 +340,7 @@ class Cells:
             total += 2.2 * (len(self.parts[n]) - 1)      # a room of many corners is no room
             rect = self.parts[n][0]
             short, long = sorted((rect[1] - rect[0], rect[3] - rect[2]))
-            total += 12 * max(0, math.log(low / self.area[n])) + 26 * max(0, math.log(self.area[n] / high))
+            total += 12 * max(0, math.log(low / self.area[n])) + (80 if plans.like(name) in SERVING else 26) * max(0, math.log(self.area[n] / high))
             total += 9 * max(0, across - short) + (5 * max(0, long / short - 2.1) if name != 'hall' else 0) + (dark if self.light[n] < 0.5 else 0)
             total += 0.6 * self.light[n] if name in ('bath', 'bath2', 'closet', 'laundry', 'garage') else 0
             total += sum(plans.BACK_DOOR.get(name, 25) for _ in self.doors[n]) if n else 0

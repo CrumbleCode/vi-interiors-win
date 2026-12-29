@@ -26,6 +26,21 @@ class Fill(unittest.TestCase):
         self.assertEqual((gaps.fill(layout, BOXES.__getitem__, random.Random(1)), len(layout['items'])), (0, 1))
 
 
+    def test_nobody_sits_down_in_a_laundry(self):
+        layout = self.layout(5.0)
+        self.assertEqual(gaps.fill(layout, BOXES.__getitem__, random.Random(1), {'laundry': (0, 5, 0, 5)}), 0)
+
+    def test_a_place_to_sit_is_in_one_room(self):
+        layout = self.layout(9.0)
+        self.assertGreater(gaps.fill(layout, BOXES.__getitem__, random.Random(1), {'laundry': (0, 4, 0, 5), 'living': (4, 9, 0, 5)}), 0)
+        self.assertGreater(min(item['position'][0] for item in layout['items']), 104.4)
+
+    def test_a_blanket_lies_on_the_seat(self):
+        seat = {'model': 'prop_am_sofa_33a_1s', 'position': [102.0, 202.0, 5.0], 'rotation': [0, 0, 0, 1]}
+        high = {'model': 'prop_am_blanket_fold_01a', 'position': [102.2, 202.0, 5.8], 'rotation': [0, 0, 0, 1]}
+        self.assertEqual(gaps.on_the_seat([seat, high]), 1)
+        self.assertAlmostEqual(high['position'][2], 5.43)
+
     def test_a_house_of_parts_gets_nothing_outside_them(self):
         layout = self.layout(9.0)
         low, high = layout['rooms'][0]['low'], layout['rooms'][0]['high']

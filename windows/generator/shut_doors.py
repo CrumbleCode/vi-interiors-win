@@ -23,7 +23,7 @@ def mark(plan, shut):
                 room.windows[:] = [w for w in room.windows if w.side != door.side or w.end < door.start - 0.05 or w.start > door.end + 0.05]
 
 
-def leaf(home, side, first, last, high, hinge, paint):
+def panelled_leaf(home, side, first, last, high, hinge, paint):
     """hinge: at which end, -1 or 1; the handle is at the other."""
     middle, wide = (first + last) / 2, last - first
     finish.board(home, *side.place(middle, THICK / 2), 0.012, finish.UP, side.facing, high - 0.012, wide, THICK, paint)
@@ -41,9 +41,24 @@ def leaf(home, side, first, last, high, hinge, paint):
         home.items[-1]['tint'] = 2
 
 
-def hang(home, plan, name):
+def steel_leaf(home, side, first, last, high, hinge, paint):
+    """The way out at the back of a shop: a flat leaf with a plate at its foot and a bar to push. A panelled one is of a home."""
+    middle, wide = (first + last) / 2, last - first
+    finish.board(home, *side.place(middle, THICK / 2), 0.012, finish.UP, side.facing, high - 0.012, wide, THICK, paint)
+    finish.board(home, *side.place(first + 0.04, THICK + PLATE / 2), 0.14, side.way, side.facing, wide - 0.08, 0.22, PLATE, STEEL)
+    finish.board(home, *side.place(first + 0.1, THICK + 0.035), PUSH_AT, side.way, side.facing, wide - 0.2, 0.045, 0.03, STEEL)
+    for on in (first + 0.1, last - 0.16):
+        finish.board(home, *side.place(on, THICK + 0.02), PUSH_AT, side.way, side.facing, 0.06, 0.09, 0.04, STEEL)
+
+
+PLATE, PUSH_AT, STEEL = 0.004, 1.0, 2                    # metres thick; metres above the floor; the grey of metal
+SHOP_PAINTS = (12, 14)
+
+
+def hang(home, plan, name, shop=False):
     """After finish.finish, which makes their frames."""
-    paint = random.Random('shut doors ' + name).choice((0, 14, 12, 23))
+    leaf = steel_leaf if shop else panelled_leaf
+    paint = random.Random('shut doors ' + name).choice(SHOP_PAINTS if shop else (0, 14, 12, 23))
     count = 0
     for room in plan.rooms.values():
         for side in finish.sides_of(room):

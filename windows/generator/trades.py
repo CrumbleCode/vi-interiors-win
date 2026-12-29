@@ -220,7 +220,7 @@ def ribs(shops, home, spaces, rng, ceiling):
     built(shops, home, hall, rng, ceiling, pit, 4.3, 3.0, 2.3, less=2.6)
     welcome = piece([[P + 'menu_stand_yellowjack_01a', 0.4, 0.4, 0, 180], [P + 'barrel_wood_01a', 1.15, 0.4, 0, 0], [P + 'veg_pot_snakeplant_int_01', 1.15, 0.4, 0.9, 0]][:2], 1.6, 0.8, 1.4)
     along(shops, hall, [welcome], rng, door=outer_door(hall.room))
-    show = piece([[P + 'sign_thebbqhouse_01a', 0.75, 0.05, 0.75, 180], [P + 'barrel_wood_01a', 0.4, 0.42, 0, 0], [P + 'barrel_wood_01a', 1.15, 0.4, 0, 50]], 1.55, 0.85, 2.5)
+    show = piece([[P + 'barrel_wood_01a', 0.4, 0.42, 0, 0], [P + 'barrel_wood_01a', 1.15, 0.4, 0, 50]], 1.55, 0.85, 2.5)
     drinks = piece([[P + 'drink_dispenser_bigchug_01a', 0.4, 0.04, 0, 180], [P + 'drink_dispenser_slushsquatch_01a', 1.12, 0.04, 0, 180]], 1.5, 1.1, 1.9)
     along(shops, hall, [show, drinks] + [piece([[P + 'jukebox_01a', 0.5, 0.42, 0, 180]], 1.0, 1.0, 1.7)] * ('games' not in spaces), rng)
     along(shops, hall, shops.booths(rng, max(4, int(hall.room.area / 15)), 'mint_ffl_tables_04b'), rng)
@@ -356,7 +356,7 @@ def propane(shops, home, spaces, rng, ceiling):
     for model, wide in grills[:3]:
         row.append([P + model, at + wide / 2, 0.45, 0, 180])
         at += wide
-    show = piece(row + [[P + 'sign_thebbqhouse_01a', at / 2, 0.06, 1.7 if ceiling > 3.4 else 1.2, 180]] * (ceiling > 3.1), at, 0.95, 1.5)
+    show = piece(row, at, 0.95, 1.5)
     second = [[P + model, 0.85 + 1.7 * k, 0.45, 0, 180] for k, (model, _) in enumerate(grills[3:5])]
     tall = piece(bottles(rng, 6, ('tank_gas_03a', 'tank_gas_04a', 'tank_gas_04b', 'tank_gas_05a'), 0.44), 2.75, 0.6, 1.6)
     small = piece([*bottles(rng, 5, ('tank_gas_03c', 'tank_gas_03e', 'tank_gas_03d', 'tank_gas_03b'), 0.45), [M + '2d_calendar_vehicle_01a', 1.1, 0.02, 1.75, 180]], 2.35, 0.55, 2.1)

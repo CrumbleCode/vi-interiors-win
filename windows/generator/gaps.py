@@ -5,6 +5,7 @@ import re
 import numpy as np
 
 CELL = 0.1
+TO_SIT, BESIDE_WALL = re.compile(r'(hall|living|great|den|study|bed|dining|studio|library)\d*(_\d+)?$'), 0.12
 LEAST = 1.8                                              # metres: the radius of the bare floor that gets one, so that there is a way round it
 SEAT, TABLE = re.compile(r'chair_arm_|sofa_\w+_1s$'), re.compile(r'table_(coffee|side)_')
 CHAIRS, TABLES, RUG, BOOKS = ('prop_am_chair_arm_08a', 'prop_am_sofa_34a_1s'), ('prop_am_table_side_02a',), 'mint_rug_18a', ('prop_am_books_02a', 'prop_am_vase_08a')
@@ -46,6 +47,27 @@ def bare(layout, box_of, low, high, parts=()):
     return float(free[i, k]), float(xs[i]), float(ys[k])
 
 
+def on_the_seat(items):
+    """Folded blankets that hung in the air over an armchair, as high as the back of the chair they were copied with, lie on its seat. Gives how many."""
+    count = 0
+    for item in items:
+        if 'blanket_fold' not in item['model']:
+            continue
+        for seat in items:
+            up = item['position'][2] - seat['position'][2]
+            if not ARMCHAIR.search(seat['model']) or not 0.6 < up < 1.0 or math.dist(item['position'][:2], seat['position'][:2]) > 0.35:
+                continue
+            turn = 2 * math.atan2(seat['rotation'][2], seat['rotation'][3])
+            x, y = ON_SEAT[:2]
+            item['position'] = [round(seat['position'][0] + x * math.cos(turn) - y * math.sin(turn), 4), round(seat['position'][1] + x * math.sin(turn) + y * math.cos(turn), 4), round(seat['position'][2] + ON_SEAT[2], 4)]
+            count += 1
+            break
+    return count
+
+
+ARMCHAIR, ON_SEAT = re.compile(r'sofa_\w+_1s'), (0.01, -0.07, 0.43)
+
+
 def off_the_back(layout):
     """Takes away what lies in the air over the back of a sofa: in the rooms of the game that it came from, there was a table behind it. Gives how many."""
     seats = [item for item in layout['items'] if SOFT.search(item['model'])]
@@ -63,11 +85,16 @@ def off_the_back(layout):
     return len(away)
 
 
-def fill(layout, box_of, rng):
-    """Changes the layout. Gives how many places to sit it got."""
+def fill(layout, box_of, rng, rooms=None):
+    """Changes the layout. Gives how many places to sit it got. rooms: {name: (x0, x1, y0, y1)} of the ground floor: nobody sits down in a laundry, and a chair is not
+    in two rooms."""
     room, origin = layout['rooms'][0], layout['origin']
     low, high = ([v - o for v, o in zip(room[end], origin)] for end in ('low', 'high'))
     parts = [tuple([v - o for v, o in zip(box[end], origin)] for end in ('low', 'high')) for box in room.get('boxes', ()) if abs(box['low'][2] - room['low'][2]) < 0.5]
+    if rooms:
+        parts = [((a + BESIDE_WALL, c + BESIDE_WALL), (b - BESIDE_WALL, d - BESIDE_WALL)) for name, (a, b, c, d) in rooms.items() if TO_SIT.match(name)]
+        if not parts:
+            return 0
     models = sorted({item['model'] for item in layout['items']})
     chairs, tables = [m for m in models if SEAT.search(m)] or CHAIRS, [m for m in models if TABLE.search(m) and max(box_of(m)[1][:2]) < 0.6] or TABLES
     done = 0
