@@ -314,7 +314,7 @@ def holes_in(rect, holes):
 def shell(home, villa, start):
     """Outer walls, the floors and the ceilings, and the stairs. In place of home.shell, which makes one rectangle."""
     below, above = rects_of(villa.below), rects_of(villa.above)
-    home.top_ceiling, home.storeys, home.candidates = villa.ceiling, 2 if above else 1, [one for one in home.candidates]
+    home.top_ceiling, home.storeys, home.candidates = villa.ceiling, 2, [one for one in home.candidates]
     everything = [*below.values(), *above.values()]
     home.space = tuple(pick(rect[k] for rect in everything) for k, pick in enumerate((min, max, min, max)))
     x0, x1, y0, y1 = home.space
@@ -346,6 +346,7 @@ def shell(home, villa, start):
             home.sheets(*wider(rect, below, half), villa.low[base(name)] + half)
     if villa.low:
         home.raised = Ceilings(below, villa.low, home.ceiling)
+    home.storeys = 2 if above else 1                     # the ceiling of a villa of one floor was made as the floor over it
     return kept
 
 
