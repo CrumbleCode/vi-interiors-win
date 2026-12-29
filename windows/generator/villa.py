@@ -442,6 +442,40 @@ def panes_of(building):
     return [(one['side'], *((np.array(one[end], float) - origin).tolist() for end in ('low', 'high'))) for one in found]
 
 
+# The same leaves with glass, by those that a home gets: a front door, and the pairs of a metre and of 83 cm each.
+GLAZED = {'prop_am_door_res_08a': 'prop_am_door_com_01a', 'prop_am_door_res_13a': 'prop_am_door_res_12c'}
+ONE_GLAZED = 'prop_am_door_res_12a_l'
+
+
+def glass_in(villa, door):
+    """Which part of an outer door is glass in the building of the game: most of it or nothing."""
+    side, middle, wall, foot, wide, high = door
+    axis, low = 1 if side in ('west', 'east') else 0, villa.floor + foot
+    seen = 0.0
+    for way, start, end in villa.panes or ():
+        if way != side or abs((start[1 - axis] + end[1 - axis]) / 2 - wall) > 0.35:
+            continue
+        seen += max(0.0, min(end[axis], middle + wide / 2) - max(start[axis], middle - wide / 2)) * max(0.0, min(end[2], low + high) - max(start[2], low))
+    return min(1.0, seen / (wide * high))
+
+
+def glass_doors(items, villa, origin, single):
+    """Hangs doors of glass where the building has those. single: the model that every home has. Gives how many."""
+    glazed, count = [door for door in villa.doors if glass_in(villa, door) > 0.4], 0
+    for item in items:
+        if not item.get('door'):
+            continue
+        x, y, z = (a - b for a, b in zip(item['position'], origin))
+        for side, middle, wall, foot, wide, _ in glazed:
+            along, across = (y, x) if side in ('west', 'east') else (x, y)
+            if abs(along - middle) < wide / 2 + 0.35 and abs(across - wall) < 0.4 and abs(z - foot) < 0.5:
+                old, leaf = item['model'][:-2], item['model'][-2:]
+                item['model'] = GLAZED[old] + leaf if old in GLAZED else ONE_GLAZED if item['model'] == single else item['model']
+                count += 1
+                break
+    return count
+
+
 def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
     """Makes the villa and writes it. Gives a line about it."""
     import contextlib  # noqa: F401
@@ -493,6 +527,7 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
             best = made
     x0, x1, y0, y1 = best[1].space
     area = sum((b - a) * (d - c) for storey in (villa.below, villa.above) for one, (a, b, c, d) in rects_of(storey).items() if base(one) != VOID)
+    print(name, glass_doors(best[1].items, villa, best[1].interior['origin'], gen.start_interior.DOOR), 'leaves of glass')
     return gen.complete(game, name, building, best, look, scheme, called, (x0, x1, y0, y1), 0 if villa.stairs is None else villa.height, area, villa.ceiling, {}, folder)
 
 
