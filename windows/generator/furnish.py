@@ -472,6 +472,9 @@ def in_a_row(space, parts):
     return out
 
 
+SMALL_SINK = 'prop_am_kitchen_cupboard_ky35_sink_01a'        # where the usual one leaves no room for a cooker
+
+
 def loose_kitchen(space, style):
     """A row of counters: the sink under a window if it can, the cooker beside a counter, the fridge at an end."""
     room, rng = space.room, space.rng
@@ -479,7 +482,7 @@ def loose_kitchen(space, style):
     size = space.size
     best = None
     rows = [(fridge, sink, unit, cooker, unit), (fridge, unit, sink, cooker, unit), (fridge, unit, cooker, sink), (fridge, sink, cooker, unit), (fridge, sink, cooker), (sink, cooker, fridge),
-            (fridge, sink), (sink,)]
+            (fridge, SMALL_SINK, cooker), (SMALL_SINK, cooker), (fridge, sink), (sink,)]
     for number, row in enumerate(rows):
         for parts in (row, row[::-1]):
             wide = sum(size(m)[0] for m in parts) + 0.02 * (len(parts) - 1)
