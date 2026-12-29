@@ -68,6 +68,18 @@ class Panes(unittest.TestCase):
         self.assertIsNone(villa.in_storey(home, {**window, 'low': [0, 0, 10.8], 'high': [2, 0, 12.0]}))         # is whole as it is
         self.assertIsNone(villa.in_storey(home, {**window, 'low': [0, 0, 12.2], 'high': [2, 0, 14.0]}))         # only its foot is in this storey
 
+    def test_glass_in_the_face_of_the_wall_goes_before_it(self):
+        from types import SimpleNamespace
+
+        import rooms as walls
+        from windows.generator import villa
+        window = {'window': True, 'side': 'west', 'low': [-3.01, 0, 10.8], 'high': [-3.01, 1, 12.0]}
+        home = SimpleNamespace(interior={'origin': [0, 0, 10.0]}, base=0.0, ceiling=2.5)
+        moved = villa.in_storey(home, villa.before_wall(home, window, -3.0))
+        self.assertLess(moved['low'][0], -3.0 - walls.OFF_GLASS)
+        self.assertNotIn('moved', moved)
+        self.assertIsNone(villa.in_storey(home, villa.before_wall(home, window, -2.5)))                         # stands before the wall already
+
 
 class Gates(unittest.TestCase):
     def test_a_gate_is_in_the_part_of_the_garage_that_comes_out_furthest(self):

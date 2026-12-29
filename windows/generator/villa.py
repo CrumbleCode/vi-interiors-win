@@ -507,6 +507,18 @@ def wider(rect, others, half):
     return rect[0] - grow['west'], rect[1] + grow['east'], rect[2] - grow['south'], rect[3] + grow['north']
 
 
+def before_wall(home, window, inner):
+    """A window with its glass (nearly) in the face of our wall, a little further out: there it is before the wall, where a frame has room."""
+    axis, out = 1 if window['side'] in ('north', 'south') else 0, sum(WAY[window['side']])
+    gap = (window['low'][axis] - home.interior['origin'][axis] - inner) * out
+    if not window.get('window') or not -0.006 < gap <= walls.OFF_GLASS + 0.002:
+        return window
+    place = {end: list(window[end]) for end in ('low', 'high')}
+    for one in place.values():
+        one[axis] = round(one[axis] + (walls.OFF_GLASS + 0.004 - gap) * out, 4)
+    return {**window, **place, 'moved': True}
+
+
 def in_storey(home, window):
     """The part of a window between the floor and the ceiling of this storey, where it goes past one of them, as glass from floor to ceiling does; None for one that
     has nothing past those, and where less is left of it than is worth a hole."""
@@ -514,9 +526,9 @@ def in_storey(home, window):
         return None
     floor = home.interior['origin'][2] + home.base
     low, high = max(window['low'][2], floor + LEDGE), min(window['high'][2], floor + home.ceiling - walls.OVER)
-    if (low, high) == (window['low'][2], window['high'][2]) or high - low < LEAST_PANE:
+    if (low, high) == (window['low'][2], window['high'][2]) and not window.get('moved') or high - low < LEAST_PANE:
         return None
-    return {**window, 'low': [*window['low'][:2], round(low, 4)], 'high': [*window['high'][:2], round(high, 4)]}
+    return {**{key: value for key, value in window.items() if key != 'moved'}, 'low': [*window['low'][:2], round(low, 4)], 'high': [*window['high'][:2], round(high, 4)]}
 
 
 LEDGE, LEAST_PANE = 0.05, 0.6                            # metres: under glass that comes down to the floor, and the height that a part must have
@@ -529,7 +541,7 @@ def outer_wall(home, side, start, end, inner, begins, ends):
         up = opening.get('raised', 0)
         home.sill += up
         hole = home.opened(opening, way, start, end, inner, holes, walls.DEEPEST_WINDOW)
-        if hole is None and (part := in_storey(home, opening)):
+        if hole is None and (part := in_storey(home, before_wall(home, opening, inner))):
             hole = home.opened(part, way, start, end, inner, holes, walls.DEEPEST_WINDOW)
             if hole:
                 opening = part

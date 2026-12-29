@@ -698,7 +698,7 @@ def customers(shapes, layout, name, rng):
                 spots.append(('sit_chair_attable_drink', *on(item, at, 0.46, 0.05), (200, 500), TELLER))
         # In a garage: at the bench, at the engine that hangs beside its car, and under the lift.
         if places_of(r'car_lift_|outboard_rack_0[12]'):
-            for pattern, does, forward, most in ((r'workbench_(metal|wood)', 'stand_workbench_clean_carpart', 0.68, 1), (r'engine_hoist', 'stand_inspect', -1.25, 1), (r'tool_trolley_01a', 'stand_clipboard_inventory', 0.95, 1)):
+            for pattern, does, forward, most in ((r'workbench_(metal|wood)', 'stand_workbench_clean_carpart', 0.68, 1), (r'engine_hoist', 'stand_inspect', -1.8, 1), (r'tool_trolley_01a', 'stand_clipboard_inventory', -0.95, 1)):
                 for k, (item, at) in enumerate(places_of(pattern)[:most]):
                     (x, y, _), front = on(item, at, 0.0, forward)
                     spots.append((does, (x, y, 0.0), towards((x, y), at), (120, 400), STAFF[1 - k % 2]))
