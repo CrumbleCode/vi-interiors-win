@@ -57,6 +57,17 @@ class Panes(unittest.TestCase):
         self.assertEqual((above.rooms['bed'][0][1], above.rooms['bath'][0][1], above.rooms['hall'][0][1]), (11.81, 11.81, 6.0))
         self.assertEqual(villa.behind_panes(house), [])
 
+    def test_glass_from_floor_to_ceiling_is_a_window_too(self):
+        """It goes a little under the floor or over the ceiling: the part in between counts, on each storey that it is on."""
+        from types import SimpleNamespace
+
+        from windows.generator import villa
+        window = {'window': True, 'side': 'south', 'low': [0, 0, 9.9], 'high': [2, 0, 12.6]}
+        home = SimpleNamespace(interior={'origin': [0, 0, 10.0]}, base=0.0, ceiling=2.5)
+        self.assertEqual([villa.in_storey(home, window)[end][2] for end in ('low', 'high')], [10.05, 12.48])
+        self.assertIsNone(villa.in_storey(home, {**window, 'low': [0, 0, 10.8], 'high': [2, 0, 12.0]}))         # is whole as it is
+        self.assertIsNone(villa.in_storey(home, {**window, 'low': [0, 0, 12.2], 'high': [2, 0, 14.0]}))         # only its foot is in this storey
+
 
 class Gates(unittest.TestCase):
     def test_a_gate_is_in_the_part_of_the_garage_that_comes_out_furthest(self):

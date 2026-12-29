@@ -78,6 +78,27 @@ class Given(unittest.TestCase):
                 for first, second, *_ in [*storey.ways, *storey.open]:
                     self.assertTrue(any(villa.touching(rects[first], rects[second], side) for side in villa.WAY), (name, first, second))
 
+    def test_the_front_door_leads_in(self):
+        """It is on the ground, and in one wall: at a seam between two parts of a hall it stayed shut, and the villa had no door left."""
+        from windows.homes.villas import VILLAS
+        for name, one in VILLAS.items():
+            self.assertLess(one.doors[0][3], 1.0, name)
+            self.assertTrue(villa.leads_in(one, one.doors[0]), name)
+
+    def test_one_comes_out_of_the_stairs(self):
+        """The part of the hall at the top step is open to the void that they come up in: in one there was a wall right before the last step."""
+        from windows.generator import storeys
+        from windows.homes.villas import VILLAS
+        for name, one in VILLAS.items():
+            if one.stairs is None:
+                continue
+            rects = villa.rects_of(one.above)
+            x, y = storeys.Stairs(*one.stairs).top()
+            there = next((part for part, (x0, x1, y0, y1) in rects.items() if x0 <= x <= x1 and y0 <= y <= y1), None)
+            voids = [part for part in rects if villa.base(part) == 'void']
+            self.assertIsNotNone(there, name)
+            self.assertTrue(villa.base(there) == 'void' or any({there, void} == set(pair) for pair in one.above.open for void in voids), (name, there))
+
 
 class Bands(unittest.TestCase):
     def test_the_edge_of_a_high_hall_is_closed(self):

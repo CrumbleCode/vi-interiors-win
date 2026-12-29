@@ -281,7 +281,7 @@ def behind_panes(villa):
     for number, storey in enumerate((villa.below, villa.above)):
         floor, top = villa.floor + villa.height * number, villa.floor + (villa.height + villa.ceiling if number else villa.height)
         for side, low, high in villa.panes:
-            if not floor < low[2] < high[2] < top + 0.2:
+            if not floor - 0.7 < low[2] < high[2] < top + 0.7 or min(high[2], top) - max(low[2], floor) < LEAST_PANE:
                 continue
             axis, out = (0, 1) if side in ('north', 'south') else (1, 0), sum(WAY[side])
             middle, wall = (low[axis[0]] + high[axis[0]]) / 2, (low[axis[1]] + high[axis[1]]) / 2
@@ -385,6 +385,8 @@ def shell(home, villa, start):
             kept += outer_wall(home, side, first, last, at, begins, ends)
         home.ceiling = ceiling
     home.interior['openings'] += [one for one in home.candidates if one in kept]
+    if lost := [one for one in home.candidates if not one.get('window') and one not in kept]:
+        raise ValueError('%s: %d outer doors go past the end of their wall: %s' % (home.interior['name'], len(lost), [[round(a - b, 2) for a, b in zip(one['low'], home.interior['origin'])] for one in lost]))
     home.storey(1)
     for rect in above.values():
         home.sheets(*wider(rect, above, half), villa.ceiling + half)
@@ -505,6 +507,21 @@ def wider(rect, others, half):
     return rect[0] - grow['west'], rect[1] + grow['east'], rect[2] - grow['south'], rect[3] + grow['north']
 
 
+def in_storey(home, window):
+    """The part of a window between the floor and the ceiling of this storey, where it goes past one of them, as glass from floor to ceiling does; None for one that
+    has nothing past those, and where less is left of it than is worth a hole."""
+    if not window.get('window'):
+        return None
+    floor = home.interior['origin'][2] + home.base
+    low, high = max(window['low'][2], floor + LEDGE), min(window['high'][2], floor + home.ceiling - walls.OVER)
+    if (low, high) == (window['low'][2], window['high'][2]) or high - low < LEAST_PANE:
+        return None
+    return {**window, 'low': [*window['low'][:2], round(low, 4)], 'high': [*window['high'][:2], round(high, 4)]}
+
+
+LEDGE, LEAST_PANE = 0.05, 0.6                            # metres: under glass that comes down to the floor, and the height that a part must have
+
+
 def outer_wall(home, side, start, end, inner, begins, ends):
     """As home.outer_wall_with, of a part of a side that may end at an inner corner of the outline."""
     way, half, holes, kept = 'x' if side in ('north', 'south') else 'y', home.outer / 2, [], []
@@ -512,6 +529,11 @@ def outer_wall(home, side, start, end, inner, begins, ends):
         up = opening.get('raised', 0)
         home.sill += up
         hole = home.opened(opening, way, start, end, inner, holes, walls.DEEPEST_WINDOW)
+        if hole is None and (part := in_storey(home, opening)):
+            hole = home.opened(part, way, start, end, inner, holes, walls.DEEPEST_WINDOW)
+            if hole:
+                opening = part
+                home.candidates.append(part)
         home.sill -= up
         if hole and start - TOUCH < hole.start and hole.end < end + TOUCH:
             holes.append(hole)
