@@ -234,7 +234,9 @@ def exam(shops, space, kind, rng, second=False):
     table = [P + ('table_massage_01a' if kind == 'vet' else 'bed_medical_01b'), 0, 0, 0, 0]
     around = [table, [P + 'cart_medical_02a', -0.92, 0.85, 0, 90], [P + 'surgical_tray_01a', -0.92, 0.85, 1.035, 90]]
     turned = lambda things, turn: [[m, -y, x, z, t + 90] for m, x, y, z, t in things] if turn else things
-    if not free_middle(space, turned(around, across), 2.4, 2.4) and not any(free_middle(space, turned([table], turn), *((2.5, 1.9) if turn else (1.9, 2.5))) for turn in (across, not across)):
+    (x0, y0, _), (x1, y1, _) = space.home.box_of(table[0])
+    wide, long = x1 - x0 + 0.1, y1 - y0 + 0.1
+    if not free_middle(space, turned(around, across), 2.4, 2.4, stand=0.62) and not any(free_middle(space, turned([table], turn), *((long, wide) if turn else (wide, long)), stand=0.62) for turn in (across, not across)):
         space.lacks['table to be looked over on'] = 12
     poster = [M + '2d_calendar_animal_0%da' % (4 if second else 1), 0.4, 0.02, 1.6, 180] if kind == 'vet' else [M + 'wall_poster_medical_01' + ('b' if second else 'a'), 0.4, 0.02, 1.65, 180]
     along(shops, space, [piece([[M + 'sink_unit_medical_01a', 1.14, 0.02, 0, 180]], 1.7, 0.7, 2.25), piece([[M + 'storage_medical_01a', 0.57, 0.3, 0, 180]], 1.15, 0.6, 2.1),

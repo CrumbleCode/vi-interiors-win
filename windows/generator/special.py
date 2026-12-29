@@ -401,8 +401,9 @@ def supplies(start, end, deep, levels, kinds, rng):
     return out
 
 
-def free_middle(space, things, wide, deep, near=(0.5, 0.5)):
-    """Puts things in the middle of a room, or near another part of it, as near to that as nothing is in their way. Whether there was room."""
+def free_middle(space, things, wide, deep, near=(0.5, 0.5), stand=0.0):
+    """Puts things in the middle of a room, or near another part of it, as near to that as nothing is in their way. Whether there was room.
+    stand: this much floor stays free on one of its long sides, for who works at it, and can be reached."""
     room, spots = space.room, []
     for i in range(41):
         for k in range(41):
@@ -413,7 +414,19 @@ def free_middle(space, things, wide, deep, near=(0.5, 0.5)):
             off = math.hypot(x - room.x0 - near[0] * room.wide, y - room.y0 - near[1] * room.deep)
             spots.append((off, x, y, rect))
     spots.sort()
-    best = next((spot[:3] for spot in spots[::max(1, len(spots) // 60)] if kitchens.leaves_a_way(space, [spot[3]], [])), None)
+    def beside(rect):
+        a, b, c, d = rect
+        long = [(a - stand, a, c, d), (b, b + stand, c, d)] if deep > wide else [(a, b, c - stand, c), (a, b, d, d + stand)]
+        return [one for one in long if room.x0 <= one[0] and one[1] <= room.x1 and room.y0 <= one[2] and one[3] <= room.y1 and not any(homes.meets(one, other) for other in space.taken)]
+    best = place = None
+    for off, x, y, rect in spots[::max(1, len(spots) // 60)]:
+        place = next((one for one in beside(rect) if kitchens.leaves_a_way(space, [rect], [one])), None) if stand else None
+        if place if stand else kitchens.leaves_a_way(space, [rect], []):
+            best = off, x, y
+            break
+    if best and place:
+        space.goals.append(place)
+        space.clear.append(place)
     if best:
         middle(space, things, wide, deep, best[1:])
     return bool(best)
