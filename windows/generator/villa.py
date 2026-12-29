@@ -2,6 +2,7 @@
 building has; from those this makes outer walls along the real outline, with every window and glass door that is in them, a hall as high as the house, and
 stairs in it. The rooms are then furnished and finished as those of the other homes."""
 import os
+import re
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -40,6 +41,7 @@ class Villa:
     doors: list                                          # (side, middle along the wall, the wall, foot over the ground floor, wide, high); the front door first
     panes: list = field(default_factory=list)            # (side, low, high) from the origin of the building
     gates: list = field(default_factory=list)            # (side, first, last, how high): the garage doors, on the ground floor; panes in them are theirs
+    parts: bool = False                                  # whether it is made of more models, called after the first
     low: dict = field(default_factory=dict)              # {room of the ground floor under a roof of its own: how high its ceiling is}
 
 
@@ -186,6 +188,32 @@ def frame(building, villa):
     """The layout's origin and heading: the building's own, at the height of the ground floor."""
     x, y, z = building.layout['origin']
     return {'origin': [round(x, 4), round(y, 4), round(z + villa.floor, 4)], 'heading': building.layout['heading']}
+
+
+NO_PART = re.compile(r'lod|pool|water|shadow|emissive|_grg|garage|fakeint|_ground|decal|terrain')
+
+
+def parts_of(model, lists):
+    """The other models that a mansion is made of: those that are called after it. Its own holds only some of its walls."""
+    with open(lists + '/levels.placements.tsv', encoding='utf-8', errors='replace') as lines:
+        return sorted({line.split('\t', 1)[0] for line in lines if line.startswith(model + '_') and not NO_PART.search(line.split('\t', 1)[0][len(model):])})
+
+
+def gathered(building, model, lists, near=30.0):
+    """The building with the walls and the panes of its other parts, where it stood by itself. Gives which parts could not be read."""
+    missing, origin = [], np.array(building.layout['origin'], float)
+    for part in parts_of(model, lists):
+        try:
+            other = survey.find_building(None, part, lists, building.cutout['position'][:2])
+        except Exception as problem:
+            missing.append((part, str(problem)[:80]))
+            continue
+        if np.abs((other.low + other.high) / 2 - origin).max() > near:
+            continue
+        building.triangles = np.concatenate([building.triangles, other.triangles])
+        building.painted, building.glass = [*building.painted, *other.painted], [*building.glass, *other.glass]
+        building.low, building.high = np.minimum(building.low, other.low), np.maximum(building.high, other.high)
+    return missing
 
 
 def start_of(building, villa):
@@ -409,6 +437,8 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
     styles.extend(walls)
     lists = str(Path(game.members_path).parent)
     building = survey.find_building(None, villa.model, lists)
+    if villa.parts and (missing := gathered(building, villa.model, lists)):
+        print(name, 'parts without a copy:', [part for part, _ in missing])
     plans.CHOOSER.clear()
     collisions = gen.Collisions(game)
     survey.solid_pieces, building.game = collisions.pieces, game
