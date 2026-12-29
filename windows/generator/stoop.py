@@ -34,9 +34,16 @@ def is_high(foot, storey):
 
 def foyer(side, middle, wall, wide, foot, room, ways=(), hole=None):
     """The part of a hall behind its front door, as high as the threshold and from wall to wall, with steps down over its whole width: a house has no box of steps
-    behind its door. ways: [(side, middle)] of the other doorways of that room, that it stays clear of; hole: the rectangle of the stairs."""
+    behind its door. ways: [(side, middle)] of the other doorways of that room, that it stays clear of; hole: the rectangle of the stairs. A shorter one where that
+    leaves room for a wider one: there it was a box with steps after all."""
+    deep = room[3] - room[2] if IN[side][1] else room[1] - room[0]
+    made = [_foyer(side, middle, wall, wide, foot, room, ways, hole, landing) for landing in ((FOYER, LANDING) if deep > SHALLOW else (LANDING,))]
+    long = lambda blocks_: (blocks_[0].x1 - blocks_[0].x0) if IN[side][1] else (blocks_[0].y1 - blocks_[0].y0)
+    return max(made, key=lambda one: round(long(one), 1))
+
+
+def _foyer(side, middle, wall, wide, foot, room, ways, hole, landing):
     way, deep = IN[side], (room[3] - room[2] if IN[side][1] else room[1] - room[0])
-    landing = FOYER if deep > SHALLOW else LANDING
     reach = landing + DEEP * (math.ceil(foot / RISE - 1e-6) - 1) + BESIDE_WAY
     low, high = room[:2] if way[1] else room[2:]
     least, most = middle - wide / 2 - ASIDE, middle + wide / 2 + ASIDE

@@ -11,6 +11,8 @@ import re
 
 import numpy as np
 
+import rooms as walls
+
 from windows.homes.home import BACK_TO, RUG
 
 from . import bathrooms, dens, garage, kitchens, lamps, luxury, plans, squat, touches
@@ -32,6 +34,8 @@ SOFA_TO_SCREEN = 2.2, 3.4
 WALKER = 0.28                                            # half the width of somebody who walks
 
 
+BY_RAIL = 0.3                                            # metres before a rail that nothing stands
+
 class Space:
     """A room that is being furnished: what of its floor is taken."""
 
@@ -47,6 +51,11 @@ class Space:
         for door in getattr(room, 'shut', ()):
             self.clear.append(self.strip(door.side, door.start - 0.05, door.end + 0.05, BY_SHUT))
             self.on_wall.append((door.side, door.start - 0.15, door.end + 0.15))
+        for storey, side, first, last, at in getattr(home, 'void_edges', ()):        # a rail along the void of a hall is no wall: pictures hung in the air over it
+            low, high = room.along(side)
+            if abs(home.base - storey * walls.STOREY) < 0.1 and abs(room.wall(side) - at) < 0.25 and first < high and last > low:
+                self.on_wall.append((side, max(first, low), min(last, high)))
+                self.clear.append(self.strip(side, max(first, low), min(last, high), BY_RAIL))
 
     def strip(self, side, start, end, depth, off=0.0):
         """The rectangle along a wall, so deep."""

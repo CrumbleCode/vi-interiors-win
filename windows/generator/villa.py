@@ -50,10 +50,15 @@ class Ceilings:
     """How high the ceiling is at a place on the ground floor, for the lamps (raised.top)."""
 
     def __init__(self, rects, low, other):
-        self.parts, self.other = [(rects[name], low[base(name)]) for name in rects if base(name) in low], other
+        self.parts, self.other = [(rects[name], low_at(low, name)) for name in rects if low_at(low, name)], other
 
     def at(self, x, y):
         return next((high for (a, b, c, d), high in self.parts if a <= x <= b and c <= y <= d), self.other)
+
+
+def low_at(low, name, other=None):
+    """The ceiling of a part of a room that has one of its own: given for that part ('hall_3'), or for the whole room."""
+    return low.get(name, low.get(base(name), other))
 
 
 def part_name(name, number):
@@ -98,7 +103,7 @@ def outline(rects, low=None):
     for name, rect in rects.items():
         for side in WAY:
             taken = [shared for other, one in rects.items() if other != name and (shared := touching(rect, one, side))]
-            found += [[side, *part, face(rect, side), (low or {}).get(base(name))] for part in without(*along(rect, side), taken)]
+            found += [[side, *part, face(rect, side), low_at(low or {}, name)] for part in without(*along(rect, side), taken)]
     joined = []
     for side, start, end, at, high in sorted(found, key=lambda one: (one[0], one[3], one[1])):
         if joined and joined[-1][0] == side and abs(joined[-1][3] - at) < TOUCH and start < joined[-1][2] + TOUCH and joined[-1][4] == high:
@@ -260,6 +265,46 @@ def start_of(building, villa):
     return start
 
 
+def raises_floor(name, room, door):
+    """Whether the whole end of a room goes up to a door that is higher than its floor, in place of a box of steps before it: in a deep room to be in."""
+    deep = room[3] - room[2] if door[0] in ('north', 'south') else room[1] - room[0]
+    return base(name) in ('hall', 'living', 'den', 'den2', 'den3', 'den4', 'dining') and deep > DEEP_ROOM
+
+
+DEEP_ROOM = 5.0                                          # metres
+
+
+def behind_panes(villa):
+    """Draws the outer walls in that a window of the building comes through: its back showed in a bedroom as a dark picture on the wall. All rooms along that wall go
+    with it, so that it stays one wall. Not one with an outer door in it: the frame of that would stand in the way then. Gives [(storey, side, how far)]."""
+    moved = []
+    for number, storey in enumerate((villa.below, villa.above)):
+        floor, top = villa.floor + villa.height * number, villa.floor + (villa.height + villa.ceiling if number else villa.height)
+        for side, low, high in villa.panes:
+            if not floor < low[2] < high[2] < top + 0.2:
+                continue
+            axis, out = (0, 1) if side in ('north', 'south') else (1, 0), sum(WAY[side])
+            middle, wall = (low[axis[0]] + high[axis[0]]) / 2, (low[axis[1]] + high[axis[1]]) / 2
+            rects = [(name, k, rect) for name, parts in storey.rooms.items() for k, rect in enumerate(parts)]
+            for _, _, rect in rects:
+                first, last = along(rect, side)
+                at = face(rect, side)
+                if not first < middle < last or not -THROUGH < (wall - at) * out < -0.005 or any(
+                        door[0] == side and first < door[1] < last and abs(door[2] - at) < REACH and (door[3] > villa.height / 2) == bool(number) for door in villa.doors):
+                    continue
+                edge = {'west': 0, 'east': 1, 'south': 2, 'north': 3}[side]
+                to = round(wall - out * BEFORE_PANE, 3)
+                for name, k, other in rects:             # the whole wall
+                    if abs(face(other, side) - at) < TOUCH and not any(touching(other, one, side) for _, _, one in rects):
+                        storey.rooms[name][k] = (*other[:edge], to, *other[edge + 1:])
+                moved.append((number, side, round(abs(to - at), 2)))
+                break
+    return moved
+
+
+THROUGH, BEFORE_PANE = 0.3, 0.08                         # metres: how far a window can be inside our wall; and the wall then before its glass
+
+
 def in_gate(villa, side, low, high):
     """Whether a pane is in a garage door: that is shown shut, of boards."""
     axis = 0 if side in ('north', 'south') else 1
@@ -268,9 +313,13 @@ def in_gate(villa, side, low, high):
 
 def with_gates(plan, villa):
     """Gives the rooms that are garages their doors."""
-    for name, room in plan.rooms.items():
-        if garage.is_garage(name):
-            room.gates = [plans.Opening(side, first, last, 0.0, tall) for side, first, last, tall in villa.gates]
+    parts = {name: room for name, room in plan.rooms.items() if garage.is_garage(base(name))}
+    for room in parts.values():
+        room.gates = []
+    for side, first, last, tall in villa.gates:          # in the part that comes out furthest there
+        there = [room for room in parts.values() if room.along(side)[0] - 0.1 < first and last < room.along(side)[1] + 0.1]
+        if there:
+            max(there, key=lambda room: room.wall(side) * sum(WAY[side])).gates.append(plans.Opening(side, first, last, 0.0, tall))
     return plan
 
 
@@ -322,7 +371,7 @@ def shell(home, villa, start):
     home.space = tuple(pick(rect[k] for rect in everything) for k, pick in enumerate((min, max, min, max)))
     x0, x1, y0, y1 = home.space
     home.interior['rooms'] = [{'low': home.place(x0, y0, 0), 'high': home.place(x1, y1, villa.height + villa.ceiling), 'boxes': [
-        *({'low': home.place(a, c, 0), 'high': home.place(b, d, villa.low.get(base(name), villa.height))} for name, (a, b, c, d) in below.items()),
+        *({'low': home.place(a, c, 0), 'high': home.place(b, d, low_at(villa.low, name, villa.height))} for name, (a, b, c, d) in below.items()),
         *({'low': home.place(a, c, villa.height), 'high': home.place(b, d, villa.height + villa.ceiling)} for a, b, c, d in above.values())]}]
     home.interior['openings'], kept, half = [], [], walls.WALL_THICK / 2
     voids = [rect for name, rect in above.items() if base(name) == VOID]
@@ -339,15 +388,15 @@ def shell(home, villa, start):
     home.storey(1)
     for rect in above.values():
         home.sheets(*wider(rect, above, half), villa.ceiling + half)
-    for rect in [*(rect for name, rect in above.items() if base(name) != VOID), *left_over({name: rect for name, rect in below.items() if base(name) not in villa.low}, above)]:
+    for rect in [*(rect for name, rect in above.items() if base(name) != VOID), *left_over({name: rect for name, rect in below.items() if not low_at(villa.low, name)}, above)]:
         for part in holes_in(wider(rect, {**above, **below}, half), voids):
             home.sheets(*part, -half - walls.UNDER_UPPER_FLOOR - walls.SHEET_LIFT)
     home.storey(0)
     for name, rect in below.items():
         home.ground(*wider(rect, below, half))
-        if base(name) in villa.low:
-            for part in own_ceiling({name: rect}, above, villa.low[base(name)] + half, villa.height):
-                home.sheets(*wider(part, below, half), villa.low[base(name)] + half)
+        if low_at(villa.low, name):
+            for part in own_ceiling({name: rect}, above, low_at(villa.low, name) + half, villa.height):
+                home.sheets(*wider(part, below, half), low_at(villa.low, name) + half)
     for way, first, last, at, low, high in bands(villa, home.ceiling, half):
         home.panel(way, first, last, at, low, high, hanging=True, thin=BAND_THICK / walls.WALL_THICK)
     if villa.low:
@@ -409,7 +458,7 @@ def bands(villa, ceiling, half):
             solid = [(first, last) for its, first, last, at in walls_below if its == side and abs(at - face(rect, side)) < TOUCH]
             void_too = [shared for other, there in above.items() if other != one and base(other) == VOID and (shared := touching(rect, there, side))]
             out += [(way[side], first, last, face(rect, side), ceiling - 0.03, villa.height + 0.02) for first, last in without(*along(rect, side), solid + void_too)]
-    high = lambda one: villa.low.get(base(one), ceiling)
+    high = lambda one: low_at(villa.low, one, ceiling)
     for one, rect in below.items():
         for other, there in below.items():
             if frozenset((one, other)) in opened and high(one) < high(other) - 0.03:
@@ -501,6 +550,7 @@ def stairs(home, villa):
                 steps = [gap] if plans.OPPOSITE[side] == up and abs(face(flight.hole, up) - face(rect, side)) < 0.3 else []
                 for first, last in without(*shared, steps):
                     home.panel('y' if side in ('west', 'east') else 'x', first, last, face(rect, side), 0, RAIL_HIGH, hanging=True, thin=RAIL_THICK / walls.WALL_THICK)
+                home.void_edges = [*getattr(home, 'void_edges', ()), (1, side, *shared, face(rect, side))]
     home.storey(0)
     return flight
 
@@ -574,6 +624,8 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
     collisions = gen.Collisions(game)
     survey.solid_pieces, building.game = collisions.pieces, game
     villa.panes = villa.panes or panes_of(building)
+    if drawn := behind_panes(villa):
+        print(name, 'walls drawn in from windows that came through them:', drawn)
     if shut := [door for door in villa.doors if not leads_in(villa, door)]:
         print(name, 'doors that stay shut, with no room right behind them:', [door[:4] for door in shut])
         villa.doors = [door for door in villa.doors if door not in shut]
@@ -594,7 +646,7 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
         for storey in (villa.below, villa.above):
             for one in rects_of(storey):
                 look[part].setdefault(one, look[part].get(plans.like(base(one)), look[part]['living']))
-    layout = {**start, 'rooms': [{'low': [villa_ + v for villa_, v in zip(start['origin'], (a, c, up))], 'high': [villa_ + v for villa_, v in zip(start['origin'], (b, d, up + (high if up else villa.low.get(base(one), high))))]}
+    layout = {**start, 'rooms': [{'low': [villa_ + v for villa_, v in zip(start['origin'], (a, c, up))], 'high': [villa_ + v for villa_, v in zip(start['origin'], (b, d, up + (high if up else low_at(villa.low, one, high))))]}
                                  for storey, up, high in ((villa.below, 0, villa.height), (villa.above, villa.height, villa.ceiling)) for one, (a, b, c, d) in rects_of(storey).items()]}
     layout['rooms'] = [{'low': np.min([room['low'] for room in layout['rooms']], axis=0).tolist(), 'high': np.max([room['high'] for room in layout['rooms']], axis=0).tolist(), 'boxes': layout['rooms']}]
     try:
@@ -637,7 +689,7 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
         one, *room = stoop.before(rects_of(villa.below), door)
         wall = {'north': room[3], 'south': room[2], 'west': room[0], 'east': room[1]}[door[0]]
         ways = [(other.side, other.middle) for name_, inner in lower.rooms.items() if same(name_, one) for other in inner.doors if getattr(other, 'outer', None) is None]
-        made_ = stoop.foyer(door[0], door[1], wall, door[4], door[3], room, ways, None if single else flight.hole) if door is villa.doors[0] else stoop.blocks(door[0], door[1], wall, door[4], door[3], room)
+        made_ = stoop.foyer(door[0], door[1], wall, door[4], door[3], room, ways, None if single else flight.hole) if door is villa.doors[0] or raises_floor(one, room, door) else stoop.blocks(door[0], door[1], wall, door[4], door[3], room)
         steps.append((made_, door[0], look['floors'][one]))
         axis = 0 if door[0] in ('north', 'south') else 1     # what one stands on (doors.sills) is made from the doorway, long after this
         nearest_ = min((one for one in interior['doorways'] if one.get('raised')),
