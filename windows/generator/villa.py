@@ -11,7 +11,7 @@ from windows.generator import generate  # noqa: F401, first: it sets up the tool
 import build_room_pack as room_pack
 import rooms as walls
 import survey_building as survey
-from windows.generator import garage, luxury, plans, stairway, stoop, storeys
+from windows.generator import garage, luxury, plans, railing, stairway, stoop, storeys
 
 HALF = plans.THICK / 2
 TOUCH = 0.01                                             # metres
@@ -42,6 +42,7 @@ class Villa:
     panes: list = field(default_factory=list)            # (side, low, high) from the origin of the building
     gates: list = field(default_factory=list)            # (side, first, last, how high): the garage doors, on the ground floor; panes in them are theirs
     parts: bool = False                                  # whether it is made of more models, called after the first
+    falls: list = field(default_factory=list)            # the doors upstairs with nothing outside to step on
     low: dict = field(default_factory=dict)              # {room of the ground floor under a roof of its own: how high its ceiling is}
 
 
@@ -356,6 +357,41 @@ def shell(home, villa, start):
     return kept
 
 
+STEP_OUT = 0.45, 0.8, 1.15                                # metres outside the wall that one steps on
+FALL = 1.0                                               # and what is lower than that under the threshold is no balcony
+
+
+def falls(villa, triangles):
+    """The doors upstairs with nothing outside to step on, by the surfaces of the building (triangles, in the plan)."""
+    out = []
+    for door in villa.doors:
+        side, middle, wall, foot, wide, _ = door
+        if foot < 1.5 or stoop.is_high(foot, villa.height):
+            continue
+        axis, sign = {'north': (1, 1), 'south': (1, -1), 'east': (0, 1), 'west': (0, -1)}[side]
+        low, count = villa.floor + foot, 0
+        for off in STEP_OUT:
+            for part in (-0.3, 0.0, 0.3):
+                point = [0.0, 0.0]
+                point[axis], point[1 - axis] = wall + sign * off, middle + part * wide
+                count += any(low - FALL < z < low + 0.35 for z in surfaces(triangles, *point))
+        if count < 5:
+            out.append(door)
+    return out
+
+
+def surfaces(triangles, x, y):
+    """How high the triangles are over a point."""
+    near = triangles[(triangles[:, :, 0].min(1) <= x) & (triangles[:, :, 0].max(1) >= x) & (triangles[:, :, 1].min(1) <= y) & (triangles[:, :, 1].max(1) >= y)]
+    a, b, c = near[:, 0], near[:, 1] - near[:, 0], near[:, 2] - near[:, 0]
+    size = b[:, 0] * c[:, 1] - b[:, 1] * c[:, 0]
+    flat = abs(size) > 1e-9
+    a, b, c, size = a[flat], b[flat], c[flat], size[flat]
+    u, v = ((x - a[:, 0]) * c[:, 1] - (y - a[:, 1]) * c[:, 0]) / size, (b[:, 0] * (y - a[:, 1]) - b[:, 1] * (x - a[:, 0])) / size
+    inside = (u >= 0) & (v >= 0) & (u + v <= 1)
+    return (a[:, 2] + u * b[:, 2] + v * c[:, 2])[inside].tolist()
+
+
 BAND_THICK = 0.13                                        # metres: a little more than an inner wall, that it goes on from
 
 
@@ -526,6 +562,8 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
         villa.doors = [door for door in villa.doors if door not in shut]
     start = start_of(building, villa)
     corners = room_pack.in_layout(building.layout, building.triangles.reshape(-1, 3)) - building.layout['origin']
+    villa.falls = falls(villa, corners.reshape(-1, 3, 3))
+    print(name, 'doors upstairs with no balcony, that get a railing:', [door[:4] for door in villa.falls] or 'none')
     yard = story.round_house(lists, building.layout['origin'], building.layout['heading'], corners.min(axis=0), corners.max(axis=0))
     tale = story.of(name, villa.model, 'villa', story.beside(yard) | story.quarter(lists, *building.layout['origin'][:2]))
     tale.yard = tuple(yard)
@@ -608,6 +646,8 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
     home.storey(0)
     for made, side in steps:
         stoop.show(home, made, side, *stairway.colours_for(look.get('called'), name))
+    for side, middle, wall, foot, wide, _ in villa.falls:
+        railing.add(home, 'x' if side in ('north', 'south') else 'y', middle - wide / 2, middle + wide / 2, wall, sum(WAY[side]), foot, reveals.PLASTER)
     if single:
         return cost, home, lower, shut, around[0], sorted(lacks)
     return cost, home, (lower, upper, flight), shut, tuple(around), sorted(lacks)

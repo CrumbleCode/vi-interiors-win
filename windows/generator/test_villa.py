@@ -1,6 +1,8 @@
 """The rooms of a villa and its outline; needs nothing of the game.  python -m unittest windows.generator.test_kitchens windows.generator.test_villa"""
 import unittest
 
+import numpy as np
+
 from windows.generator import villa
 
 ELL = {'hall': (0.0, 5.0, 0.0, 4.0), 'living': (5.0, 9.0, 0.0, 8.0)}     # the hall is in the west, lower than the living room is long
@@ -88,6 +90,15 @@ class Bands(unittest.TestCase):
         house = villa.Villa(model='x', floor=0, height=3.6, ceiling=2.5, below=villa.Storey({'living': [(0, 5, 0, 5)], 'kitchen': [(5, 9, 1, 5)]}, open=[('living', 'kitchen')], ways=[]),
                             above=villa.Storey({}, [], []), stairs=None, doors=[], low={'kitchen': 3.0})
         self.assertEqual([(way, *(round(v, 3) for v in rest)) for way, *rest in villa.bands(house, 3.45, 0.1)], [('y', 1, 5, 5, 3.0, 3.55)])
+
+
+class Falls(unittest.TestCase):
+    def test_a_door_without_a_balcony(self):
+        house = villa.Villa(model='x', floor=-1.0, height=3.6, ceiling=2.5, below=villa.Storey({'hall': [(0, 9, 0, 5)]}, [], []), above=villa.Storey({'bed': [(0, 9, 0, 5)]}, [], []),
+                            stairs=(1, 1, 'north'), doors=[('south', 2.0, -0.1, 0.0, 1.0, 2.2), ('south', 2.0, -0.1, 3.6, 1.0, 2.2), ('south', 6.0, -0.1, 3.6, 1.0, 2.2)])
+        balcony = np.array([[[4, -3, 2.5], [8, -3, 2.5], [8, 0, 2.5]], [[4, -3, 2.5], [8, 0, 2.5], [4, 0, 2.5]]], float)
+        self.assertEqual(villa.falls(house, balcony), [house.doors[1]])
+        self.assertEqual([round(z, 3) for z in villa.surfaces(balcony, 5.0, -1.0)], [2.5])
 
 
 if __name__ == '__main__':
