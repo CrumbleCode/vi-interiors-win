@@ -840,6 +840,9 @@ def furnish(home, plan, style, rng, stairs=None, kept=None):
                 entrance(space, style, door)
         if state == 3 and squat.furnish(space, style, name):
             continue
+        if style.get('villa') and (part := PART.fullmatch(name)):
+            part_of(space, style, part.group(1), state)
+            continue
         name = plans.like(name)
         if name == 'studio' and not sleeping(space, style, name):      # first: it is the largest thing
             space.lacks['bed'] = 25
@@ -920,6 +923,30 @@ def furnish(home, plan, style, rng, stairs=None, kept=None):
     if mess >= squat.SOME:
         squat.lived_in(spaces, mess, style['story'].yard, rng)
     return spaces
+
+
+PART = re.compile(r'(\w+)_\d')                            # of a room of a villa that is more than one rectangle
+
+
+def part_of(space, style, name, state):
+    """A bay or the short end of a room with a corner in it: it stays open to the rest, and gets something of its own to look at or to sit in."""
+    if name in ('bath', 'bath2', 'bath3', 'bath4', 'closet', 'closet2', 'laundry', 'garage', 'void') or state == 3:
+        return
+    small = min(space.room.wide, space.room.deep)
+    if small < 0.6:
+        return
+    if space.room.area < SMALL_SIDE or small < 1.9:      # somebody walks through it, or it is a corner
+        if not (small > 1.0 and space.rng.random() < 0.5 and state < 2 and luxury.art(space)):
+            space.add(pick(space, style, 'plant'), 0)
+        space.bare_wall(style['painting_small'], 1.65)
+        return
+    if name == 'kitchen' and space.room.area > 8 and eating(space, style):
+        space.add(pick(space, style, 'plant'), 0)
+        return
+    space.add(pick(space, style, 'armchair'), 0.6)
+    space.add(pick(space, style, 'floor_lamp'), 0)
+    fill(space, style, 'side', SMALL_SIDE)
+    space.bare_wall(style['painting_small'], 1.65, count=2)
 
 
 def luxury_in(space, name):

@@ -137,7 +137,7 @@ def bar(space):
 
 
 def entrance(space):
-    """In the middle of the hall that one comes into a table with a tall vase on a round rug, and against a wall a mirror as high as somebody."""
+    """In the middle of the hall that one comes into a table with a tall vase and a bowl of fruit. No mirror: the large ones of the game are black here."""
     rng, home = space.rng, space.home
     place = free_place(space, 1.3, 1.3, clear=1.0)
     if place:
@@ -148,7 +148,6 @@ def entrance(space):
         a, b = turned(x, y, angle, 0.38, 0.12)
         home.put(P + 'bowl_fruit_02a', a, b, home.box_of(P + 'table_ornate_01a')[1][2], rng.uniform(0, 360))
         space.take(rect)
-    space.bare_wall([M + 'mirror_wall_l_13a', M + 'mirror_wall_l_02a'], 1.35)
     return bool(place)
 
 
