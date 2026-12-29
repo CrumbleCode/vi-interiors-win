@@ -367,9 +367,11 @@ def spots_of(shapes, layout, origin, level, rng):
         stand = floor.nearest(*place[:2], within=region)
         if stand and (kind != 'stand' or math.dist(floor.middle(stand), place[:2]) < 0.35):
             spots.append((kind, does, place, front, stand))
-    for cell in on_the_floor(floor, region, rng, doors_of(layout, level)):
+    tidy = (layout.get('household') or {}).get('state', 0) == 0
+    for number, cell in enumerate(on_the_floor(floor, region, rng, doors_of(layout, level))):
         x, y = floor.middle(cell)
-        spots.append(('floor', [('stand_sweep_withpushbroom', (8, 20)), ('stand_read_magazine', DAY), ('stand_drink_cellphone', DAY)], (x, y, 0.0), rng.uniform(-3.1, 3.1), cell))
+        sweep = [('stand_sweep_withpushbroom', (8, 20))] if tidy and number == 0 else []         # one place per storey, and nobody sweeps in a neglected home
+        spots.append(('floor', [*sweep, ('stand_read_magazine', DAY), ('stand_drink_cellphone', DAY)], (x, y, 0.0), rng.uniform(-3.1, 3.1), cell))
     return spots, sleepers, floor
 
 
