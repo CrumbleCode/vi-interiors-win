@@ -826,7 +826,7 @@ def furnish(home, plan, style, rng, stairs=None, kept=None):
     for name, places in (kept or {}).items():            # steps behind a door (stoop.py)
         spaces[name].clear += [rect for _, _, rect in places]
     for name, space in spaces.items():
-        lamps.hang(space, style, name, state)
+        lamps.hang(space, style, plans.like(name), state)
         for door in space.room.doors:
             if any(side == door.side and door.start < middle < door.end for side, middle, _ in (kept or {}).get(name, ())):
                 continue
@@ -834,6 +834,7 @@ def furnish(home, plan, style, rng, stairs=None, kept=None):
                 entrance(space, style, door)
         if state == 3 and squat.furnish(space, style, name):
             continue
+        name = plans.like(name)
         if name == 'studio' and not sleeping(space, style, name):      # first: it is the largest thing
             space.lacks['bed'] = 25
         if name in ('great', 'kitchen', 'studio') and cooking(space, style) is False:

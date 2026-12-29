@@ -481,3 +481,23 @@ def drawing(box, plan, step=0.33):
         rows.append(row)
         y -= step
     return '\n'.join(rows)
+
+
+# What a mansion has more of than any other home; each is as the room that it is called after here.
+AS = {'bed4': 'bed2', 'bed5': 'bed3', 'bath3': 'bath2', 'bath4': 'bath2', 'closet2': 'closet', 'den2': 'den', 'study2': 'study'}
+
+
+def like(name):
+    return AS.get(name, name)
+
+
+def known(table):
+    """The table with what it has for these rooms too."""
+    table.update({one: table[other] for one, other in AS.items() if other in table and one not in table})
+    return table
+
+
+for _table in (KINDS, BACK_DOOR, SIDE_ROOM):
+    known(_table)
+_names = lambda name: [name, *(one for one, other in AS.items() if other == name)]  # noqa: E731
+LINKS.update({(one, other): price for (a, b), price in list(LINKS.items()) for one in _names(a) for other in _names(b) if (one, other) not in LINKS})

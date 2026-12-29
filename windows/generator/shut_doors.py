@@ -4,7 +4,7 @@ import random
 
 from . import finish, plans
 
-PRIVATE = ('bath', 'bath2', 'closet', 'gents', 'ladies')
+PRIVATE = ('bath', 'bath2', 'bath3', 'bath4', 'closet', 'closet2', 'gents', 'ladies')
 BESIDE = 0.12                                            # metres of wall that stay beside it
 THICK, RAIL, RAIL_THICK = 0.03, 0.12, 0.012              # metres: the leaf, the boards on it, and how far those come out
 MIDDLE_RAIL, HANDLE = 0.95, 1.02                         # metres above the floor

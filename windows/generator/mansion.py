@@ -15,10 +15,12 @@ from . import plans, shape, stoop, storeys, villa
 ROOMS = {'hall': (18, 60, 3.0, 0), 'living': (34, 95, 4.6, 14), 'dining': (17, 42, 3.4, 9), 'kitchen': (17, 45, 3.4, 7), 'den': (18, 48, 3.6, 5), 'study': (11, 30, 2.8, 6),
          'bath': (5, 13, 1.9, 0), 'laundry': (5, 16, 1.9, 0), 'garage': (30, 90, 5.0, 0), 'bed': (22, 52, 4.0, 14), 'bed2': (14, 36, 3.3, 12), 'bed3': (13, 34, 3.2, 12), 'closet': (6, 18, 2.0, 0),
          'bath2': (5, 14, 1.9, 0)}
+plans.known(ROOMS)
 LOWER = ['living', 'kitchen', 'dining', 'bath', 'den', 'study', 'laundry']
 UPPER = ['bed', 'bath', 'bed2', 'closet', 'bath2', 'bed3', 'study', 'laundry', 'den']
 FLAT = ['living', 'kitchen', 'bed', 'bath', 'dining', 'bed2', 'closet', 'bath2', 'study', 'den', 'bed3', 'laundry']       # all on one floor
-GUESTS = (310, ['bed3', 'bath2']), (400, ['bed2', 'closet'])                                # a floor of so many square metres has rooms for guests too
+GUESTS_UP = (230, ['bed4', 'bath3']), (300, ['bed5', 'closet2', 'bath4'])
+GUESTS = (310, ['bed3', 'bath2']), (400, ['bed2', 'closet']), (480, ['den2', 'bath3', 'study2'])                                # a floor of so many square metres has rooms for guests too
 WISHES = {('living', 'kitchen'): 6, ('living', 'hall'): 4, ('dining', 'kitchen'): 5, ('bed', 'closet'): 5}      # that they are next to each other, else it costs this
 OPEN = {('hall', 'living'): 3.2, ('living', 'kitchen'): 2.6, ('living', 'dining'): 3.0}                        # pairs that are one to a guest, when they share so many metres
 LANDING = 8, 24, 1.5, 0                                  # the hall upstairs
@@ -396,11 +398,22 @@ def best_of(fixed, tiles, openings, wanted, rng, tries, most, taken=(), best=Non
     return best
 
 
+def joined(begin, tiles):
+    """The pieces of floor that one can get to from the first ones; what lies apart, as over a garage of its own, is no part of the house."""
+    reached, left = list(begin), list(tiles)
+    while True:
+        more = [tile for tile in left if any((shared := beside(tile, one)) and shared[2] - shared[1] > 1.1 for one in reached)]
+        if not more:
+            return [tile for tile in tiles if tile not in left]
+        reached += more
+        left = [tile for tile in left if tile not in more]
+
+
 def flat(plane, front, openings, rng, tries=120, halls_=6):
     """As design, of a villa with one floor: no stairs, and the rooms to sleep in beside the others."""
     down, begun, out = Table(plane), [], []
     for hall in halls(down, front, rng, keep=halls_, sizes=(12, 40), wish=20):
-        tiles = shape.rectangles(down.without(hall), least=1.2)
+        tiles = joined([hall], shape.rectangles(down.without(hall), least=1.2))
         how = dict(openings=openings, wanted=FLAT, rng=rng, most=36)
         if first := best_of([('hall', hall)], tiles, tries=max(20, tries // 3), **how):
             begun.append((first[0], len(begun), first, hall, tiles, how))
@@ -420,7 +433,7 @@ def design(lower, upper, front, below, above, garage, rng, tries=120, halls_=6, 
         options = flights(hall, front, up, rng, steps)
         if not options:
             continue
-        tiles = shape.rectangles(down.without(hall), least=1.2)
+        tiles = joined([hall], shape.rectangles(down.without(hall), least=1.2))
         some = {}
         for void, stairs, corridor in options:           # the best of each place of the stairs
             some.setdefault(stairs, []).append((void, corridor))
@@ -437,7 +450,7 @@ def design(lower, upper, front, below, above, garage, rng, tries=120, halls_=6, 
     for _, _, first, fixed, tiles, how, ones, stairs in sorted(begun, key=lambda one: one[:2])[:DEEP]:       # the best of them again, longer
         first, tops = best_of(fixed, tiles, tries=2 * tries, best=first, **how), []
         for void, corridor in rng.sample(ones, min(14, len(ones))):
-            up_ = [('hall', corridor), (villa.VOID, void)], shape.rectangles(up.without(void, corridor), least=1.2), above, UPPER, rng
+            up_ = [('hall', corridor), (villa.VOID, void)], joined([corridor], shape.rectangles(up.without(void, corridor), least=1.2)), above, UPPER + [name for least, names in GUESTS_UP for name in names if upper.area > least], rng
             found = best_of(*up_, max(8, tries // 6), 26)
             if found:
                 tops.append((found[0], len(tops), found, up_))

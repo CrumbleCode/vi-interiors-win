@@ -471,7 +471,7 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
     for part in ('papers', 'floors'):
         for storey in (villa.below, villa.above):
             for one in rects_of(storey):
-                look[part].setdefault(one, look[part].get(base(one), look[part]['living']))
+                look[part].setdefault(one, look[part].get(plans.like(base(one)), look[part]['living']))
     layout = {**start, 'rooms': [{'low': [villa_ + v for villa_, v in zip(start['origin'], (a, c, up))], 'high': [villa_ + v for villa_, v in zip(start['origin'], (b, d, up + (high if up else villa.low.get(base(one), high))))]}
                                  for storey, up, high in ((villa.below, 0, villa.height), (villa.above, villa.height, villa.ceiling)) for one, (a, b, c, d) in rects_of(storey).items()]}
     layout['rooms'] = [{'low': np.min([room['low'] for room in layout['rooms']], axis=0).tolist(), 'high': np.max([room['high'] for room in layout['rooms']], axis=0).tolist(), 'boxes': layout['rooms']}]

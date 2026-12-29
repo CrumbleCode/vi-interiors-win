@@ -1148,7 +1148,7 @@ NAMES = {'great': 'living room with kitchen', 'studio': 'one room to live, cook 
 
 
 def rooms_of(plan):
-    beds = sum(name in ('bed', 'bed2', 'bed3') for name in plan.rooms)
+    beds = sum(plans.like(name) in ('bed', 'bed2', 'bed3') for name in plan.rooms)
     parts = [NAMES[name] for name in ('great', 'studio', 'living', 'kitchen') if name in plan.rooms]
     parts += ['a bedroom' if beds == 1 else '%d bedrooms' % beds] if beds else []
     parts += [NAMES[name] for name in ('dining', 'den', 'bath', 'laundry', 'study', 'closet', 'garage') if name in plan.rooms]
@@ -1457,7 +1457,7 @@ def ready(game, name, home, plan, space, look, scheme, box, height):
         tale, childs = look.get('story'), []
         for number, (one, _, _) in enumerate(floors):
             for room in one.rooms.values() if tale and tale.household.children else ():
-                if room.name in ('bed2', 'bed3'):
+                if plans.like(room.name) in ('bed2', 'bed3'):
                     low, high = home.place(room.x0, room.y0, (height or 0) * number), home.place(room.x1, room.y1, (height or 0) * number + 2.4)
                     childs.append((low[0], high[0], low[1], high[1], low[2] - 0.2, high[2]))
         dressing.dress(home.items, Path(game.members_path).parent, random.Random(name), dressing.fits_them(tale and tale.called, tale.state if tale else 0, childs))
@@ -1483,7 +1483,7 @@ def street_doors(chosen):
     return (area, len(numbers), start, box, ceiling, numbers), why
 
 
-PRIVATE = ('bath', 'bath2', 'closet', 'gents', 'ladies')
+PRIVATE = ('bath', 'bath2', 'bath3', 'bath4', 'closet', 'closet2', 'gents', 'ladies')
 
 
 def with_shut_doors(building, chosen, doors):

@@ -10,7 +10,7 @@ from . import plans
 LEAF_WIDE, LEAF_THICK = 1.1, 0.12
 NARROW = 1.75                                            # metres: in such a hall an open door leaves no way past it, so none starts open or ajar into it
 BEFORE_WINDOW = 0.6                                      # metres: an open door so near a wall stands before the window in it
-SHUT = {'bed': 0.25, 'bed2': 0.35, 'bed3': 0.35, 'bath': 0.3, 'bath2': 0.45, 'laundry': 0.5, 'closet': 0.5, 'garage': 0.85, 'study': 0.3, 'den': 0.15}     # how often
+SHUT = plans.known({'bed': 0.25, 'bed2': 0.35, 'bed3': 0.35, 'bath': 0.3, 'bath2': 0.45, 'laundry': 0.5, 'closet': 0.5, 'garage': 0.85, 'study': 0.3, 'den': 0.15})     # how often
 AJAR = 0.2
 # Of a business: who works there leaves the doors open, those of the toilets fall shut.
 AT_WORK = {'gents': 0.9, 'ladies': 0.9, 'bath': 0.9, 'bath2': 0.9, 'office': 0.35, 'store': 0.3, 'archive': 0.4, 'workshop': 0.3, 'bench': 0.3, 'meeting': 0.3, 'exam': 0.3, 'exam2': 0.4, 'kennel': 0.6, 'closet': 0.8}
