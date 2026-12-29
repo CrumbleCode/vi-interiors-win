@@ -514,12 +514,17 @@ def loose_kitchen(space, style):
     return True
 
 
+TIGHT = 0.9                                              # what it costs that the chairs have little room behind them: less than two chairs more are worth
+
+
 def eating(space, style, small=False):
     """A table with chairs in the middle of the free floor; for two where there is no room for more."""
     home, room, rng = space.home, space.room, space.rng
     found = []
-    tables = [(table, 0.35, 0.3) for table in pick(space, style, 'dining_table')] if not small else [(table, 0.15, 0.1) for table in SMALL_TABLES]
-    for table, behind, beside in tables:
+    tables = [(table, behind, beside, tight) for table in pick(space, style, 'dining_table') for behind, beside, tight in ((0.35, 0.3, 0), (0.12, 0.1, TIGHT))]
+    if small:
+        tables = [(table, 0.15, 0.1, 0) for table in SMALL_TABLES]
+    for table, behind, beside, tight in tables:
         wide, deep, _ = space.size(table)
         chair = style['dining_chair'][style['dining_table'].index(table) % len(style['dining_chair']) if not small else 0]
         depth = space.size(chair)[1]
@@ -542,9 +547,10 @@ def eating(space, style, small=False):
                             continue
                         seats = 2 * len(sides) + len(ends)
                         near = min((math.hypot(x - w[0], y - w[1]) for w in (((v.middle, room.wall(v.side)) if v.side in ('north', 'south') else (room.wall(v.side), v.middle)) for v in room.windows)), default=3)
-                        cost = -0.6 * min(seats, 6) + 0.25 * near + rng.random() * 0.2
+                        cost = -0.6 * min(seats, 6) + 0.25 * near + rng.random() * 0.2 + tight
                         found.append((cost, len(found), table, chair, x, y, facing, sides, ends, (x - solid[0], x + solid[0], y - solid[1], y + solid[1])))
-    best = next((one for one in sorted(found)[:60] if kitchens.leaves_a_way(space, [one[-1]])), None)
+    found.sort()
+    best = next((one for one in (*found[:60], *found[60::max(1, len(found) // 60)]) if kitchens.leaves_a_way(space, [one[-1]])), None)
     if best is None:
         return not small and eating(space, style, True)
     _, _, table, chair, x, y, facing, sides, ends, rect = best
