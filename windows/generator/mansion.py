@@ -18,7 +18,7 @@ ROOMS = {'hall': (18, 60, 3.0, 0), 'living': (34, 95, 4.6, 14), 'dining': (17, 4
 plans.known(ROOMS)
 LOWER = ['living', 'kitchen', 'dining', 'bath', 'den', 'study', 'laundry']
 UPPER = ['bed', 'bath', 'bed2', 'closet', 'bath2', 'bed3', 'study', 'laundry', 'den']
-FLAT = ['living', 'kitchen', 'bed', 'bath', 'dining', 'bed2', 'closet', 'bath2', 'study', 'den', 'bed3', 'laundry']       # all on one floor
+FLAT = ['living', 'kitchen', 'bath', 'bed', 'dining', 'bed2', 'closet', 'bath2', 'study', 'den', 'bed3', 'laundry']       # all on one floor
 GUESTS_UP = (230, ['bed4', 'bath3']), (300, ['bed5', 'closet2', 'bath4'])
 GUESTS = (310, ['bed3', 'bath2']), (400, ['bed2', 'closet']), (480, ['den2', 'bath3', 'study2'])                                # a floor of so many square metres has rooms for guests too
 WISHES = {('living', 'kitchen'): 6, ('living', 'hall'): 4, ('dining', 'kitchen'): 5, ('bed', 'closet'): 5}      # that they are next to each other, else it costs this
@@ -31,6 +31,7 @@ CORRIDOR = 1.5, 2.7
 BESIDE = 0.8                                             # metres of the hall at least to each side of the middle of the front door
 GALLERY, NARROWEST_VOID = 1.7, 2.6
 NOT_REACHED = 80
+FORGOTTEN, WITHOUT = 0.5, {'bath': 60, 'bed': 60, 'kitchen': 60}      # for a square metre that is no room; for a house without one
 SAME_WALL = 0.12                                         # metres
 DEEP = 4                                                 # of the halls with their stairs, how many are worked out
 
@@ -409,6 +410,11 @@ def joined(begin, tiles):
         left = [tile for tile in left if tile not in more]
 
 
+def unused(plane, begin, tiles):
+    """What it costs that a part of the floor is no room, as it lies apart."""
+    return FORGOTTEN * max(0.0, plane.area - sum(map(size, (*begin, *tiles))) - 0.12 * plane.area)
+
+
 def flat(plane, front, openings, rng, tries=120, halls_=6):
     """As design, of a villa with one floor: no stairs, and the rooms to sleep in beside the others."""
     down, begun, out = Table(plane), [], []
@@ -416,10 +422,11 @@ def flat(plane, front, openings, rng, tries=120, halls_=6):
         tiles = joined([hall], shape.rectangles(down.without(hall), least=1.2))
         how = dict(openings=openings, wanted=FLAT, rng=rng, most=36)
         if first := best_of([('hall', hall)], tiles, tries=max(20, tries // 3), **how):
-            begun.append((first[0], len(begun), first, hall, tiles, how))
+            begun.append((first[0] + unused(plane, [hall], tiles), len(begun), first, hall, tiles, how))
     for _, _, first, hall, tiles, how in sorted(begun, key=lambda one: one[:2])[:DEEP]:
         found = best_of([('hall', hall)], tiles, tries=3 * tries, best=first, **how)
-        out.append((found[0], Draft(found[2].storey(found[1]), villa.Storey({}, [], []), None, '%.0f, one floor' % found[0])))
+        price = found[0] + unused(plane, [hall], tiles) + sum(cost for name, cost in WITHOUT.items() if name not in found[1])
+        out.append((price, Draft(found[2].storey(found[1]), villa.Storey({}, [], []), None, '%.0f, one floor' % price)))
     return sorted(out, key=lambda one: one[0])
 
 
@@ -446,15 +453,17 @@ def design(lower, upper, front, below, above, garage, rng, tries=120, halls_=6, 
             how = dict(openings=below, wanted=wanted, rng=rng, most=36, taken=[(wall, *sorted((back, end)), 0)])
             first = best_of([('hall', hall)], tiles, tries=max(20, tries // 3), **how)
             if first:
-                begun.append((first[0], len(begun), first, [('hall', hall)], tiles, how, ones, stairs))
+                begun.append((first[0] + unused(lower, [hall], tiles), len(begun), first, [('hall', hall)], tiles, how, ones, stairs))
     for _, _, first, fixed, tiles, how, ones, stairs in sorted(begun, key=lambda one: one[:2])[:DEEP]:       # the best of them again, longer
         first, tops = best_of(fixed, tiles, tries=2 * tries, best=first, **how), []
+        apart = unused(lower, [fixed[0][1]], tiles)
         for void, corridor in rng.sample(ones, min(14, len(ones))):
             up_ = [('hall', corridor), (villa.VOID, void)], joined([corridor], shape.rectangles(up.without(void, corridor), least=1.2)), above, UPPER + [name for least, names in GUESTS_UP for name in names if upper.area > least], rng
             found = best_of(*up_, max(8, tries // 6), 26)
             if found:
-                tops.append((found[0], len(tops), found, up_))
+                tops.append((found[0] + unused(upper, [corridor, void], up_[1]), len(tops), found, up_))
         for _, _, found, up_ in sorted(tops, key=lambda one: one[:2])[:3]:
             second = best_of(*up_, tries, 26, best=found)
-            out.append((first[0] + second[0], Draft(first[2].storey(first[1]), second[2].storey(second[1], {}), stairs, '%.0f below, %.0f above' % (first[0], second[0]))))
+            above_ = second[0] + unused(upper, [rect for _, rect in up_[0]], up_[1]) + (60 if 'bath' not in second[1] else 0)
+            out.append((first[0] + apart + above_, Draft(first[2].storey(first[1]), second[2].storey(second[1], {}), stairs, '%.0f below, %.0f above' % (first[0] + apart, above_))))
     return sorted(out, key=lambda one: one[0])

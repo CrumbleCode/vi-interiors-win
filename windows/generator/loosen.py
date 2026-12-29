@@ -199,3 +199,34 @@ def loosen(layout, shapes, rng):
                 break
         done.add(id(item))
     return turned, moved
+
+
+def apart(P, Q):
+    """How far two convex shapes go into each other, in metres; less than nought when they are apart."""
+    best = math.inf
+    for shape in (P, Q):
+        for (a, b), (c, d) in zip(shape, [*shape[1:], shape[0]]):
+            long = math.hypot(c - a, d - b) or 1
+            out = (b - d) / long, (c - a) / long
+            p, q = ([x * out[0] + y * out[1] for x, y in one] for one in (P, Q))
+            best = min(best, min(max(p), max(q)) - max(min(p), min(q)))
+    return best
+
+
+def one_rug(layout, box_of):
+    """Takes the smaller of two rugs away that lie over each other. Gives how many."""
+    rugs = []
+    for item in layout['items']:
+        if not re.search(r'_rug_', item['model']):
+            continue
+        (x0, y0, _), (x1, y1, _) = box_of(item['model'])
+        wide, long = (item.get('stretch') or (1, 1))[:2]
+        turn = 2 * math.atan2(item['rotation'][2], item['rotation'][3])
+        rugs.append(([(item['position'][0] + u * wide * math.cos(turn) - v * long * math.sin(turn), item['position'][1] + u * wide * math.sin(turn) + v * long * math.cos(turn))
+                      for u, v in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], abs((x1 - x0) * (y1 - y0) * wide * long), item))
+    gone = []
+    for corners, area, item in sorted(rugs, key=lambda one: one[1]):
+        if any(other is not item and other not in gone and abs(other['position'][2] - item['position'][2]) < 0.5 and apart(corners, there) > 0.02 for there, _, other in rugs):
+            gone.append(item)
+    layout['items'][:] = [item for item in layout['items'] if not any(item is one for one in gone)]
+    return len(gone)

@@ -1609,6 +1609,9 @@ def complete(game, name, building, made, look, scheme, called, box, height, area
         print(f'{name}: {seats} more places to sit, as its floor was bare')
     turned, moved = loosen.loosen(home.interior, shapes, random.Random('loose ' + name))
     print(f'{name}: {turned} things stand less square, {moved} tables came off the wall')
+    if gone := loosen.one_rug(home.interior, home.box_of):
+        print(f'{name}: {gone} rugs lay over another and are gone')
+        home.items[:] = home.interior['items']
     if gone := passage.clear(home.interior, shapes):
         print(f'{name}: stood in the way and is gone: {gone}')
         home.items[:] = home.interior['items']           # which is what is saved
