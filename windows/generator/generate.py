@@ -48,7 +48,7 @@ SEEN_SHUT = {
     'ky_27b_housestilt_031': {3: 'a piece of wall beside the sliding door'},
     'tw7_19_01': {1: 'a piece of wall beside the front door'},
     'ky_41_house_02': {1: 'it is under the roof, without stairs'},
-    'sb_45_house_06': {9: 'a metre above the ground, without steps', 11: 'a metre above the ground, without steps'},
+    'sb_45_house_06': {1: 'it goes under the floor', 9: 'a metre above the ground, without steps', 11: 'a metre above the ground, without steps'},
     'ky_41_house_04': {0: 'a piece of wall beside the front door', 1: 'a piece of wall beside the front door'},
     'tr_abi_02_house10a': {0: 'a piece of wall beside the front door', 1: 'a piece of wall beside the front door'},
 }
@@ -1269,7 +1269,7 @@ def main(game, name, model, style=None, seed=1, tries=6, quiet=False, wanted=Non
         doors = [min(doors, key=lambda one: math.dist(one[0][:2], place)) for place in part[0]]
     below = None if shop else lambda home: garage_below(game, name, model, building, doors, collisions, look, scheme, seed, home)
     height = 0
-    for storey in storey_heights(building, doors, front_door)[:2] if most > 1 else ():
+    for storey in storey_heights(building, doors, front_door)[:3] if most > 1 else ():
         chosen = with_front_door(building, doors, front_door, game.own_places, collisions, things_on_map(game), storey)
         if not isinstance(chosen, str) and chosen[0][0] <= MOST_AREA:
             height = storey
