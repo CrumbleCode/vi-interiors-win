@@ -6,11 +6,12 @@
 //! folder loads from there, as on Linux.
 
 use std::cell::RefCell;
-use std::ffi::{CStr, c_char};
+use std::ffi::{CStr, CString, c_char};
 use std::path::Path;
 use std::sync::OnceLock;
 
-use crate::hooks::{Hooks, Regs};
+use crate::hooks::{HookCallback, Hooks, Regs};
+use crate::made;
 use crate::{NOT_THIS_GAME, log};
 
 /// The game's function that makes a Windows path: `(wide path out, path)`, the path in UTF-8.
@@ -21,6 +22,44 @@ const GAME_FOLDER: &str = "G:/pack/";
 const LONGEST_PATH: usize = 255;
 
 static PACKS: OnceLock<Packs> = OnceLock::new();
+
+/// Upstream's, in loader-mod: where the game reads its pack list, and its function that adds one, `(manager, path, type, 0, 0, 0)`.
+const READ_PACK_LIST: usize = 0x1E1_9350;
+const ADD_PACK: usize = 0x275_9E60;
+type AddPack = unsafe extern "win64" fn(u64, *const c_char, i32, usize, usize, usize) -> u8;
+
+/// The packs without an interior, which upstream's list does not have, and what else runs there.
+struct Shared {
+    title_base: usize,
+    paths: Vec<CString>,
+    then: OnceLock<(HookCallback, usize)>,
+}
+
+static SHARED: OnceLock<Shared> = OnceLock::new();
+
+/// What to run before the function at this address in place of `before`: where the game reads its pack list, the shared packs are added first.
+pub fn with_shared(address: usize, before: HookCallback, user: usize) -> (HookCallback, usize) {
+    match SHARED.get() {
+        Some(shared) if address == shared.title_base + READ_PACK_LIST && shared.then.set((before, user)).is_ok() => (add_shared, 0),
+        _ => (before, user),
+    }
+}
+
+/// Runs before the game reads its pack list, on the game's own thread.
+unsafe extern "C" fn add_shared(_user: usize, regs: *mut Regs) {
+    let Some(shared) = SHARED.get() else { return };
+    // SAFETY: the signature of the title function at this address in 1.0.2.1: `stage` compared the build's bytes.
+    let add_pack: AddPack = unsafe { std::mem::transmute(shared.title_base + ADD_PACK) };
+    for path in &shared.paths {
+        // SAFETY: rcx is the pack manager the hooked function was called with; the path outlives the call.
+        let added = unsafe { add_pack((*regs).rcx, path.as_ptr(), 0, 0, 0, 0) } != 0;
+        log::info(&format!("shared pack {}: {}", path.to_string_lossy(), if added { "added" } else { "not added, or already" }));
+    }
+    if let Some((then, user)) = shared.then.get() {
+        // SAFETY: what upstream staged for this place, with the same registers.
+        unsafe { then(*user, regs) };
+    }
+}
 
 struct Packs {
     /// The mod's `pack` folder, with a slash at the end.
@@ -90,6 +129,10 @@ pub fn stage(title_base: usize, mod_dir: &str) -> Result<(), String> {
         return Ok(());
     };
     log::info(&format!("{} packs in the mod's own folder", packs.names.len()));
+    let paths: Vec<CString> = packs.names.iter().filter(|name| name.starts_with(made::SHARED)).filter_map(|name| CString::new(format!("{GAME_FOLDER}{name}")).ok()).collect();
+    if !paths.is_empty() {
+        let _ = SHARED.set(Shared { title_base, paths, then: OnceLock::new() });
+    }
     let _ = PACKS.set(packs);
     // SAFETY: whole instructions of build 1.0.2.1, compared before anything is written.
     let staged = unsafe { Hooks.stage_entry(title_base + WINDOWS_PATH, &WINDOWS_PATH_BYTES, Some(find_file), None, 0, None) };
@@ -161,5 +204,12 @@ mod tests {
             regs.rdx = 0;
             find_file(0, &mut regs);
         }
+    }
+
+    #[test]
+    fn upstream_adds_packs_at_the_same_place() {
+        let upstream = include_str!("../../../../mod/loader-mod/src/lib.rs");
+        assert!(upstream.contains("const READ_PACK_LIST: usize = 0x1E1_9350;") && upstream.contains("const ADD_PACK: usize = 0x275_9E60;"));
+        assert!(upstream.contains("const PACK_FOLDER: i32 = 0;"));
     }
 }

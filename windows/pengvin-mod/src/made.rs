@@ -28,6 +28,14 @@ const HOME: &str = "int_home_";
 /// Two interiors whose doors are this near, in metres, are in the same building.
 const SAME_BUILDING: f64 = 4.0;
 
+/// What the names of packs begin with that have no interior: the models that more buildings of an extension have. (The game has room for some 29,000 models
+/// of all packs together, and counts one again for every pack that it is in.)
+pub const SHARED: &str = "vi_shared_";
+
+fn is_shared(name: &str) -> bool {
+    name.starts_with(SHARED)
+}
+
 struct Order {
     name: String,
     recipe: Recipe,
@@ -108,6 +116,9 @@ fn put_in_place(folder: &Path, name: &str) -> std::io::Result<()> {
     // A virus scanner that looks at the new files keeps their folder from being moved, but they can be read.
     if fs::rename(&new, &pack).is_err() {
         copy(&new, &pack)?;
+    }
+    if is_shared(name) {
+        return Ok(());
     }
     fs::copy(pack.join(INTERIOR), folder.join(INTERIORS).join(format!("{name}.json"))).map(|_| ())
 }
@@ -198,7 +209,7 @@ fn tidy(folder: &Path) -> Vec<Order> {
     }
     let mut orders = Vec::new();
     for (name, sum, bytes) in recipes {
-        let is_there = folder.join(INTERIORS).join(format!("{name}.json")).is_file();
+        let is_there = is_shared(&name) || folder.join(INTERIORS).join(format!("{name}.json")).is_file();
         if is_there && made_from(&folder.join(PACKS).join(&name)) == Some(sum) {
             continue;
         }
@@ -207,6 +218,8 @@ fn tidy(folder: &Path) -> Vec<Order> {
             Err(problem) => log::error(&format!("{name}.recipe: {problem}")),
         }
     }
+    // First what the others cannot do without.
+    orders.sort_by_key(|order| !is_shared(&order.name));
     orders
 }
 
@@ -261,7 +274,7 @@ fn make(folder: &Path, order: &Order, copies: &Copies) -> Result<usize, String> 
             fs::create_dir_all(parent).and_then(|()| fs::write(&file, data)).map_err(|problem| format!("{}: {problem}", file.display()))
         },
     )?;
-    if !pack.join(INTERIOR).is_file() {
+    if !is_shared(&order.name) && !pack.join(INTERIOR).is_file() {
         return Err("the recipe does not say what the interior is".into());
     }
     fs::write(pack.join(MADE_FROM), format!("{:08x}\r\n", order.sum)).map_err(|problem| problem.to_string())?;
@@ -269,21 +282,26 @@ fn make(folder: &Path, order: &Order, copies: &Copies) -> Result<usize, String> 
 }
 
 fn make_all(folder: &Path, orders: &[Order], copies: &Copies) -> String {
-    let mut made = 0;
+    let (mut made, shared) = (0, orders.iter().filter(|order| is_shared(&order.name)).count());
     for order in orders {
         let started = Instant::now();
         match make(folder, order, copies) {
             Ok(size) => {
-                made += 1;
+                made += usize::from(!is_shared(&order.name));
                 log::info(&format!("{}: the pack is made, {} KB in {:.1} s", order.name, size >> 10, started.elapsed().as_secs_f64()));
             }
             Err(problem) => {
                 log::error(&format!("{}: the pack cannot be made: {problem}", order.name));
                 let _ = fs::remove_dir_all(folder.join(WAITING).join(&order.name));
+                if is_shared(&order.name) {
+                    // The buildings would have holes without it: they stay as they are.
+                    made = 0;
+                    break;
+                }
             }
         }
     }
-    let failed = orders.len() - made;
+    let failed = orders.len() - shared - made;
     log::info(&format!("{made} packs are ready for the next start, {failed} are not"));
     match (made, failed) {
         (0, _) => "VI Interiors could not prepare its buildings: see addon-packs.log in its folder".into(),
@@ -331,7 +349,7 @@ fn preparing(count: usize) -> String {
 
 /// Tells the player, once in the world, that the packs are being made.
 pub fn in_world() {
-    let count = ORDERS.lock().unwrap_or_else(|broken| broken.into_inner()).len();
+    let count = ORDERS.lock().unwrap_or_else(|broken| broken.into_inner()).iter().filter(|order| !is_shared(&order.name)).count();
     if count > 0 {
         say(preparing(count), 1);
     }
@@ -431,6 +449,31 @@ mod tests {
         fs::remove_file(file).unwrap();
         assert!(tidy(&folder).is_empty());
         assert!(!folder.join("pack/int_a").exists() && !folder.join("interiors/int_a.json").exists());
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_shared_pack_has_no_interior_and_comes_first() {
+        let folder = folder("shared");
+        fs::write(folder.join("recipes/int_a.recipe"), recipe(&[("setup2.xml", "one"), (INTERIOR, "{1}")])).unwrap();
+        fs::write(folder.join("recipes/vi_shared_homes.recipe"), recipe(&[("setup2.xml", "models")])).unwrap();
+        let orders = tidy(&folder);
+        assert_eq!(orders.iter().map(|order| &order.name[..]).collect::<Vec<_>>(), ["vi_shared_homes", "int_a"]);
+        assert!(make_all(&folder, &orders, &Copies::new()).starts_with("VI Interiors is done. "));
+        assert!(tidy(&folder).is_empty() && tidy(&folder).is_empty(), "both are there, also at the start after that");
+        assert_eq!(text(folder.join("pack/vi_shared_homes/setup2.xml")), "models");
+        assert_eq!(names(&folder.join(INTERIORS)), ["int_a.json"]);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn without_the_shared_models_no_building_is_made() {
+        let folder = folder("not-shared");
+        fs::write(folder.join("recipes/int_a.recipe"), recipe(&[("setup2.xml", "one"), (INTERIOR, "{1}")])).unwrap();
+        fs::write(folder.join("recipes/vi_shared_homes.recipe"), recipe(&[("a", "x"), ("a/b", "a folder cannot be where a file is")])).unwrap();
+        let said = make_all(&folder, &tidy(&folder), &Copies::new());
+        assert!(said.contains("could not prepare"), "{said}");
+        assert!(!folder.join(WAITING).join("int_a").exists());
         fs::remove_dir_all(folder).unwrap();
     }
 

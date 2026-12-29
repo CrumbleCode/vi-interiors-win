@@ -13,7 +13,7 @@ use windows_sys::Win32::System::Memory::{
 };
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
-use crate::{after_load, emptied, image, log, plants, vicehook};
+use crate::{after_load, emptied, image, log, packs, plants, vicehook};
 
 /// The registers at the start of a hooked function. What a callback changes here, the function gets.
 #[repr(C)]
@@ -125,6 +125,7 @@ impl Hooks {
             log::error("this version of the mod needs a hook that the Windows layer does not have yet");
             return false;
         }
+        let (before, user) = packs::with_shared(address, before, user);
         // SAFETY: the caller's.
         unsafe { self.stage_before(address, expected, before, user, true) }
     }
