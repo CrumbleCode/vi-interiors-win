@@ -240,8 +240,8 @@ FURNITURE = {
     'panelled': {'sofa': 'sofa_37a_3s sofa_28a_3s sofa_02a_2s', 'bed': 'bed_queen_04a bed_double_02b'},
     'faded': {'sofa': 'sofa_08a_3s sofa_31a_2s sofa_02a_2s', 'sofa_small': 'sofa_08a_2s', 'bed': 'bed_double_int101_mot1_01a bed_queen_04a'},
     'worn': {'sofa': 'sofa_28a_3s sofa_31a_2s sofa_01a_2s', 'bed': 'bed_queen_04a bed_double_int101_mot1_01c'},
-    'riviera': {'dining_table': 'table_dining_08a table_dining_26a', 'dining_chair': 'chair_modern_12a', 'bed': 'bed_king_02a bed_double_ornate_01c'},
-    'gallery': {'sofa': 'sofa_38e sofa_38d sofa_33a_3s', 'dining_chair': 'chair_modern_26a', 'bed': 'bed_king_02a bed_double_nb15b_hotel_01a'},
+    'riviera': {'dining_table': 'table_dining_08a table_dining_26a', 'dining_chair': 'chair_modern_12a', 'bed': 'bed_king_02a bed_double_ornate_01c bed_queen_02a'},
+    'gallery': {'sofa': 'sofa_38e sofa_38d sofa_33a_3s', 'dining_chair': 'chair_modern_26a', 'bed': 'bed_king_02a bed_double_nb15b_hotel_01a bed_queen_02a'},
 }
 
 

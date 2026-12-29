@@ -588,7 +588,7 @@ def sleeping(space, style, name):
                 if not any(free):
                     continue
                 faces_door = any(d.side == OPPOSITE[side] and d.start < middle < d.end for d in room.doors)
-                cost = order * 0.15 + (2 - tables) * 1.0 + (2 - sum(free)) * 0.4 + 0.8 * bool(space.windows(side, middle - wide / 2, middle + wide / 2)) + 0.4 * faces_door + rng.random() * 0.2
+                cost = order * 0.15 + 2.5 * (bool(style.get('villa')) and not children and order >= len(beds)) + (2 - tables) * 1.0 + (2 - sum(free)) * 0.4 + 0.8 * bool(space.windows(side, middle - wide / 2, middle + wide / 2)) + 0.4 * faces_door + rng.random() * 0.2
                 cost += 0.3 * min(space.corner(side, middle, wide), 1) if tables < 2 else 0
                 past = (room.deep if side in ('north', 'south') else room.wide) - deep
                 if past < PAST_BED:                      # it would cut the room in two: with its head to a short wall, or a smaller one
