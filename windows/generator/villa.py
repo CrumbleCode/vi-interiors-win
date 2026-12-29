@@ -348,7 +348,9 @@ def shell(home, villa, start):
             home.sheets(*wider(rect, below, half), villa.low[base(name)] + half)
     if villa.low:
         home.raised = Ceilings(below, villa.low, home.ceiling)
-    home.storeys = 2 if above else 1                     # the ceiling of a villa of one floor was made as the floor over it
+    if not above:                                        # the ceiling of a villa of one floor was made as the floor over it: its inner walls go up to that
+        home.top_ceiling = home.ceiling
+    home.storeys = 2 if above else 1
     return kept
 
 

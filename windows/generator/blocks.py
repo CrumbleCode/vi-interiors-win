@@ -200,7 +200,7 @@ def as_list(t):
     return [t.model, *(round(v, 4) for v in t.at), *(round(v, 5) for v in t.turn)]
 
 
-ONE_SIDED = re.compile(r'shelf_supermarket_0')
+ONE_SIDED = re.compile(r'shelf_supermarket_0|com_shelving_0')
 
 
 def both_sides(piece):

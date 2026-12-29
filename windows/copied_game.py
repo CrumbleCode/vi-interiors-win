@@ -7,6 +7,7 @@ usage: copied_game.py COPIES TABLES RELEASE LISTS ID LAYOUT.json OUT [--as-upstr
        COPIES: the folder of copies; TABLES: a folder of tables of the game's archives, *.toc; RELEASE: a release of upstream's, unpacked; LISTS: the folder of its lists
 """
 import functools
+import hashlib
 import math
 import os
 import pickle
@@ -246,9 +247,21 @@ layout_pack.corners = corners
 layout_pack.stock_definition = stock_definition
 
 
+def same_names(new, items, real=layout_pack.copies_of):
+    """As upstream's, but a copy has one name in all buildings: {Copy: name}."""
+    return {copy: 'vi_solid_' + hashlib.sha256(repr(tuple(copy)).encode()).hexdigest()[:20] for copy in real(new, items)}
+
+
+upstream_names = layout_pack.copies_of                   # those in its releases
+if os.environ.get('VI_SAME_NAMES'):
+    layout_pack.copies_of = same_names
+
+
 def cut_boxes(layout, real=room_pack.cut_boxes):
-    """As upstream's, but of glass that goes on under the floor all is cut out, not only what is above it."""
-    return real({**layout, 'openings': [{**o, 'low': [*o['low'][:2], min(o['pane'], o['low'][2])]} if 'pane' in o else o for o in layout['openings']]})
+    """As upstream's, but of glass that goes on under the floor all is cut out, not only what is above it. A window that went with the box behind it
+    (facade.without_pockets) has no glass left to cut."""
+    gone = lambda o: o.get('window') and any(all(a - 0.005 <= u and v <= b + 0.005 for a, b, u, v in zip(box['low'], box['high'], o['low'], o['high'])) for box in layout['cutout']['boxes'])
+    return real({**layout, 'openings': [{**o, 'low': [*o['low'][:2], min(o['pane'], o['low'][2])]} if 'pane' in o else o for o in layout['openings'] if not gone(o)]})
 
 
 room_pack.cut_boxes = cut_boxes
@@ -348,7 +361,7 @@ class Game:
     def take_rows(self, folder):
         """Finds the rows of the game's files among those of a pack of upstream's."""
         new, layout = folder.name, room_pack.read_room_layout(ROOT / 'interiors' / (folder.name[4:] + '.json'))
-        copies = {name_hash(name): (name, copy) for copy, name in layout_pack.copies_of(new, layout['items']).items()}
+        copies = {name_hash(name): (name, copy) for copy, name in upstream_names(new, layout['items']).items()}
         if 'cutout' in layout:
             for number, part in enumerate(room_pack.cutouts(layout)):
                 name = room_pack.cutout_name(new, number)
