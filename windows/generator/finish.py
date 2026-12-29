@@ -123,7 +123,8 @@ def doorways(home, plan, side):
             out += [(m - half, m + half, True) for m in middles if side.first - half < m < side.last + half]
     out += shut_holes(plan, side)
     out += [(first, last, False) for along, at, first, last in plan.passages if along == side.along and abs(at - side.at) < 0.02]
-    out += [(first, last, False) for along, at, first, last in plan.open if along == side.along and abs(abs(at - side.at) - plans.THICK / 2) < 0.02]
+    # Of two parts of one room (villa.py) the side of one can be on the line itself.
+    out += [(first, last, False) for along, at, first, last in plan.open if along == side.along and min(abs(abs(at - side.at) - plans.THICK / 2), abs(at - side.at)) < 0.02]
     origin, axis = home.interior['origin'], 0 if side.along == 'x' else 1
     for opening in home.interior['openings']:
         if opening.get('window') or 'to' in opening or abs(opening['low'][2] - origin[2] - home.base) > 1 or (opening['side'] in ('north', 'south')) != (axis == 0):

@@ -92,6 +92,19 @@ class Bands(unittest.TestCase):
         self.assertEqual([(way, *(round(v, 3) for v in rest)) for way, *rest in villa.bands(house, 3.45, 0.1)], [('y', 1, 5, 5, 3.0, 3.55)])
 
 
+class OpenSides(unittest.TestCase):
+    def test_no_skirting_where_two_parts_of_a_room_meet(self):
+        from types import SimpleNamespace
+
+        from windows.generator import finish
+        storey = villa.Storey({'hall': [(-6.6, -0.5, 0.7, 6.6), (-4.0, -0.5, 6.6, 8.3)]}, [], [])
+        plan = villa.plan_of(storey, [], [])
+        home = SimpleNamespace(interior={'origin': [0, 0, 0], 'openings': []}, base=0)
+        found = {name: [finish.doorways(home, plan, side) for side in finish.sides_of(room)] for name, room in plan.rooms.items()}
+        self.assertEqual(found['hall'][1], [(-4.0, -0.5, False)])
+        self.assertEqual(found['hall_2'][0], [(-4.0, -0.5, False)])
+
+
 class Falls(unittest.TestCase):
     def test_a_door_without_a_balcony(self):
         house = villa.Villa(model='x', floor=-1.0, height=3.6, ceiling=2.5, below=villa.Storey({'hall': [(0, 9, 0, 5)]}, [], []), above=villa.Storey({'bed': [(0, 9, 0, 5)]}, [], []),
