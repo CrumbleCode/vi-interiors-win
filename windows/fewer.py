@@ -1,4 +1,4 @@
-"""Fewer models of our own. The game has room for about 33,000 of them beside its own, of all the mods together, and stops while it loads when there are more. Every
+"""Fewer models of our own. The game has room for about 33,000 of them beside its own, of all the mods together. Every
 wall, board and frame of another size was one.
 
 shared(items): the things of an interior as they are to be placed, after with_colours (copied_game.py):
@@ -54,7 +54,16 @@ def models_for(panels):
     return out
 
 
+MOST_THINGS = 1500                                       # in a building whose solid walls are of pieces: the game stops where four villas of 3,000 are near each other
+
+
 def shared(items):
+    out = pieces(items, True)
+    return out if len(out) <= MOST_THINGS else pieces(items, False)
+
+
+def pieces(items, split):
+    """split: the solid walls inside painted ones are of usual sizes, and not one of its own size each."""
     stand = {n: upright(item) for n, item in enumerate(items) if item['model'] == PLASTER and 'stretch' in item and 'paper' not in item and item.get('scale', [1, 1]) == [1, 1]}
     panels = {n: tuple(item['stretch']) for n, item in stand.items() if item}
     models, out = models_for(panels), []
@@ -66,7 +75,8 @@ def shared(items):
         elif item['model'] == rooms.WALL and 'paper' in item and sorted((item['stretch'][0] * rooms.WALL_LONG, item['stretch'][1] * THICK, item['stretch'][2] * rooms.WALL_HIGH))[1] < NARROW:
             out.append({**item, 'paper_at': [0.0, 0.0, 0.0]})
         elif item.get('core'):
-            out += cores({k: v for k, v in item.items() if k != 'core'})
+            whole = {k: v for k, v in item.items() if k != 'core'}
+            out += cores(whole) if split else [whole]
         else:
             out.append(item)
     return out

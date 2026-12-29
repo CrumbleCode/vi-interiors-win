@@ -246,7 +246,7 @@ def archive(data, copier, tools):
 def recipe(pack, interior, sources, tools):
     """(the recipe's bytes, the names of the sources it uses)"""
     copier = Copier(sources)
-    files = [text('interior.json') + bytes((PLAIN,)) + struct.pack('<I', len(interior)) + interior] if interior is not None else []
+    files = [text('interior.json') + bytes((PLAIN,)) + struct.pack('<I', len(interior)) + interior]
     for path in sorted(p for p in pack.rglob('*') if p.is_file()):
         data, name = path.read_bytes(), path.relative_to(pack).as_posix()
         if path.suffix == '.rpf':
@@ -306,7 +306,7 @@ def main(release_zip, game_files, own=None):
 
 def one(pack, interior, names, game_files):
     sources = [read_source(Path(game_files) / (name + '.bin')) for name in names]
-    made, used = recipe(pack, interior and interior.read_bytes(), sources, toolset())
+    made, used = recipe(pack, interior.read_bytes(), sources, toolset())
     return pack.name, made, sum(p.stat().st_size for p in pack.rglob('*') if p.is_file()), used
 
 
