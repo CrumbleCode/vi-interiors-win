@@ -1028,7 +1028,9 @@ def make_two(name, model, start, box, ceiling, look, seed, folder, height):
         home.way(out.side, (out.first + out.last) / 2, out.last - out.first, rooms.BETWEEN - 0.2)
     home.shell(x0, x1, y0, y1, ceiling, storeys=2)
     reveals.close(home)
+    space, home.space = home.space, (x0 - 1e-6, x1 + 1e-6, y0 - 1e-6, y1 + 1e-6)       # stairs right against a wall are not outside it by a rounding
     home.stairs(stairs.x, stairs.y, stairs.up)
+    home.space = space
     cost, shut, lacks = 0, [], set()
     for number, (plan, begin, end) in enumerate(((lower, inside_of(lower, doors[0]), stairs.foot()), (upper, stairs.top(), None))):
         home.storey(number)

@@ -15,6 +15,8 @@ from .people import check
 SQUARE = 0.6                                             # degrees: what is turned more than this was meant to be
 CELL, HIGH = 0.05, 0.12
 # What it is, how far it is turned as a rule (the spread, in degrees), and how many of ten may stand anyhow.
+# The boards round a window, skirting and walls: a plant that stands against them does not take them along when it is turned.
+OF_THE_HOUSE = re.compile(r'^(int_con|prefab_am_wall)|socket|lightswitch|skirting')
 STAY = re.compile(r'door|fishing_buoys|window|win_|curtain|blind|bed_|bunk|sofa_(?!.*_1s)|fridge|freezer|cooker|oven|toilet|bath|shower|sink|counter|kitchen|bar_|shelf|shelving|cabinet|wardrobe|'
                   r'closet|locker|coldstorage|chiller|vending|atm|safe|stair|lift_|light_(?!table|floor)|railing|piano|pool_table|rug|mat_|decal|stain|poster|art_|frame_photo_wall|'
                   r'clock_wall|switch|socket|skirt|board_|sign_|rod_rack|barrier|vehicle|car_|boat|kayak|slat|console|tv_|monitor|keyboard|reception|gym_|weight_|machine|garment|gmt_(?!rail)|garage_clutter|clutter_workshop')
@@ -103,7 +105,7 @@ class Room:
             return out
         for item in self.items:
             its = self.points.get(id(item))
-            if item is base or its is None or item['model'].startswith('mint_') and STAY.search(item['model']):
+            if item is base or its is None or OF_THE_HOUSE.search(item['model']) or 'stretch' in item or item['model'].startswith('mint_') and STAY.search(item['model']):
                 continue
             under, (x, y) = its[:, 2].min(), (its.min(axis=0) + its.max(axis=0))[:2] / 2
             if low[0] - 0.01 < x < high[0] + 0.01 and low[1] - 0.01 < y < high[1] + 0.01 and low[2] + 0.1 < under < high[2] + 0.05:
