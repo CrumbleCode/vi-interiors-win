@@ -21,7 +21,7 @@ const WAITING: &str = "new";
 /// In a recipe: what the interior is.
 const INTERIOR: &str = "interior.json";
 /// In a pack that is made here: the checksum of its recipe. It is the last file to be written.
-const MADE_FROM: &str = "made-from.txt";
+pub const MADE_FROM: &str = "made-from.txt";
 
 /// What the names of the generator's homes begin with.
 const HOME: &str = "int_home_";

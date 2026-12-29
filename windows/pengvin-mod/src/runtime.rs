@@ -172,7 +172,7 @@ fn run<T: NativeMod>() {
         people::prepare(Path::new(folder));
     }
     if settings.map_markers() {
-        markers::prepare(Path::new(folder));
+        markers::prepare(Path::new(folder), settings.map_markers_within());
     }
     let _ = TICK.set(Box::new(move |frame, seconds, ready| state.tick(frame, seconds, ready)));
     if find_vicehook() {
@@ -239,7 +239,7 @@ unsafe extern "C" fn script() {
             unsafe { made::frame(frame, seconds, ready) }
             if ready && frame % FRAMES_BETWEEN_MARKER_CHECKS == 0 {
                 // SAFETY: as above.
-                unsafe { markers::keep() }
+                unsafe { markers::keep(player.filter(|_| markers::by_distance()).and_then(|player| markers::place_of(player))) }
             }
             if ready {
                 // SAFETY: as above; `call_void` keeps in mind what has to be made again after a load.

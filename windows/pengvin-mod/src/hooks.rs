@@ -13,7 +13,7 @@ use windows_sys::Win32::System::Memory::{
 };
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
-use crate::{after_load, emptied, image, log, plants, vicehook};
+use crate::{after_load, emptied, image, log, packs, plants, vicehook};
 
 /// The registers at the start of a hooked function. What a callback changes here, the function gets.
 #[repr(C)]
@@ -86,6 +86,19 @@ fn stage(change: Change) {
     STAGED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push(change);
 }
 
+/// Upstream's `mov eax, 200,000`: for how many models the game makes room. It has some 168,000 of its own, and all our buildings together 33,000.
+const MODELS_UPSTREAM: u32 = 200_000;
+const MODELS: u32 = 300_000;
+
+/// That code with the larger number, if this is that code.
+fn more_models(new_bytes: &[u8]) -> Option<[u8; 5]> {
+    let code = |number: u32| {
+        let [a, b, c, d] = number.to_le_bytes();
+        [0xB8, a, b, c, d]
+    };
+    (new_bytes == code(MODELS_UPSTREAM)).then(|| code(MODELS))
+}
+
 impl Hooks {
     /// Stages other bytes for some of the game's code. If they are there already, another mod did the same: that is fine.
     ///
@@ -95,6 +108,11 @@ impl Hooks {
         if expected.is_empty() || expected.len() != new_bytes.len() {
             return false;
         }
+        let larger = more_models(new_bytes);
+        if larger.is_some() {
+            log::info(&format!("room for {MODELS} models"));
+        }
+        let new_bytes = larger.as_ref().map_or(new_bytes, |larger| &larger[..]);
         let mut there = vec![0; new_bytes.len()];
         if image::read(address, &mut there) && there == new_bytes {
             log::info(&format!("the code at {address:#x} was changed the same way already"));
@@ -125,6 +143,7 @@ impl Hooks {
             log::error("this version of the mod needs a hook that the Windows layer does not have yet");
             return false;
         }
+        let (before, user) = packs::with_bundles(address, before, user);
         // SAFETY: the caller's.
         unsafe { self.stage_before(address, expected, before, user, true) }
     }
@@ -482,5 +501,13 @@ mod tests {
             assert!(!Hooks.stage_entry(function, &start, Some(double_the_first), None, 0, Some(&gate)));
             assert!(!Hooks.stage_entry(function, &start, None, None, 0, None));
         }
+    }
+
+    #[test]
+    fn room_for_more_models_than_upstream_makes() {
+        assert_eq!(more_models(&[0xB8, 0x40, 0x0D, 0x03, 0]), Some([0xB8, 0xE0, 0x93, 0x04, 0]));
+        assert_eq!(more_models(&[0xB8, 1, 0, 0, 0, 0xC3]), None);
+        let upstream = include_str!("../../../../mod/loader-mod/src/lib.rs");
+        assert!(upstream.contains("const MODEL_LIMIT: u32 = 200_000;"), "upstream makes room for another number now");
     }
 }
