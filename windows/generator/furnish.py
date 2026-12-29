@@ -971,6 +971,10 @@ EMPTY, LARGE = 0.68, 13.0                                # what part of a floor 
 MORE = {'living': 'armchair bookcase drawers plant armchair bookcase', 'den': 'armchair bookcase plant', 'study': 'bookcase armchair drawers plant bookcase',
         'dining': 'drawers plant bookcase', 'hall': 'drawers plant', 'kitchen': 'plant drawers'}
 MORE['great'] = MORE['living']
+IN_A_VILLA = {'hall': 'console plant armchair drawers plant armchair console', 'living': 'console plant armchair bookcase plant drawers armchair', 'den': 'console armchair plant bookcase plant',
+              'dining': 'console plant drawers plant', 'kitchen': 'plant console plant', 'bed': 'armchair drawers plant bookcase armchair console', 'bed2': 'armchair drawers plant bookcase',
+              'bed3': 'armchair drawers plant bookcase', 'study': 'bookcase armchair plant bookcase console plant'}
+EMPTY_VILLA = 0.6
 MORE['side'] = 'plant armchair bookcase armchair plant drawers'
 SMALL_SIDE = 5.0                                         # square metres of a part that sticks out
 MORE.update(dict.fromkeys(('bed', 'bed2', 'bed3'), 'armchair drawers bookcase plant'))
@@ -990,17 +994,18 @@ def fill(space, style, name, least=LARGE):
     """More along the walls of a large room that looks empty, one thing after another, for as long as there is a way left."""
     if space.room.area < least:
         return
-    for kind in MORE[name].split():
-        if bare(space) < EMPTY:
+    villa = bool(style.get('villa'))
+    for kind in (IN_A_VILLA.get(name, MORE[name]) if villa else MORE[name]).split():
+        if bare(space) < (EMPTY_VILLA if villa else EMPTY):
             return
         found = space.add(pick(space, style, kind), 0.6 if kind == 'armchair' else 0.3)
         if not found:
             continue
         if kind == 'bookcase':
             space.home.books(found[0], (0.42, 0.72))
-        if kind in ('bookcase', 'drawers'):
+        if kind in ('bookcase', 'drawers', 'console'):
             found[0].on(space.rng.choice(style['chest_thing']), 0, 0)
-            if kind == 'drawers':
+            if kind in ('drawers', 'console'):
                 space.hang(pick(space, style, 'painting_small'), found[1], found[2], 1.7)
 
 
