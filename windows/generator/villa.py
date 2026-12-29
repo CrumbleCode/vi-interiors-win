@@ -346,12 +346,37 @@ def shell(home, villa, start):
         home.ground(*wider(rect, below, half))
         if base(name) in villa.low:
             home.sheets(*wider(rect, below, half), villa.low[base(name)] + half)
+    for way, first, last, at, low, high in bands(villa, home.ceiling, half):
+        home.panel(way, first, last, at, low, high, hanging=True, thin=BAND_THICK / walls.WALL_THICK)
     if villa.low:
         home.raised = Ceilings(below, villa.low, home.ceiling)
     if not above:                                        # the ceiling of a villa of one floor was made as the floor over it: its inner walls go up to that
         home.top_ceiling = home.ceiling
     home.storeys = 2 if above else 1
     return kept
+
+
+BAND_THICK = 0.13                                        # metres: a little more than an inner wall, that it goes on from
+
+
+def bands(villa, ceiling, half):
+    """[(x or y, from, to, where, from what height, to what height)] of the walls that close what is between two storeys, or between two ceilings: along the edge of a
+    hall of two storeys, where an outer wall of the house does not go on under it, and where a room is open to one with a lower ceiling. Daylight came in there, over
+    the roof of the part beside it."""
+    below, above, opened, out = rects_of(villa.below), rects_of(villa.above), {frozenset(pair) for pair in villa.below.open}, []
+    way = {'west': 'y', 'east': 'y', 'south': 'x', 'north': 'x'}
+    walls_below = [(side, first, last, at) for side, first, last, at, *_ in outline(below)]
+    for one, rect in above.items():
+        for side in WAY if base(one) == VOID else ():
+            solid = [(first, last) for its, first, last, at in walls_below if its == side and abs(at - face(rect, side)) < TOUCH]
+            void_too = [shared for other, there in above.items() if other != one and base(other) == VOID and (shared := touching(rect, there, side))]
+            out += [(way[side], first, last, face(rect, side), ceiling - 0.03, villa.height + 0.02) for first, last in without(*along(rect, side), solid + void_too)]
+    high = lambda one: villa.low.get(base(one), ceiling)
+    for one, rect in below.items():
+        for other, there in below.items():
+            if frozenset((one, other)) in opened and high(one) < high(other) - 0.03:
+                out += [(way[side], *shared, face(rect, side), high(one), high(other) + half) for side in WAY if (shared := touching(rect, there, side))]
+    return out
 
 
 def space_of(opening, faces, space, origin):

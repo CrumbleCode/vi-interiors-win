@@ -253,8 +253,7 @@ def same_names(new, items, real=layout_pack.copies_of):
 
 
 upstream_names = layout_pack.copies_of                   # those in its releases
-if os.environ.get('VI_SAME_NAMES'):
-    layout_pack.copies_of = same_names
+layout_pack.copies_of = same_names
 
 
 def cut_boxes(layout, real=room_pack.cut_boxes):

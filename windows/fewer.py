@@ -7,7 +7,6 @@ shared(items): the things of an interior as they are to be placed, after with_co
 - the paper of a narrow piece, as beside a window, begins at the piece and not where the paper of the wall is.
 - the solid wall inside a painted one is not seen, so it can be a few pieces of a usual size that go through one another."""
 import math
-from collections import defaultdict
 
 import build_layout_pack as layout_pack
 import rooms
@@ -40,18 +39,18 @@ def upright(item):
             'rotation': [0.0, 0.0, math.sin(turn), math.cos(turn)]}
 
 
+LENGTHS = 0.06, 0.54, 4.86                               # metres of the models: each does for what is up to MOST times as long, or as short
+STEPS = 0.08, 0.04, 0.02, 0.01, 0.005                    # between the shapes that there are models of, as a part of them: the widest that keeps to THICKER
+
+
 def models_for(panels):
-    """{number of a panel: (length, thickness) of the model that it is made of}: as few as can be. A model that is made longer is thicker by as much, so it does for
-    all that have about its shape from above. For each panel that is a stretch of thick / long; a model has to be in it."""
-    out, left = {}, sorted(((deep + THICKER) / along, (deep - THICKER) / along, along, number) for number, (along, deep, _) in panels.items())
-    while left:
-        shape, longest = left[0][0], left[0][2] * MOST
-        here = [one for one in left if one[1] <= shape and one[2] <= longest and one[2] >= left[0][2] / MOST]
-        shape = (min(one[0] for one in here) + max(max(one[1], 0) for one in here)) / 2       # as near to all of them as can be
-        size = math.sqrt(min(one[2] for one in here) * max(one[2] for one in here))
-        out.update({one[3]: (round(size, 4), round(size * shape, 5)) for one in here})
-        gone = {one[3] for one in here}
-        left = [one for one in left if one[3] not in gone]
+    """{number of a panel: (length, thickness) of the model that it is made of}. A model that is made longer is thicker by as much, so it does for all that have about
+    its shape from above. The shapes are the same ones in all buildings: a copy has one name in all of them (copied_game.py), and counts once."""
+    out = {}
+    for number, (along, deep, _) in panels.items():
+        step = next((one for one in STEPS if deep * one / 2 <= THICKER), STEPS[-1])
+        size = min(LENGTHS, key=lambda one: abs(math.log(along / one)))
+        out[number] = size, round(size * math.exp(round(math.log(deep / along) / step) * step), 5)
     return out
 
 

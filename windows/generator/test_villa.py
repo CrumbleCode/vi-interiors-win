@@ -76,5 +76,19 @@ class Given(unittest.TestCase):
                     self.assertTrue(any(villa.touching(rects[first], rects[second], side) for side in villa.WAY), (name, first, second))
 
 
+class Bands(unittest.TestCase):
+    def test_the_edge_of_a_high_hall_is_closed(self):
+        house = villa.Villa(model='x', floor=0, height=3.6, ceiling=2.5, below=villa.Storey({'hall': [(0, 5, 0, 5)], 'study': [(5, 9, 0, 5)]}, [], []),
+                            above=villa.Storey({'void': [(0, 5, 0, 3)], 'hall': [(0, 5, 3, 5)]}, [], []), stairs=(1, 1, 'north'), doors=[], low={'study': 3.2})
+        found = villa.bands(house, 3.45, 0.1)
+        self.assertEqual({(way, at) for way, _, _, at, *_ in found}, {('y', 5), ('x', 3)})      # over the study's roof, and the floor of the landing
+        self.assertTrue(all(low < 3.45 and high > 3.6 for *_, low, high in found))
+
+    def test_a_room_open_to_a_lower_one(self):
+        house = villa.Villa(model='x', floor=0, height=3.6, ceiling=2.5, below=villa.Storey({'living': [(0, 5, 0, 5)], 'kitchen': [(5, 9, 1, 5)]}, open=[('living', 'kitchen')], ways=[]),
+                            above=villa.Storey({}, [], []), stairs=None, doors=[], low={'kitchen': 3.0})
+        self.assertEqual([(way, *(round(v, 3) for v in rest)) for way, *rest in villa.bands(house, 3.45, 0.1)], [('y', 1, 5, 5, 3.0, 3.55)])
+
+
 if __name__ == '__main__':
     unittest.main()
