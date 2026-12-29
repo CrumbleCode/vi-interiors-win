@@ -26,13 +26,21 @@ Extensions add more interiors to the mod. Take as many as you like: they go in t
 
 ## What it looks like
 
-| ![The hotel's lobby](../windows/pictures/hotel.jpg) | ![The church](../windows/pictures/church.jpg) | ![The farmhouse](../windows/pictures/farmhouse.jpg) |
+| ![A living room with a green sofa](../windows/pictures/tour_home_living.jpg) | ![A couple reads at the dining table](../windows/pictures/tour_home_dinner.jpg) | ![A kitchen with a red lamp over the table](../windows/pictures/tour_home_kitchen.jpg) |
+|---|---|---|
+| Ordinary homes, each furnished in its own way | People live in them | Kitchens to eat in |
+
+| ![A blue bedroom](../windows/pictures/tour_home_bedroom.jpg) | ![A pink living room with a rattan sofa](../windows/pictures/tour_home_rattan.jpg) | ![An orange living room with stairs](../windows/pictures/tour_home_orange.jpg) |
+|---|---|---|
+| Bedrooms | No two are the same | Some have an upper floor |
+
+| ![A minimart with customers](../windows/pictures/tour_minimart.jpg) | ![Behind the counter of the café](../windows/pictures/tour_cafe.jpg) | ![Guests in a pizzeria](../windows/pictures/tour_pizzeria.jpg) |
+|---|---|---|
+| The minimart | The café | The pizzeria |
+
+| ![The hotel's lobby](../windows/pictures/tour_hotel.jpg) | ![The church](../windows/pictures/tour_church.jpg) | ![The farmhouse](../windows/pictures/tour_farmhouse.jpg) |
 |---|---|---|
 | The hotel | The church | The farmhouse |
-
-| ![Dinner in one of the homes](../windows/pictures/home_dinner.jpg) | ![A living room](../windows/pictures/home_living.jpg) |
-|---|---|
-| Homes that only the Windows version has | People live in them |
 
 This is a fork of [PhialsBasement/vi-interiors](https://github.com/PhialsBasement/vi-interiors), which makes the interiors and the mod for Linux
 (PengVIn). It goes its own way now: ordinary buildings of Leonida, furnished to fit what they are, with people in them. Repairs of upstream are taken in where they help.
