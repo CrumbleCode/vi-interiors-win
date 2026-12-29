@@ -12,9 +12,11 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_char};
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Once, OnceLock};
 
-use crate::hooks::{HookCallback, Hooks, Regs};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleA;
+
+use crate::hooks::{self, HookCallback, Hooks, Regs};
 use crate::{NOT_THIS_GAME, log, made};
 
 /// The game's function that makes a Windows path: `(wide path out, path)`, the path in UTF-8.
@@ -41,6 +43,8 @@ type AddPack = unsafe extern "win64" fn(u64, *const c_char, i32, usize, usize, u
 struct ToAdd {
     title_base: usize,
     paths: Vec<CString>,
+    /// Whether the game's paths are changed only then: see [`tequila_native`].
+    late: bool,
     then: OnceLock<(HookCallback, usize)>,
 }
 
@@ -57,6 +61,14 @@ pub fn with_bundles(address: usize, before: HookCallback, user: usize) -> (HookC
 /// Runs before the game reads its pack list, on the game's own thread.
 unsafe extern "C" fn add_bundles(_user: usize, regs: *mut Regs) {
     let Some(add) = TO_ADD.get() else { return };
+    static LATE: Once = Once::new();
+    if add.late {
+        // SAFETY: the start of the function that `stage` hooks elsewhere, at a multiple of sixteen.
+        LATE.call_once(|| match unsafe { hooks::place_late(add.title_base + WINDOWS_PATH, find_file, 0) } {
+            Ok(()) => log::info("the paths of the packs are changed after Tequila's own change"),
+            Err(problem) => log::error(&format!("the game does not find the packs: {problem}")),
+        });
+    }
     // SAFETY: the signature of the title function at this address in 1.0.2.1; upstream compares the bytes of the one that is hooked.
     let add_pack: AddPack = unsafe { std::mem::transmute(add.title_base + ADD_PACK) };
     // The game reads its list twice; the second time they are there already.
@@ -211,6 +223,13 @@ unsafe extern "C" fn find_file(_user: usize, regs: *mut Regs) {
     }
 }
 
+/// Whether Tequila's native renderer runs the game. It changes the function of the Windows paths itself, after the mods are loaded, and does
+/// not start the game when that function is not as the game has it; so there it is changed when the game reads its pack list.
+fn tequila_native() -> bool {
+    // SAFETY: a text that ends in zero.
+    !unsafe { GetModuleHandleA(c"tequila_native.dll".as_ptr().cast()) }.is_null()
+}
+
 /// Stages the hook, if the mod has packs of its own.
 pub fn stage(title_base: usize, mod_dir: &str) -> Result<(), String> {
     let Some(mut packs) = read(&Path::new(mod_dir).join("pack"))? else {
@@ -218,17 +237,22 @@ pub fn stage(title_base: usize, mod_dir: &str) -> Result<(), String> {
         return Ok(());
     };
     log::info(&format!("{} packs in the mod's own folder", packs.names.len()));
+    let late = tequila_native();
+    let mut paths = Vec::new();
     match bundle(Path::new(mod_dir), &packs.names) {
         Ok(bundles) => {
             packs.names.retain(|name| !bundles.packs.contains(name));
             log::info(&format!("{} of them are given to the game in {} bundles", bundles.packs.len(), bundles.names.len()));
-            let paths = bundles.names.iter().filter_map(|name| CString::new(format!("{GAME_FOLDER}{name}")).ok()).collect();
-            let _ = TO_ADD.set(ToAdd { title_base, paths, then: OnceLock::new() });
+            paths = bundles.names.iter().filter_map(|name| CString::new(format!("{GAME_FOLDER}{name}")).ok()).collect();
             packs.bundles = bundles;
         }
         Err(problem) => log::error(&format!("the packs go to the game one by one, and it stops if they are more than some 215: no bundles, {problem}")),
     }
     let _ = PACKS.set(packs);
+    let _ = TO_ADD.set(ToAdd { title_base, paths, late, then: OnceLock::new() });
+    if late {
+        return Ok(());
+    }
     // SAFETY: whole instructions of build 1.0.2.1, compared before anything is written.
     let staged = unsafe { Hooks.stage_entry(title_base + WINDOWS_PATH, &WINDOWS_PATH_BYTES, Some(find_file), None, 0, None) };
     staged.then_some(()).ok_or_else(|| NOT_THIS_GAME.into())

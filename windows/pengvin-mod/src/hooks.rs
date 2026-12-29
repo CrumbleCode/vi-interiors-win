@@ -207,6 +207,23 @@ pub unsafe fn place_staged() -> Result<usize, String> {
     Ok(changes.len())
 }
 
+/// Places a callback before a function when the game runs already and another program may have changed that function: whatever is there
+/// now, their jump too, runs after the callback.
+///
+/// # Safety
+/// `address` must be the start of a function, at a multiple of eight, so that no thread sees half of the jump.
+pub(crate) unsafe fn place_late(address: usize, before: HookCallback, user: usize) -> Result<(), String> {
+    let mut there = vec![0; 16];
+    if !address.is_multiple_of(8) || !image::read(address, &mut there) {
+        return Err(format!("the code at {address:#x} cannot be changed while the game runs"));
+    }
+    let hook = Box::leak(Box::new(Entry { address, before, user, calls: AtomicU32::new(0), is_early: true }));
+    // SAFETY: the caller's.
+    unsafe { place_entry(hook, &there) }?;
+    PLACED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push(hook);
+    Ok(())
+}
+
 unsafe fn replace(address: usize, old: &[u8], new: &[u8]) -> Result<(), String> {
     if !has(address, old) {
         return Err(format!("the code at {address:#x} changed meanwhile"));
@@ -467,6 +484,22 @@ mod tests {
             assert_eq!(run(function, 3, 4), 1);
             assert!(Hooks.stage_patch(function, &start[..6], &return_one));
             assert_eq!(place_staged(), Ok(0));
+        }
+    }
+
+    #[test]
+    fn a_late_callback_goes_before_the_change_of_another() {
+        let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let ((near, start), (far, _), (theirs, _)) = (adder(), adder(), adder());
+        unsafe {
+            assert!(Hooks.stage_entry(near, &start, Some(double_the_first), None, 100, None));
+            assert_eq!(place_staged(), Ok(1));
+            assert_eq!(place_late(near, double_the_first, 1), Ok(()));
+            assert_eq!(run(near, 3, 4), 118, "a jump of five bytes");
+            write(far, &far_jump(theirs)).unwrap();
+            assert_eq!(place_late(far, double_the_first, 1), Ok(()));
+            assert_eq!(run(far, 3, 4), 11, "a jump to anywhere");
+            assert!(place_late(far + 1, double_the_first, 0).is_err());
         }
     }
 
