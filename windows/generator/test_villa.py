@@ -92,6 +92,13 @@ class Bands(unittest.TestCase):
         self.assertEqual([(way, *(round(v, 3) for v in rest)) for way, *rest in villa.bands(house, 3.45, 0.1)], [('y', 1, 5, 5, 3.0, 3.55)])
 
 
+class OwnCeiling(unittest.TestCase):
+    def test_no_ceiling_over_the_floor_upstairs(self):
+        room, above = {'living': (0.0, 6.0, 0.0, 8.0)}, {'bed': (0.0, 6.0, 0.0, 5.0)}
+        self.assertEqual(villa.own_ceiling(room, above, 3.0, 3.7), [(0.0, 6.0, 0.0, 8.0)])       # lower than the storey: over all of it
+        self.assertEqual([tuple(map(float, one)) for one in villa.own_ceiling(room, above, 3.68, 3.7)], [(0.0, 6.0, 5.0, 8.0)])
+
+
 class OpenSides(unittest.TestCase):
     def test_no_skirting_where_two_parts_of_a_room_meet(self):
         from types import SimpleNamespace

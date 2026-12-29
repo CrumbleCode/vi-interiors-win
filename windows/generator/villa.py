@@ -346,7 +346,8 @@ def shell(home, villa, start):
     for name, rect in below.items():
         home.ground(*wider(rect, below, half))
         if base(name) in villa.low:
-            home.sheets(*wider(rect, below, half), villa.low[base(name)] + half)
+            for part in own_ceiling({name: rect}, above, villa.low[base(name)] + half, villa.height):
+                home.sheets(*wider(part, below, half), villa.low[base(name)] + half)
     for way, first, last, at, low, high in bands(villa, home.ceiling, half):
         home.panel(way, first, last, at, low, high, hanging=True, thin=BAND_THICK / walls.WALL_THICK)
     if villa.low:
@@ -392,6 +393,7 @@ def surfaces(triangles, x, y):
     return (a[:, 2] + u * b[:, 2] + v * c[:, 2])[inside].tolist()
 
 
+SHEET = 0.12                                             # metres that a ceiling is thick over its height
 BAND_THICK = 0.13                                        # metres: a little more than an inner wall, that it goes on from
 
 
@@ -431,6 +433,12 @@ def space_of(opening, faces, space, origin):
 def left_over(below, above):
     """What the lower storey has that nothing is above: its ceiling."""
     return [part for rect in below.values() for part in holes_in(rect, list(above.values()))]
+
+
+def own_ceiling(room, above, high, storey):
+    """The rectangles of a room downstairs that has a ceiling of its own at this height: not what is under a room upstairs, if the sheet would lie over the floor of that.
+    What is under one has the ceiling that belongs to that floor."""
+    return left_over(room, above) if high + SHEET > storey - 0.02 else list(room.values())
 
 
 def wider(rect, others, half):
