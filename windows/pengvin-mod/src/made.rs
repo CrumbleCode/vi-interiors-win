@@ -7,6 +7,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use crate::borrow::{self, Copies};
@@ -304,7 +305,12 @@ pub unsafe fn frame(frame: u32, seconds: f64, ready: bool) {
         vicehook::notify(&message.text);
     }
     // SAFETY: the caller's.
-    let Some(copies) = (unsafe { borrow::frame(frame, seconds, ready) }) else { return };
+    let Some(copies) = (unsafe { borrow::frame(frame, seconds, ready) }) else {
+        if borrow::held() > 0 && !TOLD_TO_MOVE.swap(true, Ordering::Relaxed) {
+            say(MOVE_ON.into(), 3);
+        }
+        return;
+    };
     let orders = std::mem::take(&mut *ORDERS.lock().unwrap_or_else(|broken| broken.into_inner()));
     let Some(folder) = FOLDER.lock().unwrap_or_else(|broken| broken.into_inner()).take() else { return };
     std::thread::spawn(move || {
@@ -322,6 +328,10 @@ pub unsafe fn frame(frame: u32, seconds: f64, ready: bool) {
         say(message, 3);
     });
 }
+
+/// Said when the last files are those of the place where the player is: the game does not let go of them there.
+const MOVE_ON: &str = "VI Interiors is almost done. Please drive a few blocks away: the game is still using the last files where you are now";
+static TOLD_TO_MOVE: AtomicBool = AtomicBool::new(false);
 
 /// How long it takes: 205 buildings took 40 seconds on one computer; a slow drive takes longer.
 fn preparing(count: usize) -> String {

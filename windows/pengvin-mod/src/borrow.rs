@@ -55,6 +55,23 @@ const PATIENCE: f64 = if cfg!(copy_files) { 20.0 } else { 90.0 };
 /// How long the game may take over a file before another one gets its turn. It is asked for again after the others.
 const TURN: Duration = Duration::from_secs(5);
 
+/// Seconds without a new file after which the player is asked to move on, when all that is left is what the game keeps loaded for the place
+/// where the player is. Such a file is given to its store again only after the game has let go of it.
+const HELD_FOR: f64 = 12.0;
+
+/// How many files the game keeps for the place where the player is, when nothing else is left.
+static HELD: AtomicUsize = AtomicUsize::new(0);
+
+/// How many files wait for the player to go somewhere else; 0: none, or others are still being loaded.
+pub fn held() -> usize {
+    HELD.load(Ordering::Relaxed)
+}
+
+/// The time waited, which stands still while all that is left is what the game itself keeps loaded: that comes free, and then has its time.
+fn counted(waited: f64, left: usize, held: usize) -> f64 {
+    if !cfg!(copy_files) && held > 0 && held == left { waited.min(HELD_FOR + 1.0) } else { waited }
+}
+
 struct Wanted {
     source: Source,
     place: Option<Place>,
@@ -256,7 +273,7 @@ pub unsafe fn frame(frame: u32, seconds: f64, ready: bool) -> Option<Result<Copi
         unsafe { (std::mem::transmute(base + ASK), std::mem::transmute(base + IS_LOADED)) };
     // SAFETY: the script thread, as the game does it.
     unsafe { find_all(base) }
-    let (mut waiting, mut done, mut late, mut left, mut busy) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), 0);
+    let (mut waiting, mut done, mut late, mut left, mut busy, mut held) = (Vec::new(), Vec::new(), Vec::new(), Vec::new(), 0, Vec::new());
     for (index, file) in wanted().iter_mut().enumerate() {
         let is_asked = file.request.load(Ordering::Relaxed) & NOTHING != NOTHING;
         if file.copy.is_none() {
@@ -283,6 +300,14 @@ pub unsafe fn frame(frame: u32, seconds: f64, ready: bool) -> Option<Result<Copi
         ask(request, NOTHING, 0);
     }
     waiting.sort_unstable_by_key(|(turns, index, ..)| (*turns, *index));
+    if ready {
+        held.extend(waiting.iter().filter(|(.., number)| is_loaded(*number) != 0).map(|(_, index, ..)| *index));
+    }
+    *waited = counted(*waited, left.len(), held.len());
+    let only_held = if !held.is_empty() && held.len() == left.len() && *waited > HELD_FOR { held.len() } else { 0 };
+    if HELD.swap(only_held, Ordering::Relaxed) == 0 && only_held > 0 {
+        log::info(&format!("the game keeps {} loaded for the place where the player is; they are copied when the player goes somewhere else", left.join(", ")));
+    }
     // One that is there already is not taken in again until the game has let go of it, and must not keep the others waiting.
     for (_, index, request, number) in waiting.into_iter().filter(|(.., number)| ready && is_loaded(*number) == 0).take(AT_ONCE.saturating_sub(busy)) {
         if let Some(file) = wanted().get_mut(index) {
@@ -326,6 +351,18 @@ mod tests {
         record[5..8].copy_from_slice(&[0x6000_0000, second.as_ptr() as u64, 6]);
         // SAFETY: a record as the game makes them, of memory that is there.
         assert_eq!(unsafe { copy(record.as_ptr().cast()) }.as_deref(), Some(&b"first second"[..]));
+    }
+
+    #[test]
+    fn what_the_game_keeps_loaded_is_waited_for() {
+        assert_eq!(counted(PATIENCE + 1.0, 5, 0), PATIENCE + 1.0);
+        assert_eq!(counted(PATIENCE + 1.0, 5, 4), PATIENCE + 1.0, "one that the game does not load is given up");
+        assert_eq!(counted(3.0, 5, 5), 3.0);
+        if !cfg!(copy_files) {
+            // The player stood there for long, and leaves: there is time to load what came free, and the player was told to go.
+            let stood = counted(PATIENCE * 20.0, 5, 5);
+            assert!(stood > HELD_FOR && counted(stood, 5, 3) < PATIENCE / 2.0);
+        }
     }
 
     #[test]
