@@ -31,6 +31,10 @@ use crate::{Host, LogLevel, NativeMod, after_load, diary, emptied, fake_doors, h
 const FOLDER: &str = "addon-packs";
 const PLAYER_PED_ID: u64 = 0x6471_F11F_F69D_8A77;
 
+/// The game's main function: whatever a build does before, the game itself begins here.
+const WIN_MAIN: usize = 0x5A9_1BD0;
+const WIN_MAIN_BYTES: [u8; 8] = [0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE];
+
 const PATIENCE: Duration = Duration::from_secs(600);
 const FRAMES_BETWEEN_MARKER_CHECKS: u32 = 120;
 const LOOK_AGAIN: Duration = Duration::from_millis(5);
@@ -147,11 +151,14 @@ fn run<T: NativeMod>() {
     };
     log::info(&format!("the game is at {title_base:#x}"));
     let host = Host { title_base, mod_dir: Box::leak(folder.to_owned().into_boxed_str()) };
-    // First, as it puts new packs in their place.
+    // New packs are put in their place first, which can take seconds; a build that has nothing else to wait for would have the game read its
+    // packs meanwhile.
+    let gate = if made::is_waiting(folder) { hold_the_game(title_base) } else { None };
     let made = made::stage(title_base, folder).and_then(|()| packs::stage(title_base, folder)).and_then(|()| kept_whole::stage(title_base)).and_then(|()| held_lights::stage(title_base)).and_then(|()| fake_doors::stage(title_base, folder)).and_then(|()| T::init(host)).and_then(|made| {
         // SAFETY: the runner has only just mapped the game; it does not run this code before its files are open.
         unsafe { hooks::place_staged() }.map(|count| (made, count))
     });
+    drop(gate);
     let state = match made {
         Ok((state, count)) => {
             log::info(&format!("{count} changes to the game's code are in place"));
@@ -178,6 +185,16 @@ fn run<T: NativeMod>() {
     if find_vicehook() {
         vicehook::register(module as usize, script);
     }
+}
+
+/// Has the game wait at its main function, if it is not past that yet.
+fn hold_the_game(title_base: usize) -> Option<hooks::Gate> {
+    let mut there = [0; WIN_MAIN_BYTES.len()];
+    if !image::read(title_base + WIN_MAIN, &mut there) || there != WIN_MAIN_BYTES {
+        return None;
+    }
+    // SAFETY: the start of a function of the game, at a multiple of sixteen.
+    unsafe { hooks::Gate::place(title_base + WIN_MAIN) }.ok()
 }
 
 fn find_vicehook() -> bool {

@@ -3,7 +3,8 @@
 //! What a mod stages in `init` is checked at once against the game's bytes, and placed together after `init` succeeds.
 
 use std::ffi::c_void;
-use std::sync::Mutex;
+use std::sync::{Condvar, Mutex};
+use std::time::Duration;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 use iced_x86::{BlockEncoder, BlockEncoderOptions, Decoder, DecoderOptions, Instruction, InstructionBlock};
@@ -221,15 +222,60 @@ pub unsafe fn place_staged() -> Result<usize, String> {
 /// # Safety
 /// `address` must be the start of a function, at a multiple of eight, so that no thread sees half of the jump.
 pub(crate) unsafe fn place_late(address: usize, before: HookCallback, user: usize) -> Result<(), String> {
+    // SAFETY: the caller's.
+    unsafe { place_now(address, before, user, true) }
+}
+
+unsafe fn place_now(address: usize, before: HookCallback, user: usize, is_early: bool) -> Result<(), String> {
     let mut there = vec![0; 16];
     if !address.is_multiple_of(8) || !image::read(address, &mut there) {
         return Err(format!("the code at {address:#x} cannot be changed while the game runs"));
     }
-    let hook = Box::leak(Box::new(Entry { address, before, user, calls: AtomicU32::new(0), is_early: true }));
+    let hook = Box::leak(Box::new(Entry { address, before, user, calls: AtomicU32::new(0), is_early }));
     // SAFETY: the caller's.
     unsafe { place_entry(hook, &there) }?;
     PLACED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push(hook);
     Ok(())
+}
+
+/// Holds the game at a function until the mod is ready: until this is dropped, whatever became of the mod.
+pub(crate) struct Gate(&'static Waiting);
+
+struct Waiting {
+    is_open: Mutex<bool>,
+    opened: Condvar,
+}
+
+/// The longest that the game waits: it must start in the end.
+const LONGEST_WAIT: Duration = Duration::from_secs(120);
+
+impl Gate {
+    /// # Safety
+    /// As [`place_late`].
+    pub(crate) unsafe fn place(address: usize) -> Result<Self, String> {
+        let waiting: &'static Waiting = Box::leak(Box::new(Waiting { is_open: Mutex::new(false), opened: Condvar::new() }));
+        // SAFETY: the caller's; `waiting` is there for good.
+        unsafe { place_now(address, wait_at_gate, std::ptr::from_ref(waiting) as usize, false) }?;
+        Ok(Self(waiting))
+    }
+}
+
+impl Drop for Gate {
+    fn drop(&mut self) {
+        *self.0.is_open.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = true;
+        self.0.opened.notify_all();
+    }
+}
+
+unsafe extern "C" fn wait_at_gate(waiting: usize, _: *mut Regs) {
+    // SAFETY: what `Gate::place` leaked.
+    let waiting = unsafe { &*(waiting as *const Waiting) };
+    let is_open = waiting.is_open.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if *is_open {
+        return;
+    }
+    log::info("the game waits until the new packs are in their place");
+    drop(waiting.opened.wait_timeout_while(is_open, LONGEST_WAIT, |is_open| !*is_open));
 }
 
 unsafe fn replace(address: usize, old: &[u8], new: &[u8]) -> Result<(), String> {
@@ -511,6 +557,20 @@ mod tests {
             assert_eq!(run(far, 3, 4), 11, "a jump to anywhere");
             assert!(place_late(far + 1, double_the_first, 0).is_err());
         }
+    }
+
+    #[test]
+    fn a_function_waits_at_a_gate_until_it_opens() {
+        let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (function, _) = adder();
+        let gate = unsafe { Gate::place(function) }.unwrap();
+        let game = std::thread::spawn(move || run(function, 3, 4));
+        std::thread::sleep(Duration::from_millis(60));
+        assert!(!game.is_finished());
+        drop(gate);
+        assert_eq!(game.join().unwrap(), 7);
+        assert_eq!(run(function, 5, 4), 9, "it stays open");
+        assert!(!never_called().contains(&function));
     }
 
     #[test]
