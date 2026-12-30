@@ -5,6 +5,10 @@
 //! goes while the player is beside it, as VI Interiors has at its doorways: the hotel has six spots, and appearing next to it crashed
 //! VODKA one time in ten. So what the game would throw away at once waits here until no list can have it any more.
 //! Most of the things that show a model's lamps go with it, but not always in the same frame; it waits for those too.
+//!
+//! The other end of a lamp's life has the same fault. Each lamp has a profile, a small file that the game loads by itself. Beside a building that
+//! has just appeared the profiles are not there for up to some seconds, longer when the people of the houses around load too, and the game
+//! reads a lamp's profile without a look whether it has one. So a thing whose lamps are not complete is left out until they are.
 
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -29,6 +33,15 @@ const LAMP_OF: usize = 0xE0;
 /// The things that show all lamps of one model: the game's store of them, and in one the list that it shows.
 const SHOWN: usize = 0xA9E_C960;
 const SHOWN_LIST: usize = 0xE8;
+
+/// The game's function that brings the lamps that a thing shows up to date, every frame and on any thread: `(thing)`.
+const BRING_UP_TO_DATE: usize = 0x50B_A4E0;
+const ITS_START: [u8; 8] = [0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53];
+/// In a thing that shows lamps: how many; and in a lamp of a model: its profile.
+const SHOWN_COUNT: usize = 0xE4;
+const PROFILE: usize = 0x48;
+/// A thing that shows the lamps of nothing (it has no owner, at 0x100): the function does nothing for it.
+static NOTHING: [u64; 0x120 / 8] = [0; 0x120 / 8];
 
 /// The frame that is being drawn, the one that is being made ready, and one to be sure.
 const FRAMES: u32 = 3;
@@ -66,6 +79,8 @@ static WAITING: Mutex<VecDeque<Waiting>> = Mutex::new(VecDeque::new());
 /// How many models' lamps were held, and how many were not for want of room.
 static HELD: AtomicUsize = AtomicUsize::new(0);
 static REFUSED: AtomicUsize = AtomicUsize::new(0);
+/// How many times a thing was left out because its lamps were not complete.
+static EARLY: AtomicUsize = AtomicUsize::new(0);
 /// Microseconds that `frame` took at most.
 static SLOWEST: AtomicUsize = AtomicUsize::new(0);
 
@@ -93,6 +108,36 @@ unsafe extern "C" fn hold(_user: usize, regs: *mut Regs) {
     HELD.fetch_add(1, Ordering::Relaxed);
     let taken = std::mem::replace(lamps, Lamps { kind: lamps.kind, room: 0, count: 0, list: 0 });
     waiting.push_back(Waiting { frames: 0, lamps: taken });
+}
+
+/// Whether each lamp that this thing shows has a profile.
+///
+/// # Safety
+/// A thing of the game's that shows lamps, which stays while this looks.
+unsafe fn is_complete(thing: usize) -> bool {
+    // SAFETY: the caller's; the list has as many lamps as the thing says.
+    unsafe {
+        let count = ((thing + SHOWN_COUNT) as *const u32).read() as usize;
+        let list = ((thing + SHOWN_LIST) as *const *const usize).read();
+        list.is_null() || (0..count).all(|index| {
+            let lamp = list.add(index).read();
+            lamp != 0 && ((lamp + PROFILE) as *const usize).read_volatile() != 0
+        })
+    }
+}
+
+/// Runs before the game brings a thing's lamps up to date: gives it nothing to do as long as they are not complete.
+unsafe extern "C" fn wait_for_profiles(_user: usize, regs: *mut Regs) {
+    // SAFETY: rcx is the function's argument.
+    unsafe {
+        let thing = (*regs).rcx as usize;
+        if thing != 0 && !is_complete(thing) {
+            (*regs).rcx = NOTHING.as_ptr() as u64;
+            if EARLY.fetch_add(1, Ordering::Relaxed) == 0 {
+                crate::log::debug("lamps without a profile yet are left out until they have one");
+            }
+        }
+    }
 }
 
 /// Whether something in the world still has these lamps.
@@ -137,7 +182,7 @@ pub fn told() -> String {
     let waiting = WAITING.lock().unwrap_or_else(|broken| broken.into_inner()).len();
     let (held, refused) = (HELD.load(Ordering::Relaxed), REFUSED.load(Ordering::Relaxed));
     let slowest = SLOWEST.swap(0, Ordering::Relaxed) as f64 / 1000.0;
-    format!("lamps held of {held} models, of {waiting} still, {refused} refused, at most {slowest:.1} ms a frame")
+    format!("lamps held of {held} models, of {waiting} still, {refused} refused, {} times without a profile yet, at most {slowest:.1} ms a frame", EARLY.load(Ordering::Relaxed))
 }
 
 /// Every frame: throws away what nothing uses any more.
@@ -170,6 +215,10 @@ pub fn stage(title_base: usize) -> Result<(), String> {
     if !unsafe { Hooks.stage_before(title_base + THROW_AWAY, &START, hold, 0, false) } {
         return Err(NOT_THIS_GAME.into());
     }
+    // SAFETY: the same.
+    if !unsafe { Hooks.stage_before(title_base + BRING_UP_TO_DATE, &ITS_START, wait_for_profiles, 0, false) } {
+        return Err(NOT_THIS_GAME.into());
+    }
     TITLE.store(title_base, Ordering::Relaxed);
     Ok(())
 }
@@ -183,6 +232,26 @@ mod tests {
         let mut lamps = Lamps { kind: 1, room: 8, count, list };
         unsafe { hold(0, &mut Regs { rcx: &raw mut lamps as u64, ..Regs::default() }) };
         (lamps.kind, lamps.count, lamps.list)
+    }
+
+    #[test]
+    fn a_thing_waits_until_all_its_lamps_have_a_profile() {
+        let mut lamps = [[7u64; 0x20]; 2];
+        let list = [lamps[0].as_ptr() as usize, lamps[1].as_ptr() as usize];
+        let mut thing = [1u64; 0x120 / 8];
+        thing[0xE0 / 8] = 2 << 32;
+        thing[SHOWN_LIST / 8] = list.as_ptr() as u64;
+        let given = |thing: &[u64; 0x120 / 8]| {
+            let mut regs = Regs { rcx: thing.as_ptr() as u64, ..Regs::default() };
+            unsafe { wait_for_profiles(0, &mut regs) };
+            regs.rcx
+        };
+        assert_eq!(given(&thing), thing.as_ptr() as u64);
+        unsafe { (&raw mut lamps[1][PROFILE / 8]).write_volatile(0) };
+        assert_eq!(given(&thing), NOTHING.as_ptr() as u64);
+        assert_eq!(NOTHING[0x100 / 8], 0, "the function stops at a thing without an owner");
+        thing[0xE0 / 8] = 0;
+        assert_eq!(given(&thing), thing.as_ptr() as u64, "it shows no lamps");
     }
 
     #[test]
