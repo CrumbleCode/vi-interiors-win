@@ -173,6 +173,14 @@ pub fn never_called() -> Vec<usize> {
     placed.iter().filter(|hook| hook.is_early && hook.calls.load(Ordering::Relaxed) == 0).map(|hook| hook.address).collect()
 }
 
+/// Whether a hook was placed at this address and nothing has come by yet, as when another program put its own over it. It is then forgotten, so
+/// that [`never_called`] does not name it when it is placed anew.
+pub(crate) fn take_unreached(address: usize) -> bool {
+    let mut placed = PLACED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let there = placed.iter().position(|hook| hook.address == address && hook.calls.load(Ordering::Relaxed) == 0);
+    there.map(|at| placed.remove(at)).is_some()
+}
+
 static PLACED: Mutex<Vec<&'static Entry>> = Mutex::new(Vec::new());
 
 /// Places all that was staged, or nothing: on an error, what was placed is taken back.
@@ -456,8 +464,10 @@ mod tests {
             assert_eq!(place_staged(), Ok(1));
         }
         assert!(never_called().contains(&function));
+        assert!(!take_unreached(function + 1));
         assert_eq!(run(function, 3, 4), 110);
         assert!(!never_called().contains(&function));
+        assert!(!take_unreached(function), "it was reached");
     }
 
     #[test]

@@ -10,7 +10,7 @@ if (-not $Build) { throw 'No folder was given.' }
 $Build = (Resolve-Path -LiteralPath $Build).Path
 foreach ($inside in 'bin', '.') {
     $root = Join-Path $Build $inside
-    if (Get-ChildItem -LiteralPath $root -Filter *.exe -ErrorAction SilentlyContinue | Where-Object Name -match '^(larp|vodka|victory|clancy|darner)') { break }
+    if (Get-ChildItem -LiteralPath $root -Filter *.exe -ErrorAction SilentlyContinue | Where-Object Name -match '^(larp|vodka|victory|clancy|darner|suspect|tequila)') { break }
     $root = $null
 }
 if (-not $root) { throw "There is no larp.exe, vodka.exe or victory-amd.exe in $Build. Give the folder that has it." }

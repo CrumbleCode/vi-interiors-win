@@ -3,7 +3,7 @@
 //! To the game a pack is in `G:/pack/NAME`, and it must stay so: only for paths that start with `G:` does it use its DirectStorage
 //! device, without which what it streams is garbage. All its devices have one function make a Windows path of a path, just before they
 //! open the file. There, a path in a pack that the mod has becomes the path in the mod's folder. A pack that is only in the game's
-//! folder loads from there, as on Linux.
+//! folder loads from there, as on Linux. Some builds have functions of their own in place of the game's; what is done there is in [`add_bundles`].
 //!
 //! The game has room for some 215 packs beside its own, and stops while it loads when there are more. So those that the mod made are given to
 //! it in bundles: one pack that lists the files of ten. A bundle is three small files, made at every start; its archives are where they were.
@@ -17,11 +17,21 @@ use std::sync::{Once, OnceLock};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleA;
 
 use crate::hooks::{self, HookCallback, Hooks, Regs};
-use crate::{NOT_THIS_GAME, log, made};
+use crate::{NOT_THIS_GAME, image, log, made};
 
 /// The game's function that makes a Windows path: `(wide path out, path)`, the path in UTF-8.
 const WINDOWS_PATH: usize = 0x113_48F0;
 const WINDOWS_PATH_BYTES: [u8; 9] = [0x56, 0x57, 0x48, 0x81, 0xEC, 0x38, 0x01, 0, 0];
+/// The `G:` device's function that opens a file, `(device, path)`. It has the one above make the Windows path, but Suspect Native has a function
+/// of its own in its place, which makes that path itself.
+const OPEN_FILE: usize = 0x28C_8BE0;
+const OPEN_FILE_BYTES: [u8; 8] = [0x56, 0x48, 0x81, 0xEC, 0x30, 0x02, 0, 0];
+/// The same for many files at once, `(job)`: a job on the stack of the game's thread that waits for it, with where its paths are and how many.
+/// The paths themselves are the game's own, and it looks at them again afterwards.
+const OPEN_FILES: usize = 0x28C_9CD0;
+const OPEN_FILES_BYTES: [u8; 8] = [0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54];
+const JOB_PATHS: usize = 0x20;
+const JOB_COUNT: usize = 0x28;
 const GAME_FOLDER: &str = "G:/pack/";
 /// It copies at most 255 bytes, without a word about the rest.
 const LONGEST_PATH: usize = 255;
@@ -43,7 +53,7 @@ type AddPack = unsafe extern "win64" fn(u64, *const c_char, i32, usize, usize, u
 struct ToAdd {
     title_base: usize,
     paths: Vec<CString>,
-    /// Whether the game's paths are changed only then: see [`tequila_native`].
+    /// Whether the game's paths are changed only then: see [`changes_paths_itself`].
     late: bool,
     then: OnceLock<(HookCallback, usize)>,
 }
@@ -62,11 +72,23 @@ pub fn with_bundles(address: usize, before: HookCallback, user: usize) -> (HookC
 unsafe extern "C" fn add_bundles(_user: usize, regs: *mut Regs) {
     let Some(add) = TO_ADD.get() else { return };
     static LATE: Once = Once::new();
-    if add.late {
-        // SAFETY: the start of the function that `stage` hooks elsewhere, at a multiple of sixteen.
-        LATE.call_once(|| match unsafe { hooks::place_late(add.title_base + WINDOWS_PATH, find_file, 0) } {
-            Ok(()) => log::info("the paths of the packs are changed after Tequila's own change"),
-            Err(problem) => log::error(&format!("the game does not find the packs: {problem}")),
+    // A build that is not known to do so may have put its own function over the hook too: then nothing came by there until now.
+    if add.late || hooks::take_unreached(add.title_base + WINDOWS_PATH) {
+        LATE.call_once(|| {
+            let mut places: Vec<(usize, HookCallback)> = vec![(WINDOWS_PATH, find_file)];
+            for (place, bytes, before) in [(OPEN_FILE, OPEN_FILE_BYTES, find_file as HookCallback), (OPEN_FILES, OPEN_FILES_BYTES, find_files)] {
+                let mut there = [0; 8];
+                if image::read(add.title_base + place, &mut there) && there != bytes {
+                    places.push((place, before));
+                }
+            }
+            for (place, before) in places {
+                // SAFETY: the starts of functions of the game, at a multiple of sixteen; the callbacks know what is in their registers.
+                match unsafe { hooks::place_late(add.title_base + place, before, 0) } {
+                    Ok(()) => log::info(&format!("the paths of the packs are changed before the build's own change at {place:#x}")),
+                    Err(problem) => log::error(&format!("the game does not find the packs: {problem}")),
+                }
+            }
         });
     }
     // SAFETY: the signature of the title function at this address in 1.0.2.1; upstream compares the bytes of the one that is hooked.
@@ -223,11 +245,45 @@ unsafe extern "C" fn find_file(_user: usize, regs: *mut Regs) {
     }
 }
 
-/// Whether Tequila's native renderer runs the game. It changes the function of the Windows paths itself, after the mods are loaded, and does
-/// not start the game when that function is not as the game has it; so there it is changed when the game reads its pack list.
-fn tequila_native() -> bool {
-    // SAFETY: a text that ends in zero.
-    !unsafe { GetModuleHandleA(c"tequila_native.dll".as_ptr().cast()) }.is_null()
+/// Runs before a build's own function opens many files at once. It gets a list of its own: the game's stays as it is.
+unsafe extern "C" fn find_files(_user: usize, regs: *mut Regs) {
+    type Kept = (Vec<CString>, Vec<*const c_char>);
+    thread_local!(static PATHS: RefCell<Kept> = const { RefCell::new((Vec::new(), Vec::new())) });
+    let Some(packs) = PACKS.get() else { return };
+    // SAFETY: rcx is the job, whose paths end in zero or are not there. Nothing reads the job's own field after the function is done, and this
+    // thread does not come here again before that.
+    unsafe {
+        let job = (*regs).rcx as usize;
+        let (paths, count) = ((job + JOB_PATHS) as *mut *const *const c_char, *((job + JOB_COUNT) as *const usize));
+        if count == 0 || (*paths).is_null() {
+            return;
+        }
+        let asked = std::slice::from_raw_parts(*paths, count);
+        PATHS.with_borrow_mut(|(texts, list)| {
+            texts.clear();
+            list.clear();
+            for &path in asked {
+                let ours = if path.is_null() { None } else { CStr::from_ptr(path).to_str().ok().and_then(|path| packs.path(path)) };
+                list.push(ours.and_then(|ours| CString::new(ours).ok()).map_or(path, |ours| {
+                    texts.push(ours);
+                    texts[texts.len() - 1].as_ptr()
+                }));
+            }
+            if !texts.is_empty() {
+                *paths = list.as_ptr();
+            }
+        });
+    }
+}
+
+/// The libraries of builds that change the function of the Windows paths themselves, after the mods are loaded. Tequila's native renderer does
+/// not start the game when that function is not as the game has it; Suspect Native puts its own over what is there. So with them it is
+/// changed when the game reads its pack list.
+const CHANGE_PATHS: [&CStr; 2] = [c"tequila_native.dll", c"suspect_native.dll"];
+
+fn changes_paths_itself() -> bool {
+    // SAFETY: texts that end in zero.
+    CHANGE_PATHS.iter().any(|name| !unsafe { GetModuleHandleA(name.as_ptr().cast()) }.is_null())
 }
 
 /// Stages the hook, if the mod has packs of its own.
@@ -237,7 +293,7 @@ pub fn stage(title_base: usize, mod_dir: &str) -> Result<(), String> {
         return Ok(());
     };
     log::info(&format!("{} packs in the mod's own folder", packs.names.len()));
-    let late = tequila_native();
+    let late = changes_paths_itself();
     let mut paths = Vec::new();
     match bundle(Path::new(mod_dir), &packs.names) {
         Ok(bundles) => {
@@ -323,6 +379,26 @@ mod tests {
             regs.rdx = 0;
             find_file(0, &mut regs);
         }
+    }
+
+    #[test]
+    fn a_list_of_paths_gets_ours_and_the_games_list_stays() {
+        // The same packs as the test above: whichever runs first sets them.
+        let _ = PACKS.set(Packs { folder: "D:/mods/".into(), names: vec!["int_test".into()], bundles: Bundles::default() });
+        let texts = [c"G:/pack/int_test/levels/a.rpf", c"G:/pack/other/levels/b.rpf", c"T:/c"];
+        let asked = [texts[0].as_ptr(), std::ptr::null(), texts[1].as_ptr(), texts[2].as_ptr()];
+        let mut job = [0usize; 14];
+        (job[JOB_PATHS / 8], job[JOB_COUNT / 8]) = (asked.as_ptr() as usize, asked.len());
+        let mut regs = Regs { rcx: job.as_mut_ptr() as u64, ..Regs::default() };
+        // SAFETY: a job as the game makes it.
+        let given = unsafe {
+            find_files(0, &mut regs);
+            std::slice::from_raw_parts(job[JOB_PATHS / 8] as *const *const c_char, asked.len())
+        };
+        assert_eq!(unsafe { CStr::from_ptr(given[0]) }, c"D:/mods/int_test/levels/a.rpf");
+        assert_eq!(given[1..], asked[1..]);
+        assert_eq!(asked[0], texts[0].as_ptr());
+        assert_eq!(job[JOB_COUNT / 8], asked.len());
     }
 
     /// A pack as the mod makes them, with these archives.
