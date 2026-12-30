@@ -27,6 +27,7 @@ mod plants;
 #[doc(hidden)]
 mod recipe;
 pub mod runtime;
+mod seats;
 mod settings;
 mod share;
 mod vicehook;

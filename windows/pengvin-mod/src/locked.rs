@@ -96,7 +96,7 @@ fn with<T>(what: impl FnOnce(&mut Locks) -> T) -> T {
 }
 
 /// The game's 32-bit hash of a name.
-fn hash(name: &str) -> u32 {
+pub fn hash(name: &str) -> u32 {
     let mut hash = name.bytes().fold(0u32, |hash, byte| {
         let hash = hash.wrapping_add(byte.to_ascii_lowercase().into());
         let hash = hash.wrapping_add(hash << 10);
