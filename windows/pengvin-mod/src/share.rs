@@ -5,9 +5,9 @@
 
 use std::ffi::{CString, c_char};
 
-use crate::{diary, locked, people};
+use crate::{diary, locked, markers, people};
 
-const API: i32 = 5;
+const API: i32 = 6;
 
 /// Copies a text with its end to where there is room for `size` bytes. Gives how long it is without the end, also when it did not fit.
 ///
@@ -81,6 +81,15 @@ pub unsafe extern "system" fn ViInteriorPeople(index: i32, out: *mut [u64; 2], m
         }
     }
     there.len() as i32
+}
+
+/// Takes the mod's markers off the map (0) and keeps them off until the game stops, or brings them back (1), within a few seconds. With `map_markers = 0`
+/// in `settings.ini` there are none in either case; that file is not changed. It can be called before the markers are made. `reserved` is 0. Gives 1.
+/// Since `ViInteriorsApi` 6.
+#[unsafe(no_mangle)]
+pub extern "system" fn ViInteriorMarkers(show: i32, _reserved: i32) -> i32 {
+    markers::hide(show == 0);
+    1
 }
 
 /// Says that who lives in an interior is out (1) or at home (0), until the game stops. It holds from the next time that the player comes near: who is there

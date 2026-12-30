@@ -64,7 +64,7 @@ From version **0.7.1-win.9** on, `addon-packs.asi` has functions that other mods
 
 | Function | What it gives |
 |---|---|
-| `ViInteriorsApi()` | 5; 4 in win.13, which does not have `ViInteriorPeopleYours`; 3 in win.11 and win.12, which do not have `ViInteriorPeopleAway`; 2 in win.10, which does not have `ViInteriorLockAs` either; 1 in win.9, which has none of the four for locks |
+| `ViInteriorsApi()` | 6; 5 in win.14 to win.17, which do not have `ViInteriorMarkers`; 4 in win.13, which does not have `ViInteriorPeopleYours`; 3 in win.11 and win.12, which do not have `ViInteriorPeopleAway`; 2 in win.10, which does not have `ViInteriorLockAs` either; 1 in win.9, which has none of the four for locks |
 | `ViInteriorCount()` | how many interiors there are, with the extensions that the player has |
 | `ViInteriorName(index, out, size)` | its name. That stays the same between versions; the number may differ after a new start |
 | `ViInteriorPlace(index, out)` | a place on its floor, a step inside the door |
@@ -72,6 +72,7 @@ From version **0.7.1-win.9** on, `addon-packs.asi` has functions that other mods
 | `ViInteriorPeople(index, out, most)` | who of our people is there now, as handles that the game's own calls take |
 | `ViInteriorPeopleAway(index, away)` | with 1 nobody is at home, with 0 they are again: 1, or 0 when there is no such interior |
 | `ViInteriorPeopleYours(index, yours)` | with 1 your mod says what its people do, with 0 this one does again: 1, or 0 when there is no such interior |
+| `ViInteriorMarkers(show, 0)` | with 0 the icons of the mod are taken off the map until the game stops, with 1 they come back, unless the player has `map_markers = 0`: 1. It needs Api 6 |
 | `ViInteriorLocked(index)` | 1 when the building is locked |
 | `ViInteriorLock(index)` | locks it: 1, or 0 when the mod knows no door of it |
 | `ViInteriorLockAs(index, kind)` | locks it with `kind` 1 as `ViInteriorLock` does, or 2: the player cannot break the door open and needs a snap gun |
@@ -139,7 +140,7 @@ Names stay. Doors, rooms and people of a home can change with a version, so take
 
 ### Good to know
 
-Except for `Lock`, `LockAs`, `Unlock`, `PeopleAway` and `PeopleYours`, the functions only tell and change nothing. Any thread may call them. Ask for them when you need them and not while your mod is loaded, as the order in
+Except for `Lock`, `LockAs`, `Unlock`, `PeopleAway`, `PeopleYours` and `Markers`, the functions only tell and change nothing. Any thread may call them. Ask for them when you need them and not while your mod is loaded, as the order in
 which mods load is not certain. Do not delete our people: the mod does that itself when the player is far away. When you give one of them something else to
 do, the mod may give them their own thing to do again after a while.
 

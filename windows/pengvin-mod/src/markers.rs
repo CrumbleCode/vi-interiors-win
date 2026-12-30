@@ -3,6 +3,7 @@
 
 use std::path::Path;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::hooks::Natives;
 use crate::log;
@@ -39,6 +40,13 @@ static MARKERS: Mutex<Vec<Marker>> = Mutex::new(Vec::new());
 /// How near an interior must be; more than that, and its marker goes when one is this much further, so that none comes and goes at the edge.
 static WITHIN: Mutex<Option<f32>> = Mutex::new(None);
 const FURTHER: f32 = 1.15;
+/// Whether another mod asked for none, until the game stops.
+static HIDDEN: AtomicBool = AtomicBool::new(false);
+
+/// Takes all markers off the map and keeps them off, or lets them come back. With `map_markers = 0` there are none to come back.
+pub fn hide(hidden: bool) {
+    HIDDEN.store(hidden, Ordering::Relaxed);
+}
 
 /// Whether a place has to be marked for who is somewhere, given whether it is now.
 fn wanted(place: [f32; 3], player: Option<[f32; 3]>, within: Option<f32>, now: bool) -> bool {
@@ -87,12 +95,13 @@ pub fn by_distance() -> bool {
 pub unsafe fn keep(player: Option<[f32; 3]>) {
     let within = *WITHIN.lock().unwrap_or_else(|broken| broken.into_inner());
     let mut markers = MARKERS.lock().unwrap_or_else(|broken| broken.into_inner());
+    let hidden = HIDDEN.load(Ordering::Relaxed);
     let mut made = 0;
     for marker in markers.iter_mut() {
         // SAFETY: the caller's; the values are what these natives take: a style and a 16-byte place, and a marker's number.
         unsafe {
             let there = marker.blip.is_some_and(|blip| Natives.call::<1>(DOES_BLIP_EXIST, &[blip]).is_some_and(|[there]| there as u8 != 0));
-            if !wanted(marker.place, player, within, there) {
+            if hidden || !wanted(marker.place, player, within, there) {
                 if let (true, Some(mut blip)) = (there, marker.blip.take()) {
                     Natives.call_void(REMOVE_BLIP, &[std::ptr::from_mut(&mut blip) as u64]);
                 }

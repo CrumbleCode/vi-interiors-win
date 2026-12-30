@@ -18,7 +18,7 @@
 typedef struct { unsigned long long a, b; } ViPed;       // the game's own 16-byte handle, as ViceHook's Ped
 
 typedef struct {
-    int (WINAPI *Api)(void);                             // 4; 3 in 0.7.1-win.11, 2 in win.10, 1 in win.9
+    int (WINAPI *Api)(void);                             // 6; 5 in 0.7.1-win.17 and before, 3 in win.11, 2 in win.10, 1 in win.9
     int (WINAPI *Count)(void);                           // interiors are numbered from 0; a number holds until the game stops
     int (WINAPI *Name)(int index, char *out, int size);  // the length; -1: no such interior. The name stays the same between versions
     int (WINAPI *Place)(int index, float out[3]);        // a place on its floor, a step inside; 0: no such interior
@@ -34,6 +34,8 @@ typedef struct {
     int (WINAPI *PeopleAway)(int index, int away);       // 1: nobody is at home, from the next time the player comes near; 0: they are again
     // Null before Api 5.
     int (WINAPI *PeopleYours)(int index, int yours);     // 1: this mod gives its people nothing to do any more, that is for yours; 0: it does again
+    // Null before Api 6.
+    int (WINAPI *Markers)(int show, int reserved);       // 0: the mod's icons are off the map until the game stops; 1: they come back. reserved: 0
 } ViInteriors;
 
 static inline bool ViInteriorsFind(ViInteriors *vi) {
@@ -51,5 +53,6 @@ static inline bool ViInteriorsFind(ViInteriors *vi) {
     *(FARPROC *)&vi->LockAs = GetProcAddress(mod, "ViInteriorLockAs");
     *(FARPROC *)&vi->PeopleAway = GetProcAddress(mod, "ViInteriorPeopleAway");
     *(FARPROC *)&vi->PeopleYours = GetProcAddress(mod, "ViInteriorPeopleYours");
+    *(FARPROC *)&vi->Markers = GetProcAddress(mod, "ViInteriorMarkers");
     return vi->Api && vi->Count && vi->Name && vi->Place && vi->PlayerInterior && vi->People;
 }
