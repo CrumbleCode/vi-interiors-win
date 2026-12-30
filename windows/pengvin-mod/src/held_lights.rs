@@ -8,7 +8,8 @@
 //!
 //! The other end of a lamp's life has the same fault. Each lamp has a profile, a small file that the game loads by itself. Beside a building that
 //! has just appeared the profiles are not there for up to some seconds, longer when the people of the houses around load too, and the game
-//! reads a lamp's profile without a look whether it has one. So a thing whose lamps are not complete is left out until they are.
+//! reads a lamp's profile without a look whether it has one. So a thing whose lamps are not complete is left out until they are. Two small
+//! functions do the same for one lamp, on their own way there; they get the look that is missing. Everywhere else the game has it.
 
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -42,6 +43,34 @@ const SHOWN_COUNT: usize = 0xE4;
 const PROFILE: usize = 0x48;
 /// A thing that shows the lamps of nothing (it has no owner, at 0x100): the function does nothing for it.
 static NOTHING: [u64; 0x120 / 8] = [0; 0x120 / 8];
+
+/// `(count, lamps, index)`: whether a lamp may be drawn, by a mark in its profile. A lamp beyond the count may.
+const MAY_DRAW: usize = 0x4F8_1800;
+const MAY_DRAW_CODE: [u8; 32] = [
+    0x44, 0x39, 0xC1, 0x76, 0x13, 0x44, 0x89, 0xC0, 0x48, 0x8B, 0x04, 0xC2, 0x48, 0x8B, 0x40, 0x48, 0x8A, 0x40, 0x34, 0x34,
+    0x01, 0x24, 0x01, 0xC3, 0xB0, 0x01, 0xEB, 0xF9, 0xCC, 0xCC, 0xCC, 0xCC,
+];
+/// The same, but a lamp without a profile may not.
+const MAY_DRAW_LOOKS: [u8; 32] = [
+    0x44, 0x39, 0xC1, 0x76, 0x18, 0x44, 0x89, 0xC0, 0x48, 0x8B, 0x04, 0xC2, 0x48, 0x8B, 0x40, 0x48, 0x48, 0x85, 0xC0, 0x74,
+    0x07, 0x8A, 0x40, 0x34, 0x34, 0x01, 0x24, 0x01, 0xC3, 0xB0, 0x01, 0xC3,
+];
+/// `(thing, out, index)`: the middle of a lamp, from its profile. For a lamp beyond the count it goes on to another function, which takes the
+/// middle from the thing itself.
+const MIDDLE: usize = 0x56A_6600;
+const MIDDLE_CODE: [u8; 64] = [
+    0x44, 0x89, 0xC0, 0x44, 0x39, 0x81, 0xE4, 0x00, 0x00, 0x00, 0x76, 0x19, 0x48, 0x8B, 0x89, 0xE8, 0x00, 0x00, 0x00, 0x48,
+    0x8B, 0x04, 0xC1, 0x48, 0x8B, 0x40, 0x48, 0xC5, 0xF8, 0x28, 0x40, 0x20, 0xC5, 0xF8, 0x29, 0x02, 0xC3, 0x48, 0x8D, 0x04,
+    0x80, 0x48, 0xC1, 0xE0, 0x04, 0x48, 0x03, 0x81, 0xF8, 0x00, 0x00, 0x00, 0x48, 0x89, 0xC1, 0xE9, 0xE4, 0x3E, 0x7F, 0xFF,
+    0xCC, 0xCC, 0xCC, 0xCC,
+];
+/// The same, but a lamp without a profile goes the other way too.
+const MIDDLE_LOOKS: [u8; 64] = [
+    0x45, 0x89, 0xC0, 0x44, 0x39, 0x81, 0xE4, 0x00, 0x00, 0x00, 0x76, 0x1E, 0x4C, 0x8B, 0x89, 0xE8, 0x00, 0x00, 0x00, 0x4B,
+    0x8B, 0x04, 0xC1, 0x48, 0x8B, 0x40, 0x48, 0x48, 0x85, 0xC0, 0x74, 0x0A, 0xC5, 0xF8, 0x28, 0x40, 0x20, 0xC5, 0xF8, 0x29,
+    0x02, 0xC3, 0x4B, 0x8D, 0x04, 0x80, 0x48, 0xC1, 0xE0, 0x04, 0x48, 0x03, 0x81, 0xF8, 0x00, 0x00, 0x00, 0x48, 0x91, 0xE9,
+    0xE0, 0x3E, 0x7F, 0xFF,
+];
 
 /// The frame that is being drawn, the one that is being made ready, and one to be sure.
 const FRAMES: u32 = 3;
@@ -219,6 +248,12 @@ pub fn stage(title_base: usize) -> Result<(), String> {
     if !unsafe { Hooks.stage_before(title_base + BRING_UP_TO_DATE, &ITS_START, wait_for_profiles, 0, false) } {
         return Err(NOT_THIS_GAME.into());
     }
+    for (place, code, looks) in [(MAY_DRAW, &MAY_DRAW_CODE[..], &MAY_DRAW_LOOKS[..]), (MIDDLE, &MIDDLE_CODE[..], &MIDDLE_LOOKS[..])] {
+        // SAFETY: both are whole functions, up to the filling after them, and are compared before anything is written.
+        if !unsafe { Hooks.stage_patch(title_base + place, code, looks) } {
+            return Err(NOT_THIS_GAME.into());
+        }
+    }
     TITLE.store(title_base, Ordering::Relaxed);
     Ok(())
 }
@@ -252,6 +287,74 @@ mod tests {
         assert_eq!(NOTHING[0x100 / 8], 0, "the function stops at a thing without an owner");
         thing[0xE0 / 8] = 0;
         assert_eq!(given(&thing), thing.as_ptr() as u64, "it shows no lamps");
+    }
+
+    /// Code in memory of its own. `far` is where a jump at the end goes, as a place in the same memory with that code.
+    fn runnable(code: &[u8], far: Option<&[u8]>) -> usize {
+        use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc};
+        unsafe {
+            let room = VirtualAlloc(std::ptr::null(), 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE).cast::<u8>();
+            assert!(!room.is_null());
+            code.as_ptr().copy_to(room, code.len());
+            if let Some(far) = far {
+                far.as_ptr().copy_to(room.add(0x100), far.len());
+                room.add(code.len() - 4).cast::<i32>().write_unaligned(0x100 - code.len() as i32);
+            }
+            room as usize
+        }
+    }
+
+    /// Lamps of a model, the second without a profile. The first's says in its mark whether it may be drawn, and has its middle.
+    #[test]
+    fn the_two_small_functions_look_for_a_profile() {
+        for mark in [0u32, 1] {
+            let mut profile = [0u32; 0x10];
+            profile[8..12].copy_from_slice(&[5, 6, 7, 8]);
+            profile[0x34 / 4] = mark;
+            let (mut with, without) = ([1u64; 0x10], [0u64; 0x10]);
+            with[PROFILE / 8] = profile.as_ptr() as u64;
+            let list = [with.as_ptr() as usize, without.as_ptr() as usize];
+            let may_draw: extern "win64" fn(u32, *const usize, u32) -> u8 = unsafe { std::mem::transmute(runnable(&MAY_DRAW_LOOKS, None)) };
+            let as_it_was: extern "win64" fn(u32, *const usize, u32) -> u8 = unsafe { std::mem::transmute(runnable(&MAY_DRAW_CODE, None)) };
+            assert_eq!(may_draw(2, list.as_ptr(), 0), as_it_was(2, list.as_ptr(), 0));
+            assert_eq!(may_draw(2, list.as_ptr(), 0), 1 - mark as u8);
+            assert_eq!((may_draw(2, list.as_ptr(), 2), as_it_was(2, list.as_ptr(), 2)), (1, 1), "beyond the count");
+            assert_eq!(may_draw(2, list.as_ptr(), 1), 0, "without a profile");
+
+            let own = [0u8; 0x50 * 3];
+            let mut thing = [0u64; 0x120 / 8];
+            thing[0xE0 / 8] = 2 << 32;
+            thing[SHOWN_LIST / 8] = list.as_ptr() as u64;
+            thing[0xF8 / 8] = own.as_ptr() as u64;
+            // mov [rdx], rcx; ret: it tells which of the thing's own it was given.
+            let far = [0x48, 0x89, 0x0A, 0xC3];
+            let middle: extern "win64" fn(*const u64, *mut [u32; 4], u32) = unsafe { std::mem::transmute(runnable(&MIDDLE_LOOKS, Some(&far))) };
+            #[repr(align(16))]
+            struct Out([u32; 4]);
+            let ask = |index| {
+                let mut out = Out([0; 4]);
+                middle(thing.as_ptr(), &mut out.0, index);
+                out.0
+            };
+            let its_own = |index: usize| {
+                let place = own.as_ptr() as u64 + 0x50 * index as u64;
+                [place as u32, (place >> 32) as u32, 0, 0]
+            };
+            assert_eq!(ask(1), its_own(1), "without a profile");
+            assert_eq!(ask(2), its_own(2), "beyond the count");
+            let aligned = Out(profile[8..12].try_into().unwrap());
+            let whole = [[0u32; 4], [0; 4], aligned.0, [0, mark, 0, 0]];
+            #[repr(align(16))]
+            struct Profile([[u32; 4]; 4]);
+            let whole = Profile(whole);
+            let mut with = [1u64; 0x10];
+            with[PROFILE / 8] = whole.0.as_ptr() as u64;
+            let list = [with.as_ptr() as usize];
+            thing[SHOWN_LIST / 8] = list.as_ptr() as u64;
+            let mut out = Out([0; 4]);
+            middle(thing.as_ptr(), &mut out.0, 0);
+            assert_eq!(out.0, [5, 6, 7, 8]);
+        }
     }
 
     #[test]
