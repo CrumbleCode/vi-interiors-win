@@ -20,6 +20,7 @@ mod kept_whole;
 mod locked;
 mod log;
 mod made;
+mod map_shapes;
 mod markers;
 mod packs;
 mod people;

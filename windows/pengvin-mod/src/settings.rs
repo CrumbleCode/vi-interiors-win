@@ -6,6 +6,7 @@ const FILE: &str = "settings.ini";
 const FIRST: &str = "; Settings of VI Interiors for Windows. The game reads them as it starts.\r\n\r\n\
     ; A door on the map at every interior: 1 or 0.\r\nmap_markers = 1\r\n\r\n\
     ; How near you must be to see that door, in metres. 0: you see all of them, all the time.\r\nmap_markers_within = 0\r\n\r\n\
+    ; Our buildings in the darker colour that the map has for buildings you can enter: 1 or 0.\r\nmap_buildings = 1\r\n\r\n\
     ; People in the interiors: 1 or 0.\r\npeople = 1\r\n\r\n\
     ; How many of every hundred ordinary homes are locked until you break in, 0 to 100. Shops and the like are open.\r\nlocked_homes = 80\r\n\r\n\
     ; What goes in addon-packs.log: normal, or full for more detail when you look for a fault.\r\nlog = normal\r\n";
@@ -30,6 +31,11 @@ impl Settings {
     /// Whether to mark the interiors on the map; so unless it says no.
     pub fn map_markers(&self) -> bool {
         self.is_on("map_markers")
+    }
+
+    /// Whether our buildings are darker on the map; so unless it says no.
+    pub fn map_buildings(&self) -> bool {
+        self.is_on("map_buildings")
     }
 
     /// How near an interior has to be for its mark on the map, in metres; None: however far.

@@ -17,7 +17,7 @@ use std::sync::{Once, OnceLock};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleA;
 
 use crate::hooks::{self, HookCallback, Hooks, Regs};
-use crate::{NOT_THIS_GAME, image, log, made};
+use crate::{NOT_THIS_GAME, image, log, made, map_shapes};
 
 /// The game's function that makes a Windows path: `(wide path out, path)`, the path in UTF-8.
 const WINDOWS_PATH: usize = 0x113_48F0;
@@ -304,6 +304,8 @@ pub fn stage(title_base: usize, mod_dir: &str) -> Result<(), String> {
         }
         Err(problem) => log::error(&format!("the packs go to the game one by one, and it stops if they are more than some 215: no bundles, {problem}")),
     }
+    // Upstream adds the packs that interiors name; these belong to none.
+    paths.extend(packs.names.iter().filter(|name| name.starts_with(map_shapes::PACK)).filter_map(|name| CString::new(format!("{GAME_FOLDER}{name}")).ok()));
     let _ = PACKS.set(packs);
     let _ = TO_ADD.set(ToAdd { title_base, paths, late, then: OnceLock::new() });
     if late {
