@@ -5,7 +5,8 @@
 //! goes to push the fake door instead of the real one that hangs in the same place, and stops there, even when the real one is open.
 //! Whoever comes from more than 95 m away, which is everybody, finds the building created before the swap.
 //!
-//! So for a building with an interior, the game is given an empty list. The copy has no such places either.
+//! So for a building with an interior, the game is given an empty list. The copy has no such places either. A building can be of several
+//! parts, each a model of its own, and any of them can have the doors.
 
 use std::path::Path;
 use std::sync::OnceLock;
@@ -40,9 +41,14 @@ struct Building {
 
 static BUILDINGS: OnceLock<Vec<Building>> = OnceLock::new();
 
-/// The stock building in an interior's file, if it has one. Upstream's part of the mod tells what is wrong with a file.
-fn building(interior: &Value) -> Option<Building> {
-    let building = interior.get("building")?;
+/// All parts of the stock building in an interior's file, if it has one. Upstream's part of the mod tells what is wrong with a file.
+fn buildings(interior: &Value) -> Vec<Building> {
+    let Some(building) = interior.get("building") else { return Vec::new() };
+    let also = building.get("also").and_then(Value::as_array).into_iter().flatten();
+    std::iter::once(building).chain(also).filter_map(|one| part(interior, one)).collect()
+}
+
+fn part(interior: &Value, building: &Value) -> Option<Building> {
     let place = building.get("position")?.as_array()?.iter().map(|v| Some(v.as_f64()? as f32)).collect::<Option<Vec<_>>>()?;
     Some(Building {
         interior: interior.get("pack")?.as_str()?.to_owned(),
@@ -86,8 +92,8 @@ unsafe extern "C" fn before_places(_user: usize, regs: *mut Regs) {
 pub fn stage(title_base: usize, mod_dir: &str) -> Result<(), String> {
     let files = std::fs::read_dir(Path::new(mod_dir).join("interiors")).into_iter().flatten().flatten().map(|entry| entry.path());
     let files = files.filter(|path| path.extension().is_some_and(|kind| kind == "json"));
-    let found = files.filter_map(|path| building(&serde_json::from_slice(&std::fs::read(path).ok()?).ok()?));
-    let _ = BUILDINGS.set(found.collect());
+    let found = files.filter_map(|path| Some(buildings(&serde_json::from_slice(&std::fs::read(path).ok()?).ok()?)));
+    let _ = BUILDINGS.set(found.flatten().collect());
     // SAFETY: whole instructions of build 1.0.2.1, compared before anything is written.
     if !unsafe { Hooks.stage_before(title_base + MAKE_PLACES, &START, before_places, 0, false) } {
         return Err(NOT_THIS_GAME.into());
@@ -102,7 +108,7 @@ mod tests {
     const HOTEL: &str = r#"{"pack": "int_hotel", "building": {"position": [22.731, 1200.632, 22.583], "model": "b428d3f662e2773d"}}"#;
 
     fn hotel() -> Vec<Building> {
-        vec![building(&serde_json::from_str(HOTEL).unwrap()).unwrap()]
+        buildings(&serde_json::from_str(HOTEL).unwrap())
     }
 
     /// Runs with an entity of a model, at a place in a square.
@@ -139,7 +145,20 @@ mod tests {
 
     #[test]
     fn an_interior_of_its_own_has_no_building() {
-        assert_eq!(building(&serde_json::json!({"pack": "int_asylum", "building": null})), None);
-        assert_eq!(building(&serde_json::json!({"pack": "int_asylum"})), None);
+        assert_eq!(buildings(&serde_json::json!({"pack": "int_asylum", "building": null})), []);
+        assert_eq!(buildings(&serde_json::json!({"pack": "int_asylum"})), []);
+    }
+
+    #[test]
+    fn every_part_of_a_building_loses_its_fake_doors() {
+        let part = |model: &str| serde_json::json!({"position": [1.0, 2.0, 3.0], "model": model});
+        let mut whole = part("9ce1ee182894d33d");
+        whole["also"] = serde_json::json!([part("9f9e1f5ff5e606e9"), part("b428d3f662e2773d")]);
+        let found = buildings(&serde_json::json!({"pack": "int_shop", "building": whole}));
+        let doors = u64::from_str_radix("9f9e1f5ff5e606e9", 16).unwrap().swap_bytes();
+        assert_eq!(found.len(), 3);
+        with_entity(doors, [1.0, 2.0, 3.0], [0, 0], |entity| {
+            assert_eq!(unsafe { which(entity, &found) }.map(|one| one.interior.as_str()), Some("int_shop"));
+        });
     }
 }
