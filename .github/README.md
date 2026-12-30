@@ -34,9 +34,13 @@ Extensions add more interiors to the mod. Take as many as you like: they go in t
 |---|---|---|
 | Bedrooms | No two are the same | Some have an upper floor |
 
-| ![A minimart with customers](../windows/pictures/tour_minimart.jpg) | ![Behind the counter of the café](../windows/pictures/tour_cafe.jpg) | ![Guests in a pizzeria](../windows/pictures/tour_pizzeria.jpg) |
+| ![Shelves and customers in a minimart](../windows/pictures/tour_minimart.jpg) | ![A car on the lift of a garage](../windows/pictures/tour_garage.jpg) | ![The counter of a gift shop](../windows/pictures/tour_gifts.jpg) |
 |---|---|---|
-| The minimart | The café | The pizzeria |
+| The minimart | The body shop | The gift shop by the sea |
+
+| ![Guests in the café](../windows/pictures/tour_cafe.jpg) | ![The front desk of the hotel](../windows/pictures/tour_hotel.jpg) | ![A yellow living room with a patterned floor](../windows/pictures/tour_suburb.jpg) |
+|---|---|---|
+| The café | The hotel | A house in the suburb |
 
 | ![A yellow living room with a green sofa](../windows/pictures/tour_base_yellow.jpg) | ![A pink living room](../windows/pictures/tour_base_living.jpg) | ![The living room of a trailer](../windows/pictures/tour_base_trailer.jpg) |
 |---|---|---|

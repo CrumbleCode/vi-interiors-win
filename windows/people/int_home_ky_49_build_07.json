@@ -19,7 +19,6 @@
    {"name": "sit_sofa_middle_watchtv", "scenario": "0xa16bac02", "at": [-2971.03, -6582.939, 2.564], "heading": -2.5773, "seconds": [70, 200], "hours": [8, 23], "stand": 7},
    {"name": "sit_armchair_drink", "scenario": "0x00f53088", "at": [-2966.547, -6587.912, 2.54], "heading": 2.037, "seconds": [70, 200], "hours": [17, 0], "stand": 0},
    {"name": "sit_chair_atdesk_computer", "scenario": "0xea94426f", "at": [-2968.341, -6575.387, 2.56], "heading": -0.1003, "seconds": [60, 150], "hours": [7, 23], "stand": 40},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-2970.719, -6579.848, 2.098], "heading": -1.4096, "seconds": [30, 80], "hours": [8, 20], "stand": 45},
    {"name": "sit_chair_attable_eat_handheldfood", "scenario": "0x1fe6514d", "at": [-2971.954, -6582.064, 2.544], "heading": 0.5469, "seconds": [60, 150], "hours": [7, 21], "stand": 17}]},
   {"name": "a_f_x_aa_genpopfishingrural_casual_mixed_mid_00", "model": "0x171bbb1e365e64b6", "does": [
    {"name": "lying_ground_sleep_pillow", "scenario": "0xcfa764bc", "at": [-2968.132, -6578.678, 2.71], "heading": -1.0065, "seconds": [600, 1200], "hours": [23, 8], "stand": 38},

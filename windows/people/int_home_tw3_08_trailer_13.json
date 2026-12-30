@@ -10,13 +10,11 @@
    {"name": "sit_chair_atdesk_computer", "scenario": "0xea94426f", "at": [-3100.641, 3939.272, 23.342], "heading": -2.0543, "seconds": [60, 150], "hours": [7, 23], "stand": 27},
    {"name": "sit_sofa_rightside_watchtv", "scenario": "0x2ed39a75", "at": [-3107.427, 3939.778, 23.344], "heading": 3.1286, "seconds": [70, 200], "hours": [8, 23], "stand": 16},
    {"name": "stand_clean_counter", "scenario": "0xafd0179d", "at": [-3103.856, 3941.156, 22.884], "heading": -1.5838, "seconds": [15, 35], "hours": [8, 23], "stand": 9},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-3104.185, 3940.664, 22.88], "heading": -0.351, "seconds": [30, 80], "hours": [8, 20], "stand": 31},
    {"name": "sit_bed_watchtv", "scenario": "0x5932996b", "at": [-3109.926, 3939.69, 23.496], "heading": 1.5578, "seconds": [90, 240], "hours": [8, 23], "stand": 5},
    {"name": "stand_drink_cellphone", "scenario": "0xf65e45fb", "at": [-3104.419, 3938.066, 22.88], "heading": 2.6009, "seconds": [30, 80], "hours": [8, 23], "stand": 30},
    {"name": "sit_armchair_bored", "scenario": "0x1e0970e9", "at": [-3108.412, 3938.756, 23.324], "heading": -1.4858, "seconds": [70, 200], "hours": [8, 23], "stand": 18},
    {"name": "stand_read_magazine", "scenario": "0x45252d74", "at": [-3101.819, 3938.033, 22.88], "heading": 2.7434, "seconds": [30, 80], "hours": [8, 23], "stand": 32},
    {"name": "sit_chair_attable_cellphone", "scenario": "0x15ea3162", "at": [-3105.135, 3938.726, 23.324], "heading": -0.0419, "seconds": [60, 150], "hours": [8, 23], "stand": 20},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-3110.83, 3937.25, 22.88], "heading": 1.0824, "seconds": [30, 80], "hours": [8, 20], "stand": 33},
    {"name": "sit_bed_watchtv", "scenario": "0x5932996b", "at": [-3100.373, 3936.744, 23.492], "heading": -0.013, "seconds": [90, 240], "hours": [8, 23], "stand": 24},
    {"name": "prop_sink_wash_hands", "scenario": "0xf9eae62c", "at": [-3114.641, 3938.694, 22.884], "heading": 1.5578, "seconds": [15, 35], "hours": [8, 23], "stand": 0}]},
   {"name": "a_m_x_aa_trailerparkcity_mixed_mixed_low_00", "model": "0xa93c2854e630f77b", "does": [

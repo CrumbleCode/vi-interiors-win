@@ -1,8 +1,8 @@
 name,download,group,kind,x,y,z,doors,first_door_x,first_door_y,first_door_z,first_door_heading_out,storeys,area_m2,rooms,people,value_estimate
 int_asylum,mod,other,asylum,-2290.0,-1194.2,4.3,1,-2289.39,-1190.0,4.3,0.0,1,48,,0,
-int_bayou_house,mod,home,house,-2641.36,-2572.74,2.4,2,-2635.81,-2570.71,2.4,329.4,1,101,,2,345000
+int_bayou_house,mod,home,house,-2641.32,-2572.77,2.4,2,-2635.81,-2570.71,2.4,329.4,1,129,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,1,437000
 int_church,mod,other,church,-1013.49,-1792.82,2.44,2,-1008.62,-1795.14,2.44,250.1,1,314,,6,
-int_farmhouse,mod,home,farmhouse,-2914.28,-1723.89,2.49,1,-2911.72,-1727.38,2.49,191.3,1,80,,2,177000
+int_farmhouse,mod,home,farmhouse,-2914.38,-1723.99,2.64,4,-2920.43,-1721.13,2.64,11.2,1,117,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,258000
 int_home_ky_29b_smallhouse_01,mod,home,house,-1950.64,-5470.77,3.09,2,-1954.93,-5466.47,3.09,60.0,1,100,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,648000
 int_home_ky_29b_smallhouse_02,mod,home,house,-1943.52,-5457.59,2.64,1,-1939.0,-5460.12,2.64,240.0,1,96,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,620000
 int_home_ky_33_floating_04,mod,home,floating home,-2081.52,-5743.57,1.21,2,-2085.63,-5737.47,1.19,46.0,1,91,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,894000
@@ -18,12 +18,12 @@ int_home_sn_12_10,mod,home,house,-836.07,1552.2,3.88,3,-831.6,1547.05,3.88,220.0
 int_home_sn_14_01,mod,home,house,-1169.86,1370.99,4.3,5,-1172.68,1362.48,4.3,180.2,1,149,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,506000
 int_home_sn_14_04,mod,home,house,-1174.33,1445.2,4.55,2,-1172.88,1441.12,4.55,180.0,1,104,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,1,355000
 int_home_sn_17_04,mod,home,house,-912.82,1463.03,2.97,2,-917.14,1463.7,2.97,60.0,1,106,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,361000
-int_home_tw10_06_02,mod,home,house,-6378.41,4100.5,19.97,2,-6371.28,4105.49,19.81,304.2,1,112,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,379000
+int_home_tw10_06_02,mod,home,house,-6378.29,4100.59,19.97,2,-6371.28,4105.49,19.81,304.2,1,114,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,386000
 int_home_tw10_07b_04,mod,home,house,-6332.31,4371.67,11.31,4,-6336.4,4368.34,11.31,150.0,1,83,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,281000
 int_home_tw10_07b_05,mod,home,house,-6348.34,4346.4,11.39,5,-6355.41,4341.03,11.39,146.1,1,143,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,487000
 int_home_tw10_07b_08,mod,home,house,-6391.27,4267.45,11.4,2,-6395.4,4268.57,11.4,55.0,1,105,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,357000
 int_home_tw10_07c_01,mod,home,house,-6276.86,4505.79,10.73,2,-6280.04,4510.15,10.73,69.5,1,101,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,343000
-int_home_tw10_07c_11,mod,home,house,-6293.78,4480.29,10.76,4,-6296.04,4484.97,10.76,69.6,1,139,1 living room; 1 kitchen; 2 bedroom; 1 den; 1 bathroom; 1 laundry,1,473000
+int_home_tw10_07c_11,mod,home,house,-6293.76,4480.27,10.76,4,-6288.17,4487.14,10.76,339.6,1,118,1 living room; 1 kitchen; 2 bedroom; 1 den; 1 bathroom; 1 laundry,1,401000
 int_home_tw10_08b_01,mod,home,house,-6381.5,4391.3,11.19,3,-6383.55,4387.83,11.19,150.0,1,91,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,310000
 int_home_tw10_08b_02,mod,home,house,-6412.74,4339.72,10.69,2,-6409.35,4333.72,10.69,239.9,1,99,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,336000
 int_home_tw10_08b_04,mod,home,house,-6425.79,4326.29,11.29,1,-6419.93,4322.7,11.29,237.5,1,111,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,379000
@@ -33,15 +33,15 @@ int_home_tw10_10b_14,mod,home,house,-6969.86,3691.93,2.83,3,-6966.58,3689.59,2.8
 int_home_tw10_10d_07,mod,home,house,-6864.78,3727.99,2.69,2,-6862.9,3723.75,2.69,234.0,1,106,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,1,361000
 int_hotel,mod,other,hotel,24.96,1196.98,1.39,5,27.59,1193.17,1.39,195.0,12,11580,,41,
 int_motel,mod,other,motel,-1926.57,3843.12,22.81,15,-1930.84,3844.72,22.81,112.9,1,647,,9,
-int_orchard_house,mod,home,farmhouse,-5867.32,5224.07,68.5,1,-5870.32,5221.07,68.5,135.0,2,210,,3,463000
-int_sn17_house,mod,home,house,-905.05,1501.82,3.42,1,-905.92,1507.09,3.42,42.5,1,93,,2,317000
+int_orchard_house,mod,home,farmhouse,-5867.25,5224.14,68.5,1,-5870.29,5221.1,68.5,135.0,2,224,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 laundry; 2 bedroom; 1 study,2,494000
+int_sn17_house,mod,home,house,-905.04,1501.78,3.42,1,-905.92,1507.09,3.42,42.5,1,86,1 living room; 1 kitchen; 2 bedroom; 1 bathroom; 1 laundry,2,293000
 int_home_ky_24_building_08,homes,home,house,-3153.13,-6685.46,2.12,2,-3150.48,-6686.99,2.12,215.0,1,50,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,2,320000
 int_home_ky_27_build_17,homes,home,house,-2175.74,-5260.48,2.48,2,-2171.5,-5254.96,2.48,23.1,1,90,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 laundry; 1 study,2,582000
 int_home_ky_27b_build_05,homes,home,house,-2238.08,-5348.44,2.13,3,-2240.72,-5352.98,2.12,180.0,2,128,1 living room; 1 kitchen; 1 dining room; 2 bedroom; 1 bathroom,2,824000
 int_home_ky_27b_build_12,homes,home,house,-2196.73,-5308.37,2.81,2,-2196.06,-5304.06,2.81,320.7,1,76,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 study,1,489000
 int_home_ky_27b_house_13,homes,home,house,-2210.48,-5352.16,5.24,7,-2218.63,-5347.24,5.24,90.6,1,189,1 living room; 1 kitchen; 3 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry,2,1224000
 int_home_ky_27b_housestilt_03,homes,home,stilt house,-2261.94,-5370.79,6.16,2,-2258.2,-5374.7,6.15,180.1,1,85,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,1,837000
-int_home_ky_27b_housestilt_031,homes,home,stilt house,-2266.7,-5391.6,5.05,2,-2259.8,-5389.84,5.05,270.0,1,100,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,986000
+int_home_ky_27b_housestilt_031,homes,home,stilt house,-2266.7,-5391.84,5.05,2,-2259.8,-5389.84,5.05,270.0,1,109,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,1080000
 int_home_ky_29_house01,homes,home,house,-1846.17,-5379.24,2.1,1,-1847.99,-5376.14,2.1,0.0,2,166,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 1 garage; 3 bedroom,3,1070000
 int_home_ky_29b_bd_shell,homes,home,house,-1906.35,-5385.66,3.91,4,-1906.63,-5391.94,3.91,240.0,2,126,1 living room; 1 kitchen; 2 bathroom; 1 study; 2 bedroom; 1 den,2,813000
 int_home_ky_32_build_02,homes,home,house,-1945.11,-5572.74,2.27,2,-1948.15,-5567.11,2.27,60.0,1,178,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry; 1 walk-in closet,2,1148000
@@ -58,7 +58,7 @@ int_home_ky_34_trailer_yellow,homes,home,trailer,-2194.57,-5431.04,3.17,2,-2190.
 int_home_ky_35_builda_02,homes,home,house,-2246.16,-5432.77,1.96,3,-2243.52,-5437.24,1.93,180.0,2,131,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 1 bedroom; 1 study,1,846000
 int_home_ky_35_builda_05,homes,home,house,-2318.11,-5487.73,2.26,4,-2325.08,-5490.16,2.26,91.5,2,170,1 living room; 1 kitchen; 1 dining room; 2 bedroom; 1 den; 1 bathroom,2,1098000
 int_home_ky_35_buildb_00,homes,home,house,-2283.67,-5434.19,5.11,3,-2283.42,-5438.58,5.02,180.4,1,89,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,576000
-int_home_ky_35_buildb_01,homes,home,house,-2271.5,-5476.29,5.12,3,-2273.34,-5483.4,5.12,150.0,1,110,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,712000
+int_home_ky_35_buildb_01,homes,home,house,-2271.6,-5476.57,5.12,3,-2273.34,-5483.4,5.12,150.0,1,130,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,840000
 int_home_ky_35_buildb_02,homes,home,house,-2302.24,-5465.55,2.14,1,-2302.33,-5468.57,2.07,181.9,1,52,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,2,339000
 int_home_ky_35_buildb_04,homes,home,house,-2301.04,-5523.03,2.86,1,-2303.92,-5523.75,2.86,90.0,1,66,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,424000
 int_home_ky_36_02,homes,home,house,-2378.43,-5577.55,7.08,7,-2383.36,-5577.98,7.08,114.9,2,236,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 laundry; 2 bedroom; 1 study,1,1525000
@@ -67,12 +67,12 @@ int_home_ky_37_structures_01,homes,home,house,-2363.51,-5614.75,3.33,1,-2369.79,
 int_home_ky_37_structures_03,homes,home,house,-2299.99,-5612.46,3.56,1,-2302.22,-5616.09,3.56,152.1,1,130,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,842000
 int_home_ky_37_structures_11,homes,home,house,-2265.63,-5593.89,3.71,2,-2259.19,-5597.45,3.71,241.3,1,133,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,859000
 int_home_ky_37_structures_13,homes,home,house,-2301.67,-5583.15,3.52,2,-2297.13,-5587.15,3.52,244.0,1,100,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,1,647000
-int_home_ky_37_trailer11b,homes,home,trailer,-2315.05,-5619.05,3.79,1,-2318.67,-5619.01,3.77,150.9,1,31,1 studio; 1 bathroom,2,41000
+int_home_ky_37_trailer11b,homes,home,trailer,-2315.05,-5619.05,3.79,1,-2318.67,-5619.01,3.77,150.9,1,41,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,2,54000
 int_home_ky_38_01,homes,home,house,-2238.5,-5830.21,2.6,4,-2236.81,-5836.7,2.6,141.3,1,116,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,750000
-int_home_ky_38_02,homes,home,house,-2230.06,-5818.59,2.63,1,-2225.89,-5821.12,2.63,235.2,1,58,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,372000
+int_home_ky_38_02,homes,home,house,-2229.87,-5818.72,2.63,1,-2225.89,-5821.12,2.63,235.2,1,61,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,395000
 int_home_ky_40_03,homes,home,house,-2187.86,-5840.73,6.79,2,-2188.91,-5835.4,6.77,327.6,1,85,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,547000
 int_home_ky_40_build_01,homes,home,house,-2308.71,-5860.25,2.02,3,-2306.94,-5865.15,2.01,230.0,2,131,1 living room; 1 kitchen; 1 dining room; 2 bedroom; 1 bathroom,2,845000
-int_home_ky_40_house_02,homes,home,house,-2242.09,-5891.21,5.32,2,-2245.56,-5894.77,5.32,146.7,1,155,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry,1,999000
+int_home_ky_40_house_02,homes,home,house,-2242.19,-5891.36,5.32,2,-2245.56,-5894.77,5.32,146.7,1,163,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry,1,1053000
 int_home_ky_40_structure_01,homes,home,house,-2177.61,-5817.81,4.18,2,-2172.78,-5821.52,4.18,248.0,1,101,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,651000
 int_home_ky_41_house_02,homes,home,house,-2678.36,-5928.76,6.45,6,-2682.1,-5932.08,6.45,150.7,2,150,1 living room; 1 kitchen; 1 dining room; 2 bathroom; 1 laundry; 1 study; 2 bedroom; 1 den,1,968000
 int_home_ky_45_build_01,homes,home,house,-2721.79,-6032.38,2.04,3,-2719.2,-6036.9,2.03,240.0,2,131,1 living room; 1 kitchen; 2 bathroom; 1 study; 2 bedroom,2,845000
@@ -83,7 +83,7 @@ int_home_ky_47_build_01,homes,home,house,-2673.45,-6338.05,2.92,3,-2671.7,-6342.
 int_home_ky_47_build_03,homes,home,house,-2715.16,-6389.78,2.88,4,-2711.84,-6383.21,2.88,315.6,2,177,1 living room; 1 kitchen; 1 dining room; 2 bathroom; 1 laundry; 2 bedroom; 1 den,2,1142000
 int_home_ky_49_build_04,homes,home,house,-2793.46,-6506.26,5.61,2,-2797.4,-6512.56,5.61,124.0,1,110,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,712000
 int_home_ky_49_build_07,homes,home,house,-2968.9,-6581.48,2.1,1,-2964.99,-6587.71,2.1,212.3,1,133,1 living room; 1 kitchen; 2 bedroom; 1 den; 1 bathroom; 1 laundry,2,859000
-int_home_ky_51_build_02,homes,home,house,-3051.83,-6406.81,2.26,6,-3056.14,-6412.69,2.26,128.1,2,163,1 living room; 1 kitchen; 2 bathroom; 1 study; 2 bedroom; 1 walk-in closet,1,1052000
+int_home_ky_51_build_02,homes,home,house,-3051.98,-6406.61,2.26,6,-3056.14,-6412.69,2.26,128.1,2,176,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 1 study; 2 bedroom; 1 den,1,1139000
 int_home_ky_51_house01,homes,home,house,-3072.51,-6411.9,2.65,1,-3074.13,-6415.16,2.65,123.5,2,166,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 1 garage; 2 bedroom,2,1070000
 int_home_lo_afm_021,homes,home,house,-3575.11,3982.86,49.29,2,-3571.8,3983.5,49.29,280.0,2,104,1 living room; 1 kitchen; 2 bathroom; 1 study; 2 bedroom; 1 den,1,355000
 int_home_lo_afm_02_mmfarm,homes,home,farmhouse,-4002.83,3998.79,46.92,1,-3998.83,4002.54,46.92,317.6,2,135,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 2 bedroom,2,298000
@@ -100,19 +100,19 @@ int_home_nb_nrb_01_gs01,homes,home,house,-1120.97,6540.26,28.97,1,-1126.3,6538.8
 int_home_nb_tpk_0401,homes,home,house,-1116.18,7086.41,28.1,3,-1113.01,7095.72,28.1,358.2,1,150,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry,2,511000
 int_home_sb_45_house_02a,homes,home,house,1565.79,1183.85,3.84,1,1563.13,1190.68,3.84,0.0,1,160,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 study,2,543000
 int_home_sb_45_house_04,homes,home,house,1584.49,1155.45,4.87,2,1583.17,1161.69,4.87,360.0,2,130,1 living room; 1 kitchen; 1 dining room; 1 bedroom; 1 bathroom; 1 study,1,440000
-int_home_sb_45_house_06,homes,home,house,1595.66,1112.62,6.47,1,1600.01,1116.42,6.47,270.0,2,333,1 living room; 1 kitchen; 2 bathroom; 1 laundry; 2 study; 3 bedroom,3,1131000
+int_home_sb_45_house_06,homes,home,house,1595.52,1112.63,6.47,1,1600.01,1116.42,6.47,270.0,2,374,1 living room; 1 kitchen; 1 dining room; 2 bathroom; 1 laundry; 1 study; 3 bedroom; 1 den,2,1272000
 int_home_sb_45_house_08,homes,home,house,1556.36,1114.39,4.14,1,1549.79,1115.78,3.98,95.0,1,120,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,407000
 int_home_sb_45_house_13,homes,home,house,1522.69,1130.37,3.96,2,1529.51,1127.94,3.96,270.0,1,103,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,349000
 int_home_sn_07_03,homes,home,house,-772.26,1663.21,3.68,2,-776.55,1668.32,3.68,40.0,1,115,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,391000
 int_home_sn_07_06,homes,home,house,-754.0,1616.6,3.16,3,-753.32,1609.57,3.16,130.0,1,128,1 living room; 1 kitchen; 2 bedroom; 1 den; 1 bathroom; 1 laundry,1,434000
-int_home_sn_10_01,homes,home,house,-745.68,1516.79,2.88,1,-738.2,1520.34,2.88,310.0,1,116,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,394000
+int_home_sn_10_01,homes,home,house,-745.58,1516.87,2.5,1,-753.81,1514.23,2.5,130.0,1,124,1 living room; 1 kitchen; 2 bedroom; 1 den; 1 bathroom; 1 laundry,2,423000
 int_home_sn_12_01,homes,home,house,-818.61,1616.18,4.49,1,-813.38,1609.79,4.49,220.0,1,117,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,3,397000
 int_home_sn_12_03,homes,home,house,-851.65,1588.43,4.45,3,-856.68,1588.16,4.45,130.0,1,91,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,309000
 int_home_sn_13_trailer_25,homes,home,trailer,-664.27,1627.11,2.44,1,-667.36,1632.85,2.32,40.8,1,68,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 laundry; 1 walk-in closet,1,88000
 int_home_sn_13_trailer_27,homes,home,trailer,-616.47,1566.08,2.14,2,-621.51,1559.64,2.03,129.2,1,82,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 study,1,107000
 int_home_sn_15_03,homes,home,house,-1120.03,1376.28,4.6,5,-1128.32,1375.63,4.6,90.0,1,129,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,438000
 int_home_sn_38_house_010,homes,home,house,-1209.31,839.63,4.95,10,-1214.24,847.91,4.85,90.0,2,345,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 laundry; 3 bedroom; 1 study,1,1172000
-int_home_ss_20_house_04,homes,home,house,-1267.66,-47.9,2.48,2,-1269.05,-42.23,2.48,35.9,1,105,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,356000
+int_home_ss_20_house_04,homes,home,house,-1267.66,-47.9,2.48,2,-1269.05,-42.23,2.48,35.9,1,105,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 laundry; 1 study,2,357000
 int_home_ss_20_house_05,homes,home,house,-1285.29,-30.56,2.78,4,-1283.91,-35.65,2.78,215.4,2,116,1 living room; 1 kitchen; 1 den; 2 bathroom; 1 laundry; 2 bedroom; 1 walk-in closet,1,393000
 int_home_ss_20_house_07,homes,home,house,-1306.79,-1.06,1.93,3,-1302.86,1.35,1.93,305.9,2,265,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 laundry; 3 bedroom; 1 study,1,902000
 int_home_ss_20_house_08,homes,home,house,-1320.25,16.98,2.37,1,-1323.06,10.62,2.37,126.4,1,107,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,364000
@@ -120,7 +120,7 @@ int_home_ss_20_house_11,homes,home,house,-1353.82,67.61,2.6,4,-1352.32,72.31,2.6
 int_home_ss_22_blue_pitched_house,homes,home,house,-1100.72,143.95,2.84,4,-1095.94,142.3,2.84,270.0,1,103,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,349000
 int_home_ss_25_sklhouse,homes,home,house,-1091.72,-29.77,2.93,3,-1083.32,-29.7,2.93,270.0,1,148,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry; 1 walk-in closet,2,503000
 int_home_ss_27_house_03a,homes,home,house,-1132.91,-167.73,1.32,5,-1131.03,-179.39,1.32,185.0,2,167,1 living room; 1 kitchen; 1 dining room; 2 bathroom; 1 laundry; 2 study; 2 bedroom; 1 walk-in closet,1,566000
-int_home_ss_27_house_03b,homes,home,house,-1154.28,-169.65,1.1,4,-1154.16,-181.35,1.1,185.0,2,145,1 living room; 1 kitchen; 1 dining room; 2 bathroom; 1 laundry; 1 study; 3 bedroom,2,494000
+int_home_ss_27_house_03b,homes,home,house,-1154.33,-169.67,1.1,5,-1154.16,-181.35,1.1,185.0,2,169,1 living room; 1 kitchen; 1 dining room; 2 bathroom; 1 laundry; 1 study; 3 bedroom; 1 den,2,575000
 int_home_ss_34_house_b,homes,home,house,-1277.26,-527.39,3.06,4,-1270.68,-528.77,3.06,205.3,1,117,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,397000
 int_home_ss_34_house_d,homes,home,house,-1253.65,-514.11,2.64,1,-1255.34,-518.96,2.64,115.0,1,77,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,263000
 int_home_ss_40_trailer21,homes,home,trailer,-1548.19,-720.01,3.03,2,-1552.34,-721.63,3.03,79.1,1,78,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,101000
@@ -149,7 +149,7 @@ int_home_tw3_08_trailer_13,homes,home,trailer,-3107.58,3938.91,22.88,2,-3107.57,
 int_home_tw3_08_trailer_38,homes,home,trailer,-3065.53,3883.0,21.74,2,-3067.82,3886.79,21.74,358.9,1,78,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 laundry; 1 walk-in closet,1,101000
 int_home_tw3_08_trailer_42,homes,home,trailer,-3066.46,3913.02,21.94,2,-3067.04,3916.99,21.94,357.4,1,93,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,1,121000
 int_home_tw3_10_motel_02,homes,home,motel room,-2744.43,4562.86,22.86,2,-2740.75,4561.58,22.86,256.7,1,78,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,140000
-int_home_tw3_10_motel_03,homes,home,motel room,-2742.47,4579.86,22.75,3,-2736.72,4584.29,22.75,256.8,1,118,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,213000
+int_home_tw3_10_motel_03,homes,home,motel room,-2742.47,4579.86,22.75,3,-2736.72,4584.29,22.75,256.8,1,119,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,214000
 int_home_tw3_13_house_5,homes,home,house,-2662.85,4252.22,22.23,3,-2668.91,4261.05,22.23,28.1,1,190,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry; 1 study; 1 walk-in closet,1,644000
 int_home_tw3_13_house_6,homes,home,house,-2705.52,4328.02,22.4,1,-2710.53,4327.08,22.24,117.6,1,161,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,1,549000
 int_home_tw3_15_14,homes,home,house,-2653.18,4393.43,22.2,1,-2657.03,4387.9,22.18,118.4,1,182,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry; 1 study,2,620000
@@ -182,35 +182,35 @@ int_home_tw7_27_20,homes,home,house,-4809.04,-3156.1,2.33,2,-4805.19,-3149.78,2.
 int_home_tw7_27_21,homes,home,house,-4794.07,-3186.02,2.27,2,-4800.49,-3182.31,2.27,60.1,1,133,1 living room; 1 kitchen; 2 bedroom; 1 den; 1 bathroom; 1 laundry,2,453000
 int_home_tw7_27_house_15,homes,home,house,-4972.61,-2951.92,4.25,3,-4970.08,-2948.37,4.25,321.0,1,89,1 living room; 1 kitchen; 2 bedroom; 1 bathroom; 1 laundry,2,301000
 int_home_tw7_27_house_17,homes,home,house,-4736.1,-3189.66,6.27,7,-4737.18,-3196.73,6.26,155.9,2,236,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 laundry; 2 bedroom; 1 study; 1 walk-in closet,2,802000
-int_shop_ky_23_hatch,shops,business,tackle shop,-3319.07,-6638.63,1.87,1,-3317.51,-6644.91,1.87,209.9,1,66,,4,
-int_shop_ky_23_outfitters,shops,business,outfitter,-3195.89,-6577.02,2.36,2,-3192.57,-6568.85,2.36,303.6,1,167,,6,
-int_shop_ky_24_gym,shops,business,gym,-3099.48,-6640.01,2.92,1,-3110.04,-6635.83,2.92,125.0,1,293,,9,
-int_shop_ky_24_lotus,shops,business,bar,-3235.57,-6728.8,1.93,1,-3237.58,-6735.71,1.93,124.0,1,162,,9,
-int_shop_ky_24_nautic,shops,business,tackle shop,-3249.92,-6745.3,1.88,1,-3257.52,-6752.37,1.88,126.0,1,274,,6,
-int_shop_ky_24_renu,shops,business,cosmetic clinic,-3215.82,-6697.84,2.12,2,-3217.76,-6690.57,2.12,35.0,1,205,,11,
-int_shop_ky_24_vet,shops,business,clinic,-3048.23,-6585.19,3.35,2,-3047.46,-6593.52,3.35,215.0,1,147,,6,
-int_shop_ky_27_community,shops,business,community centre,-2122.4,-5360.63,3.87,1,-2113.54,-5362.59,3.87,271.1,1,217,,13,
-int_shop_ky_27_minimart,shops,business,corner shop,-2142.3,-5249.2,3.38,2,-2137.91,-5251.29,3.38,193.1,1,84,,4,
-int_shop_ky_27b_mermaid,shops,business,guest house,-2236.5,-5242.02,2.96,1,-2241.73,-5246.44,2.96,130.0,1,197,,8,
-int_shop_ky_28b_hospital,shops,business,clinic,-2006.18,-5186.97,4.83,2,-2003.07,-5194.49,4.83,240.0,1,187,,8,
-int_shop_ky_33_getaway,shops,business,cafe,-2140.67,-5729.69,5.35,1,-2134.93,-5734.66,5.35,217.0,1,127,,7,
-int_shop_ky_34_watersports,shops,business,outfitter,-2177.69,-5599.63,3.55,1,-2186.22,-5592.59,3.55,60.0,1,374,,7,
-int_shop_ky_37_diving,shops,business,outfitter,-2198.08,-5663.82,4.11,2,-2190.67,-5668.3,4.11,222.5,1,185,,6,
-int_shop_ky_37_offices,shops,business,office,-2278.53,-5696.91,3.52,1,-2287.73,-5704.12,3.52,115.0,1,217,,8,
-int_shop_ky_37_propane,shops,business,propane,-2237.51,-5691.51,3.82,3,-2230.55,-5685.34,3.82,293.0,1,151,,6,
-int_shop_ky_40_marine,shops,business,tackle shop,-2355.74,-5844.82,3.63,3,-2350.95,-5844.29,3.63,302.5,1,100,,6,
-int_shop_ky_42_chips,shops,business,body shop,-2510.09,-6032.77,4.02,2,-2513.25,-6037.59,4.02,152.5,1,108,,3,
-int_shop_ky_42_hook,shops,business,tackle and charters,-2495.82,-6013.06,3.92,1,-2499.04,-6018.94,3.92,151.3,1,175,,6,
-int_shop_ky_42_quayline,shops,business,office,-2537.99,-6107.01,3.99,2,-2530.11,-6115.76,3.99,239.9,1,220,,9,
-int_shop_ky_42_rib,shops,business,fast food,-2482.26,-5995.27,3.48,1,-2495.0,-5987.53,3.48,61.8,1,315,,10,
-int_shop_ky_42_supply,shops,business,boat supplies,-2539.37,-6127.02,4.83,2,-2545.75,-6134.62,4.83,149.9,1,156,,4,
-int_shop_ky_44_icecream,shops,business,cafe,-2677.89,-6094.03,3.42,2,-2691.31,-6090.49,3.42,60.0,1,342,,8,
-int_shop_ky_44_psychic,shops,business,fortune teller,-2685.49,-6125.38,3.93,1,-2678.6,-6122.49,3.93,240.0,1,122,,8,
-int_shop_ky_46_snapper,shops,business,fish restaurant,-2832.02,-6328.21,3.52,1,-2822.93,-6332.89,3.52,222.7,1,278,,20,
-int_shop_ky_47_pawn,shops,business,pawn shop,-2639.16,-6250.67,4.71,3,-2645.91,-6245.4,4.71,52.4,1,236,,5,
-int_shop_ky_47_row,shops,business,row of small shops,-2709.49,-6335.29,4.09,4,-2719.8,-6334.94,4.09,45.1,1,312,,15,
-int_shop_ky_49_bait,shops,business,bait and groceries,-2853.4,-6447.09,3.6,2,-2866.2,-6450.08,3.6,125.2,1,316,,6,
-int_shop_ky_49_builder,shops,business,builder's yard,-2967.68,-6545.62,3.36,2,-2973.18,-6542.3,3.36,35.0,1,302,,7,
-int_shop_ky_49_cafe,shops,business,coffee house,-2904.38,-6483.1,3.24,1,-2914.77,-6487.69,3.24,125.0,1,185,,8,
-int_shop_ky_49_motors,shops,business,motors,-3002.17,-6546.58,3.56,2,-3012.15,-6548.32,3.56,35.0,1,163,,5,
-int_shop_ky_49_pizza,shops,business,pizzeria,-3021.76,-6566.75,3.65,1,-3020.09,-6555.76,3.65,35.1,1,297,,9,
+int_shop_ky_23_hatch,shops,business,tackle shop,-3319.1,-6638.59,1.87,1,-3317.51,-6644.91,1.87,209.9,1,73,,2,
+int_shop_ky_23_outfitters,shops,business,"bicycles, tents and boats",-3195.87,-6577.06,2.38,4,-3192.8,-6582.9,2.38,213.6,1,191,,4,
+int_shop_ky_24_gym,shops,business,gym,-3099.58,-6640.01,5.37,1,-3110.02,-6635.8,5.37,125.0,1,294,,9,
+int_shop_ky_24_lotus,shops,business,gift shop,-3233.06,-6731.62,1.97,4,-3228.85,-6726.97,1.86,304.0,1,99,,4,
+int_shop_ky_24_nautic,shops,business,things from the sea,-3254.8,-6747.47,1.87,3,-3260.28,-6741.01,1.87,36.0,1,163,,6,
+int_shop_ky_24_renu,shops,business,cosmetic clinic,-3214.65,-6695.05,2.07,3,-3217.76,-6690.57,2.07,35.0,1,215,,11,
+int_shop_ky_24_vet,shops,business,animal clinic,-3048.14,-6585.22,3.45,4,-3054.75,-6580.68,3.4,35.0,1,153,,4,
+int_shop_ky_27_community,shops,business,community centre,-2117.6,-5355.44,3.87,4,-2113.84,-5348.14,3.87,271.1,1,177,,13,
+int_shop_ky_27_minimart,shops,business,corner shop,-2145.6,-5247.27,4.32,1,-2146.36,-5241.48,4.32,13.1,1,110,,6,
+int_shop_ky_27b_mermaid,shops,business,guest house,-2236.5,-5242.05,2.96,1,-2241.73,-5246.44,2.96,130.0,1,198,,8,
+int_shop_ky_28b_hospital,shops,business,clinic,-2006.17,-5186.97,4.83,4,-2003.07,-5194.49,4.83,240.0,1,198,,8,
+int_shop_ky_33_getaway,shops,business,bar,-2140.28,-5729.39,5.44,2,-2145.02,-5723.66,5.44,37.0,1,152,,4,
+int_shop_ky_34_watersports,shops,business,canoes and kayaks,-2174.99,-5601.32,3.56,3,-2168.59,-5606.0,3.56,240.0,1,274,,5,
+int_shop_ky_37_diving,shops,business,dive shop,-2198.13,-5663.8,4.11,2,-2190.67,-5668.3,4.11,222.5,1,194,,5,
+int_shop_ky_37_offices,shops,business,row of small offices,-2278.67,-5696.91,3.52,5,-2285.85,-5706.14,3.52,205.0,1,229,,11,
+int_shop_ky_37_propane,shops,business,propane,-2237.37,-5691.52,3.82,3,-2237.6,-5686.38,3.82,23.0,1,149,,4,
+int_shop_ky_40_marine,shops,business,boat supplies,-2355.75,-5844.75,3.66,6,-2359.27,-5847.32,3.62,122.5,1,113,,2,
+int_shop_ky_42_chips,shops,business,body shop,-2510.06,-6032.68,4.07,4,-2513.84,-6028.31,4.02,62.5,1,114,,3,
+int_shop_ky_42_hook,shops,business,tackle and charters,-2497.05,-6016.05,3.92,3,-2486.79,-6023.05,3.83,241.3,1,162,,4,
+int_shop_ky_42_quayline,shops,business,office,-2537.95,-6106.97,3.92,2,-2546.75,-6100.69,3.92,59.9,1,221,,5,
+int_shop_ky_42_rib,shops,business,smokehouse,-2482.7,-5995.04,3.48,3,-2495.0,-5987.53,3.48,61.8,1,315,,4,
+int_shop_ky_42_supply,shops,business,boat supplies,-2539.4,-6127.13,4.83,4,-2543.34,-6125.01,4.83,59.9,1,160,,5,
+int_shop_ky_44_icecream,shops,business,ice cream parlour,-2677.04,-6094.53,3.87,2,-2665.5,-6099.65,3.87,240.0,1,330,,7,
+int_shop_ky_44_psychic,shops,business,fortune teller,-2690.71,-6123.42,3.93,4,-2702.96,-6124.93,3.93,60.0,1,320,,18,
+int_shop_ky_46_snapper,shops,business,office,-2831.74,-6331.19,3.54,2,-2822.93,-6332.89,3.52,222.7,1,269,,3,
+int_shop_ky_47_pawn,shops,business,pawn shop,-2639.43,-6251.13,4.76,2,-2643.79,-6256.54,4.74,142.4,1,224,,3,
+int_shop_ky_47_row,shops,business,row of small shops,-2709.9,-6335.66,4.09,4,-2719.8,-6334.94,4.09,45.1,1,356,,16,
+int_shop_ky_49_bait,shops,business,bait and groceries,-2853.96,-6446.2,3.55,5,-2860.58,-6443.46,3.58,35.2,1,274,,6,
+int_shop_ky_49_builder,shops,business,builder's yard,-2967.62,-6545.62,3.51,6,-2976.83,-6544.88,3.48,35.0,1,320,,6,
+int_shop_ky_49_cafe,shops,business,coffee house,-2904.44,-6483.14,3.24,1,-2914.77,-6487.69,3.24,125.0,1,188,,8,
+int_shop_ky_49_motors,shops,business,motors,-3002.24,-6546.61,3.51,2,-2993.46,-6545.44,3.33,215.0,1,172,,3,
+int_shop_ky_49_pizza,shops,business,pizzeria,-3021.79,-6566.54,3.69,4,-3031.85,-6564.06,3.65,35.0,1,298,,7,

@@ -31,13 +31,11 @@
   {"name": "a_m_o_ca_touristsnowbird_mixed_mixed_mid_00", "model": "0x70831d2253db2ca9", "does": [
    {"name": "lying_ground_sleep_pillow", "scenario": "0xcfa764bc", "at": [-1967.881, -5631.335, 3.017], "heading": -0.5147, "seconds": [600, 1200], "hours": [23, 8], "stand": 24},
    {"name": "stand_drink_cellphone", "scenario": "0xf65e45fb", "at": [-1968.496, -5617.58, 2.401], "heading": 0.321, "seconds": [30, 80], "hours": [8, 23], "stand": 69},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-1962.024, -5619.747, 2.401], "heading": 1.6771, "seconds": [30, 80], "hours": [8, 20], "stand": 71},
    {"name": "stand_read_magazine", "scenario": "0x45252d74", "at": [-1969.334, -5624.343, 2.401], "heading": -0.8609, "seconds": [30, 80], "hours": [8, 23], "stand": 70},
    {"name": "sit_bed_watchtv", "scenario": "0x5932996b", "at": [-1968.809, -5631.27, 3.017], "heading": -0.5147, "seconds": [90, 240], "hours": [8, 23], "stand": 25},
    {"name": "sit_chair_attable_drink", "scenario": "0x1d47d2b5", "at": [-1963.747, -5615.614, 2.847], "heading": 2.8081, "seconds": [60, 150], "hours": [8, 23], "stand": 13},
    {"name": "sit_chair_attable_cellphone", "scenario": "0x15ea3162", "at": [-1961.28, -5616.405, 2.843], "heading": 2.6668, "seconds": [60, 150], "hours": [8, 23], "stand": 59},
    {"name": "sit_armchair_filenails", "scenario": "0x18931ba5", "at": [-1969.421, -5626.357, 2.845], "heading": 1.1026, "seconds": [70, 200], "hours": [8, 23], "stand": 2},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-1968.353, -5621.796, 2.401], "heading": 1.6351, "seconds": [30, 80], "hours": [8, 20], "stand": 65},
    {"name": "sit_sofa_rightside_bored", "scenario": "0x3934354a", "at": [-1971.76, -5626.995, 2.865], "heading": -2.0855, "seconds": [70, 200], "hours": [8, 23], "stand": 1},
    {"name": "sit_bed_watchtv", "scenario": "0x5932996b", "at": [-1962.867, -5621.902, 3.015], "heading": 2.6268, "seconds": [90, 240], "hours": [8, 23], "stand": 43},
    {"name": "prop_sink_wash_hands", "scenario": "0xf9eae62c", "at": [-1965.425, -5625.253, 2.409], "heading": -0.5147, "seconds": [15, 35], "hours": [8, 23], "stand": 29},

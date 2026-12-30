@@ -10,7 +10,6 @@
    {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-1273.94, -526.231, 3.06], "heading": -1.4914, "seconds": [30, 80], "hours": [8, 20], "stand": 38},
    {"name": "sit_armchair_drink", "scenario": "0x00f53088", "at": [-1273.842, -528.872, 3.502], "heading": 0.4594, "seconds": [70, 200], "hours": [17, 0], "stand": 11},
    {"name": "sit_chair_attable_read_book", "scenario": "0xc4fc24f9", "at": [-1272.661, -521.809, 3.504], "heading": 2.0313, "seconds": [60, 150], "hours": [8, 23], "stand": 36},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-1277.647, -530.087, 3.06], "heading": -0.252, "seconds": [30, 80], "hours": [8, 20], "stand": 40},
    {"name": "sit_bed_watchtv", "scenario": "0x5932996b", "at": [-1278.805, -531.522, 3.672], "heading": 2.0128, "seconds": [90, 240], "hours": [8, 23], "stand": 1},
    {"name": "sit_bed_watchtv", "scenario": "0x5932996b", "at": [-1279.017, -526.551, 3.676], "heading": 2.0128, "seconds": [90, 240], "hours": [8, 23], "stand": 19},
    {"name": "sit_chair_atdesk_computer", "scenario": "0xea94426f", "at": [-1281.551, -532.45, 3.522], "heading": -2.6525, "seconds": [60, 150], "hours": [7, 23], "stand": 3},
@@ -18,8 +17,7 @@
    {"name": "prop_sink_wash_hands", "scenario": "0xf9eae62c", "at": [-1284.489, -529.258, 3.062], "heading": 2.0128, "seconds": [15, 35], "hours": [8, 23], "stand": 14},
    {"name": "sit_armchair_bored", "scenario": "0x1e0970e9", "at": [-1271.613, -525.97, 3.502], "heading": -1.3517, "seconds": [70, 200], "hours": [8, 23], "stand": 9},
    {"name": "sit_bed_watchtv", "scenario": "0x5932996b", "at": [-1278.531, -524.585, 3.678], "heading": -1.1288, "seconds": [90, 240], "hours": [8, 23], "stand": 28},
-   {"name": "stand_drink_cellphone", "scenario": "0xf65e45fb", "at": [-1270.235, -526.58, 3.06], "heading": 1.2093, "seconds": [30, 80], "hours": [8, 23], "stand": 37},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-1281.817, -526.418, 3.06], "heading": 2.1531, "seconds": [30, 80], "hours": [8, 20], "stand": 41}]},
+   {"name": "stand_drink_cellphone", "scenario": "0xf65e45fb", "at": [-1270.235, -526.58, 3.06], "heading": 1.2093, "seconds": [30, 80], "hours": [8, 23], "stand": 37}]},
   {"name": "a_m_x_aa_genpopcuban_casual_mixed_mid_00", "model": "0x66ec502f0bddff4b", "does": [
    {"name": "lying_ground_sleep_pillow", "scenario": "0xcfa764bc", "at": [-1279.378, -526.723, 3.676], "heading": 2.0128, "seconds": [600, 1200], "hours": [23, 8], "stand": 18},
    {"name": "sit_chair_attable_drink", "scenario": "0x1d47d2b5", "at": [-1272.661, -521.809, 3.504], "heading": 2.0313, "seconds": [60, 150], "hours": [8, 23], "stand": 36},

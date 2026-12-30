@@ -26,7 +26,6 @@
   {"name": "a_m_x_aa_localdaywear_casual_mixed_mid_00", "model": "0x3b629271b16a085e", "does": [
    {"name": "lying_ground_sleep_pillow", "scenario": "0xcfa764bc", "at": [1561.306, 1117.348, 4.754], "heading": 1.6582, "seconds": [600, 1200], "hours": [23, 8], "stand": 37},
    {"name": "prop_sink_wash_hands", "scenario": "0xf9eae62c", "at": [1554.688, 1113.185, 4.144], "heading": -1.4834, "seconds": [15, 35], "hours": [8, 23], "stand": 6},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [1553.095, 1114.32, 4.14], "heading": 1.4445, "seconds": [30, 80], "hours": [8, 20], "stand": 51},
    {"name": "stand_read_magazine", "scenario": "0x45252d74", "at": [1551.293, 1119.985, 4.14], "heading": -0.7274, "seconds": [30, 80], "hours": [8, 23], "stand": 49},
    {"name": "sit_chair_attable_read_book", "scenario": "0xc4fc24f9", "at": [1551.874, 1115.823, 4.588], "heading": -1.7569, "seconds": [60, 150], "hours": [8, 23], "stand": 30},
    {"name": "sit_bed_watchtv", "scenario": "0x5932996b", "at": [1561.704, 1117.383, 4.754], "heading": 1.6582, "seconds": [90, 240], "hours": [8, 23], "stand": 38},

@@ -10,13 +10,10 @@
    {"name": "sit_chair_attable_cellphone", "scenario": "0x15ea3162", "at": [-2919.388, -6303.086, 3.324], "heading": 0.6777, "seconds": [60, 150], "hours": [8, 23], "stand": 31},
    {"name": "sit_sofa_leftside_bored", "scenario": "0x29ca37cc", "at": [-2918.676, -6304.721, 3.344], "heading": -0.8756, "seconds": [70, 200], "hours": [8, 23], "stand": 15},
    {"name": "sit_chair_attable_read_book", "scenario": "0xc4fc24f9", "at": [-2915.668, -6302.522, 3.324], "heading": 2.203, "seconds": [60, 150], "hours": [8, 23], "stand": 20},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-2917.188, -6304.607, 2.88], "heading": 2.9246, "seconds": [30, 80], "hours": [8, 20], "stand": 32},
    {"name": "prop_sink_wash_hands", "scenario": "0xf9eae62c", "at": [-2919.62, -6299.695, 2.884], "heading": 0.6952, "seconds": [15, 35], "hours": [8, 23], "stand": 29},
    {"name": "sit_chair_atdesk_computer", "scenario": "0xea94426f", "at": [-2913.084, -6304.897, 3.342], "heading": 0.5392, "seconds": [60, 150], "hours": [7, 23], "stand": 5},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-2915.576, -6301.7, 2.88], "heading": 2.4846, "seconds": [30, 80], "hours": [8, 20], "stand": 37},
    {"name": "stand_read_magazine", "scenario": "0x45252d74", "at": [-2920.518, -6302.176, 2.88], "heading": 0.5687, "seconds": [30, 80], "hours": [8, 23], "stand": 36},
    {"name": "sit_chair_atdesk_computer", "scenario": "0xea94426f", "at": [-2921.41, -6301.364, 3.342], "heading": 2.5085, "seconds": [60, 150], "hours": [7, 23], "stand": 24},
    {"name": "sit_armchair_bored", "scenario": "0x1e0970e9", "at": [-2920.521, -6300.637, 3.324], "heading": -2.4692, "seconds": [70, 200], "hours": [8, 23], "stand": 26},
    {"name": "sit_chair_attable_read_book", "scenario": "0xc4fc24f9", "at": [-2917.057, -6303.687, 3.324], "heading": -0.6663, "seconds": [60, 150], "hours": [8, 23], "stand": 17},
-   {"name": "stand_clean_counter", "scenario": "0xafd0179d", "at": [-2915.516, -6304.281, 2.884], "heading": -2.4464, "seconds": [15, 35], "hours": [8, 23], "stand": 13},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-2915.586, -6307.308, 2.88], "heading": 2.274, "seconds": [30, 80], "hours": [8, 20], "stand": 35}]}]}
+   {"name": "stand_clean_counter", "scenario": "0xafd0179d", "at": [-2915.516, -6304.281, 2.884], "heading": -2.4464, "seconds": [15, 35], "hours": [8, 23], "stand": 13}]}]}

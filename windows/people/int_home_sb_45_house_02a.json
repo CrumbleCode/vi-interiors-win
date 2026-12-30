@@ -28,7 +28,6 @@
    {"name": "sit_chair_attable_read_book", "scenario": "0xc4fc24f9", "at": [1565.61, 1189.604, 4.293], "heading": 3.1245, "seconds": [60, 150], "hours": [8, 23], "stand": 50},
    {"name": "stand_read_magazine", "scenario": "0x45252d74", "at": [1562.786, 1187.817, 3.845], "heading": 0.9432, "seconds": [30, 80], "hours": [8, 23], "stand": 69},
    {"name": "sit_sofa_rightside", "scenario": "0xe401deb2", "at": [1563.552, 1185.421, 4.309], "heading": -3.1412, "seconds": [70, 200], "hours": [8, 23], "stand": 31},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [1562.187, 1183.817, 3.845], "heading": -3.012, "seconds": [30, 80], "hours": [8, 20], "stand": 70},
    {"name": "sit_armchair_drink", "scenario": "0x00f53088", "at": [1569.202, 1183.461, 4.291], "heading": 0.0264, "seconds": [70, 200], "hours": [17, 0], "stand": 39},
    {"name": "sit_armchair_filenails", "scenario": "0x18931ba5", "at": [1561.494, 1182.407, 4.289], "heading": 0.0347, "seconds": [70, 200], "hours": [8, 23], "stand": 44},
    {"name": "stand_clean_counter", "scenario": "0xafd0179d", "at": [1566.169, 1187.243, 3.853], "heading": -3.1412, "seconds": [15, 35], "hours": [8, 23], "stand": 47}]},

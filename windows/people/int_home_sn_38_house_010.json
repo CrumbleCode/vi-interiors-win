@@ -28,7 +28,6 @@
    {"name": "sit_armchair_bored", "scenario": "0x1e0970e9", "at": [-1210.405, 842.437, 5.399], "heading": 1.7423, "seconds": [70, 200], "hours": [8, 23], "stand": 67},
    {"name": "sit_armchair_drink", "scenario": "0x00f53088", "at": [-1205.923, 831.241, 5.391], "heading": -0.0002, "seconds": [70, 200], "hours": [17, 0], "stand": 0},
    {"name": "sit_armchair_filenails", "scenario": "0x18931ba5", "at": [-1212.159, 842.185, 5.399], "heading": -1.4962, "seconds": [70, 200], "hours": [8, 23], "stand": 65},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-1210.331, 846.961, 4.947], "heading": -2.4529, "seconds": [30, 80], "hours": [8, 20], "stand": 69},
    {"name": "sit_armchair_drink", "scenario": "0x00f53088", "at": [-1208.807, 841.357, 5.391], "heading": -1.5717, "seconds": [70, 200], "hours": [17, 0], "stand": 54},
    {"name": "sit_sofa_rightside_bored", "scenario": "0x3934354a", "at": [-1206.67, 842.176, 5.411], "heading": 1.5706, "seconds": [70, 200], "hours": [8, 23], "stand": 53},
    {"name": "sit_armchair_bored", "scenario": "0x1e0970e9", "at": [-1212.069, 839.744, 5.399], "heading": -1.6628, "seconds": [70, 200], "hours": [8, 23], "stand": 63},
@@ -48,5 +47,4 @@
    {"name": "sit_armchair_filenails", "scenario": "0x18931ba5", "at": [-1208.827, 831.179, 8.589], "heading": 0.0821, "seconds": [70, 200], "hours": [8, 23], "stand": 158},
    {"name": "sit_chair_atdesk_computer", "scenario": "0xea94426f", "at": [-1212.279, 847.809, 8.609], "heading": 0.051, "seconds": [60, 150], "hours": [7, 23], "stand": 198},
    {"name": "sit_chair_atdesk_computer", "scenario": "0xea94426f", "at": [-1213.233, 833.618, 8.609], "heading": 1.5275, "seconds": [60, 150], "hours": [7, 23], "stand": 157},
-   {"name": "stand_drink_cellphone", "scenario": "0xf65e45fb", "at": [-1212.437, 846.137, 8.147], "heading": -1.7596, "seconds": [30, 80], "hours": [8, 23], "stand": 200},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-1205.537, 842.136, 8.147], "heading": 1.4371, "seconds": [30, 80], "hours": [8, 20], "stand": 201}]}]}
+   {"name": "stand_drink_cellphone", "scenario": "0xf65e45fb", "at": [-1212.437, 846.137, 8.147], "heading": -1.7596, "seconds": [30, 80], "hours": [8, 23], "stand": 200}]}]}

@@ -1,6 +1,6 @@
 # 147 more homes for VI Interiors
 
-Homes to walk into, 17 of them with an upper floor, with 259 people in them, for [VI Interiors for Windows](https://github.com/CrumbleCode/vi-interiors-win) 0.7.1-win.15 or newer. That mod
+Homes to walk into, 17 of them with an upper floor, with 259 people in them, for [VI Interiors for Windows](https://github.com/CrumbleCode/vi-interiors-win) 0.7.1-win.17 or newer. That mod
 has to be in your build already; this zip has no program in it.
 
 1. Close the game.

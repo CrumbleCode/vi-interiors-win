@@ -16,7 +16,6 @@
    {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-4804.571, -3154.761, 2.328], "heading": -1.5073, "seconds": [30, 80], "hours": [8, 20], "stand": 55},
    {"name": "sit_chair_attable_drink", "scenario": "0x1d47d2b5", "at": [-4809.768, -3149.603, 2.772], "heading": -2.132, "seconds": [60, 150], "hours": [8, 23], "stand": 37},
    {"name": "prop_sink_wash_hands", "scenario": "0xf9eae62c", "at": [-4808.582, -3152.77, 2.332], "heading": -0.5438, "seconds": [15, 35], "hours": [8, 23], "stand": 33},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-4810.666, -3161.944, 2.328], "heading": 0.7799, "seconds": [30, 80], "hours": [8, 20], "stand": 53},
    {"name": "sit_chair_atdesk_computer", "scenario": "0xea94426f", "at": [-4810.115, -3162.821, 2.792], "heading": 2.303, "seconds": [60, 150], "hours": [7, 23], "stand": 21},
    {"name": "stand_clean_counter", "scenario": "0xafd0179d", "at": [-4808.925, -3155.954, 2.334], "heading": 2.5978, "seconds": [15, 35], "hours": [8, 23], "stand": 27},
    {"name": "sit_bed_watchtv", "scenario": "0x5932996b", "at": [-4804.88, -3152.143, 2.942], "heading": -2.1145, "seconds": [90, 240], "hours": [8, 23], "stand": 50},
@@ -43,7 +42,6 @@
    {"name": "sit_chair_attable_cellphone", "scenario": "0x15ea3162", "at": [-4809.768, -3149.603, 2.772], "heading": -2.132, "seconds": [60, 150], "hours": [8, 23], "stand": 37},
    {"name": "stand_read_magazine", "scenario": "0x45252d74", "at": [-4804.571, -3154.761, 2.328], "heading": -1.5073, "seconds": [30, 80], "hours": [8, 23], "stand": 55},
    {"name": "prop_sink_wash_hands", "scenario": "0xf9eae62c", "at": [-4808.582, -3152.77, 2.332], "heading": -0.5438, "seconds": [15, 35], "hours": [8, 23], "stand": 33},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-4806.88, -3152.781, 2.328], "heading": -1.0407, "seconds": [30, 80], "hours": [8, 20], "stand": 51},
    {"name": "sit_sofa_middle_watchtv", "scenario": "0xa16bac02", "at": [-4813.354, -3157.637, 2.79], "heading": -2.1145, "seconds": [70, 200], "hours": [8, 23], "stand": 0},
    {"name": "sit_armchair_filenails", "scenario": "0x18931ba5", "at": [-4813.088, -3159.306, 2.77], "heading": -0.5656, "seconds": [70, 200], "hours": [8, 23], "stand": 8},
    {"name": "sit_armchair_bored", "scenario": "0x1e0970e9", "at": [-4814.864, -3160.161, 2.77], "heading": -0.5263, "seconds": [70, 200], "hours": [8, 23], "stand": 9}]}]}

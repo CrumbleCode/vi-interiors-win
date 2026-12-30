@@ -13,7 +13,6 @@
    {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-2301.928, -5528.606, 2.863], "heading": -2.5531, "seconds": [30, 80], "hours": [8, 20], "stand": 24},
    {"name": "stand_read_magazine", "scenario": "0x45252d74", "at": [-2301.928, -5522.006, 2.863], "heading": -1.4051, "seconds": [30, 80], "hours": [8, 23], "stand": 25},
    {"name": "sit_chair_attable_eat_handheldfood", "scenario": "0x1fe6514d", "at": [-2301.326, -5521.206, 3.307], "heading": -1.6183, "seconds": [60, 150], "hours": [7, 21], "stand": 10},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-2301.828, -5525.006, 2.863], "heading": 1.7057, "seconds": [30, 80], "hours": [8, 20], "stand": 23},
    {"name": "sit_chair_attable_drink", "scenario": "0x1d47d2b5", "at": [-2299.776, -5521.206, 3.307], "heading": 1.6212, "seconds": [60, 150], "hours": [8, 23], "stand": 14},
    {"name": "sit_bed_watchtv", "scenario": "0x5932996b", "at": [-2299.288, -5528.744, 3.475], "heading": 1.5708, "seconds": [90, 240], "hours": [8, 23], "stand": 1}]},
   {"name": "a_m_x_aa_localdaywear_casual_mixed_mid_00", "model": "0x3b629271b16a085e", "does": [
@@ -27,5 +26,4 @@
    {"name": "sit_chair_attable_eat_handheldfood", "scenario": "0x1fe6514d", "at": [-2301.326, -5521.206, 3.307], "heading": -1.6183, "seconds": [60, 150], "hours": [7, 21], "stand": 10},
    {"name": "sit_chair_attable_read_book", "scenario": "0xc4fc24f9", "at": [-2299.776, -5521.206, 3.307], "heading": 1.6212, "seconds": [60, 150], "hours": [8, 23], "stand": 14},
    {"name": "sit_sofa_leftside_bored", "scenario": "0x29ca37cc", "at": [-2300.744, -5526.42, 3.327], "heading": -0.0, "seconds": [70, 200], "hours": [8, 23], "stand": 8},
-   {"name": "prop_sink_wash_hands", "scenario": "0xf9eae62c", "at": [-2299.421, -5517.744, 2.869], "heading": -1.5708, "seconds": [15, 35], "hours": [8, 23], "stand": 22},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-2301.828, -5525.006, 2.863], "heading": 1.7057, "seconds": [30, 80], "hours": [8, 20], "stand": 23}]}]}
+   {"name": "prop_sink_wash_hands", "scenario": "0xf9eae62c", "at": [-2299.421, -5517.744, 2.869], "heading": -1.5708, "seconds": [15, 35], "hours": [8, 23], "stand": 22}]}]}

@@ -41,5 +41,4 @@
    {"name": "prop_sink_wash_hands", "scenario": "0xf9eae62c", "at": [-2265.986, -5591.113, 3.715], "heading": -2.0714, "seconds": [15, 35], "hours": [8, 23], "stand": 23},
    {"name": "sit_armchair_drink", "scenario": "0x00f53088", "at": [-2263.813, -5597.967, 4.151], "heading": -2.0888, "seconds": [70, 200], "hours": [17, 0], "stand": 48},
    {"name": "stand_clean_counter", "scenario": "0xafd0179d", "at": [-2266.001, -5594.93, 3.713], "heading": 1.0702, "seconds": [15, 35], "hours": [8, 23], "stand": 32},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-2264.528, -5594.686, 3.709], "heading": -2.4759, "seconds": [30, 80], "hours": [8, 20], "stand": 55},
    {"name": "stand_read_magazine", "scenario": "0x45252d74", "at": [-2262.976, -5591.431, 3.709], "heading": -2.8547, "seconds": [30, 80], "hours": [8, 23], "stand": 63}]}]}

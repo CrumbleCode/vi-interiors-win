@@ -190,7 +190,6 @@
   {"model": "mint_coathooks_01a", "position": [-6865.1349, 3785.6776, 4.6233], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "mint_mat_door_res_01a", "position": [-6872.3449, 3789.8509, 3.0328], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "mint_coathooks_01a", "position": [-6872.7449, 3788.7159, 4.6233], "rotation": [0, 0, 0.70710678, 0.70710678]},
-  {"model": "mint_sink_unit_07a", "position": [-6865.1349, 3785.2767, 3.0048], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "prop_am_tv_stand_01a", "position": [-6872.7449, 3786.5187, 3.0048], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "prop_am_tv_04a", "position": [-6872.4439, 3786.5187, 3.8058], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "prop_am_sofa_40a_2s", "position": [-6868.6949, 3786.5187, 3.0048], "rotation": [0, 0, 0.70710678, -0.70710678], "tint": 17},
@@ -231,7 +230,7 @@
   {"model": "prop_am_books_cars_01a", "position": [-6870.2407, 3784.6756, 3.7248], "rotation": [0.0, 0.0, 0.996063, -0.088647]},
   {"model": "prop_am_vase_08a", "position": [-6870.2407, 3784.6756, 4.0108], "rotation": [0.0, 0.0, 0.999695, -0.024711]},
   {"model": "prop_am_drawers_unit_01c", "position": [-6872.7386, 3788.8252, 3.0048], "rotation": [0, 0, 0.70710678, 0.70710678]},
-  {"model": "veg_pot_birdofparadise_sml_01", "position": [-6872.3819, 3787.7489, 3.0048], "rotation": [0.0, 0.0, 0.990129, 0.140161]},
+  {"model": "veg_pot_anthurium_int_01", "position": [-6872.3819, 3787.7489, 3.0048], "rotation": [0.0, 0.0, 0.990129, 0.140161]},
   {"model": "prop_am_shelf_book_res_01a", "position": [-6868.2525, 3791.2444, 3.0088], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_books_construction_01a", "position": [-6868.2395, 3791.0689, 3.4288], "rotation": [0.0, 0.0, 0.008727, 0.999962]},
   {"model": "prop_am_books_01a", "position": [-6868.2395, 3791.0689, 3.7288], "rotation": [0.0, 0.0, 0.008727, 0.999962]},
@@ -562,6 +561,8 @@
   {"model": "prop_am_deodorant_stick_horn_01a", "position": [-6867.6207, 3794.9777, 3.6108], "rotation": [9.9e-05, 1.7e-05, 0.166127, 0.986104]},
   {"model": "prop_am_medicine_bottle_06a", "position": [-6865.4237, 3794.7257, 3.6058], "rotation": [-0.0002, 0.0007, -0.3413, 0.94]},
   {"model": "prop_am_book_fiction_01a", "position": [-6865.8327, 3794.7347, 3.6068], "rotation": [0.0, 0.0, -0.0327, 0.9995]},
-  {"model": "prop_am_moisturizer_karenne_01a", "position": [-6865.3877, 3794.9977, 3.6068], "rotation": [0.0, 0.0, -0.4799, 0.8773]}
+  {"model": "prop_am_moisturizer_karenne_01a", "position": [-6865.3877, 3794.9977, 3.6068], "rotation": [0.0, 0.0, -0.4799, 0.8773]},
+  {"model": "prop_am_kitchen_cupboard_ky35_sink_01a", "position": [-6865.1349, 3784.9417, 3.0048], "rotation": [0, 0, 0.70710678, -0.70710678]},
+  {"model": "prop_am_cooker_01a", "position": [-6865.1349, 3785.7517, 3.0048], "rotation": [0, 0, 0.70710678, -0.70710678]}
  ]
 }

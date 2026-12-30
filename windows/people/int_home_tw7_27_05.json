@@ -22,7 +22,6 @@
   {"name": "a_m_o_ca_touristsnowbird_mixed_mixed_mid_00", "model": "0x70831d2253db2ca9", "does": [
    {"name": "lying_ground_sleep_pillow", "scenario": "0xcfa764bc", "at": [-4953.376, -2912.28, 5.771], "heading": -2.1673, "seconds": [600, 1200], "hours": [23, 8], "stand": 27},
    {"name": "sit_armchair_filenails", "scenario": "0x18931ba5", "at": [-4954.007, -2917.857, 5.597], "heading": 1.0952, "seconds": [70, 200], "hours": [8, 23], "stand": 13},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-4955.087, -2911.456, 5.155], "heading": 2.2442, "seconds": [30, 80], "hours": [8, 20], "stand": 37},
    {"name": "sit_chair_attable_eat_handheldfood", "scenario": "0x1fe6514d", "at": [-4957.253, -2915.278, 5.597], "heading": -2.0969, "seconds": [60, 150], "hours": [7, 21], "stand": 15},
    {"name": "sit_sofa_leftside", "scenario": "0x6e4d81ee", "at": [-4956.165, -2917.627, 5.617], "heading": -0.5965, "seconds": [70, 200], "hours": [8, 23], "stand": 1},
    {"name": "sit_chair_attable_drink", "scenario": "0x1d47d2b5", "at": [-4959.018, -2916.108, 5.597], "heading": -2.0231, "seconds": [60, 150], "hours": [8, 23], "stand": 31},

@@ -22,7 +22,6 @@
    {"name": "sit_sofa_rightside", "scenario": "0xe401deb2", "at": [-721.928, 1696.342, 3.705], "heading": 2.286, "seconds": [70, 200], "hours": [8, 23], "stand": 64},
    {"name": "stand_read_magazine", "scenario": "0x45252d74", "at": [-732.146, 1693.235, 3.243], "heading": 2.4649, "seconds": [30, 80], "hours": [8, 23], "stand": 75},
    {"name": "sit_sofa_middle_watchtv", "scenario": "0xa16bac02", "at": [-725.57, 1699.298, 3.705], "heading": 2.286, "seconds": [70, 200], "hours": [8, 23], "stand": 30},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-734.86, 1691.937, 3.243], "heading": 2.0479, "seconds": [30, 80], "hours": [8, 20], "stand": 77},
    {"name": "sit_sofa_leftside_bored", "scenario": "0x29ca37cc", "at": [-721.508, 1695.859, 3.705], "heading": 2.286, "seconds": [70, 200], "hours": [8, 23], "stand": 62},
    {"name": "prop_sink_wash_hands", "scenario": "0xf9eae62c", "at": [-729.342, 1696.708, 3.247], "heading": -0.8556, "seconds": [15, 35], "hours": [8, 23], "stand": 7},
    {"name": "sit_chair_attable_read_book", "scenario": "0xc4fc24f9", "at": [-734.716, 1696.185, 3.689], "heading": 2.4661, "seconds": [60, 150], "hours": [8, 23], "stand": 36},
@@ -59,5 +58,4 @@
    {"name": "sit_armchair_bored", "scenario": "0x1e0970e9", "at": [-725.162, 1703.049, 3.687], "heading": 0.681, "seconds": [70, 200], "hours": [8, 23], "stand": 55},
    {"name": "sit_armchair_drink", "scenario": "0x00f53088", "at": [-720.954, 1697.692, 3.685], "heading": 2.3078, "seconds": [70, 200], "hours": [17, 0], "stand": 74},
    {"name": "sit_chair_attable_drink", "scenario": "0x1d47d2b5", "at": [-730.927, 1693.458, 3.687], "heading": -0.8661, "seconds": [60, 150], "hours": [8, 23], "stand": 21},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-726.225, 1696.788, 3.243], "heading": 1.5184, "seconds": [30, 80], "hours": [8, 20], "stand": 76},
    {"name": "sit_chair_attable_eat_handheldfood", "scenario": "0x1fe6514d", "at": [-736.119, 1694.953, 3.689], "heading": -0.7768, "seconds": [60, 150], "hours": [7, 21], "stand": 31}]}]}

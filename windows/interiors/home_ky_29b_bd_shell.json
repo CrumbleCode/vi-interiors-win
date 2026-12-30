@@ -211,7 +211,6 @@
   {"model": "mint_towel_ring_01a", "position": [-1911.3794, -5388.9991, 3.9106], "rotation": [0.0, 0.0, 0.707107, 0.707107]},
   {"model": "mint_mat_door_res_01a", "position": [-1906.7994, -5390.0222, 3.9366], "rotation": [0, 0, 0.70710678, 0.70710678]},
   {"model": "mint_coathooks_01a", "position": [-1906.3994, -5388.4934, 5.5271], "rotation": [0, 0, 0.70710678, -0.70710678]},
-  {"model": "mint_sink_unit_07a", "position": [-1907.2179, -5388.0832, 3.9126], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_table_dining_06a", "position": [-1908.4379, -5389.8304, 3.9126], "rotation": [0.0, 0.0, -0.018811, 0.999823]},
   {"model": "prop_am_chair_wood_07a", "position": [-1908.8729, -5389.8304, 3.9126], "rotation": [0.0, 0.0, 0.683851, 0.729622], "tint": 6},
   {"model": "prop_am_plate_02a", "position": [-1908.5878, -5389.8248, 4.6626], "rotation": [0.0, 0.0, -0.018811, 0.999823], "tint": 19},
@@ -240,7 +239,7 @@
   {"model": "prop_am_chair_arm_14a", "position": [-1903.3054, -5387.1755, 3.9086], "rotation": [0.0, 0.0, 0.999999, 0.001047], "tint": 3},
   {"model": "prop_am_chair_arm_14a", "position": [-1904.4576, -5387.1755, 3.9086], "rotation": [0.0, 0.0, 0.999956, -0.009355], "tint": 3},
   {"model": "prop_am_shelf_book_res_01a", "position": [-1904.5938, -5376.2268, 3.9106], "rotation": [0, 0, 0.0, 1.0]},
-  {"model": "veg_pot_birdofparadise_sml_01", "position": [-1903.1384, -5385.654, 3.9086], "rotation": [0.0, 0.0, 0.312086, -0.950054]},
+  {"model": "veg_pot_birdsofpara_int_01", "position": [-1903.1384, -5385.654, 3.9086], "rotation": [0.0, 0.0, 0.312086, -0.950054]},
   {"model": "mint_painting_low_03a", "position": [-1904.3554, -5387.7232, 5.5561], "rotation": [0, 0, 1.0, 0.0]},
   {"model": "mint_frame_photo_02c", "position": [-1904.8794, -5376.2182, 5.5566], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "int_con_1_gfa_bathroom_wall_1", "position": [-1909.3479, -5391.335, 3.9066], "rotation": [0.0, 0.0, 1.0, 0], "stretch": [0.07, 0.016, 2.0], "tint": 0},
@@ -627,7 +626,7 @@
   {"model": "mint_frame_photo_01a", "position": [-1909.1234, -5381.7123, 8.5066], "rotation": [0, 0, 0.70710678, -0.70710678]},
   {"model": "prop_am_drawers_unit_01c", "position": [-1911.0634, -5376.103, 6.8606], "rotation": [0, 0, 0.0, 1.0], "tint": 6},
   {"model": "mint_painting_low_01a", "position": [-1911.0634, -5376.1192, 8.5566], "rotation": [0, 0, 0.0, 1.0]},
-  {"model": "veg_pot_birdofparadise_sml_01", "position": [-1909.4134, -5376.4652, 6.8606], "rotation": [0.0, 0.0, 0.800705, 0.599059]},
+  {"model": "veg_pot_bromeliad_int_01", "position": [-1909.4134, -5376.4652, 6.8606], "rotation": [0.0, 0.0, 0.800705, 0.599059]},
   {"model": "prop_am_light_flush_box_01a", "position": [-1907.6834, -5383.2283, 9.9573], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "prop_am_light_flush_box_01a", "position": [-1907.6834, -5381.8164, 9.9573], "rotation": [0, 0, 0.0, 1.0]},
   {"model": "mint_bath_01a", "position": [-1906.4054, -5383.0673, 6.8646], "rotation": [0, 0, 0.70710678, -0.70710678]},
@@ -1166,6 +1165,8 @@
   {"model": "prop_am_chair_arm_14a", "position": [-1910.2307, -5385.8455, 3.9186], "rotation": [0.0, 0.0, 0.761616, 0.648029]},
   {"model": "prop_am_chair_arm_14a", "position": [-1907.7742, -5385.624, 3.9186], "rotation": [0.0, 0.0, 0.697405, -0.716678]},
   {"model": "prop_am_door_res_08a_l", "position": [-1905.9894, -5391.0222, 3.9566], "rotation": [0, 0, 0.70710678, 0.70710678], "outside": true, "door": true},
-  {"model": "prop_am_door_res_08a_r", "position": [-1905.9894, -5389.0222, 3.9566], "rotation": [0, 0, 0.70710678, 0.70710678], "outside": true, "door": true}
+  {"model": "prop_am_door_res_08a_r", "position": [-1905.9894, -5389.0222, 3.9566], "rotation": [0, 0, 0.70710678, 0.70710678], "outside": true, "door": true},
+  {"model": "prop_am_kitchen_cupboard_ky35_sink_01a", "position": [-1907.5529, -5388.0832, 3.9126], "rotation": [0, 0, 0.0, 1.0]},
+  {"model": "prop_am_cooker_01a", "position": [-1906.7429, -5388.0832, 3.9126], "rotation": [0, 0, 0.0, 1.0]}
  ]
 }

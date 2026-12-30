@@ -19,13 +19,11 @@
    {"name": "sit_bed_watchtv", "scenario": "0x5932996b", "at": [-2366.849, -5610.243, 3.947], "heading": -0.5501, "seconds": [90, 240], "hours": [8, 23], "stand": 29},
    {"name": "sit_chair_attable_read_book", "scenario": "0xc4fc24f9", "at": [-2369.779, -5613.922, 3.773], "heading": 2.6089, "seconds": [60, 150], "hours": [8, 23], "stand": 5},
    {"name": "sit_chair_attable_drink", "scenario": "0x1d47d2b5", "at": [-2370.417, -5613.531, 3.773], "heading": 2.5673, "seconds": [60, 150], "hours": [8, 23], "stand": 1},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-2358.767, -5616.865, 3.331], "heading": 0.934, "seconds": [30, 80], "hours": [8, 20], "stand": 57},
    {"name": "stand_read_magazine", "scenario": "0x45252d74", "at": [-2364.72, -5609.93, 3.331], "heading": 2.2141, "seconds": [30, 80], "hours": [8, 23], "stand": 59},
    {"name": "stand_drink_cellphone", "scenario": "0xf65e45fb", "at": [-2362.652, -5612.488, 3.331], "heading": -0.3993, "seconds": [30, 80], "hours": [8, 23], "stand": 56}]},
   {"name": "a_m_x_aa_genpop_casual_mixed_mid_00", "model": "0x6f4a92e77592f563", "does": [
    {"name": "lying_ground_sleep_pillow", "scenario": "0xcfa764bc", "at": [-2361.209, -5613.232, 3.949], "heading": -0.5501, "seconds": [600, 1200], "hours": [23, 8], "stand": 32},
    {"name": "stand_drink_cellphone", "scenario": "0xf65e45fb", "at": [-2358.767, -5616.865, 3.331], "heading": 0.934, "seconds": [30, 80], "hours": [8, 23], "stand": 57},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-2364.72, -5609.93, 3.331], "heading": 2.2141, "seconds": [30, 80], "hours": [8, 20], "stand": 59},
    {"name": "sit_bed_watchtv", "scenario": "0x5932996b", "at": [-2358.884, -5614.221, 3.945], "heading": -2.1209, "seconds": [90, 240], "hours": [8, 23], "stand": 54},
    {"name": "stand_clean_counter", "scenario": "0xafd0179d", "at": [-2367.722, -5612.205, 3.333], "heading": -2.1209, "seconds": [15, 35], "hours": [8, 23], "stand": 0},
    {"name": "sit_chair_attable_drink", "scenario": "0x1d47d2b5", "at": [-2370.495, -5615.088, 3.773], "heading": -0.5926, "seconds": [60, 150], "hours": [8, 23], "stand": 4},

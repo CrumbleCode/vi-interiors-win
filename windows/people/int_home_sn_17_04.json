@@ -22,13 +22,11 @@
    {"name": "sit_armchair_bored", "scenario": "0x1e0970e9", "at": [-912.093, 1463.425, 3.42], "heading": -1.9763, "seconds": [70, 200], "hours": [8, 23], "stand": 54},
    {"name": "stand_clean_counter", "scenario": "0xafd0179d", "at": [-913.791, 1456.623, 2.978], "heading": 2.6179, "seconds": [15, 35], "hours": [8, 23], "stand": 15},
    {"name": "sit_armchair_filenails", "scenario": "0x18931ba5", "at": [-909.059, 1465.21, 3.42], "heading": 2.6608, "seconds": [70, 200], "hours": [8, 23], "stand": 53},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-912.44, 1459.961, 2.972], "heading": 0.3362, "seconds": [30, 80], "hours": [8, 20], "stand": 59},
    {"name": "sit_chair_attable_cellphone", "scenario": "0x15ea3162", "at": [-913.133, 1459.149, 3.418], "heading": 2.5867, "seconds": [60, 150], "hours": [8, 23], "stand": 18},
    {"name": "sit_sofa_rightside_watchtv", "scenario": "0x2ed39a75", "at": [-908.479, 1464.101, 3.44], "heading": 1.0471, "seconds": [70, 200], "hours": [8, 23], "stand": 51}]},
   {"name": "a_m_x_aa_localdaywear_casual_mixed_mid_00", "model": "0x3b629271b16a085e", "does": [
    {"name": "lying_ground_sleep_pillow", "scenario": "0xcfa764bc", "at": [-916.712, 1458.306, 3.584], "heading": -0.5237, "seconds": [600, 1200], "hours": [23, 8], "stand": 6},
    {"name": "sit_armchair_filenails", "scenario": "0x18931ba5", "at": [-909.059, 1465.21, 3.42], "heading": 2.6608, "seconds": [70, 200], "hours": [8, 23], "stand": 53},
-   {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-910.582, 1464.778, 2.972], "heading": 1.0517, "seconds": [30, 80], "hours": [8, 20], "stand": 58},
    {"name": "sit_chair_atdesk_computer", "scenario": "0xea94426f", "at": [-913.376, 1464.674, 3.434], "heading": -2.0368, "seconds": [60, 150], "hours": [7, 23], "stand": 32},
    {"name": "sit_chair_attable_read_book", "scenario": "0xc4fc24f9", "at": [-913.83, 1457.976, 3.418], "heading": -0.9285, "seconds": [60, 150], "hours": [8, 23], "stand": 17},
    {"name": "stand_sweep_withpushbroom", "scenario": "0xd12777ce", "at": [-908.439, 1466.889, 2.972], "heading": 1.9515, "seconds": [30, 80], "hours": [8, 20], "stand": 62},
