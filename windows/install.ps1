@@ -1,10 +1,10 @@
-# Installs VI Interiors into a Windows build of the game: LarpMoreBetter, VODKA, VIctory Bogdy or another that runs ViceHook or VISE.
+# Installs VI Interiors into a Windows build of the game: LarpMoreBetter, VODKA, VIctory Bogdy, Suspect Native or another that runs ViceHook or VISE.
 # Double-click install.cmd, which starts this and asks for the folder of the build. Or by hand:
 #   powershell -ExecutionPolicy Bypass -File install.ps1 "D:\Games\LarpMoreBetter"
 # Nothing in the game's own folder is touched. Run it again for another version; -Remove takes everything away.
 param([string]$Build, [switch]$Remove)
 $ErrorActionPreference = 'Stop'
-if (-not $Build) { $Build = Read-Host 'The folder of your build, the one with larp.exe, vodka.exe or victory-amd.exe (you can drag it into this window)' }
+if (-not $Build) { $Build = Read-Host 'The folder of your build, the one with larp.exe, vodka.exe, victory-amd.exe or suspect-native.exe (you can drag it into this window)' }
 $Build = $Build.Trim().Trim('"')
 if (-not $Build) { throw 'No folder was given.' }
 $Build = (Resolve-Path -LiteralPath $Build).Path
@@ -13,9 +13,11 @@ foreach ($inside in 'bin', '.') {
     if (Get-ChildItem -LiteralPath $root -Filter *.exe -ErrorAction SilentlyContinue | Where-Object Name -match '^(larp|vodka|victory|clancy|darner|suspect|tequila)') { break }
     $root = $null
 }
-if (-not $root) { throw "There is no larp.exe, vodka.exe or victory-amd.exe in $Build. Give the folder that has it." }
+if (-not $root) { throw "There is no larp.exe, vodka.exe, victory-amd.exe or suspect-native.exe in $Build. Give the folder that has it." }
 $root = (Resolve-Path -LiteralPath $root).Path
 $mods = Join-Path $root 'mods'
+# Suspect Native can have its folder for mods in home\.
+if (-not (Test-Path -LiteralPath $mods) -and (Test-Path -LiteralPath (Join-Path $root 'home\mods'))) { $mods = Join-Path $root 'home\mods' }
 $folder = Join-Path $mods 'addon-packs'
 # VISE loads what is in plugins\, ViceHook what is beside it in mods\.
 $vise = Test-Path -LiteralPath (Join-Path $root 'vise_core.dll')
