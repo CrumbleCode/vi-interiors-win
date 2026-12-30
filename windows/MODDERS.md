@@ -80,6 +80,14 @@ From version **0.7.1-win.9** on, `addon-packs.asi` has functions that other mods
 
 [`sdk/example.rs`](sdk/example.rs) is a whole small mod that uses them, in Rust, with nothing else needed to build it.
 
+### On the map
+
+The mod draws its buildings in the darker colour that the game's map has for buildings one can enter (`map_shapes.rs`). `ViInteriorMarkers(0, 0)` takes only the
+icons away, for a mod with icons of its own at these buildings: the colour stays.
+
+An extension can do that for its buildings too, with a pack whose name begins with `vi_map_`, `vi_map_NAME`. `map_pack.py` makes the game's own drawing of each building
+into one, with a recipe; there its `NAME` is still the constant `vi_map`, so give it yours.
+
 ### Locked doors
 
 You can lock **every building**, a shop, the church or the hotel too, and not only homes. By itself the mod locks about 80 of every hundred ordinary homes (`locked_homes` in the player's `settings.ini`) and nothing else.

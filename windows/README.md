@@ -66,6 +66,7 @@ has not opened:
     python -m windows.generator.open_building ... ID LAYOUT OUT                  what the mod changes in the building, to open it
     python windows/copied_game.py COPIES TABLES RELEASE LISTS ID LAYOUT OUT      the pack, made by upstream's builder
     python windows/recipe.py ... OUT                                             the recipes of upstream's packs and those in OUT
+    python windows/map_pack.py SQUARES TABLE OUT LAYOUT...                       the darker buildings on the map, with a recipe: into windows/recipes
 
 It works from the building itself:
 

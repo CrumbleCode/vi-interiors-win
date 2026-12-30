@@ -1,16 +1,11 @@
 """Writes the shapes of our buildings for the game's map: a dictionary with a block per building, in world coordinates.
 
-The game draws the buildings one can enter darker, each from a drawing of its own. The mod (map_shapes.rs) adds these to them. The outline is that of
-the interior's rooms with the thickness of a wall round it, so nothing of the game's is in the file.
-
-usage: map_shapes.py OUT LAYOUT.json...        writes OUT, a drawable dictionary (resource version 4)
+The game draws the buildings one can enter darker, each from a drawing of its own. The mod (map_shapes.rs) adds these to them. map_pack.py gives them the
+corners of the game's own drawings; shape() makes one from the rooms of an interior, for a building that the game's map does not have.
 """
-import json
 import math
 import struct
-import sys
 import zlib
-from pathlib import Path
 
 import numpy as np
 
@@ -18,7 +13,8 @@ SYSTEM, GRAPHICS = 0x50000000, 0x60000000
 WALL = 0.45                                              # metres round the rooms: the outer wall and a little, to cover the ordinary drawing
 ABOVE, BELOW = 1.2, 1.0                                  # metres over the ceiling, for the roof, and under the floor
 GRID = 0.5                                               # metres: outlines are made of such squares
-MOST_CORNERS = 128                                       # of a meshlet
+MOST_CORNERS, MOST_TRIANGLES = 128, 126                  # of a meshlet
+AXES = {0: [2, 1, 0], 1: [2, 0, 1], 2: [0, 1, 2]}         # which axis each field of a place is, by the one of 16 bits
 NONE = 0x80
 MEMORY_BLOCK = 0x10000
 BLOCK = 0x5D0                                            # bytes of the system part per building
@@ -36,6 +32,22 @@ def joaat(text):
     value = (value + (value << 3)) & 0xFFFFFFFF
     value ^= value >> 11
     return (value + (value << 15)) & 0xFFFFFFFF
+
+
+class Shape:
+    """What a building looks like on the map. places: 8 bytes per corner, as numbers of steps from the origin; axis: the one of 16 bits."""
+
+    def __init__(self, places, normals, triangles, origin, step, axis=2):
+        self.places, self.normals, self.triangles, self.origin, self.step, self.axis = places, normals, np.asarray(triangles), np.asarray(origin, float), np.asarray(step, float), axis
+
+    @property
+    def corners(self):
+        """The corners in the world."""
+        words = np.frombuffer(self.places, '<u8')
+        fields = [words >> np.uint64(8) & np.uint64(0xFFFFFF), words & np.uint64(0xFF) | (words >> np.uint64(32) & np.uint64(0xFFFF)) << np.uint64(8), words >> np.uint64(48)]
+        out = np.empty((len(words), 3))
+        out[:, AXES[self.axis]] = self.origin + np.stack(fields, axis=1).astype(float) * self.step
+        return out
 
 
 def rectangles(boxes):
@@ -68,7 +80,7 @@ def side(normal):
 
 
 def shape(layout):
-    """(corners, normals, triangles) of a building, in world coordinates."""
+    """The outline of a building's rooms with a flat roof, for one that the game's map does not have."""
     boxes = [box for room in layout['rooms'] for box in (room.get('boxes') or [room])]
     flat = [(np.array(box['low'][:2]) - WALL, np.array(box['high'][:2]) + WALL) for box in boxes]
     bottom, top = min(box['low'][2] for box in boxes) - BELOW, max(box['high'][2] for box in boxes) + ABOVE
@@ -88,39 +100,48 @@ def shape(layout):
         for a, b in zip(around, np.roll(around, -1, axis=0)):
             along = (b - a) / np.linalg.norm(b - a)
             face([(*a, bottom), (*b, bottom), (*b, top), (*a, top)], side(np.array([along[1], -along[0]])))
-    return np.array(corners), normals, np.array(triangles)
+    corners = np.array(corners)
+    low, span = corners.min(0), np.maximum(np.ptp(corners, axis=0), 1e-3)
+    step = span / [0xFFFFFF, 0xFFFFFF, 0xFFFF]
+    a, b, c = np.minimum(np.round((corners - low) / step), [0xFFFFFF, 0xFFFFFF, 0xFFFF]).astype(np.uint64).T
+    words = a << np.uint64(8) | b & np.uint64(0xFF) | (b >> np.uint64(8)) << np.uint64(32) | c << np.uint64(48)
+    return Shape(words.astype('<u8').tobytes(), b''.join(normals), triangles, low, step)
 
 
 def aligned(data, size=16):
     return data + bytes(-len(data) % size)
 
 
-def vertex_data(corners, normals):
+def vertex_data(shape):
     """A head that says how places are packed, then the places, normals and two colours of all."""
-    low, span = corners.min(0), np.maximum(np.ptp(corners, axis=0), 1e-3)
-    step = np.array([span[0] / 0xFFFFFF, span[1] / 0xFFFFFF, span[2] / 0xFFFF])
-    # the fields A, B and C are z, y, x with the two swapped for the axis that has 16 bits: z here, so x, y, z
-    packed = np.minimum(np.round((corners - low) / step), [0xFFFFFF, 0xFFFFFF, 0xFFFF]).astype(np.uint64)
-    a, b, c = packed.T
-    words = a << np.uint64(8) | b & np.uint64(0xFF) | (b >> np.uint64(8)) << np.uint64(32) | c << np.uint64(48)
-    count, head = len(corners), bytearray(0x80)
+    count, head = len(shape.places) // 8, bytearray(0x80)
     for at, start, kind in ((0x00, NONE, 0x42), (0x04, NONE + 12 * count, 0x26), (0x08, NONE + 8 * count, 0x21), (0x30, NONE + 16 * count, 0x26)):
         struct.pack_into('<I', head, at, start << 7 | kind)                                         # the same streams, for the graphics card
     struct.pack_into('<I', head, 0x5C, 0x200)
-    struct.pack_into('<3fI4f', head, 0x60, *low, 2, *step, 4.0)
-    return bytes(head) + words.astype('<u8').tobytes() + b''.join(normals) + PLAIN * count + TINT * count
+    struct.pack_into('<3fI4f', head, 0x60, *shape.origin, shape.axis, *shape.step, 4.0)
+    return bytes(head) + shape.places + shape.normals + PLAIN * count + TINT * count
+
+
+def groups_of(triangles):
+    """The triangles in groups of few enough corners, which the game can leave out by themselves: [(its corners, its triangles)]."""
+    out, held, group = [], {}, []
+    for triangle in triangles.tolist():
+        if group and (len(held.keys() | set(triangle)) > MOST_CORNERS or len(group) == MOST_TRIANGLES):
+            out.append((list(held), group))
+            held, group = {}, []
+        for corner in triangle:
+            held.setdefault(corner, len(held))
+        group.append([held[corner] for corner in triangle])
+    return [*out, (list(held), group)]
 
 
 def index_data(corners, triangles):
-    """The triangles in groups that the game can leave out by themselves. Faces do not share corners, so a group's are in a row."""
-    groups, size = [], MOST_CORNERS // 4 * 2             # triangles: two and four corners per face
-    for first in range(0, len(triangles), size):
-        groups.append((first, triangles[first:first + size]))
-    head = struct.pack('<3I', 0x80000000 | len(groups), len(triangles), len(corners))
-    records, local = b'', []
-    for first, group in groups:
-        base, last = int(group.min()), int(group.max())
-        points = corners[base:last + 1]
+    """(bytes, how many groups, how many corners these name together)."""
+    groups = groups_of(triangles)
+    named, records, local, first = sum(len(held) for held, _ in groups), b'', [], 0
+    names = b''
+    for held, group in groups:
+        points = corners[held]
         middle = (points.min(0) + points.max(0)) / 2
         reach = float(np.linalg.norm(points - middle, axis=1).max())
         power = 0
@@ -129,9 +150,12 @@ def index_data(corners, triangles):
         step = 2.0 ** (power - 4)
         x, y, z = (int(round(v / step + 2047.5)) for v in middle)
         sphere = x | y << 12 | power << 28 | z << 32     # no cone: seen from all ways
-        records += struct.pack('<HeHHQ', last - base | (len(group) - 1) << 7, reach + step * 1.8, base, first, sphere)
-        local += [int(t[0]) - base | (int(t[1]) - base) << 7 | (int(t[2]) - base) << 14 for t in group]
-    return head + records + struct.pack('<%dI' % len(local), *local) + struct.pack('<%dH' % len(corners), *range(len(corners))), len(groups)
+        records += struct.pack('<HeHHQ', len(held) - 1 | (len(group) - 1) << 7, reach + step * 1.8, len(names) // 2, first, sphere)
+        local += [a | b << 7 | c << 14 for a, b, c in group]
+        names += struct.pack('<%dH' % len(held), *held)
+        first += len(group)
+    head = struct.pack('<3I', 0x80000000 | len(groups), len(triangles), named)
+    return head + records + struct.pack('<%dI' % len(local), *local) + names, len(groups), named
 
 
 def room_for(part, size):
@@ -142,7 +166,7 @@ def room_for(part, size):
         part += bytes(-len(part) % MEMORY_BLOCK)
 
 
-def block(at, name, corners, normals, triangles, vertices_at, indices_at):
+def block(at, name, shape, vertices_at, indices_at):
     """(system part at offset `at`, corners, triangles) of one building; the last two arguments: where these come in the graphics part."""
     out = bytearray(BLOCK)
 
@@ -161,8 +185,9 @@ def block(at, name, corners, normals, triangles, vertices_at, indices_at):
         put(offset + 0x18, 'Q', GRAPHICS + graphics)
         pointer(offset + 0x28, handle)
 
+    corners, triangles = shape.corners, shape.triangles
     count = len(corners)
-    vertices, (indices, groups) = aligned(vertex_data(corners, normals)), index_data(corners, triangles)
+    vertices, (indices, groups, listed_corners) = aligned(vertex_data(shape)), index_data(corners, triangles)
     indices = aligned(indices)
     low, high = corners.min(0), corners.max(0)
     middle = (low + high) / 2
@@ -210,7 +235,7 @@ def block(at, name, corners, normals, triangles, vertices_at, indices_at):
     put(model + 0x30, 'II', 0x2400, 0x102FF)
     put(0x4C0, '8f', *low, low[0], *high, high[0])
     pointer(0x4E0, 0x290)
-    put(0x4E8, 'HHI', groups, len(triangles), count << 8)
+    put(0x4E8, 'HHI', groups, len(triangles), listed_corners << 8)
     put(0x510, 'Q', NO_HANDLE)
     put(0x528, 'I', 0x101)
     label = name.encode()[:27] + b'.#dr'
@@ -225,7 +250,7 @@ def block(at, name, corners, normals, triangles, vertices_at, indices_at):
 
 
 def dictionary(shapes):
-    """(bytes, size of the system part) of a dictionary with {name: (corners, normals, triangles)}."""
+    """(bytes, size of the system part) of a dictionary with {name: Shape}."""
     named = sorted(shapes.items(), key=lambda item: joaat(item[0]))
     if len({joaat(name) for name in shapes}) != len(shapes) or not 0 < len(shapes) < 0x10000:
         raise ValueError('none, too many, or two with the same short name')
@@ -233,12 +258,12 @@ def dictionary(shapes):
     for name, made in named:
         room_for(system, BLOCK)
         places.append(len(system))
-        _, vertices, indices = block(0, name, *made, 0, 0)
+        _, vertices, indices = block(0, name, made, 0, 0)
         room_for(graphics, len(vertices))
         vertices_at = len(graphics)
         graphics += vertices
         room_for(graphics, len(indices))
-        system += block(len(system), name, *made, vertices_at, len(graphics))[0]
+        system += block(len(system), name, made, vertices_at, len(graphics))[0]
         graphics += indices
     addresses = aligned(b''.join(struct.pack('<Q', SYSTEM + at + 0x140) for at in places))
     hashes = aligned(b''.join(struct.pack('<I', joaat(name)) for name, _ in named))
@@ -253,15 +278,3 @@ def dictionary(shapes):
     struct.pack_into('<QHH', system, 0x20, SYSTEM + hashes_at, len(named), len(named))
     struct.pack_into('<QHH', system, 0x30, SYSTEM + addresses_at, len(named), len(named))
     return bytes(system + graphics), len(system)
-
-
-def main(out, layouts):
-    data, system_size = dictionary({Path(path).stem: shape(json.loads(Path(path).read_text(encoding='utf-8'))) for path in layouts})
-    Path(out).write_bytes(data)
-    print('%d buildings, %d bytes, of which %d in the system part' % (len(layouts), len(data), system_size))
-
-
-if __name__ == '__main__':
-    if len(sys.argv) < 3:
-        raise SystemExit(__doc__)
-    main(sys.argv[1], sys.argv[2:])

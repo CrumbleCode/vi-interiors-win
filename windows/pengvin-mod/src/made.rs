@@ -21,6 +21,8 @@ const INTERIORS: &str = "interiors";
 const WAITING: &str = "new";
 /// In a recipe: what the interior is.
 const INTERIOR: &str = "interior.json";
+/// What the name of a pack without an interior begins with: it has our buildings for the game's map.
+const MAP: &str = "vi_map";
 /// In a pack that is made here: the checksum of its recipe. It is the last file to be written.
 pub const MADE_FROM: &str = "made-from.txt";
 
@@ -115,6 +117,9 @@ fn put_in_place(folder: &Path, name: &str) -> std::io::Result<()> {
     if fs::rename(&new, &pack).is_err() {
         copy(&new, &pack)?;
     }
+    if name.starts_with(MAP) {
+        return Ok(());
+    }
     fs::copy(pack.join(INTERIOR), folder.join(INTERIORS).join(format!("{name}.json"))).map(|_| ())
 }
 
@@ -204,7 +209,7 @@ fn tidy(folder: &Path) -> Vec<Order> {
     }
     let mut orders = Vec::new();
     for (name, sum, bytes) in recipes {
-        let is_there = folder.join(INTERIORS).join(format!("{name}.json")).is_file();
+        let is_there = name.starts_with(MAP) || folder.join(INTERIORS).join(format!("{name}.json")).is_file();
         if is_there && made_from(&folder.join(PACKS).join(&name)) == Some(sum) {
             continue;
         }
@@ -267,7 +272,7 @@ fn make(folder: &Path, order: &Order, copies: &Copies) -> Result<usize, String> 
             fs::create_dir_all(parent).and_then(|()| fs::write(&file, data)).map_err(|problem| format!("{}: {problem}", file.display()))
         },
     )?;
-    if !pack.join(INTERIOR).is_file() {
+    if !order.name.starts_with(MAP) && !pack.join(INTERIOR).is_file() {
         return Err("the recipe does not say what the interior is".into());
     }
     fs::write(pack.join(MADE_FROM), format!("{:08x}\r\n", order.sum)).map_err(|problem| problem.to_string())?;
@@ -340,6 +345,9 @@ static TOLD_TO_MOVE: AtomicBool = AtomicBool::new(false);
 
 /// How long it takes: 205 buildings took 40 seconds on one computer; a slow drive takes longer.
 fn preparing(count: usize) -> String {
+    if count == 1 {
+        return "VI Interiors is preparing one thing more, only this once. You are told when it is time to restart the game".into();
+    }
     let long = if count > 60 { "about a minute" } else { "less than a minute" };
     format!("VI Interiors is preparing {count} buildings, only this once. It takes {long}. You are told when it is time to restart the game")
 }
@@ -446,6 +454,19 @@ mod tests {
         fs::remove_file(file).unwrap();
         assert!(tidy(&folder).is_empty());
         assert!(!folder.join("pack/int_a").exists() && !folder.join("interiors/int_a.json").exists());
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_pack_for_the_map_needs_no_interior() {
+        let folder = folder("map");
+        for name in ["vi_map", "int_a"] {
+            fs::write(folder.join(format!("recipes/{name}.recipe")), recipe(&[("setup2.xml", "one")])).unwrap();
+        }
+        make_all(&folder, &tidy(&folder), &Copies::new());
+        assert_eq!(tidy(&folder).iter().map(|order| &order.name[..]).collect::<Vec<_>>(), ["int_a"], "that one is no interior without the file");
+        assert_eq!(text(folder.join("pack/vi_map/setup2.xml")), "one");
+        assert!(!folder.join("interiors/vi_map.json").exists());
         fs::remove_dir_all(folder).unwrap();
     }
 

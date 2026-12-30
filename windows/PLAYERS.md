@@ -47,7 +47,7 @@ If you have Home Invasions 0.3.0 too, it may say at that first start that it did
 
 ## In the game
 
-Every interior has a door on the map. Walk up to the building's own door and push it open.
+Every interior has a door on the map, and its building has the darker colour that the game gives buildings you can enter. Walk up to the building's own door and push it open.
 
 **About 80 of every hundred ordinary homes are locked.** The game says "Break open" at such a door: hold Shift and W, as if you run through it, and you are in. A snap gun opens it too. The people who live
 there are at home. Most homes show what their people care about: a corner with fishing rods, a drum kit, an easel, a sewing table. Shops, the church, the hotel and the like are open, and so are the other homes. Want every home open? Put `locked_homes = 0` in
@@ -62,6 +62,9 @@ at the first start.
 
 Rather see only the doors near you? Add the line `map_markers_within = 250`: you then see those of the interiors within 250 metres. Restart
 the game after a change.
+
+The darker colour stays when you turn the doors off, so `map_markers = 0` leaves you a clean map that still shows where you can go in. `map_buildings = 0`
+gives the buildings their usual colour back.
 
 ## Remove one interior
 

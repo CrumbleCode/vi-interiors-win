@@ -16,16 +16,18 @@ use crate::hooks::{Hooks, Regs};
 use crate::locked::hash;
 use crate::{image, log};
 
+/// What comes after the name of a building: some have a second drawing, as the game's map has them in two parts.
+const PARTS: [&str; 2] = ["", "_2"];
 /// What the names of the packs begin with.
 pub const PACK: &str = "vi_map";
 
 /// In the function that draws the map: the list is made, `ax` is how many are in it, and it is not looked at yet.
 const LIST_IS_MADE: usize = 0x2A6_C038;
 const LIST_IS_MADE_BYTES: [u8; 7] = [0x48, 0x8B, 0x8E, 0x58, 0x07, 0, 0];
-/// `(list, room)`: makes the list larger, and keeps what is in it.
+/// `(list, room, count)`: makes the list larger, and keeps the `count` that are in it.
 const MAKE_ROOM: usize = 0x1FB_E9E0;
 const MAKE_ROOM_BYTES: [u8; 8] = [0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57];
-type MakeRoom = unsafe extern "win64" fn(*mut List, u32);
+type MakeRoom = unsafe extern "win64" fn(*mut List, u32, u32);
 /// The list in what `rsi` points to there.
 const LIST_AT: usize = 0x7E0;
 
@@ -168,18 +170,19 @@ fn name64(name: &str) -> u64 {
     last(a).wrapping_add(last(b))
 }
 
-/// The names and places of the interiors that are there, without the `int_` of their packs.
-fn interiors(mod_dir: &Path) -> Vec<(u32, [f32; 3])> {
+/// The names of the drawings of the interiors that are there, and their places. The names are those of their packs without `int_`.
+fn drawings(mod_dir: &Path) -> Vec<(u32, [f32; 3])> {
     let files = std::fs::read_dir(mod_dir.join("interiors")).into_iter().flatten().flatten().map(|entry| entry.path());
     let one = |path: std::path::PathBuf| {
         let interior: serde_json::Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
         let name = interior.get("pack")?.as_str()?;
         let inside = interior.get("inside")?.as_array()?.iter().map(|v| Some(v.as_f64()? as f32)).collect::<Option<Vec<_>>>()?;
         mod_dir.join("pack").join(name).join("setup2.xml").is_file().then_some(())?;
-        Some((hash(name.strip_prefix("int_").unwrap_or(name)), inside.try_into().ok()?))
+        let (name, inside) = (name.strip_prefix("int_").unwrap_or(name), inside.try_into().ok()?);
+        Some(PARTS.map(|part| (hash(&format!("{name}{part}")), inside)))
     };
     let mut known = HashSet::new();
-    files.filter(|path| path.extension().is_some_and(|kind| kind == "json")).filter_map(one).filter(|(name, _)| known.insert(*name)).collect()
+    files.filter(|path| path.extension().is_some_and(|kind| kind == "json")).filter_map(one).flatten().filter(|(name, _)| known.insert(*name)).collect()
 }
 
 /// The packs with drawings.
@@ -220,7 +223,7 @@ pub fn stage(title_base: usize, mod_dir: &str) {
     if !unsafe { Hooks.stage_before(title_base + LIST_IS_MADE, &LIST_IS_MADE_BYTES, add_ours, 0, false) } {
         return log::warn("our buildings are not darker on the map: another mod changed the same code");
     }
-    let buildings = interiors(mod_dir);
+    let buildings = drawings(mod_dir);
     let _ = TITLE_BASE.set(title_base);
     *DICTIONARIES.lock().unwrap_or_else(|broken| broken.into_inner()) =
         names.into_iter().map(|name| Dictionary { name, square: square(&buildings), state: State::Unknown { tries: 0 } }).collect();
@@ -289,7 +292,7 @@ unsafe fn add(list: *mut List, ours: &[Ours], from: [f32; 3], make_room: MakeRoo
     unsafe {
         let Some(count) = usize::from((*list).count).checked_add(ours.len()).and_then(|count| u16::try_from(count).ok()) else { return (*list).count };
         if (*list).room < count {
-            make_room(list, u32::from(count));
+            make_room(list, u32::from(count), u32::from((*list).count));
         }
         if (*list).room < count || (*list).items.is_null() {
             return (*list).count;
@@ -331,16 +334,30 @@ mod tests {
         assert_eq!((name64("vi_map"), name64("vi_map_homes")), (0x459F_35BC_8E17_DF65, 0x72C0_3BDD_CE5B_CFA8));
     }
 
-    unsafe extern "win64" fn grow(list: *mut List, room: u32) {
+    #[test]
+    fn a_building_can_have_two_drawings() {
+        let folder = std::env::temp_dir().join(format!("vi-interiors-{}-drawings", std::process::id()));
+        for name in ["interiors", "pack/int_church"] {
+            std::fs::create_dir_all(folder.join(name)).unwrap();
+        }
+        std::fs::write(folder.join("pack/int_church/setup2.xml"), "").unwrap();
+        for name in ["int_church", "int_gone"] {
+            std::fs::write(folder.join(format!("interiors/{name}.json")), format!(r#"{{"pack": "{name}", "inside": [1, 2, 3]}}"#)).unwrap();
+        }
+        assert_eq!(drawings(&folder), [(hash("church"), [1.0, 2.0, 3.0]), (hash("church_2"), [1.0, 2.0, 3.0])]);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    unsafe extern "win64" fn grow(list: *mut List, room: u32, count: u32) {
         let mut larger = vec![Drawn { look: 9, name: 9, building: 9, _none: 0, drawing: 9, distance_squared: 9.0, shown: 9.0 }; room as usize];
         unsafe {
-            larger[..usize::from((*list).count)].copy_from_slice(std::slice::from_raw_parts((*list).items, usize::from((*list).count)));
+            larger[..count as usize].copy_from_slice(std::slice::from_raw_parts((*list).items, count as usize));
             (*list).items = Box::leak(larger.into_boxed_slice()).as_mut_ptr();
             (*list).room = room as u16;
         }
     }
 
-    unsafe extern "win64" fn no_memory(_: *mut List, _: u32) {}
+    unsafe extern "win64" fn no_memory(_: *mut List, _: u32, _: u32) {}
 
     #[test]
     fn ours_come_after_the_games_own() {

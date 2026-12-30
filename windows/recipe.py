@@ -85,15 +85,18 @@ def signed(value):
 class Copier:
     """Finds what a file has in common with the sources."""
 
-    def __init__(self, sources):
+    def __init__(self, sources, keys=(KEY,)):
+        """keys: how many bytes a copy starts with that are the same, the longest first."""
+        self.keys, self.least = keys, min(LEAST, *keys)
         self.sources = [data for *_, data in sources]
         self.arrays = [np.frombuffer(data, np.uint8) for data in self.sources]
         self.places = {}
         for index, data in enumerate(self.sources):
-            for at in range(0, len(data) - KEY + 1, STEP):
-                key = data[at:at + KEY]
-                if key.count(key[0]) != KEY:
-                    self.places.setdefault(key, (index, at))
+            for size in keys:
+                for at in range(0, len(data) - size + 1, STEP):
+                    key = data[at:at + size]
+                    if key.count(key[0]) != size:
+                        self.places.setdefault(key, (index, at))
         self.used = {}
 
     def common(self, content, at, index, start):
@@ -120,10 +123,11 @@ class Copier:
         while at < len(data):
             index, start = same, at
             length = 0 if same is None or data[at:at + LEAST] != self.sources[same][at:at + LEAST] else self.common(content, at, same, at)
-            if length < LEAST and data[at:at + KEY] in self.places:
-                index, start = self.places[data[at:at + KEY]]
-                length = self.common(content, at, index, start)
-            if length < LEAST:
+            for size in self.keys:
+                if length < self.least and data[at:at + size] in self.places:
+                    index, start = self.places[data[at:at + size]]
+                    length = self.common(content, at, index, start)
+            if length < self.least:
                 own.append(data[at])
                 at += 1
                 continue
@@ -243,10 +247,10 @@ def archive(data, copier, tools):
     return struct.pack('<I', len(out)) + bytes(out) + struct.pack('<H', len(members)) + b''.join(members)
 
 
-def recipe(pack, interior, sources, tools):
-    """(the recipe's bytes, the names of the sources it uses)"""
-    copier = Copier(sources)
-    files = [text('interior.json') + bytes((PLAIN,)) + struct.pack('<I', len(interior)) + interior]
+def recipe(pack, interior, sources, tools, keys=(KEY,)):
+    """(the recipe's bytes, the names of the sources it uses). keys: as for a Copier; with others than the usual, no source is too small to ask for."""
+    copier = Copier(sources, keys)
+    files = [text('interior.json') + bytes((PLAIN,)) + struct.pack('<I', len(interior)) + interior] if interior else []      # none: the pack of the map
     for path in sorted(p for p in pack.rglob('*') if p.is_file()):
         data, name = path.read_bytes(), path.relative_to(pack).as_posix()
         if path.suffix == '.rpf':
@@ -255,7 +259,7 @@ def recipe(pack, interior, sources, tools):
             if path.name.startswith('elevators'):
                 data = without_stock_lifts(data)
             files.append(text(name) + bytes((PLAIN,)) + struct.pack('<I', len(data)) + data)
-    if few := {index for index, length in copier.used.items() if length < (DEFINITIONS_WORTH if sources[index][1] == DEFINITIONS else WORTH)}:
+    if keys == (KEY,) and (few := {index for index, length in copier.used.items() if length < (DEFINITIONS_WORTH if sources[index][1] == DEFINITIONS else WORTH)}):
         kept = [source for index, source in enumerate(sources) if index in copier.used and index not in few]
         return recipe(pack, interior, kept, tools)
     # A source that is not used keeps its number, with a size of 0: the mod then does not ask for it.
@@ -278,7 +282,8 @@ def own_packs(own, usual, interiors=None):
 def write(packs, game_files, out):
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob('*.recipe'):
-        old.unlink()
+        if old.stem != 'vi_map':                         # map_pack.py makes that one
+            old.unlink()
     with ProcessPoolExecutor(max_workers=int(os.environ.get('WORKERS', 4))) as pool:
         for job in [pool.submit(one, *packs[name], game_files) for name in sorted(packs)]:
             name, made, size, used = job.result()

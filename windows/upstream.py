@@ -95,7 +95,7 @@ def package():
     named = {path.stem for path in interiors.iterdir()}
     if not named or named != packs:
         sys.exit(f'the interiors and the packs of {address} differ: {sorted(named ^ packs)}')
-    made = {path.stem: path for path in RECIPES.glob('*.recipe')}
+    made = {path.stem: path for path in RECIPES.glob('int_*.recipe')}
     for name, path in made.items():
         (interiors / (name + '.json')).write_bytes(interior_in(path))
     # Upstream's own reader, as it is in this version of the mod, has to understand every file.
@@ -113,6 +113,8 @@ def package():
             ours.write(made[name], f'addon-packs/recipes/{name}.recipe')
             if (people := build.HERE / 'people' / f'{name}.json').is_file():
                 ours.writestr(f'addon-packs/recipes/{name}.people.json', json.dumps(json.loads(people.read_text(encoding='utf-8')), separators=(',', ':')))
+        for path in RECIPES.glob('vi_map*.recipe'):                         # our buildings on the map: no interior
+            ours.write(path, f'addon-packs/recipes/{path.name}')
     print(f'{out}: {len(made)} interiors, of which {len(packs)} of upstream\'s: {", ".join(sorted(made))}')
     tell(version=version, zip=out)
 
