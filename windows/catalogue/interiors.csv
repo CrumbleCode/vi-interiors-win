@@ -31,24 +31,24 @@ int_home_tw10_08d_cabin_01,mod,home,cabin,-6579.16,4150.63,6.63,2,-6581.47,4153.
 int_home_tw10_10_04,mod,home,house,-6867.45,3789.28,3.0,3,-6870.78,3784.92,3.0,143.0,1,81,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,3,277000
 int_home_tw10_10b_14,mod,home,house,-6969.86,3691.93,2.83,3,-6966.58,3689.59,2.8,233.9,1,94,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,319000
 int_home_tw10_10d_07,mod,home,house,-6864.78,3727.99,2.69,2,-6862.9,3723.75,2.69,234.0,1,106,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,1,361000
-int_hotel,mod,other,hotel,24.96,1196.98,1.39,5,27.59,1193.17,1.39,195.0,12,11580,,41,
+int_hotel,mod,other,hotel,24.96,1196.98,1.39,5,27.59,1193.17,1.39,195.0,12,7639,,41,
 int_motel,mod,other,motel,-1926.57,3843.12,22.81,15,-1930.84,3844.72,22.81,112.9,1,647,,9,
 int_orchard_house,mod,home,farmhouse,-5867.25,5224.14,68.5,1,-5870.29,5221.1,68.5,135.0,2,224,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 laundry; 2 bedroom; 1 study,2,494000
 int_sn17_house,mod,home,house,-905.04,1501.78,3.42,1,-905.92,1507.09,3.42,42.5,1,86,1 living room; 1 kitchen; 2 bedroom; 1 bathroom; 1 laundry,2,293000
-int_home_ds_38_mansion00,homes,home,house,-1475.53,-2510.86,3.19,22,-1487.03,-2505.82,3.77,64.5,1,631,,2,2144000
-int_home_ds_38_mansion01,homes,home,house,-1484.78,-2446.1,5.11,33,-1492.78,-2441.49,5.11,57.8,1,661,,2,2248000
-int_home_ds_38_mansion02,homes,home,house,-1442.19,-2415.25,4.23,28,-1447.88,-2407.31,4.23,45.0,1,1699,,2,5778000
-int_home_ds_38_mansion03,homes,home,house,-1404.26,-2357.72,3.94,10,-1402.23,-2349.81,3.94,45.2,1,1003,,2,3411000
-int_home_ds_38_mansion04,homes,home,house,-1285.39,-2271.28,3.32,28,-1277.89,-2287.84,3.44,185.5,1,781,,2,2655000
-int_home_ds_39_plot3_mansion,homes,home,house,-1267.68,-2444.6,2.68,26,-1269.24,-2441.77,2.68,342.5,1,933,,2,3173000
-int_home_ds_40_mansion03,homes,home,house,-1120.43,-2530.58,3.17,28,-1128.66,-2535.69,3.17,131.5,1,1699,,2,5778000
-int_home_ds_41_mansion_02,homes,home,house,-1177.24,-2682.56,2.52,11,-1184.43,-2680.46,2.52,130.0,1,966,,2,3284000
-int_home_ds_41_mansion_03,homes,home,house,-1130.52,-2747.56,2.29,44,-1136.34,-2750.61,2.29,129.5,1,732,,2,2489000
-int_home_fi_03_villa_01,homes,home,house,1743.48,-1526.04,5.0,14,1739.1,-1527.36,5.0,102.4,1,197,,2,669000
-int_home_fi_06_seasidevillage_01,homes,home,house,1864.41,-1639.59,2.46,16,1863.6,-1627.85,2.72,38.2,1,516,,2,1756000
-int_home_fi_06_seasidevillage_02,homes,home,house,1831.86,-1654.01,2.46,17,1826.81,-1655.25,2.46,182.1,1,819,,2,2785000
-int_home_fi_06_seasidevillage_03,homes,home,house,1796.99,-1651.26,2.46,12,1803.02,-1641.27,3.04,359.8,1,509,,2,1732000
-int_home_fi_06_seasidevillage_04,homes,home,house,1758.26,-1635.95,2.46,18,1753.4,-1633.99,2.46,146.9,1,825,,2,2805000
+int_home_ds_38_mansion00,homes,home,mansion,-1475.53,-2510.86,3.19,22,-1487.03,-2505.82,3.77,64.5,2,893,1 living room; 1 kitchen; 4 bedroom; 1 dining room; 2 den; 2 bathroom; 1 laundry; 2 study; 1 walk-in closet,2,8487000
+int_home_ds_38_mansion01,homes,home,mansion,-1484.78,-2446.1,5.11,33,-1492.78,-2441.49,5.11,57.8,2,636,1 living room; 1 kitchen; 3 bedroom; 1 dining room; 2 den; 2 bathroom; 1 laundry; 1 walk-in closet,2,6037000
+int_home_ds_38_mansion02,homes,home,mansion,-1442.19,-2415.25,4.23,28,-1447.88,-2407.31,4.23,45.0,2,938,1 living room; 1 kitchen; 6 bedroom; 1 dining room; 1 den; 2 bathroom; 2 laundry; 2 study; 1 garage; 1 walk-in closet,2,8916000
+int_home_ds_38_mansion03,homes,home,mansion,-1404.26,-2357.72,3.94,10,-1402.23,-2349.81,3.94,45.2,2,834,1 living room; 1 kitchen; 6 bedroom; 1 dining room; 2 den; 2 bathroom; 1 laundry; 1 study; 2 walk-in closet,2,7923000
+int_home_ds_38_mansion04,homes,home,mansion,-1285.39,-2271.28,3.32,28,-1277.89,-2287.84,3.44,185.5,2,674,1 living room; 1 kitchen; 5 bedroom; 1 dining room; 2 den; 2 bathroom; 2 laundry; 2 study; 1 walk-in closet,2,6401000
+int_home_ds_39_plot3_mansion,homes,home,mansion,-1267.68,-2444.6,2.68,26,-1269.24,-2441.77,2.68,342.5,2,809,1 living room; 1 kitchen; 4 bedroom; 1 dining room; 2 den; 2 bathroom; 2 laundry; 2 study; 1 garage; 1 walk-in closet,2,7682000
+int_home_ds_40_mansion03,homes,home,mansion,-1120.43,-2530.58,3.17,28,-1128.66,-2535.69,3.17,131.5,2,939,1 living room; 1 kitchen; 7 bedroom; 1 dining room; 1 den; 2 bathroom; 2 laundry; 2 study; 2 walk-in closet; 1 garage,2,8918000
+int_home_ds_41_mansion_02,homes,home,mansion,-1177.24,-2682.56,2.52,11,-1184.43,-2680.46,2.52,130.0,2,822,1 living room; 1 kitchen; 5 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry; 2 study; 2 walk-in closet; 1 garage,2,7812000
+int_home_ds_41_mansion_03,homes,home,mansion,-1130.52,-2747.56,2.29,44,-1136.34,-2750.61,2.29,129.5,2,1004,2 living room; 1 kitchen; 4 bedroom; 1 dining room; 1 den; 2 bathroom; 2 study; 1 walk-in closet,2,9538000
+int_home_fi_03_villa_01,homes,home,mansion,1743.48,-1526.04,5.0,14,1739.1,-1527.36,5.0,102.4,1,140,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,2,1327000
+int_home_fi_06_seasidevillage_01,homes,home,mansion,1864.41,-1639.59,2.46,16,1863.6,-1627.85,2.72,38.2,2,384,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 2 bedroom,2,3646000
+int_home_fi_06_seasidevillage_02,homes,home,mansion,1831.86,-1654.01,2.46,17,1826.81,-1655.25,2.46,182.1,2,508,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 study; 2 bedroom; 1 walk-in closet,2,4821000
+int_home_fi_06_seasidevillage_03,homes,home,mansion,1796.99,-1651.26,2.46,12,1803.02,-1641.27,3.04,359.8,2,384,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 laundry; 1 study; 2 bedroom; 1 walk-in closet,2,3647000
+int_home_fi_06_seasidevillage_04,homes,home,mansion,1758.26,-1635.95,2.46,18,1753.4,-1633.99,2.46,146.9,2,509,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 study; 2 bedroom; 1 walk-in closet,2,4834000
 int_home_ky_24_building_08,homes,home,house,-3153.13,-6685.46,2.12,2,-3150.48,-6686.99,2.12,215.0,1,50,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,2,320000
 int_home_ky_27_build_17,homes,home,house,-2175.74,-5260.48,2.48,2,-2171.5,-5254.96,2.48,23.1,1,90,1 living room; 1 kitchen; 1 bedroom; 1 bathroom; 1 laundry; 1 study,2,582000
 int_home_ky_27b_build_05,homes,home,house,-2238.08,-5348.44,2.13,3,-2240.72,-5352.98,2.12,180.0,2,128,1 living room; 1 kitchen; 1 dining room; 2 bedroom; 1 bathroom,2,824000
@@ -176,8 +176,8 @@ int_home_tw4_30_07,homes,home,house,-6666.07,-78.75,7.63,2,-6664.68,-74.18,7.63,
 int_home_tw4_31_04b,homes,home,house,-6560.69,-97.21,6.94,2,-6565.25,-95.82,6.94,75.3,1,128,1 living room; 1 kitchen; 3 bedroom; 1 bathroom; 1 laundry,2,436000
 int_home_tw5_07_house_a,homes,home,house,-1428.07,2694.41,10.54,3,-1423.98,2699.47,10.54,324.2,1,87,1 living room; 1 kitchen; 1 bedroom; 1 dining room; 1 bathroom,1,297000
 int_home_tw5_12_a,homes,home,house,-1115.69,2652.51,10.32,3,-1115.91,2657.63,10.32,19.8,1,189,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 den; 1 bathroom; 1 laundry; 1 study; 1 walk-in closet,2,644000
-int_home_tw5_14_lrghouse_02,homes,home,mansion,-1675.51,3415.18,29.33,11,-1680.61,3415.16,29.38,90.3,1,375,,2,3566000
-int_home_tw5_14_lrghouse_03,homes,home,mansion,-1648.74,3474.48,30.27,14,-1650.43,3482.71,30.32,345.5,1,276,,2,2625000
+int_home_tw5_14_lrghouse_02,homes,home,mansion,-1675.51,3415.18,29.33,11,-1680.61,3415.16,29.38,90.3,2,454,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 1 laundry; 2 study; 1 garage; 3 bedroom; 1 walk-in closet,2,4313000
+int_home_tw5_14_lrghouse_03,homes,home,mansion,-1648.74,3474.48,30.27,14,-1650.43,3482.71,30.32,345.5,2,407,1 living room; 1 kitchen; 1 dining room; 1 den; 2 bathroom; 2 laundry; 2 study; 3 bedroom; 1 walk-in closet,2,3863000
 int_home_tw7_08_fishhouse,homes,home,house,-5189.12,-3226.41,5.7,1,-5193.86,-3226.32,5.7,125.0,1,82,1 living room; 1 kitchen; 1 bedroom; 1 bathroom,1,280000
 int_home_tw7_09_07,homes,home,house,-5105.07,-3096.07,2.86,1,-5102.75,-3088.27,2.86,44.4,1,127,1 living room; 1 kitchen; 2 bedroom; 1 dining room; 1 bathroom,2,433000
 int_home_tw7_14_03,homes,home,house,-4881.06,-3267.99,3.05,2,-4880.95,-3272.78,3.05,143.1,1,77,1 living room; 1 kitchen; 2 bedroom; 1 bathroom,2,263000

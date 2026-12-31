@@ -14,7 +14,7 @@ OUT = HERE / 'catalogue'
 OUTWARDS = {'north': 0.0, 'west': 90.0, 'south': 180.0, 'east': 270.0}       # the game's headings: 0 is north, and they go counterclockwise
 KEYS = re.compile(r'(home|shop)_ky_')
 KINDS = (('floating home', r'floating'), ('trailer', r'trailer'), ('stilt house', r'stilt'), ('cabin', r'cabin|shack|slum'), ('motel room', r'motel'), ('farmhouse', r'frm|farm|orc_|orchard|ranch|rural|cottage'),
-         ('mansion', r'lrghouse'))
+         ('mansion', r'lrghouse|villa_|mansion|seasidevillage'))
 FOR_A_METRE = {'floating home': 5200, 'trailer': 1300, 'stilt house': 5200, 'cabin': 1500, 'motel room': 1800, 'farmhouse': 2200, 'mansion': 9500, 'house': 3400}
 IN_THE_KEYS = 1.9
 STOREYS = {'hotel': 12}
@@ -44,7 +44,7 @@ def doors_of(layout):
 
 def rooms_of(text):
     """What the description says that is in it: {room: how many}. Only the generator's own descriptions are lists."""
-    found, words = {}, text.partition(': ')[2].rstrip('.') if 'made by the generator' in text and text.startswith('A home') else ''
+    found, words = {}, text.partition(': ')[2].rstrip('.') if 'made by the generator' in text and text.startswith(('A home', 'A villa')) else ''
     if words.startswith('one room to live'):
         found['studio'] = 1
         words = words.partition(' in, ')[2]
@@ -64,8 +64,11 @@ def never_locked():
 def entry(name, layout, people, download, open_always):
     group, kind = kind_of(name, layout['description'])
     low, high = layout['rooms'][0]['low'], layout['rooms'][0]['high']
-    storeys = STOREYS.get(name, 2 if 'two storeys' in layout['description'] else 1)
-    area = sum((r['high'][0] - r['low'][0]) * (r['high'][1] - r['low'][1]) for r in layout['rooms']) * (storeys if len(layout['rooms']) == 1 else 1)
+    storeys = STOREYS.get(name, 2 if re.search('two storeys|; upstairs', layout['description']) else 1)
+    # The boxes of a home with several are its rooms' own ground, of every storey; without them it is one rectangle for each storey.
+    boxes = [box for room in layout['rooms'] for box in room.get('boxes', ())]
+    whole = 1 if boxes or len(layout['rooms']) > 1 else storeys
+    area = sum((r['high'][0] - r['low'][0]) * (r['high'][1] - r['low'][1]) for r in boxes or layout['rooms']) * whole
     one = {'name': 'int_' + name, 'download': download, 'group': group, 'kind': kind, 'building': layout.get('cutout', {}).get('model'),
            'middle': None, 'doors': doors_of(layout), 'storeys': storeys, 'area_m2': round(area), 'rooms': rooms_of(layout['description'])}
     turn, (ox, oy, oz) = math.radians(layout.get('heading', 0)), layout['origin']
