@@ -1603,6 +1603,8 @@ def complete(game, name, building, made, look, scheme, called, box, height, area
     fakes.hide(home.interior, Path(game.members_path).parent)
     if away := doorways.put_away(home.interior, things_on_map(game)):
         home.interior['hidden'] = [*home.interior.get('hidden', []), *away]
+    from windows.generator.villa import GLAZED
+    fakes.other_doors(home.interior, GLAZED)
     ground.without_plants(home.interior, name, room_pack.turned)
     if look.get('villa'):
         lower, at = plan[0] if isinstance(plan, tuple) else plan, np.array(home.interior['origin'], float)
