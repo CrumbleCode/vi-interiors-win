@@ -60,6 +60,12 @@ struct ToAdd {
 
 static TO_ADD: OnceLock<ToAdd> = OnceLock::new();
 
+/// Whether the mod missed the first of the two times that the game reads its pack list before the player is in the world. What is added the
+/// second time counts as added, but the game loads nothing of it.
+pub fn came_late(title_base: usize) -> bool {
+    hooks::calls_at(title_base + READ_PACK_LIST) == Some(1)
+}
+
 /// What to run before the function at this address in place of `before`: where the game reads its pack list, the bundles are added first.
 pub fn with_bundles(address: usize, before: HookCallback, user: usize) -> (HookCallback, usize) {
     match TO_ADD.get() {

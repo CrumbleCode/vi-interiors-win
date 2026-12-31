@@ -174,6 +174,12 @@ pub fn never_called() -> Vec<usize> {
     placed.iter().filter(|hook| hook.is_early && hook.calls.load(Ordering::Relaxed) == 0).map(|hook| hook.address).collect()
 }
 
+/// How often the game came by the hook at this address, if there is one.
+pub(crate) fn calls_at(address: usize) -> Option<u32> {
+    let placed = PLACED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    placed.iter().find(|hook| hook.address == address).map(|hook| hook.calls.load(Ordering::Relaxed))
+}
+
 /// Whether a hook was placed at this address and nothing has come by yet, as when another program put its own over it. It is then forgotten, so
 /// that [`never_called`] does not name it when it is placed anew.
 pub(crate) fn take_unreached(address: usize) -> bool {
@@ -513,6 +519,9 @@ mod tests {
         assert!(!take_unreached(function + 1));
         assert_eq!(run(function, 3, 4), 110);
         assert!(!never_called().contains(&function));
+        assert_eq!(calls_at(function), Some(1));
+        run(function, 3, 4);
+        assert_eq!((calls_at(function), calls_at(function + 1)), (Some(2), None));
         assert!(!take_unreached(function), "it was reached");
     }
 

@@ -298,8 +298,12 @@ fn in_world() {
     log::info(&diary::build());
     made::in_world();
     let missed = hooks::never_called();
-    if !missed.is_empty() {
+    let base = image::find();
+    if !missed.is_empty() || base.is_some_and(packs::came_late) {
         log::error("the game read its packs before the mod was in place, so no interior is loaded. Start the game again");
+        if base.is_some_and(|base| hooks::calls_at(base + WIN_MAIN) == Some(0)) {
+            log::error("the game ran already when the build loaded the mod: with this build it may be too late every time");
+        }
         vicehook::notify("VI Interiors came too late: start the game again");
     }
 }
