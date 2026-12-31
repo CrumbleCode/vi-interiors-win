@@ -461,3 +461,25 @@ if __name__ == '__main__':
         print(Path(path).stem, hide(layout, sys.argv[1]), sorted({t['model'] for t in layout.get('hidden', [])})[:8])
         if layout.get('hidden') != before:
             Path(path).write_text(interior_files.text_of(layout), encoding='utf-8', newline='\n')
+
+
+HIDES = 1.0                                              # metres: how far the mod hides a model round the place of a hidden prop, ours as well (HIDE_RADIUS in doorway.rs)
+
+
+def swept_away(layout):
+    """The things of ours that the mod would hide with a prop of the map: the same model on the same place. The door of a villa was not there because of it."""
+    turn, (ox, oy, _) = math.radians(layout.get('heading', 0)), layout['origin']
+
+    def placed(at):
+        x, y = at[0] - ox, at[1] - oy
+        return ox + x * math.cos(turn) - y * math.sin(turn), oy + x * math.sin(turn) + y * math.cos(turn), at[2]
+    return [item for item in layout['items'] if any(prop['model'] == item['model'] and math.dist(placed(item['position']), prop['position']) < HIDES + 0.1
+                                                    for prop in layout.get('hidden', ()))]
+
+
+def other_doors(layout, others):
+    """Hangs a door of another model where the map has the very same one. Gives how many."""
+    ours = [item for item in swept_away(layout) if item.get('door')]
+    for item in ours:
+        item['model'] = others[item['model'][:-2]] + item['model'][-2:]
+    return len(ours)

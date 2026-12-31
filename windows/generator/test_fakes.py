@@ -1,5 +1,7 @@
 """What the cut of the doorways has to keep right; needs nothing of the game.  python -m unittest windows.generator.test_fakes"""
+import json
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -94,6 +96,22 @@ class AcrossRooms(unittest.TestCase):
 
     def test_what_is_seen_outside_as_well_stays(self):
         self.assertEqual(fakes.across_rooms(self.sheet(6, 14, 2, 3), self.ROOMS), [])
+
+
+
+class SweptAway(unittest.TestCase):
+    def test_a_door_where_the_map_has_the_same_one_becomes_another(self):
+        door = {'model': 'prop_am_door_res_13a_l', 'position': [12.0, 20.0, 5.0], 'door': True}
+        layout = {'origin': [10.0, 20.0, 5.0], 'heading': 90.0, 'items': [door, {**door, 'position': [16.0, 20.0, 5.0]}],
+                  'hidden': [{'model': 'prop_am_door_res_13a_l', 'position': [10.0, 22.0, 5.0]}]}
+        self.assertEqual(fakes.other_doors(layout, {'prop_am_door_res_13a': 'prop_am_door_res_12c'}), 1)
+        self.assertEqual([item['model'][-4:] for item in layout['items']], ['2c_l', '3a_l'.rjust(4)])
+        self.assertEqual(fakes.swept_away(layout), [])
+
+    def test_no_door_of_ours_is_hidden_with_the_maps(self):
+        for path in (Path(fakes.__file__).parents[1] / 'interiors').glob('*.json'):
+            with self.subTest(path.stem):
+                self.assertEqual([item['model'] for item in fakes.swept_away(json.loads(path.read_text(encoding='utf-8'))) if item.get('door')], [])
 
 
 if __name__ == '__main__':
