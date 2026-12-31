@@ -26,6 +26,10 @@ Extensions add more interiors to the mod. Take as many as you like: they go in t
 
 ## What it looks like
 
+| ![A living room with a grand piano](../windows/pictures/tour_villa_living.jpg) | ![The staircase in the hall](../windows/pictures/tour_villa_hall.jpg) | ![A kitchen with an island and a long table](../windows/pictures/tour_villa_kitchen.jpg) |
+|---|---|---|
+| Villas and mansions | A broad staircase in the hall | Kitchens with an island |
+
 | ![A living room with a green sofa](../windows/pictures/tour_home_living.jpg) | ![A couple reads at the dining table](../windows/pictures/tour_home_dinner.jpg) | ![A kitchen with a red lamp over the table](../windows/pictures/tour_home_kitchen.jpg) |
 |---|---|---|
 | Ordinary homes, each furnished in its own way | People live in them | Kitchens to eat in |
