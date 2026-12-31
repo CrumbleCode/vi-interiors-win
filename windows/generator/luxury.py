@@ -312,10 +312,10 @@ def seats_off_the_doors(layout, ways, box_of):
 HANGS = re.compile(r'_wall_art_|_painting|_poster|_clock_|_mirror_|_shelf_|rollerblind')
 
 
-def off_the_doorways(layout, box_of):
-    """Takes down what hangs in an outer doorway: a room in two parts can have its garden door in the other one, and one saw the back of a painting in it."""
+def off_the_doorways(layout, box_of, soffits=()):
+    """Takes down what hangs in an outer doorway: a room in two parts can have its garden door in the other one, and one saw the back of a painting in it. The same for what would hang in a soffit."""
     kept, count = [], 0
-    ways = []
+    ways = [([v + o for v, o in zip((x0, y0, low), layout['origin'])], [v + o for v, o in zip((x1, y1, high), layout['origin'])]) for x0, x1, y0, y1, low, high in soffits]
     for doorway in (one for one in layout['doorways'] if 'aside' in one):
         low, high = [float(v) for v in doorway['low']], [float(v) for v in doorway['high']]
         along = 0 if high[0] - low[0] > high[1] - low[1] else 1

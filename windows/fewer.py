@@ -17,6 +17,7 @@ MOST = 3.0                                               # times as long as a mo
 HIGH = 0.4, 2.6                                          # metres of the models: the nearest is made higher or lower
 NARROW = 0.35                                            # metres: on what is less wide nobody sees where a pattern begins, nor that it is drawn out
 CORES = 0.15, 0.6, 2.4                                   # metres of the pieces of a solid wall, along it and up; the largest that fits
+SHORTER = 0.004                                          # metres that a solid wall ends before the painted one round it, at both ends: its studs were seen at the end
 THICK = 0.212                                            # metres of rooms.WALL
 
 
@@ -76,7 +77,7 @@ def pieces(items, split):
             out.append({**item, 'paper_at': [0.0, 0.0, 0.0]})
         elif item.get('core'):
             whole = {k: v for k, v in item.items() if k != 'core'}
-            out += cores(whole) if split else [whole]
+            out += cores(whole) if split else [{**whole, 'stretch': [round(max(whole['stretch'][0] - 2 * SHORTER / rooms.WALL_LONG, whole['stretch'][0] / 2), 5), *whole['stretch'][1:]]}]
         else:
             out.append(item)
     return out
@@ -87,7 +88,7 @@ def spread(size, middle):
     piece = max((one for one in CORES if one <= size + 1e-6), default=None)
     if piece is None:
         return size, [middle]
-    count = math.ceil((size - 1e-6) / piece)
+    count, size = math.ceil((size - 1e-6) / piece), max(size - 2 * SHORTER, piece)
     return piece, [middle + (size - piece) * (k / (count - 1) - 0.5 if count > 1 else 0) for k in range(count)]
 
 

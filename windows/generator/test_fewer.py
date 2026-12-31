@@ -10,6 +10,7 @@ sys.path[:0] = [os.path.join(HERE, '..', '..'), os.path.join(HERE, '..')]
 
 import build_layout_pack as layout_pack  # noqa: E402
 import fewer  # noqa: E402
+import panel as panel_maker  # noqa: E402
 import rooms  # noqa: E402
 
 TURNED = [0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5)]
@@ -44,6 +45,15 @@ class Panels(unittest.TestCase):
         self.assertEqual(fewer.shared([dict(old)]), [old])
 
 
+class InView(unittest.TestCase):
+    def test_the_box_of_a_panel_has_room_for_the_most_that_it_is_made_larger(self):
+        low, high = panel_maker.roomy([-2.43, -0.03, 0], [2.43, 0.03, 2.6])
+        self.assertGreater(panel_maker.SCALED, fewer.MOST)
+        self.assertGreater(high[0], 2.43 * fewer.MOST)
+        self.assertGreaterEqual(high[2], 2.6 * 2)
+        self.assertLessEqual(low[2], 0)
+
+
 class Cores(unittest.TestCase):
     def test_the_pieces_cover_the_wall_and_no_more(self):
         for along, high in ((0.1, 2.5), (0.7, 0.4), (3.3, 2.6), (7.9, 1.1)):
@@ -52,7 +62,9 @@ class Cores(unittest.TestCase):
             boxes = [box(item, low, up) for item in fewer.shared([dict(old)])]
             whole = [min(axis) for axis in list(zip(*boxes))[:3]] + [max(axis) for axis in list(zip(*boxes))[3:]]
             for a, b in zip(whole, box(old, low, up)):
-                self.assertAlmostEqual(a, b, places=3)
+                self.assertLessEqual(abs(a - b), fewer.SHORTER + 1e-3)
+            for low_or_high, sign in ((1, 1), (4, -1)):              # along the wall, which is turned: never past the painted wall
+                self.assertGreaterEqual(sign * (whole[low_or_high] - box(old, low, up)[low_or_high]), -1e-3)
             spans = sorted((one[1], one[4]) for one in boxes)
             for one, two in zip(spans, spans[1:]):
                 self.assertLessEqual(two[0], one[1] + 1e-3)

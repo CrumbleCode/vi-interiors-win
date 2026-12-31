@@ -901,7 +901,8 @@ def furnish(home, plan, style, rng, stairs=None, kept=None, more=()):
         if name == 'kitchen' and state == 3:
             pass
         elif name == 'kitchen' and has_island and 'dining' in plan.rooms:
-            pass                                         # one eats at the island, or in the dining room
+            if space.room.area > 45:                     # one eats at the island, or in the dining room; so large a kitchen has a breakfast table too
+                eating(space, style)
         elif name == 'kitchen' and ('dining' not in plan.rooms or space.room.area > 20) and not eating(space, style) and 'dining' not in plan.rooms:
             space.lacks['table'] = 4
         if name == 'living':

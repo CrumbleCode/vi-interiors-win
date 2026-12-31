@@ -1610,7 +1610,7 @@ def complete(game, name, building, made, look, scheme, called, box, height, area
         print(f'{name}: {luxury.refined(home.interior, garages)} cheap things are gone or are a glass of wine now')
         ways = [doorways.Way(home.interior, one) for one in home.interior['doorways'] if 'aside' in one]
         ways = [(way.across, way.inward, doorways.part_of(home.interior, way.doorway)['low' if way.inward > 0 else 'high'][way.across], way.middle[way.along] - way.post, way.middle[way.along] + way.post, way.level) for way in ways]
-        print(f'{name}: {luxury.seats_off_the_doors(home.interior, ways, home.box_of)} seats stood before an outer door, {luxury.off_the_doorways(home.interior, home.box_of)} things hung in one')
+        print(f'{name}: {luxury.seats_off_the_doors(home.interior, ways, home.box_of)} seats stood before an outer door, {luxury.off_the_doorways(home.interior, home.box_of, getattr(home, 'soffits', ()))} things hung in one')
     if home.interior.get('cutout'):
         fakes.right_part(home.interior, Path(game.members_path).parent, shapes.of)
         middle = room_pack.in_layout(home.interior, np.array([building.layout['origin']]))[0]
@@ -1619,6 +1619,8 @@ def complete(game, name, building, made, look, scheme, called, box, height, area
             print(f'{name}: something of the building stays in doorway {doorway}, as {wall} m2 of the wall is part of it')
         if panes := facade.glass_of_wings(home.interior, game, shapes):
             print(f'{name}: {panes} panes of painted glass in the wings go too')
+        spot = np.array(home.interior['origin'], float)
+        home.interior['cutout']['boxes'] += [{'low': (spot + (x0, y0, low)).round(4).tolist(), 'high': (spot + (x1, y1, high)).round(4).tolist()} for x0, x1, y0, y1, low, high in getattr(home, 'gone', ())]
         if left := fakes.clean_rooms(home.interior, Path(game.members_path).parent, shapes.of):
             print(f'{name}: {left} pieces of the building were left in the rooms and go too')
     open_porch(home.interior)

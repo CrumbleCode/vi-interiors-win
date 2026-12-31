@@ -3,6 +3,9 @@ import collections
 import unittest
 from unittest import mock
 
+from windows.generator import generate  # noqa: F401, first: it sets up the tools
+import rooms as walls
+
 import numpy as np
 
 from windows.generator import villa
@@ -250,12 +253,25 @@ class Strips(unittest.TestCase):
         self.assertEqual(area(made), area(parts))
         self.assertEqual(sorted(made), [(0, 3, 0, 9), (3, 5, 0, 6), (7, 9, 0, 2)])
 
-    def test_a_sheet_is_not_longer_than_its_paper(self):
+    @staticmethod
+    def sheets_of(parts):
         from . import villa
-        laid = []
-        villa.lay(mock.Mock(sheets=lambda *sheet: laid.append(sheet)), 0, 5, -2, 26, 3.0)
-        self.assertEqual([sheet[2:4] for sheet in laid], [(-2.0, 12.0), (12.0, 26.0)])
-        self.assertGreater(laid[0][4], laid[1][4])
+        made = []
+        villa.ceilings(mock.Mock(add=lambda model, x, y, z, turn, size, paper: made.append((x, y, z, size))), parts, 3.0)
+        return [(x - size[0] * walls.WALL_LONG / 2, x + size[0] * walls.WALL_LONG / 2, y, y + size[2] * walls.WALL_HIGH * walls.PLASTERED, z) for x, y, z, size in made]
+
+    def test_a_sheet_is_not_longer_than_its_paper(self):
+        made = self.sheets_of([(0, 25, -2, 26)])
+        self.assertLess(max(max(b - a, d - c) for a, b, c, d, _ in made), 18.1)
+        self.assertAlmostEqual(max(d for _, _, _, d, _ in made), 26)
+
+    def test_a_sheet_begins_under_the_one_before_and_goes_on_under_the_one_beside(self):
+        made = self.sheets_of([(0, 5, 0, 10), (5, 9, 0, 6)])
+        for one in made:
+            for other in made:
+                if one is not other and min(one[1], other[1]) - max(one[0], other[0]) > 0.001 and min(one[3], other[3]) - max(one[2], other[2]) > 0.001:
+                    self.assertGreater(abs(one[4] - other[4]), 0.0009)
+        self.assertGreater(max(b for a, b, _, _, _ in made if a < 1), 5.01)
 
 
 if __name__ == '__main__':

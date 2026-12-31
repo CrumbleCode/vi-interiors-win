@@ -215,7 +215,7 @@ def definition_record(browser, path, model, stretch, name, drop_extensions=False
     if model not in panel.HOSTS:
         return out
     out, offsets = bytearray(out), layout_pack.stock_definition(browser, path, model)[1]
-    low, high = ([v * f for v, f in zip(corner, stretch)] for corner in panel.UNIT)
+    low, high = panel.roomy(*([v * f for v, f in zip(corner, stretch)] for corner in panel.UNIT))
     for field, values in ((layout_pack.BOX_MIN, low), (layout_pack.BOX_MAX, high), (layout_pack.CENTRE, [(a + b) / 2 for a, b in zip(low, high)])):
         struct.pack_into('<3f', out, offsets[field], *values)
     struct.pack_into('<f', out, offsets[layout_pack.RADIUS], math.dist(low, high) / 2)
@@ -247,9 +247,13 @@ layout_pack.corners = corners
 layout_pack.stock_definition = stock_definition
 
 
+PANELS = ' 3'                                            # which make of panel.py's: count on when it makes them otherwise
+
+
 def same_names(new, items, real=layout_pack.copies_of):
-    """As upstream's, but a copy has one name in all buildings: {Copy: name}."""
-    return {copy: 'vi_solid_' + hashlib.sha256(repr(tuple(copy)).encode()).hexdigest()[:20] for copy in real(new, items)}
+    """As upstream's, but a copy has one name in all buildings: {Copy: name}. The game takes the first that it finds of a name, so a panel has another
+    name since panel.py makes it otherwise: beside a building of an older release it was that one's panel."""
+    return {copy: 'vi_solid_' + hashlib.sha256((repr(tuple(copy)) + PANELS * (copy.model in panel.HOSTS)).encode()).hexdigest()[:20] for copy in real(new, items)}
 
 
 upstream_names = layout_pack.copies_of                   # those in its releases
