@@ -16,6 +16,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import outer_doors
+
 HERE = Path(__file__).resolve().parent
 LOADER = HERE.parent / 'loader-mod'
 CRATE = HERE / 'pengvin-mod'
@@ -25,7 +27,7 @@ TARGET = 'x86_64-pc-windows-msvc'
 
 
 # The number of our own release, for the log: raise it with every one.
-OURS = 19
+OURS = 20
 
 
 def version():
@@ -66,6 +68,7 @@ def main():
     arguments = parser.parse_args()
     loader, crate = lay_out()
     if arguments.test:
+        outer_doors.check()
         cargo(crate, 'test', copies=arguments.copies)
         cargo(loader, 'test', copies=arguments.copies)
     cargo(loader, 'build', '--release', copies=arguments.copies)

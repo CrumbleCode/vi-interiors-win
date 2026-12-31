@@ -4,9 +4,11 @@
 """
 import json
 import math
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+DOORS = HERE / 'pengvin-mod/src/doors.txt'
 
 
 def layout_of(one):
@@ -45,12 +47,25 @@ def inner_doors(one):
     return [[*found[1](*item['position']), item['open']] for item in found[0]['items'] if item.get('open')] if found else []
 
 
-def main():
+def text():
+    """(what has to be in doors.txt, how many buildings, the ones without a door)."""
     recipes = [*HERE.glob('recipes/int_*.recipe'), *HERE.glob('more/homes/int_*.recipe'), *HERE.glob('more/shops/int_*.recipe')]
-    names = sorted({path.stem for path in recipes})
-    lines = [' '.join([name, *(f'{value:.2f}' for value in door)]) for name in names for door in outer_doors(name[4:])]
-    (HERE / 'pengvin-mod/src/doors.txt').write_text('\n'.join(lines) + '\n', 'utf-8', newline='\n')
-    print(len(names), 'buildings,', len(lines), 'doors; without:', *(name for name in names if not outer_doors(name[4:])))
+    doors = {name: outer_doors(name[4:]) for name in sorted({path.stem for path in recipes})}
+    lines = [' '.join([name, *(f'{value:.2f}' for value in door)]) for name, found in doors.items() for door in found]
+    return '\n'.join(lines) + '\n', len(doors), [name for name, found in doors.items() if not found]
+
+
+def check():
+    """Stops when the list is not of the buildings as they are now: a door that is not in it cannot be locked."""
+    wanted, _, without = text()
+    if without or DOORS.read_text('utf-8') != wanted:
+        sys.exit(f'{DOORS.name} is old: run python windows/outer_doors.py' if not without else f'no door to the outside: {without}')
+
+
+def main():
+    wanted, buildings, without = text()
+    DOORS.write_text(wanted, 'utf-8', newline='\n')
+    print(buildings, 'buildings,', wanted.count('\n'), 'doors; without:', *without)
 
 
 if __name__ == '__main__':
