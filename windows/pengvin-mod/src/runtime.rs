@@ -151,9 +151,9 @@ fn run<T: NativeMod>() {
     };
     log::info(&format!("the game is at {title_base:#x}"));
     let host = Host { title_base, mod_dir: Box::leak(folder.to_owned().into_boxed_str()) };
-    // New packs are put in their place first, which can take seconds; a build that has nothing else to wait for would have the game read its
-    // packs meanwhile.
-    let gate = if made::is_waiting(folder) { hold_the_game(title_base) } else { None };
+    // New packs are put in their place first, which can take seconds, and so does only looking at all packs when nothing of them is in memory yet,
+    // as after the computer has started: a build that has nothing else to wait for would have the game read its packs meanwhile.
+    let gate = hold_the_game(title_base);
     room::stage(title_base);
     let made = made::stage(title_base, folder).and_then(|()| packs::stage(title_base, folder)).and_then(|()| kept_whole::stage(title_base)).and_then(|()| held_lights::stage(title_base)).and_then(|()| fake_doors::stage(title_base, folder)).and_then(|()| {
         if settings.map_buildings() {
