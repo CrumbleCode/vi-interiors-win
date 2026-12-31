@@ -15,7 +15,7 @@ USUAL = [P + 'toolbox_05a', P + 'stepladder_04a', P + 'box_cardboard_pile_01a', 
 MORE = {'cars': [P + 'rub_tyre_pile_05a', P + 'tool_trolley_01a', P + 'jerrycan_01a', P + 'tool_cabinet_01a', P + 'oil_container_05a', P + 'car_jack_02a'],
         'bikes': [M + 'pawn_bike_01a', P + 'tool_trolley_01a', P + 'racing_stand_mxbike_01a'], 'fishing': [P + 'coolbox_02a', P + 'fishing_bucket_01a', P + 'lobstertrap_01a'],
         'diving': [P + 'tank_scuba_01b', P + 'crate_plastic_01a'], 'surf': [P + 'surfboard_03a', P + 'surfboard_01a'], 'garden': [P + 'wheelbarrow_01a', P + 'compost_01a', P + 'lawnmower_01a'],
-        'golf': [P + 'golf_bag_01a'], 'children': [M + 'pawn_bike_01a', P + 'paddlingpool_01a'], 'boats': [P + 'outboard_motor_01a', P + 'crate_plastic_01a'], 'tools': [P + 'tool_tablesaw_01a', P + 'tool_drawer_01b'],
+        'golf': [P + 'golf_bag_01a'], 'children': [M + 'pawn_bike_01a'], 'boats': [P + 'outboard_motor_01a', P + 'crate_plastic_01a'], 'tools': [P + 'tool_tablesaw_01a', P + 'tool_drawer_01b'],
         'drink': [P + 'crate_beer_patriot_01a', P + 'binbag_01a'], 'rubbish': [P + 'binbag_02a', P + 'rub_cardboard_01a']}
 BICYCLE = M + 'pawn_bike_01a'
 POSTERS = [M + 'poster_garage_01a', M + 'poster_garage_02a', M + 'poster_garage_02b', M + 'poster_garage_03a', M + 'poster_garage_04a', M + 'poster_garage_05a', M + 'licenceplates_wall_01a']

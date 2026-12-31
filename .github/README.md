@@ -1,7 +1,7 @@
 # VI Interiors for Windows
 
-Enterable buildings for GTA VI on the Windows builds: **LarpMoreBetter, VODKA and VIctory Bogdy**. A hotel with a working lift to
-thirteen floors, a church, a motel, an asylum, shops, bars and more than a hundred homes, with people in them. Real doors, no loading screen, and no file
+Enterable buildings for GTA VI on the Windows builds: **LarpMoreBetter, VODKA, VIctory Bogdy, Suspect Native and Darner**. A hotel with a working lift to
+thirteen floors, a church, a motel, an asylum, shops, bars and villas and more than a hundred homes, with people in them. Real doors, no loading screen, and no file
 of the game changed.
 
 <p align="center">
@@ -18,13 +18,17 @@ of the game changed.
 | Download | What you can enter | |
 |---|---|---|
 | **1. [The mod](https://github.com/CrumbleCode/vi-interiors-win/releases/latest/download/vi-interiors-windows-0.7.1.zip)** | 36 buildings: hotel, church, motel, asylum, 32 houses | always needed |
-| **2. [Extension: 147 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes/vi-interiors-homes.zip)** | 147 homes more, 17 of them with an upper floor | optional, on top of the mod |
-| **3. [Extension: shops](https://github.com/CrumbleCode/vi-interiors-win/releases/download/shops/vi-interiors-shops.zip)** | 32 buildings with shops, bars, restaurants, a guest house, a gym, clinics and offices. With both extensions **215 buildings in all** | optional, on top of the mod |
+| **2. [Extension: 161 more homes](https://github.com/CrumbleCode/vi-interiors-win/releases/download/homes/vi-interiors-homes.zip)** | 161 homes more, with sixteen large villas and mansions | optional, on top of the mod |
+| **3. [Extension: shops](https://github.com/CrumbleCode/vi-interiors-win/releases/download/shops/vi-interiors-shops.zip)** | 32 buildings with shops, bars, restaurants, a guest house, a gym, clinics and offices. With both extensions **229 buildings in all** | optional, on top of the mod |
 
 Extensions add more interiors to the mod. Take as many as you like: they go in the same folder, and the mod itself stays as it is.
 [How to install them](../windows/PLAYERS.md).
 
 ## What it looks like
+
+| ![A living room with a grand piano](../windows/pictures/tour_villa_living.jpg) | ![The staircase in the hall](../windows/pictures/tour_villa_hall.jpg) | ![A kitchen with an island and a long table](../windows/pictures/tour_villa_kitchen.jpg) |
+|---|---|---|
+| Villas and mansions | A broad staircase in the hall | Kitchens with an island |
 
 | ![A living room with a green sofa](../windows/pictures/tour_home_living.jpg) | ![A couple reads at the dining table](../windows/pictures/tour_home_dinner.jpg) | ![A kitchen with a red lamp over the table](../windows/pictures/tour_home_kitchen.jpg) |
 |---|---|---|

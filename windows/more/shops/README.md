@@ -1,7 +1,7 @@
 # Shops for VI Interiors
 
 Thirty-two buildings with shops, bars, restaurants, clinics and offices to walk into, with 204 people in them, for
-[VI Interiors for Windows](https://github.com/CrumbleCode/vi-interiors-win) 0.7.1-win.17 or newer. That mod has to be in your build already; this zip
+[VI Interiors for Windows](https://github.com/CrumbleCode/vi-interiors-win) 0.7.1-win.19 or newer. That mod has to be in your build already; this zip
 has no program in it. It goes with or without the extension with more homes.
 
 They are all in Key Lento, the first town with shops, and are what their signs say. You cannot buy anything there.

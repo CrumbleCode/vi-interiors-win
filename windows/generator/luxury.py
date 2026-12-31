@@ -3,6 +3,7 @@
 Large things that stand free on the floor. They go into a room before the ordinary furniture does, and only where one can still walk round them.
 """
 import math
+import re
 
 from . import kitchens
 
@@ -122,14 +123,14 @@ def bar(space):
         for number in range(count):
             dx = (number - (count - 1) / 2) * 1.2
             a, b = turned(x, y, out, dx, 1.75)
-            home.put(model, a, b, 0, out + 180)
+            home.put(model, a, b, 0, out)                # its top reaches over the guests' knees at +y, the sinks are at the other side
             for part in (-0.3, 0.3):
-                a, b = turned(x, y, out, dx + part, 2.45)
+                a, b = turned(x, y, out, dx + part, 2.52)
                 home.put(rng.choice(STOOLS[:1]), a, b, 0, out + rng.uniform(-8, 8))
             a, b = turned(x, y, out, dx, 0.02)
             home.put(P + ('bar_fridge_01a' if number % 2 == 0 else 'winerack_01a'), a, b, 0 if number % 2 == 0 else 1.55, out + 180)
         for dx, thing in ((-0.35, 'ice_cooler_01a'), (0.25, 'glass_stack_01a')):
-            a, b = turned(x, y, out, dx, 1.8)
+            a, b = turned(x, y, out, dx, 1.95)
             home.put(P + thing, a, b, 1.05, rng.uniform(0, 360))
         space.take(space.strip(side, middle - long / 2 - 0.15, middle + long / 2 + 0.15, deep, 0.0))
         return True
@@ -160,14 +161,63 @@ def art(space, count=1):
     return done
 
 
-def chandelier(home, x, y, ceiling, room, below=0.0):
-    """The largest that fits: 2.4 m of air under it, 0.9 m to the walls. below: how much lower the floor under it is than that of this storey."""
+TUB, TUB_SIDE = P + 'bathtub_nm16_apt1b_01a', 2.03
+
+
+def whirlpool(space, skip=0):
+    """A large bath in a corner of the room, tiled against both walls. skip: how many good corners to leave out, when the rest did not fit with it there."""
+    room = space.room
+    if min(room.wide, room.deep) < TUB_SIDE + 0.75 or room.area < 9.5:
+        return False
+    for turn, (x, y, sides) in ((0, (room.x1, room.y1, ('north', 'east'))), (90, (room.x0, room.y1, ('north', 'west'))), (180, (room.x0, room.y0, ('south', 'west'))), (270, (room.x1, room.y0, ('south', 'east')))):
+        x0, y0 = (x if x == room.x0 else x - TUB_SIDE), (y if y == room.y0 else y - TUB_SIDE)
+        rect = (x0, x0 + TUB_SIDE, y0, y0 + TUB_SIDE)
+        low = [one for one in room.windows if one.side in sides and one.low < 0.95 and (one.start < rect[1] and one.end > rect[0] if one.side in ('north', 'south') else one.start < rect[3] and one.end > rect[2])]
+        if low or any(over(rect, other) for other in (*space.taken, *space.clear)) or not kitchens.leaves_a_way(space, [rect]):
+            continue
+        if skip:
+            skip -= 1
+            continue
+        space.home.put(TUB, x0 + TUB_SIDE / 2, y0 + TUB_SIDE / 2, 0, turn)
+        space.take(rect)
+        return True
+    return False
+
+
+OVER_STAIRS, ASIDE = 2.15, 0.25                          # metres of air over a tread; steps that a chandelier goes out of the middle of the hall to have that
+
+
+def free_of_stairs(x, y, bottom, half, room, treads):
+    """The place nearest to x, y in a hall where a chandelier hangs over nobody's head: treads: [(x0, x1, y0, y1, how high it is)]. None if there is none."""
+    reach = half + 0.7
+    spots = [(x + a * ASIDE, y + b * ASIDE) for a in range(-14, 15) for b in range(-14, 15)]
+    spots = [one for one in spots if one == (x, y) or room.x0 + reach < one[0] < room.x1 - reach and room.y0 + reach < one[1] < room.y1 - reach]
+    for px, py in sorted(spots, key=lambda one: math.dist(one, (x, y))):
+        if all(bottom - high > OVER_STAIRS or px + half < a or px - half > b or py + half < c or py - half > d for a, b, c, d, high in treads):
+            return px, py
+    return None
+
+
+def chandelier(home, x, y, ceiling, room, below=0.0, treads=()):
+    """The largest that fits: 2.4 m of air under it, 0.9 m to the walls. below: how much lower the floor under it is than that of this storey;
+    treads: those of the stairs in the hall, over the floor below."""
     for model in ('light_chandelier_02a', 'light_chandelier_03a', 'light_chandelier_04a', 'light_chandelier_01a'):
         low, high = home.box_of(P + model)
         if ceiling + below + low[2] > 2.4 and min(room.wide, room.deep) > high[0] - low[0] + 1.8:
-            home.put(P + model, x, y, ceiling, 0)
-            return True
+            spot = free_of_stairs(x, y, ceiling + below + low[2], high[0], room, treads)
+            if spot:
+                home.put(P + model, *spot, ceiling, 0)
+                return True
     return False
+
+
+def high_lamps(home, room, ceiling):
+    """Against the ceiling of a hall of two storeys that no chandelier fits in."""
+    long, count = max(room.wide, room.deep), 2 if room.area > 9 else 1
+    for number in range(count):
+        on = (number + 0.5) / count * long
+        x, y = (room.x0 + on, (room.y0 + room.y1) / 2) if room.wide >= room.deep else ((room.x0 + room.x1) / 2, room.y0 + on)
+        home.put(P + 'light_flush_circle_01a', x, y, ceiling, 0)
 
 
 RACK, HANGERS = P + 'rack_clothes_01a', 1.38             # and how high its rail is
@@ -181,6 +231,8 @@ SHOES = [P + 'shoe_box_1_2m_01a', P + 'shoe_box_1m_02a', P + 'shoe_box_1m_01c']
 def dressing(space, wardrobes, drawers):
     """A walk-in closet: a rack of hers and one of his, sorted by kind as people do, shoes, and in a large one a stool in the middle to put them on. How many racks."""
     rng, racks = space.rng, 0
+    for _ in range(2 if space.room.area > 11 else 1):
+        space.add(wardrobes, 0.7)
     for clothes in (HERS, HIS, HERS, HIS)[:4 if space.room.area > 14 else 2]:
         found = space.add([RACK], 0.6)
         if not found:
@@ -201,3 +253,87 @@ def dressing(space, wardrobes, drawers):
         space.home.put(P + 'stool_shoe_01a', x, y, 0, rng.choice((0, 90)) + rng.uniform(-8, 8))
         space.take(rect)
     return racks
+
+
+# What a rich household does not leave about: rubbish goes, and in the place of a beer stands a glass of wine, or nothing.
+RUBBISH = re.compile(r'rub_litter|polystyrene|cigarette_|cigarettes_|oil_container|auto_oil|oil_can|toolbox|jerrycan|spraypaint|bucket_clean')
+BEER = re.compile(r'_beer_\w*(bottle|can)_')
+GLASSES = 'prop_am_glass_wine_01a', 'prop_am_glass_champagne_01a', 'prop_am_glass_tumbler_01a', None, None
+
+
+def refined(layout, garages):
+    """Takes out of the things of a villa what is cheap, other than in its garage. garages: [(low, high)] in the layout's coordinates. How many went or were changed."""
+    kept, count = [], 0
+    for item in layout.get('items', ()):
+        place = item['position']
+        if any(all(low[k] - 0.2 < place[k] < high[k] + 0.2 for k in range(3)) for low, high in garages):
+            kept.append(item)
+        elif RUBBISH.search(item['model']):
+            count += 1
+        elif BEER.search(item['model']):
+            count += 1
+            glass = GLASSES[int(abs(place[0]) * 100 + abs(place[1]) * 100) % len(GLASSES)]
+            if glass:
+                kept.append({**item, 'model': glass})
+        else:
+            kept.append(item)
+    layout['items'] = kept
+    return count
+
+
+SEAT = re.compile(r'_chair_|_sofa_\w*_1s|_stool_|_ottoman')
+STEP_IN, TOO_DEEP = 0.95, 0.35                           # metres behind an outer door that are walked on; how far a seat may come into them
+
+
+def seats_off_the_doors(layout, ways, box_of):
+    """Takes away the seats that stand where somebody comes in: a sitting group is put by its table, and its last chair can come before a door of the garden.
+    ways: [(across, inward, wall, first, last, level)] of the outer doors. Gives how many."""
+    kept, count = [], 0
+    for item in layout.get('items', ()):
+        blocks = False
+        if SEAT.search(item['model']):
+            low, high = box_of(item['model'])
+            x, y, z, w = item.get('rotation') or (0, 0, 0, 1)
+            turn, at = 2 * math.atan2(z, w), item['position']
+            corners = [(at[0] + a * math.cos(turn) - b * math.sin(turn), at[1] + a * math.sin(turn) + b * math.cos(turn)) for a in (low[0], high[0]) for b in (low[1], high[1])]
+            for across, inward, wall, first, last, level in ways:
+                deep = sorted((wall, wall + inward * STEP_IN))
+                into = min(deep[1], max(c[across] for c in corners)) - max(deep[0], min(c[across] for c in corners))
+                beside = min(last, max(c[1 - across] for c in corners)) - max(first, min(c[1 - across] for c in corners))
+                blocks |= abs(at[2] - level) < 0.5 and into > TOO_DEEP and beside > 0.25
+        if blocks:
+            count += 1
+        else:
+            kept.append(item)
+    layout['items'] = kept
+    return count
+
+
+HANGS = re.compile(r'_wall_art_|_painting|_poster|_clock_|_mirror_|_shelf_|rollerblind')
+
+
+def off_the_doorways(layout, box_of, soffits=()):
+    """Takes down what hangs in an outer doorway: a room in two parts can have its garden door in the other one, and one saw the back of a painting in it. The same for what would hang in a soffit."""
+    kept, count = [], 0
+    ways = [([v + o for v, o in zip((x0, y0, low), layout['origin'])], [v + o for v, o in zip((x1, y1, high), layout['origin'])]) for x0, x1, y0, y1, low, high in soffits]
+    for doorway in (one for one in layout['doorways'] if 'aside' in one):
+        low, high = [float(v) for v in doorway['low']], [float(v) for v in doorway['high']]
+        along = 0 if high[0] - low[0] > high[1] - low[1] else 1
+        ways.append(([low[k] + (0.4 if k == along else -0.1 if k < 2 else 0.4) for k in range(3)], [high[k] - (0.4 if k == along else -0.1 if k < 2 else 0.6) for k in range(3)]))
+    for item in layout.get('items', ()):
+        if HANGS.search(item['model']) and ways:
+            low, high = box_of(item['model'])
+            x, y, z, w = item.get('rotation') or (0, 0, 0, 1)
+            corners = []
+            for a in (low[0], high[0]):
+                for b in (low[1], high[1]):
+                    for c in (low[2], high[2]):
+                        u, v, t = 2 * (y * c - z * b), 2 * (z * a - x * c), 2 * (x * b - y * a)
+                        corners.append((a + w * u + y * t - z * v, b + w * v + z * u - x * t, c + w * t + x * v - y * u))
+            least, most = ([end(corner[k] for corner in corners) + item['position'][k] for k in range(3)] for end in (min, max))
+            if any(all(least[k] < far[k] and most[k] > near[k] for k in range(3)) for near, far in ways):
+                count += 1
+                continue
+        kept.append(item)
+    layout['items'] = kept
+    return count

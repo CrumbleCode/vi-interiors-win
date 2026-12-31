@@ -1,6 +1,6 @@
 # Every building
 
-215 buildings, made by `windows/catalogue.py`; do not change this by hand. For a program: [interiors.json](interiors.json) has all doors, [interiors.csv](interiors.csv) opens in a
+229 buildings, made by `windows/catalogue.py`; do not change this by hand. For a program: [interiors.json](interiors.json) has all doors, [interiors.csv](interiors.csv) opens in a
 spreadsheet. The value is a guess of ours for the balance of a game, not something of the game. How to ask the running mod: [MODDERS.md](../MODDERS.md).
 
 ## The mod (36)
@@ -44,10 +44,24 @@ spreadsheet. The value is a guess of ours for the balance of a game, not somethi
 | `int_orchard_house` | farmhouse | -5870.3, 5221.1, 68.5 | 1 | 2 | 224 | 2 | $494,000 |
 | `int_sn17_house` | house | -905.9, 1507.1, 3.4 | 1 | 1 | 86 | 2 | $293,000 |
 
-## Extension: homes (147)
+## Extension: homes (161)
 
 | Name | What | First door (x, y, z) | Doors | Floors | m² | People | Value |
 |---|---|---|---|---|---|---|---|
+| `int_home_ds_38_mansion00` | house | -1487.0, -2505.8, 3.8 | 22 | 1 | 631 | 2 | $2,144,000 |
+| `int_home_ds_38_mansion01` | house | -1492.8, -2441.5, 5.1 | 33 | 1 | 661 | 2 | $2,248,000 |
+| `int_home_ds_38_mansion02` | house | -1447.9, -2407.3, 4.2 | 28 | 1 | 1699 | 2 | $5,778,000 |
+| `int_home_ds_38_mansion03` | house | -1402.2, -2349.8, 3.9 | 10 | 1 | 1003 | 2 | $3,411,000 |
+| `int_home_ds_38_mansion04` | house | -1277.9, -2287.8, 3.4 | 28 | 1 | 781 | 2 | $2,655,000 |
+| `int_home_ds_39_plot3_mansion` | house | -1269.2, -2441.8, 2.7 | 26 | 1 | 933 | 2 | $3,173,000 |
+| `int_home_ds_40_mansion03` | house | -1128.7, -2535.7, 3.2 | 28 | 1 | 1699 | 2 | $5,778,000 |
+| `int_home_ds_41_mansion_02` | house | -1184.4, -2680.5, 2.5 | 11 | 1 | 966 | 2 | $3,284,000 |
+| `int_home_ds_41_mansion_03` | house | -1136.3, -2750.6, 2.3 | 44 | 1 | 732 | 2 | $2,489,000 |
+| `int_home_fi_03_villa_01` | house | 1739.1, -1527.4, 5.0 | 14 | 1 | 197 | 2 | $669,000 |
+| `int_home_fi_06_seasidevillage_01` | house | 1863.6, -1627.8, 2.7 | 16 | 1 | 516 | 2 | $1,756,000 |
+| `int_home_fi_06_seasidevillage_02` | house | 1826.8, -1655.2, 2.5 | 17 | 1 | 819 | 2 | $2,785,000 |
+| `int_home_fi_06_seasidevillage_03` | house | 1803.0, -1641.3, 3.0 | 12 | 1 | 509 | 2 | $1,732,000 |
+| `int_home_fi_06_seasidevillage_04` | house | 1753.4, -1634.0, 2.5 | 18 | 1 | 825 | 2 | $2,805,000 |
 | `int_home_ky_24_building_08` | house | -3150.5, -6687.0, 2.1 | 2 | 1 | 50 | 2 | $320,000 |
 | `int_home_ky_27_build_17` | house | -2171.5, -5255.0, 2.5 | 2 | 1 | 90 | 2 | $582,000 |
 | `int_home_ky_27b_build_05` | house | -2240.7, -5353.0, 2.1 | 3 | 2 | 128 | 2 | $824,000 |
@@ -175,8 +189,8 @@ spreadsheet. The value is a guess of ours for the balance of a game, not somethi
 | `int_home_tw4_31_04b` | house | -6565.2, -95.8, 6.9 | 2 | 1 | 128 | 2 | $436,000 |
 | `int_home_tw5_07_house_a` | house | -1424.0, 2699.5, 10.5 | 3 | 1 | 87 | 1 | $297,000 |
 | `int_home_tw5_12_a` | house | -1115.9, 2657.6, 10.3 | 3 | 1 | 189 | 2 | $644,000 |
-| `int_home_tw5_14_lrghouse_02` | mansion | -1680.9, 3425.1, 29.3 | 1 | 1 | 46 | 1 | $439,000 |
-| `int_home_tw5_14_lrghouse_03` | mansion | -1652.2, 3475.9, 30.3 | 2 | 2 | 249 | 3 | $2,369,000 |
+| `int_home_tw5_14_lrghouse_02` | mansion | -1680.6, 3415.2, 29.4 | 11 | 1 | 375 | 2 | $3,566,000 |
+| `int_home_tw5_14_lrghouse_03` | mansion | -1650.4, 3482.7, 30.3 | 14 | 1 | 276 | 2 | $2,625,000 |
 | `int_home_tw7_08_fishhouse` | house | -5193.9, -3226.3, 5.7 | 1 | 1 | 82 | 1 | $280,000 |
 | `int_home_tw7_09_07` | house | -5102.8, -3088.3, 2.9 | 1 | 1 | 127 | 2 | $433,000 |
 | `int_home_tw7_14_03` | house | -4880.9, -3272.8, 3.0 | 2 | 1 | 77 | 2 | $263,000 |

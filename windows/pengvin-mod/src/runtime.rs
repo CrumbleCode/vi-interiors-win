@@ -25,7 +25,7 @@ use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 use windows_sys::Win32::System::Threading::{CreateThread, GetCurrentProcessId};
 
 use crate::settings::Settings;
-use crate::{Host, LogLevel, NativeMod, after_load, diary, emptied, fake_doors, held_lights, hooks, image, kept_whole, locked, log, made, map_shapes, markers, packs, people, seats, vicehook};
+use crate::{Host, LogLevel, NativeMod, after_load, diary, emptied, fake_doors, held_lights, hooks, image, kept_whole, locked, log, made, map_shapes, markers, packs, people, room, seats, vicehook};
 
 /// The mod's folder beside the `.asi`, named as in upstream's releases, so that what is in one can be put here as it is.
 const FOLDER: &str = "addon-packs";
@@ -139,7 +139,7 @@ fn run<T: NativeMod>() {
     let folder = mod_dir(module);
     let _ = std::fs::create_dir_all(&folder);
     log::open(&folder.join("addon-packs.log"));
-    log::info(&format!("VI Interiors {} for Windows, in {}", env!("VI_INTERIORS_VERSION"), folder.display()));
+    log::info(&format!("VI Interiors {}-{} for Windows, in {}", env!("VI_INTERIORS_VERSION"), env!("VI_INTERIORS_OURS"), folder.display()));
     let settings = Settings::read(&folder);
     log::set_full(settings.full_log());
     let Some(folder) = folder.to_str() else {
@@ -151,9 +151,10 @@ fn run<T: NativeMod>() {
     };
     log::info(&format!("the game is at {title_base:#x}"));
     let host = Host { title_base, mod_dir: Box::leak(folder.to_owned().into_boxed_str()) };
-    // New packs are put in their place first, which can take seconds; a build that has nothing else to wait for would have the game read its
-    // packs meanwhile.
-    let gate = if made::is_waiting(folder) { hold_the_game(title_base) } else { None };
+    // New packs are put in their place first, which can take seconds, and so does only looking at all packs when nothing of them is in memory yet,
+    // as after the computer has started: a build that has nothing else to wait for would have the game read its packs meanwhile.
+    let gate = hold_the_game(title_base);
+    room::stage(title_base);
     let made = made::stage(title_base, folder).and_then(|()| packs::stage(title_base, folder)).and_then(|()| kept_whole::stage(title_base)).and_then(|()| held_lights::stage(title_base)).and_then(|()| fake_doors::stage(title_base, folder)).and_then(|()| {
         if settings.map_buildings() {
             map_shapes::stage(title_base, folder);
@@ -297,8 +298,12 @@ fn in_world() {
     log::info(&diary::build());
     made::in_world();
     let missed = hooks::never_called();
-    if !missed.is_empty() {
+    let base = image::find();
+    if !missed.is_empty() || base.is_some_and(packs::came_late) {
         log::error("the game read its packs before the mod was in place, so no interior is loaded. Start the game again");
+        if base.is_some_and(|base| hooks::calls_at(base + WIN_MAIN) == Some(0)) {
+            log::error("the game ran already when the build loaded the mod: with this build it may be too late every time");
+        }
         vicehook::notify("VI Interiors came too late: start the game again");
     }
 }

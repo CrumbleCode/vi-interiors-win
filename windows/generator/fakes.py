@@ -98,7 +98,7 @@ def found(layout, lists):
                            points[:, 0] * math.sin(own) + points[:, 1] * math.cos(own) + y, points[:, 2] + z], -1) - origin
         points = np.stack([points[:, 0] * math.cos(turn) + points[:, 1] * math.sin(turn),
                            points[:, 1] * math.cos(turn) - points[:, 0] * math.sin(turn), points[:, 2]], -1) + origin
-        if not fake and FRONT.search(str(names[i])):
+        if not fake and FRONT.search(str(names[i])):                  # a ceiling light that is changed for a speck shows as a white tube, so those stay too
             continue
         within = np.any([((points > a) & (points < b)).all(axis=1) for a, b in rooms], axis=0).mean()
         before = not fake and high[2] - low[2] > 0.6 and np.any([((points > a) & (points < b)).all(axis=1) for a, b in paths], axis=0).any() if paths else False
@@ -133,12 +133,18 @@ def of_buildings(lists):
 SHOP_FRONT = re.compile(r'_(shopfront(_[a-z])?|shop[a-z]|dtl\d?|details?\d?|glass|windows?)$')      # the front of a shop can be a model of its own
 
 
+WINGS, WING = re.compile('mansion|villa|lrghouse'), re.compile(r'_([a-z]|\d\d)(_dtl|_details?)?$')      # a large house can have each of its wings as a model of its own
+
+
 def parts_of(cutout, lists):
     """The names of all that a building is made of: its walls, what is on them, and its shop front."""
     known, base = of_buildings(str(lists)), PARTS.sub('', cutout['model'])
     base = next((name for name in (SHOP_FRONT.sub('', base),) if name in known), base)
+    if WINGS.search(base) and WING.sub('', base) in known:
+        base = WING.sub('', base)                            # the layout was found with one of the wings
     names = [cutout['model'], base, *(name + end for name in (base, cutout['model']) for end in ('_dtl', '_details', '_detail'))]
-    return dict.fromkeys(names + sorted(name for name in known if name.startswith(base + '_') and SHOP_FRONT.search(name)))
+    wings = WING if WINGS.search(base) and base in known else None
+    return dict.fromkeys(names + sorted(name for name in known if name.startswith(base + '_') and (SHOP_FRONT.search(name) or wings and wings.fullmatch(name[len(base):]))))
 
 
 def turned_as(place):
@@ -202,7 +208,18 @@ HANGS_BESIDE = np.array([1.2, 1.2, 0.5])                 # metres that a loose t
 LOOSE_BESIDE = 1.5
 
 
-def left_over(triangles, boxes):
+STEP_DEEP, STEP_OVER = 0.6, 0.15                         # metres that a step before a door is deep at least, and that the middle of it can be over the threshold
+
+
+def is_step(low, high, foot, across):
+    """Whether a loose thing in a doorway is the step before it: most of it lies under the threshold, and one stands on it. low, high: of the thing; foot: of the doorway."""
+    return bool((low[2] + high[2]) / 2 < foot[2] + STEP_OVER and high[across] - low[across] > STEP_DEEP and high[2] - foot[2] < 0.35)
+
+
+TRANSOM = 0.1, 1.2, 0.4                                  # metres: how far such a pane may reach beside the doorway and above it, and how thick it is at most
+
+
+def left_over(triangles, boxes, transoms=False):
     """(more boxes, what cannot be cut) for what still hangs in the doorways after the cut, as that takes only the triangles that are wholly in a box: a blind
     or a panel that sticks out of it stays. A box that would take the wall beside the door too is not given, but told: (which doorway, square metres)."""
     more, told, areas = [], [], large(triangles)
@@ -237,6 +254,8 @@ def left_over(triangles, boxes):
             if not (stays & whole & ~gone).any():
                 continue
             new_low, new_high = triangles[whole].min(axis=(0, 1)), triangles[whole].max(axis=(0, 1))
+            if one >= 0 and is_step(new_low, new_high, low, 1 - along):
+                continue
             hangs = one >= 0 and (new_high - new_low <= high - low + HANGS_BESIDE).all()
             if not hangs:
                 new_low, new_high = triangles[stays & whole].min(axis=(0, 1)), triangles[stays & whole].max(axis=(0, 1))
@@ -245,7 +264,9 @@ def left_over(triangles, boxes):
             points = np.einsum('ks,nsx->nkx', SPREAD, triangles[others])     # a large triangle can be of the doorway and of the wall
             beside = ~((points > low - [0.05, 0.05, 1]) & (points < high + [0.05, 0.05, 0.05]))[..., [along, 2]].all(axis=2)
             goes = float((areas[others] * beside.mean(axis=1)).sum()) if others.any() else 0.0
-            if goes > WALL_MAY_GO:
+            with_transom = transoms and new_low[along] > low[along] - TRANSOM[0] and new_high[along] < high[along] + TRANSOM[0] and new_high[2] < high[2] + TRANSOM[1] \
+                and new_high[1 - along] - new_low[1 - along] < TRANSOM[2]       # a pane or a post that is as wide as the door at most, and goes on over it
+            if goes > WALL_MAY_GO and not with_transom:
                 wall += goes
                 continue
             gone |= taken
@@ -260,7 +281,7 @@ def clean_doorways(layout, lists, shape):
     cutout = layout['cutout']
     for place in of_buildings(str(lists)).get(cutout['model'], ()):
         if math.dist(place[:2], cutout['position'][:2]) < 20:
-            more, told = left_over(in_the_map(layout, cutout['model'], place, shape), cutout['boxes'])
+            more, told = left_over(in_the_map(layout, cutout['model'], place, shape), cutout['boxes'], bool(WINGS.search(cutout['model'])))
             cut_also(layout, lists, shape)
             cutout['boxes'] += more
             # What is only in the other part cannot be taken out of this one, nor what an earlier box has taken already.
@@ -275,20 +296,156 @@ def clean_doorways(layout, lists, shape):
     return []
 
 
+IN_ROOM, OF_ROOM, STICKS_OUT = 0.12, 0.15, 0.5           # metres off the walls; how large at least; and how far it may go on into a wall, or under the floor
+MOSTLY, SEEN = 0.75, 0.1                                  # share of a piece that is in the rooms, for one that goes on further than that; and square metres of it in them
+STRIP = 0.05                                             # metres: what is narrower than this nobody sees, and the cut finds nothing of it
+
+
+def take_out(layout, lists, shape, boxes):
+    """Cuts boxes out of every part of a building that has something in them. How many cuts."""
+    cutout, count = layout['cutout'], 0
+    for model in dict.fromkeys([cutout['model'], *parts_of(cutout, lists)]) if boxes else ():
+        for place in of_buildings(str(lists)).get(model, ()):
+            if math.dist(place[:2], cutout['position'][:2]) > (40 if WINGS.search(model) else 20):
+                continue
+            try:
+                found = that_cut(in_the_map(layout, model, place, shape), boxes)
+            except (FileNotFoundError, KeyError, ValueError):
+                break
+            own = cutout if model == cutout['model'] else next((one for one in cutout.get('also', ()) if one['model'] == model), None)
+            if found and own:
+                own['boxes'] += found
+            elif found:
+                cutout.setdefault('also', []).append({'model': model, 'position': [round(v, 4) for v in place[:3]], 'boxes': found, **turned_as(place)})
+            count += len(found)
+            break
+    return count
+
+
+def clean_rooms(layout, lists, shape):
+    """Adds to the cut of a villa the pieces of the building that are left inside a room: a stump of a wall hung in the hall. How many there were."""
+    cutout, boxes = layout['cutout'], [(np.array(box['low']) + IN_ROOM, np.array(box['high']) - IN_ROOM) for room in layout['rooms'] for box in room.get('boxes', ())]
+    more = []
+    for place in of_buildings(str(lists)).get(cutout['model'], ()) if boxes else ():
+        if math.dist(place[:2], cutout['position'][:2]) < 20:
+            left = in_the_map(layout, cutout['model'], place, shape)
+            for box in cutout['boxes']:
+                left = left[~((left >= np.array(box['low']) - 1e-3) & (left <= np.array(box['high']) + 1e-3)).all(axis=(1, 2))]
+            for low, high in boxes:
+                middle = left.mean(axis=1)
+                inside = left[((middle > low) & (middle < high)).all(axis=1) & ((left > low - STICKS_OUT) & (left < high + STICKS_OUT)).all(axis=(1, 2))]
+                which = pieces(inside) if len(inside) else np.zeros(0, int)
+                for one in np.unique(which):
+                    a, b = inside[which == one].min(axis=(0, 1)), inside[which == one].max(axis=(0, 1))
+                    if (b - a).max() > OF_ROOM and np.sort(b - a)[1] > STRIP:
+                        more.append({'low': [round(float(v) - 2e-3, 4) for v in a], 'high': [round(float(v) + 2e-3, 4) for v in b]})
+            more = that_cut(left, more + curtains(layout, in_the_map(layout, cutout['model'], place, shape)))
+            break
+    cutout['boxes'] += more
+    count = len(more)
+    for model in parts_of(cutout, lists) if boxes else ():
+        for place in of_buildings(str(lists)).get(model, ()):
+            if math.dist(place[:2], cutout['position'][:2]) > (40 if WINGS.search(model) else 20):
+                continue
+            try:
+                triangles = in_the_map(layout, model, place, shape)
+            except (FileNotFoundError, KeyError, ValueError):
+                break
+            own = cutout if model == cutout['model'] else next((one for one in cutout.get('also', ()) if one['model'] == model), None)
+            for box in own['boxes'] if own else ():
+                triangles = triangles[~((triangles >= np.array(box['low']) - 1e-3) & (triangles <= np.array(box['high']) + 1e-3)).all(axis=(1, 2))]
+            if found := that_cut(triangles, across_rooms(triangles, boxes)):
+                count += len(found)
+                if own:
+                    own['boxes'] += found
+                else:
+                    cutout.setdefault('also', []).append({'model': model, 'position': [round(v, 4) for v in place[:3]], 'boxes': found, **turned_as(place)})
+            break
+    return count
+
+
+def across_rooms(triangles, rooms):
+    """The boxes of the pieces that stand in more than one room, or partly in the wall between two: a face of the building right through an open living has its
+    middle in none of them. rooms: (low, high) of each, already IN_ROOM smaller. A piece that is seen outside as well stays."""
+    near = triangles[((triangles.max(axis=1) > np.min([low for low, _ in rooms], axis=0)) & (triangles.min(axis=1) < np.max([high for _, high in rooms], axis=0))).all(axis=1)]
+    if not len(near):
+        return []
+    points = np.einsum('ks,nsx->nkx', SPREAD, near)
+
+    def held(more):
+        out = np.zeros(points.shape[:2], bool)
+        for low, high in rooms:
+            out |= ((points > low - more) & (points < high + more)).all(axis=2)
+        return out.mean(axis=1)
+
+    area, within, about, around = large(near), held(0.0), held(IN_ROOM + 0.05), held(IN_ROOM + STICKS_OUT)
+    keeps = within > 0.15
+    if not keeps.any():
+        return []
+    near, area, within, about, around, out = near[keeps], area[keeps], within[keeps], about[keeps], around[keeps], []
+    which = pieces(near)
+    for one in np.unique(which):
+        mine = which == one
+        low, high = near[mine].min(axis=(0, 1)), near[mine].max(axis=(0, 1))
+        if (area * within)[mine].sum() > SEEN and np.sort(high - low)[1] > STRIP and ((around[mine] > 0.999).all() or (area * about)[mine].sum() > MOSTLY * area[mine].sum()):
+            out.append({'low': [round(float(v) - 2e-3, 4) for v in low], 'high': [round(float(v) + 2e-3, 4) for v in high]})
+    return out
+
+
+def that_cut(triangles, boxes):
+    """The boxes that take something that no box before them took already: the cut stops at one that finds nothing."""
+    held = []
+    for box in boxes:
+        low, high = np.array(box['low']), np.array(box['high'])
+        if ((triangles >= low + 2e-4) & (triangles <= high - 2e-4)).all(axis=(1, 2)).any():
+            held.append(box)
+            triangles = triangles[~((triangles >= low - 1e-3) & (triangles <= high + 1e-3)).all(axis=(1, 2))]
+    return held
+
+
+CURTAIN = (0.07, 0.35), (0.2, 0.8), 1.5                  # metres: how thick and how wide it is, and how high at least; a post beside a door is thinner, a leaf wider
+ASIDE_OF_DOOR, OVER_DOOR = 0.45, 0.75
+
+
+def curtains(layout, triangles):
+    """The boxes of the curtains that the building has behind its doors that open now: each fold as a whole, as the doorway's own cut took half of them."""
+    faces = [(np.array(box['low']), np.array(box['high'])) for room in layout['rooms'] for box in room.get('boxes', ())]
+    out = []
+    for door in (one for one in layout['openings'] if not one.get('window') and 'to' not in one):
+        axis, way = {'north': (1, 1), 'south': (1, -1), 'east': (0, 1), 'west': (0, -1)}[door['side']]
+        low, high = np.array(door['low'], float), np.array(door['high'], float)
+        glass, middle = low[axis], (low + high) / 2
+        walls = [end[axis] for a, b in faces for end in ((b,) if way > 0 else (a,)) if a[1 - axis] - 0.1 < middle[1 - axis] < b[1 - axis] + 0.1 and a[2] - 0.5 < middle[2] < b[2] and abs(end[axis] - glass) < 1.2]
+        if not walls:
+            continue
+        wall = min(walls, key=lambda at: abs(at - glass))
+        near, far = sorted((wall - way * 0.35, glass + way * 0.02))
+        low[1 - axis], high[1 - axis] = low[1 - axis] - ASIDE_OF_DOOR, high[1 - axis] + ASIDE_OF_DOOR
+        low[axis], high[axis], low[2], high[2] = near, far, low[2] - 0.3, high[2] + OVER_DOOR
+        there = triangles[((triangles > low) & (triangles < high)).all(axis=(1, 2))]
+        which = pieces(there) if len(there) else np.zeros(0, int)
+        for one in np.unique(which):
+            a, b = there[which == one].min(axis=(0, 1)), there[which == one].max(axis=(0, 1))
+            size, deep = b - a, ((a + b)[axis] / 2 - wall) * way
+            if CURTAIN[0][0] < size[axis] < CURTAIN[0][1] and CURTAIN[1][0] < size[1 - axis] < CURTAIN[1][1] and size[2] > CURTAIN[2] and deep < 0.7 * abs(glass - wall):
+                out.append({'low': [round(float(v) - 2e-3, 4) for v in a], 'high': [round(float(v) + 2e-3, 4) for v in b]})
+    return out
+
+
 def cut_also(layout, lists, shape):
     """A building is in two parts or more: its walls, and what is on them. The ironwork and the panels of an old door can be in the second, and would hang in the
     open doorway. So that is cut too, in the same doorways."""
     cutout, also = layout['cutout'], []
     for model in parts_of(cutout, lists):
         for place in of_buildings(str(lists)).get(model, ()) if model != cutout['model'] else ():
-            if math.dist(place[:2], cutout['position'][:2]) > 20:
+            if math.dist(place[:2], cutout['position'][:2]) > (40 if WINGS.search(model) else 20):
                 continue
             try:
                 triangles = in_the_map(layout, model, place, shape)
             except (FileNotFoundError, KeyError, ValueError):
                 break
             whole = [box for box in cutout['boxes'] if ((triangles >= np.array(box['low'])) & (triangles <= np.array(box['high']))).all(axis=(1, 2)).any()]
-            boxes = whole + left_over(triangles, cutout['boxes'])[0]
+            boxes = whole + left_over(triangles, cutout['boxes'], bool(WINGS.search(model)))[0]
             if boxes:
                 also.append({'model': model, 'position': [round(v, 4) for v in place[:3]], 'boxes': boxes, **turned_as(place)})
             break

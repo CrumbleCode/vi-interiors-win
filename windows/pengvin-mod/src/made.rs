@@ -78,11 +78,6 @@ fn names(folder: &Path) -> Vec<String> {
 }
 
 /// The recipe that a pack was made from.
-/// Whether new packs wait to be put in their place.
-pub fn is_waiting(folder: &str) -> bool {
-    fs::read_dir(Path::new(folder).join(WAITING)).is_ok_and(|mut new| new.next().is_some())
-}
-
 fn made_from(pack: &Path) -> Option<u32> {
     u32::from_str_radix(fs::read_to_string(pack.join(MADE_FROM)).ok()?.trim(), 16).ok()
 }

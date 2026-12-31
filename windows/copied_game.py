@@ -215,7 +215,7 @@ def definition_record(browser, path, model, stretch, name, drop_extensions=False
     if model not in panel.HOSTS:
         return out
     out, offsets = bytearray(out), layout_pack.stock_definition(browser, path, model)[1]
-    low, high = ([v * f for v, f in zip(corner, stretch)] for corner in panel.UNIT)
+    low, high = panel.roomy(*([v * f for v, f in zip(corner, stretch)] for corner in panel.UNIT))
     for field, values in ((layout_pack.BOX_MIN, low), (layout_pack.BOX_MAX, high), (layout_pack.CENTRE, [(a + b) / 2 for a, b in zip(low, high)])):
         struct.pack_into('<3f', out, offsets[field], *values)
     struct.pack_into('<f', out, offsets[layout_pack.RADIUS], math.dist(low, high) / 2)
@@ -247,9 +247,13 @@ layout_pack.corners = corners
 layout_pack.stock_definition = stock_definition
 
 
+PANELS = ' 3'                                            # which make of panel.py's: count on when it makes them otherwise
+
+
 def same_names(new, items, real=layout_pack.copies_of):
-    """As upstream's, but a copy has one name in all buildings: {Copy: name}."""
-    return {copy: 'vi_solid_' + hashlib.sha256(repr(tuple(copy)).encode()).hexdigest()[:20] for copy in real(new, items)}
+    """As upstream's, but a copy has one name in all buildings: {Copy: name}. The game takes the first that it finds of a name, so a panel has another
+    name since panel.py makes it otherwise: beside a building of an older release it was that one's panel."""
+    return {copy: 'vi_solid_' + hashlib.sha256((repr(tuple(copy)) + PANELS * (copy.model in panel.HOSTS)).encode()).hexdigest()[:20] for copy in real(new, items)}
 
 
 upstream_names = layout_pack.copies_of                   # those in its releases
@@ -264,6 +268,42 @@ def cut_boxes(layout, real=room_pack.cut_boxes):
 
 
 room_pack.cut_boxes = cut_boxes
+
+
+BESIDE = 100                                             # how much worse it is that an opening lies beside a wall than that it lies before it
+
+
+def box_at(boxes, opening):
+    """As upstream's, but the wall that an opening lies before goes first: with a deep reveal the end of the next room's wall can be nearer, and then
+    the hole was made there and one walked into the wall."""
+    axis, top, low, high = opening
+    middle, across = (low + high) / 2, [k for k in range(3) if k != axis]
+
+    def distance(box):
+        out = middle - np.clip(middle, *box)
+        return math.hypot(*(BESIDE * out[across]), middle[axis] - box[1 if top else 0][axis])
+    return min(range(len(boxes)), key=lambda i: distance(boxes[i]))
+
+
+room_pack.box_at = box_at
+
+
+def collision_file(donor, rooms, real=room_collision.collision_file, plates=room_collision.plates):
+    """As upstream's, but the ceiling of a room under another storey lies under the floor of that storey, not on it: where the storey is set back,
+    before the doors of a balcony, one stood 20 cm above the floor and could not come in."""
+    highest = max(high[2] for parts, _ in rooms for _, high, _ in parts)
+
+    def lower(low, high, openings, corners=room_collision.THICKNESS):
+        down = np.array([0, 0, room_collision.THICKNESS]) if high[2] < highest - 1 else 0
+        return [(a - down, b - down, surface) if a[2] == high[2] else (a, b, surface) for a, b, surface in plates(low, high, openings, corners)]
+    room_collision.plates = lower
+    try:
+        return real(donor, rooms)
+    finally:
+        room_collision.plates = plates
+
+
+room_collision.collision_file = collision_file
 
 
 def stretch_collision(edit, real=solid_copy.stretch_collision):

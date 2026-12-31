@@ -32,6 +32,10 @@ FRAMES = ((1.36, 1.3, 'mint_doorframe_2m6_01a', 'prop_am_door_res_12b'), (1.06, 
           (0.89, 0.83, 'mint_doorframe_1m65_01a', 'prop_am_door_res_13a'))
 FRAME_FITS, FRAME_HIGH = 0.05, 2.66                      # metres that a frame can be wider than the old doorway; a higher one has leaves without a frame
 FRAME_WIDER, FRAME_GAP = 0.2, 0.08                       # and how much wider when the next one would leave more than this open beside it: the rest of it goes into the wall
+# Those of a villa, that has a doorway of its own size and no frame of ours: how wide a leaf is, how high, and what it is called.
+STATELY = ((0.827, 2.5, 'prop_am_door_ws_villa_01'), (0.827, 2.2, 'prop_am_door_res_13a'), (1.005, 2.8, 'prop_am_door_res_10a'), (1.0, 2.2, 'prop_am_door_res_08a'),
+           (1.31, 2.2, 'prop_am_door_res_12b'))
+INTO_LINTEL = 0.25                                       # metres that a leaf can be higher than its doorway: its top is in the wall over it then
 FRAME_TOP = 2.26                                         # metres: how high all of these frames are
 
 
@@ -117,9 +121,16 @@ def whole(doors):
     return out
 
 
+def stately(opening):
+    """The one of STATELY for a doorway of a villa: leaves of another width go through each other, or leave a gap."""
+    wide = max(opening['high'][k] - opening['low'][k] for k in (0, 1))
+    high = opening['high'][2] - opening['low'][2]
+    return min(STATELY, key=lambda one: 3 * abs(2 * one[0] - wide) + abs(one[1] - high) + 9 * (one[1] > high + INTO_LINTEL))
+
+
 def frame_of(opening):
     """The one of FRAMES for a doorway of two leaves, or None when it has no frame."""
-    if not opening.get('pair'):
+    if not opening.get('pair') or opening.get('villa'):
         return None
     wide = max(opening['high'][k] - opening['low'][k] for k in (0, 1))
     if opening['high'][2] - opening['low'][2] > FRAME_HIGH:
@@ -132,11 +143,14 @@ def frame_of(opening):
 
 def left_open(opening, floor):
     """[(first, last, low, high)] of what a frame leaves open of its doorway: over it, and beside it."""
-    framed, axis = frame_of(opening), 0 if opening['side'] in ('north', 'south') else 1
+    framed, axis, over = frame_of(opening), 0 if opening['side'] in ('north', 'south') else 1, FRAME_TOP
+    if not framed and opening.get('villa') and opening.get('pair'):
+        half, over, _ = stately(opening)
+        framed = (half,)
     if not framed:
         return []
     first, last = sorted((opening['low'][axis], opening['high'][axis]))
-    middle, foot, top = (first + last) / 2, min(opening['low'][2], floor), floor + rooms.SILL + FRAME_TOP - 0.01
+    middle, foot, top = (first + last) / 2, min(opening['low'][2], floor), floor + rooms.SILL + over - 0.01
     out = [(first, last, top, opening['high'][2])] if opening['high'][2] - top > 0.015 else []
     if (last - first) / 2 - framed[0] > 0.01:
         out += [(first, middle - framed[0] + 0.01, foot, min(top, opening['high'][2])), (middle + framed[0] - 0.01, last, foot, min(top, opening['high'][2]))]
@@ -215,10 +229,9 @@ def items(opening, floor):
             for leaf, sign in (('_l', -1), ('_r', 1))]
     axis = 0 if opening['side'] in ('north', 'south') else 1
     high = opening['high'][2] - low
-    model = LEAVES[min(LEAVES, key=lambda one: abs(one - high))]
+    half, _, model = stately(opening) if opening.get('villa') else ((opening['high'][axis] - opening['low'][axis]) / 2 - BESIDE, 0, LEAVES[min(LEAVES, key=lambda one: abs(one - high))])
     facing = rooms.WALL_TURN[opening['side']]
     way = np.array([math.cos(math.radians(facing)), math.sin(math.radians(facing)), 0])
-    half = (opening['high'][axis] - opening['low'][axis]) / 2 - BESIDE
     return [{'model': model + leaf, 'position': survey.rounded([*(middle + way * sign * half)[:2], low + rooms.SILL]), 'rotation': rooms.upright(facing), 'outside': True, 'door': True}
             for leaf, sign in (('_l', -1), ('_r', 1))]
 

@@ -35,7 +35,7 @@ import start_interior  # noqa: E402
 import survey_building as survey  # noqa: E402
 from windows.generator import compiled_here  # noqa: E402,F401  the program that takes a building's filling away
 from windows.generator import facing  # noqa: E402,F401  looks which way a wall faces
-from windows.generator import annex, beds, clothes, colours, doors as doorways, doorstep, dressing, facade, fakes, finish, front, furnish, gaps, garage, greens, ground, inner_doors, kitchens, loosen, pairs, passage, plans, raised, reveals, settle, shops, shut_doors, stairway, stoop, storeys, story, styles, sun_room  # noqa: E402
+from windows.generator import annex, beds, clothes, colours, doors as doorways, doorstep, dressing, facade, fakes, finish, front, furnish, gaps, garage, greens, ground, inner_doors, kitchens, loosen, luxury, pairs, passage, plans, raised, reveals, settle, shops, shut_doors, stairway, stoop, storeys, story, styles, sun_room  # noqa: E402
 from windows.homes.home import Home  # noqa: E402
 
 doorways.doorway_panels.out_of_rooms = doorways.out_of_rooms
@@ -1604,12 +1604,26 @@ def complete(game, name, building, made, look, scheme, called, box, height, area
     if away := doorways.put_away(home.interior, things_on_map(game)):
         home.interior['hidden'] = [*home.interior.get('hidden', []), *away]
     ground.without_plants(home.interior, name, room_pack.turned)
+    if look.get('villa'):
+        lower, at = plan[0] if isinstance(plan, tuple) else plan, np.array(home.interior['origin'], float)
+        garages = [(at + (room.x0, room.y0, -0.5), at + (room.x1, room.y1, 3.0)) for one, room in lower.rooms.items() if one.startswith('garage')]
+        print(f'{name}: {luxury.refined(home.interior, garages)} cheap things are gone or are a glass of wine now')
+        ways = [doorways.Way(home.interior, one) for one in home.interior['doorways'] if 'aside' in one]
+        ways = [(way.across, way.inward, doorways.part_of(home.interior, way.doorway)['low' if way.inward > 0 else 'high'][way.across], way.middle[way.along] - way.post, way.middle[way.along] + way.post, way.level) for way in ways]
+        print(f'{name}: {luxury.seats_off_the_doors(home.interior, ways, home.box_of)} seats stood before an outer door, {luxury.off_the_doorways(home.interior, home.box_of, getattr(home, 'soffits', ()))} things hung in one')
     if home.interior.get('cutout'):
         fakes.right_part(home.interior, Path(game.members_path).parent, shapes.of)
         middle = room_pack.in_layout(home.interior, np.array([building.layout['origin']]))[0]
         home.interior['cutout']['boxes'] += [{end: [round(float(v), 4) for v in middle + at + far] for end, at, far in (('low', low, -0.01), ('high', high, 0.01))} for low, high in getattr(building, 'behind', ())]
         for doorway, wall in fakes.clean_doorways(home.interior, Path(game.members_path).parent, shapes.of):
             print(f'{name}: something of the building stays in doorway {doorway}, as {wall} m2 of the wall is part of it')
+        if panes := facade.glass_of_wings(home.interior, game, shapes):
+            print(f'{name}: {panes} panes of painted glass in the wings go too')
+        spot = np.array(home.interior['origin'], float)
+        out = [{'low': (spot + (x0, y0, low)).round(4).tolist(), 'high': (spot + (x1, y1, high)).round(4).tolist()} for x0, x1, y0, y1, low, high in getattr(home, 'gone', ())]
+        fakes.take_out(home.interior, Path(game.members_path).parent, shapes.of, out)
+        if left := fakes.clean_rooms(home.interior, Path(game.members_path).parent, shapes.of):
+            print(f'{name}: {left} pieces of the building were left in the rooms and go too')
     open_porch(home.interior)
     if leaves := sun_room.through(home.interior):
         print(f'{name}: {leaves} leaves of a door that never opens are gone')

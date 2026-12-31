@@ -91,7 +91,7 @@ def library(space, style, pick, **_):
 
 def guests(space, style, pick, sleeping=None, **_):
     """A bed for who comes to stay, and little more."""
-    bed = space.add(pick(space, style, 'bed_child'), 0.6, lambda s, m, w: 0.2 * space.corner(s, m, w))
+    bed = space.add([*(pick(space, style, 'bed') if style.get('villa') else ()), *pick(space, style, 'bed_child')], 0.6, lambda s, m, w: 0.2 * space.corner(s, m, w))
     if not bed:
         return False
     space.add(pick(space, style, 'drawers'), 0.6)
@@ -117,18 +117,20 @@ def games(space, style, pick, **_):
                     space.home.set(table, x, y, facing=turn)
                     space.take(around)
                     played = True
+    if not played and style.get('villa'):
+        return False                                     # a pool table or nothing: no machine from an amusement hall
     if not played:
         machines = ARCADE
         played = any([bool(along_wall(space, [[P + model, 0, 0.03, 0, 0]])) for model in machines])
     if played:
         seat(space, style, pick)
         space.bare_wall([P + 'dartboard_01a'], 1.73, least=1.2)
-        space.bare_wall(passions.SETS['arcade']['pictures'], 1.65, count=2)
+        space.bare_wall(style['painting'] if style.get('villa') else passions.SETS['arcade']['pictures'], 1.65, count=2)
     return played
 
 
 def fitness(space, style, pick, **_):
-    done = [bool(along_wall(space, pieces, 0.6)) for pieces in ([[P + 'gym_treadmill_01a', 0, 1.1, 0, 0]], [[P + 'weight_rack_01a', 0, 0.36, 0, 0]], passions.SETS['fitness']['floor'],
+    done = [bool(along_wall(space, pieces, 0.6)) for pieces in ([[P + 'gym_treadmill_01a', 0, 1.1, 0, 180]], [[P + 'weight_rack_01a', 0, 0.36, 0, 0]], passions.SETS['fitness']['floor'],
                                                                 [[P + 'weight_bench_01b', 0, 0.68, 0, 0]])]
     space.bare_wall(passions.SETS['fitness']['pictures'], 1.65, count=2)
     return sum(done) > 1
@@ -163,7 +165,7 @@ def furnish(space, style, pick, without=()):
     wanted = [*FOR.get(getattr(story, 'called', None), USUAL), *USUAL]
     if not space.room.windows:
         wanted = [kind for kind in (*(DARK[:1] if space.room.area < 12 else ()), *wanted, *DARK) if kind in DARK]
-    wanted = [kind for kind in wanted if kind not in without]
+    wanted = [kind for kind in wanted if kind not in without and not (kind in ('store', 'guests') and style.get('villa'))]
     kept = ('taken', 'clear', 'on_wall', 'goals', 'before_wall', 'hung')
     before = len(space.home.items), {name: list(getattr(space, name)) for name in kept}
     for kind in dict.fromkeys(wanted):

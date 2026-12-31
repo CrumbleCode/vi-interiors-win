@@ -24,6 +24,10 @@ OUT = HERE / 'out'
 TARGET = 'x86_64-pc-windows-msvc'
 
 
+# The number of our own release, for the log: raise it with every one.
+OURS = 19
+
+
 def version():
     return re.search(r'^version = "(.+)"', (LOADER / 'Cargo.toml').read_text(encoding='utf-8'), re.M)[1]
 
@@ -51,7 +55,7 @@ def cargo(where, *words, environment=None, copies=False):
     # The compiler would write the folders of whoever builds it into the mod.
     home = Path(os.environ.get('CARGO_HOME') or Path.home() / '.cargo').resolve()
     flags = [f'--remap-path-prefix={home}=/cargo', f'--remap-path-prefix={WORK}=/source', '-Ctarget-feature=+crt-static', *(['--cfg=copy_files'] if copies else [])]
-    settings = {'CARGO_TARGET_DIR': str(target()), 'VI_INTERIORS_VERSION': version(), 'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(flags)}
+    settings = {'CARGO_TARGET_DIR': str(target()), 'VI_INTERIORS_VERSION': version(), 'VI_INTERIORS_OURS': f'win.{OURS}', 'CARGO_ENCODED_RUSTFLAGS': '\x1f'.join(flags)}
     subprocess.run(['cargo', *words, '--target', TARGET], cwd=where, env={**os.environ, **settings, **(environment or {})}, check=True)
 
 

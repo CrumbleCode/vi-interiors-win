@@ -104,7 +104,11 @@ VILLA = {**SUBURB,
     'floor_lamp': named(P, 'light_floor_lamp_07a light_floor_lamp_05a light_floor_lamp_04a'),
     'console': named(M, 'sideboard_01a sideboard_02a sideboard_wood_03a') + [P + 'table_console_01a', P + 'table_console_05a'],
     'dining_table': named(P, 'table_dining_08a table_dining_26a'), 'dining_chair': named(P, 'chair_modern_12a chair_modern_26a'),
-    'bed': named(P, 'bed_king_02a bed_double_ornate_01c'), 'drawers': named(P, 'drawers_unit_01f drawers_unit_02a drawers_unit_01e'),
+    'bed': named(P, 'bed_king_02a bed_double_ornate_01c'), 'drawers': named(P, 'drawers_unit_01f drawers_unit_01g'),
+    'desk': [M + 'dn10_desk_ornate_01a'], 'desk_chair': named(P, 'chair_office_11a chair_office_06a chair_office_10a'),
+    'basin': [M + 'sink_unit_03a'], 'basin_small': [M + 'sink_unit_05a'], 'toilet': [M + 'toilet_01b'],
+    'cooker': [P + 'cooker_02a'], 'fridge': [P + 'fridge_05a'],
+    'coat_hooks': [], 'wardrobe': [P + 'furnset02_wardrobe_01b', M + 'wardrobe_wooden_01a'],
     'plant': ['veg_pot_birdofparadise_sml_01', P + 'vase_06a', P + 'art_sculpture_01a', P + 'art_sculpture_01c', P + 'art_sculpture_01d', P + 'art_vase_01a', P + 'vase_bamboo_01a'],
     'chest_thing': named(P, 'orn_modern_01a vase_18a orn_elephant_01a orn_figure_01a book_art_stack_01a vase_02b'),
     'bedside_thing': named(P, 'radio_alarm_01a book_yacht_01a candlestick_01a'),
@@ -194,7 +198,7 @@ LOOKS = {
     },
     'villa': {
         'riviera': look('living', ('bedroom', 'plain'), 'plain', 'white_tiles', ('marble', 'wood', 'marble', 'ceramic'), 'long white'),
-        'gallery': look('living', ('plain', 'bedroom'), 'plain', 'white_tiles', ('walnut', 'carpet', 'marble', 'diamond'), 'long white'),
+        'gallery': look('living', ('plain', 'bedroom'), 'plain', 'white_tiles', ('walnut', 'walnut', 'marble', 'diamond'), 'long white'),
     },
 }
 
@@ -212,7 +216,7 @@ BATHS = {
     'faded': 'boards/tiles tiles/squares cream_tiles/dark rose_tiles/tiles',
     'worn': 'terracotta/ceramic boards/dark small_tiles/red terracotta/clay',
     'riviera': 'white_tiles/ceramic large_tiles/sand small_tiles/stone white_tiles/circles',
-    'gallery': 'white_tiles/diamond large_tiles/dark small_tiles/stone tiles/sand',
+    'gallery': 'white_tiles/diamond large_tiles/dark small_tiles/marble tiles/marble',
 }
 KITCHEN_FLOORS = {
     'havana': 'cuban old_tiles circles zigzag terrazzo', 'modern': 'diamond sand stone', 'patio': 'clay terrazzo old_tiles', 'family': 'ceramic tiles zigzag cream',
@@ -225,7 +229,7 @@ OWN_KITCHENS = {'havana': 'pink green white_small', 'modern': 'white bar white_s
                 'lodge': 'oak oak_row cabin_row', 'cottage': 'green lilac white_small', 'grandma': 'pink oak lilac',
                 'panelled': 'wood cabin_row trailer motel_row', 'faded': 'motel_green trailer grey', 'worn': 'grey trailer wood',
                 'riviera': 'beach_house', 'gallery': 'beach_house'}      # those of the mansion are two rows across from each other, and fit no room but their own
-OTHERS = {'suburb': 'white_small oak bar lilac trailer oak_row', 'farm': 'oak oak_row white_small wood cabin_row', 'poor': 'trailer wood oak_row motel_row grey cabin_row', 'villa': 'white bar white_small'}
+OTHERS = {'suburb': 'white_small oak bar lilac trailer oak_row', 'farm': 'oak oak_row white_small wood cabin_row', 'poor': 'trailer wood oak_row motel_row grey cabin_row', 'villa': ''}
 
 
 # What stands in a home with that look: named without the prefix; the rest is as the style has it.
@@ -240,8 +244,8 @@ FURNITURE = {
     'panelled': {'sofa': 'sofa_37a_3s sofa_28a_3s sofa_02a_2s', 'bed': 'bed_queen_04a bed_double_02b'},
     'faded': {'sofa': 'sofa_08a_3s sofa_31a_2s sofa_02a_2s', 'sofa_small': 'sofa_08a_2s', 'bed': 'bed_double_int101_mot1_01a bed_queen_04a'},
     'worn': {'sofa': 'sofa_28a_3s sofa_31a_2s sofa_01a_2s', 'bed': 'bed_queen_04a bed_double_int101_mot1_01c'},
-    'riviera': {'dining_table': 'table_dining_08a table_dining_26a', 'dining_chair': 'chair_modern_12a', 'bed': 'bed_king_02a bed_double_ornate_01c bed_queen_02a'},
-    'gallery': {'sofa': 'sofa_38e sofa_38d sofa_33a_3s', 'dining_chair': 'chair_modern_26a', 'bed': 'bed_king_02a bed_double_nb15b_hotel_01a bed_queen_02a'},
+    'riviera': {'dining_table': 'table_dining_08a table_dining_26a', 'dining_chair': 'chair_modern_12a', 'bed': 'bed_king_02a bed_queen_03a bed_queen_02a'},
+    'gallery': {'sofa': 'sofa_38e sofa_38d sofa_33a_3s', 'dining_chair': 'chair_modern_26a', 'bed': 'bed_king_02a bed_queen_03a bed_queen_02a'},
 }
 
 

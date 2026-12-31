@@ -60,6 +60,12 @@ struct ToAdd {
 
 static TO_ADD: OnceLock<ToAdd> = OnceLock::new();
 
+/// Whether the mod missed the first of the two times that the game reads its pack list before the player is in the world. What is added the
+/// second time counts as added, but the game loads nothing of it.
+pub fn came_late(title_base: usize) -> bool {
+    hooks::calls_at(title_base + READ_PACK_LIST) == Some(1)
+}
+
 /// What to run before the function at this address in place of `before`: where the game reads its pack list, the bundles are added first.
 pub fn with_bundles(address: usize, before: HookCallback, user: usize) -> (HookCallback, usize) {
     match TO_ADD.get() {
@@ -91,6 +97,15 @@ unsafe extern "C" fn add_bundles(_user: usize, regs: *mut Regs) {
             }
         });
     }
+    static TOLD: Once = Once::new();
+    TOLD.call_once(|| {
+        for (place, bytes) in [(OPEN_FILE, OPEN_FILE_BYTES), (OPEN_FILES, OPEN_FILES_BYTES)] {
+            let mut there = [0; 8];
+            if image::read(add.title_base + place, &mut there) && there != bytes {
+                log::info(&format!("the function of the game at {place:#x}, that opens files, is changed: by the build, or by this mod"));
+            }
+        }
+    });
     // SAFETY: the signature of the title function at this address in 1.0.2.1; upstream compares the bytes of the one that is hooked.
     let add_pack: AddPack = unsafe { std::mem::transmute(add.title_base + ADD_PACK) };
     // The game reads its list twice; the second time they are there already.

@@ -253,6 +253,13 @@ def stretched(home, height):
             item['stretch'] = [1, 1, round(height / CLIMB, 5)]
 
 
+def without_lamps(home, rect, height):
+    """Takes away the lamps of the lower ceiling where there is none, in a hall of two storeys: they hung in the air."""
+    a, b, c, d = rect
+    inside = lambda item: (lambda x, y, z: a < x < b and c < y < d and z < height)(*np.subtract(item['position'], home.interior['origin']))
+    home.items[:] = [item for item in home.items if not (lamps.CEILING.match(item['model']) and inside(item))]
+
+
 def without_lights(home, stairs):
     """Moves the lights of the ceiling below from the hole of the stairs."""
     a, b, c, d = stairs.hole

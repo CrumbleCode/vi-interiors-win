@@ -22,11 +22,19 @@ HOSTS = {                                                # by name: metres that 
     'int_trl_3_gfa_bed_wall': 1.5,                       # wooden boards, dark
     'int_trl_3_gfa_bath_walls_3': 1.5,                   # painted boards
 }
+SCALED = 3.5                                             # times: the most that the game makes a panel longer or higher (fewer.py), and some more. It takes what is in
+                                                         # view by the boxes of the model as it is, not as it is made: one saw the bare boards behind the panel
 UNIT = [-0.5, -0.5, 0.0], [0.5, 0.5, 1.0]                # the box of a host, for who multiplies it by the stretch
 FIELD_BITS = 24, 24, 16                                  # of a packed place, in the order of rpf9_model.field_axes
 FLOATS, SHORTS = 0x10, 0x26                              # forms of texture coordinates
 WHITE_CLEAN = bytes((255, 255, 0, 0))                    # a corner's colour: no shade, the first column of the colours, no dirt
 UP = np.array([0.0, 0.0, 1.0])
+
+
+def roomy(low, high):
+    """The box of a panel with room for the most that it is made longer or higher."""
+    middle, half = [(a + b) / 2 for a, b in zip(low, high)], [(b - a) / 2 * SCALED for a, b in zip(low, high)]
+    return [a - b for a, b in zip(middle, half)], [a + b for a, b in zip(middle, half)]
 
 
 def loose_quads(triangles, corners):
@@ -137,13 +145,14 @@ def reshape(edit, geometry, size, tile, seen):
     sphere = sum(int(one) << bit for one, bit in zip(steps, solid_copy.MIDDLE_FIRST_BITS))
     for at in solid_copy.meshlets_of(resource, geometry):
         out[at + solid_copy.MESHLET_MIDDLE_AT:at + solid_copy.MESHLET_MIDDLE_AT + 8] = sphere.to_bytes(8, 'little')
-        struct.pack_into('<e', out, at + solid_copy.MESHLET_RADIUS_AT, radius + 2 * solid_copy.MIDDLE_STEP)
+        struct.pack_into('<e', out, at + solid_copy.MESHLET_RADIUS_AT, SCALED * radius + 2 * solid_copy.MIDDLE_STEP)
 
 
 def panel(data, system_size, size, tile):
     """The bytes of a host, in the shape of a panel of this size."""
     edit, size = solid_copy.Editor(data, system_size, (1, 1, 1)), np.array(size, float)
     resource, low, high = edit.resource, np.array([-size[0] / 2, -size[1] / 2, 0]), np.array([size[0] / 2, size[1] / 2, size[2]])
+    low, high = map(np.array, roomy(low, high))
     shaders = resource.array(resource.deref(wall_paper.SHADERS_AT) + wall_paper.SHADER_LIST_AT)
     for _, model in rpf9_model.lod_models(resource):
         geometries, kinds = resource.array(model + solid_copy.MODEL_GEOMETRIES_AT), resource.deref(model + wall_paper.SHADER_OF_AT)
@@ -153,7 +162,7 @@ def panel(data, system_size, size, tile):
         boxes = resource.deref(model + solid_copy.MODEL_BOXES_AT)
         for n in range(len(geometries) + (len(geometries) > 1)):
             edit.put(boxes + solid_copy.BOX_PAIR * n, [*low, low[0], *high, high[0]])
-    edit.put(solid_copy.SPHERE_AT, [0, 0, size[2] / 2, float(np.linalg.norm(size)) / 2])
+    edit.put(solid_copy.SPHERE_AT, [0, 0, size[2] / 2, float(np.linalg.norm(high - low)) / 2])
     edit.put(solid_copy.DRAWABLE_BOX_AT, low)
     edit.put(solid_copy.DRAWABLE_BOX_AT + 16, high)
     holder = resource.deref(solid_copy.TURNED_BOXES_AT)

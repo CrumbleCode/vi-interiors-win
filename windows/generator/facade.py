@@ -294,6 +294,44 @@ def windows_first(layout, game, shapes):
     return True
 
 
+def glass_of_wings(layout, game, shapes):
+    """The glass of the windows is taken out of the first part of the building only, and a large house can have a wing in another. Adds that glass to what is cut
+    out of that part, as tight as it is so that the frame stays, and gives how many windows it was."""
+    cut, lists, count = layout['cutout'], str(Path(game.members_path).parent), 0
+    if not fakes.WINGS.search(cut['model']):
+        return 0
+    windows = [o for o in layout['openings'] if o.get('window') and not o.get('glass')]
+    known = fakes.of_buildings(lists)
+    names = [name for name in fakes.parts_of(cut, lists) if name != cut['model'] and name in known]
+    shapes.ready(names)
+    for name in names:
+        place = min(known[name], key=lambda one: math.dist(one[:2], cut['position'][:2]))
+        if math.dist(place[:2], cut['position'][:2]) > 40 or shapes.members.get(name) is None:
+            continue
+        try:
+            content, system_size = game.read_content(None, shapes.members[name])
+        except (FileNotFoundError, KeyError, ValueError):
+            continue
+        boxes = []
+        for lod, _, _, mesh in rpf9_model.drawable_meshes(rpf9_model.Resource(content, system_size)):
+            painted, plain = building_cut.is_painted_window(mesh), building_cut.is_plain_glass(mesh)
+            if lod or not (painted or plain):
+                continue
+            glass = fakes.in_the_map(layout, name, place, lambda _, mesh=mesh: np.asarray(mesh.positions, float)[:, :3][np.asarray(mesh.triangles)])
+            for o in windows:
+                there = glass[((glass >= np.subtract(o['low'], 0.06)) & (glass <= np.add(o['high'], 0.06))).all(axis=(1, 2))] if painted or o.get('plain') else ()
+                if len(there):
+                    boxes.append({'low': [round(float(v) - 2e-3, 4) for v in there.min(axis=(0, 1))], 'high': [round(float(v) + 2e-3, 4) for v in there.max(axis=(0, 1))]})
+        if boxes:
+            part = next((one for one in cut.get('also', ()) if one['model'] == name), None)
+            if part is None:
+                part = {'model': name, 'position': [round(v, 4) for v in place[:3]], 'boxes': [], **fakes.turned_as(place)}
+                cut.setdefault('also', []).append(part)
+            part['boxes'] += boxes
+            count += len(boxes)
+    return count
+
+
 COVERS, FURTHER, THIN = 0.03, 0.6, 0.01                  # metres: how far glass must come over an opening to count, how far it may go on beside it, and round what is cut
 
 
@@ -348,6 +386,9 @@ def glass_stays(layout, game, shapes, shop=False):
             panes.append(fakes.in_the_map(layout, cut['model'], place, lambda _: own))
             painted.append(np.full(len(own), bool(building_cut.is_painted_window(mesh))))
     panes, painted, count = np.concatenate(panes) if panes else np.zeros((0, 3, 3)), np.concatenate(painted) if painted else np.zeros(0, bool), 0
+    for box in cut['boxes'] if fakes.WINGS.search(cut['model']) else ():      # what an earlier cut takes is there no more
+        left = ~((panes >= np.array(box['low']) - 1e-3) & (panes <= np.array(box['high']) + 1e-3)).all(axis=(1, 2))
+        panes, painted = panes[left], painted[left]
     for opening in layout['openings']:
         if not opening.get('window') or opening.get('glass'):
             continue

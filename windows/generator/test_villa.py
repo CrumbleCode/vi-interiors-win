@@ -1,6 +1,10 @@
 """The rooms of a villa and its outline; needs nothing of the game.  python -m unittest windows.generator.test_kitchens windows.generator.test_villa"""
 import collections
 import unittest
+from unittest import mock
+
+from windows.generator import generate  # noqa: F401, first: it sets up the tools
+import rooms as walls
 
 import numpy as np
 
@@ -78,6 +82,14 @@ class Given(unittest.TestCase):
                 for first, second, *_ in [*storey.ways, *storey.open]:
                     self.assertTrue(any(villa.touching(rects[first], rects[second], side) for side in villa.WAY), (name, first, second))
 
+    def test_every_doorway_fits_its_wall(self):
+        from windows.homes.villas import VILLAS
+        for name, house in VILLAS.items():
+            for storey in (house.below, house.above):
+                for way, start, end, at, middles in villa.plan_of(storey, [], []).walls:
+                    for middle in middles:
+                        self.assertTrue(start <= middle - 0.61 and middle + 0.61 <= end, (name, way, start, end, at, middle))
+
     def test_the_front_door_leads_in(self):
         """It is on the ground, and in one wall: at a seam between two parts of a hall it stayed shut, and the villa had no door left."""
         from windows.homes.villas import VILLAS
@@ -87,13 +99,12 @@ class Given(unittest.TestCase):
 
     def test_one_comes_out_of_the_stairs(self):
         """The part of the hall at the top step is open to the void that they come up in: in one there was a wall right before the last step."""
-        from windows.generator import storeys
         from windows.homes.villas import VILLAS
         for name, one in VILLAS.items():
             if one.stairs is None:
                 continue
             rects = villa.rects_of(one.above)
-            x, y = storeys.Stairs(*one.stairs).top()
+            x, y = villa.flight_of(one).top()
             there = next((part for part, (x0, x1, y0, y1) in rects.items() if x0 <= x <= x1 and y0 <= y <= y1), None)
             voids = [part for part in rects if villa.base(part) == 'void']
             self.assertIsNotNone(there, name)
@@ -112,6 +123,57 @@ class Bands(unittest.TestCase):
         house = villa.Villa(model='x', floor=0, height=3.6, ceiling=2.5, below=villa.Storey({'living': [(0, 5, 0, 5)], 'kitchen': [(5, 9, 1, 5)]}, open=[('living', 'kitchen')], ways=[]),
                             above=villa.Storey({}, [], []), stairs=None, doors=[], low={'kitchen': 3.0})
         self.assertEqual([(way, *(round(v, 3) for v in rest)) for way, *rest in villa.bands(house, 3.45, 0.1)], [('y', 1, 5, 5, 3.0, 3.55)])
+
+
+class Home:
+    """What a belt needs of a home."""
+    ceiling = 3.45
+
+    def __init__(self):
+        self.items = []
+
+    def storey(self, number):
+        self.number = number
+
+    def add(self, model, x, y, z, turn, scale=(1, 1, 1), paper=None):
+        self.items.append({'model': model, 'at': (x, y, z), 'scale': scale})
+
+
+class Belt(unittest.TestCase):
+    def test_it_goes_round_the_hall_but_not_over_the_landing(self):
+        house = villa.Villa(model='x', floor=0, height=3.6, ceiling=2.5, below=villa.Storey({'hall': [(0, 5, 0, 5)]}, [], []),
+                            above=villa.Storey({'void': [(0, 5, 0, 3)], 'hall': [(0, 5, 3, 5)]}, open=[('void', 'hall')], ways=[]), stairs=(1, 1, 'north'), doors=[], low={})
+        home = Home()
+        villa.belt(home, house, 0.05, 0)
+        found = [one['at'] for one in home.items]
+        self.assertTrue(any(x < 0.3 for x, *_ in found) and any(x > 4.7 for x, *_ in found) and any(y < 0.3 for _, y, _ in found))
+        self.assertTrue(all(one['at'][2] + 0.095 < house.height for one in home.items if one['at'][1] > 2.7 and 0.3 < one['at'][0] < 4.7))      # under the edge of the landing, not on it
+        self.assertTrue(all(home.ceiling < z < house.height for *_, z in found))
+        self.assertTrue(all(isinstance(one['tint'], int) for one in home.items))
+
+    def test_a_post_stands_at_a_corner_that_comes_out(self):
+        house = villa.Villa(model='x', floor=0, height=3.6, ceiling=2.5, below=villa.Storey({'hall': [(0, 6, 0, 6)]}, [], []),
+                            above=villa.Storey({'void': [(0, 4, 0, 3), (0, 6, 3, 6)], 'hall': [(4, 6, 0, 3)]}, open=[('void', 'hall')], ways=[]), stairs=(1, 1, 'north'), doors=[], low={})
+        home = Home()
+        villa.belt(home, house, 0.05, 0)
+        self.assertTrue(any(one['at'][:2] == (4, 3) and one['scale'][:2] == (villa.POST, villa.POST) for one in home.items))
+
+
+class Hall(unittest.TestCase):
+    def test_no_lamp_hangs_in_the_air(self):
+        from windows.generator import storeys
+        home = Home()
+        home.interior = {'origin': [10.0, 20.0, 1.0]}
+        lamp = lambda x, y, z: {'model': 'prop_am_light_flush_circle_01a', 'position': [10 + x, 20 + y, 1 + z]}
+        home.items = [lamp(2, 2, 3.7), lamp(2, 2, 6.0), lamp(7, 2, 3.7), {'model': 'prop_am_vase_01a', 'position': [12, 22, 1]}]
+        storeys.without_lamps(home, (0, 5, 0, 5), 3.9)
+        self.assertEqual([one['position'][0] - 10 + one['position'][2] - 1 for one in home.items], [8.0, 10.7, 2.0])
+
+    def test_a_window_that_goes_on_past_the_ceiling_is_known(self):
+        window = {'side': 'east', 'window': True, 'low': [5.0, 1.0, 4.6], 'high': [5.0, 2.0, 6.6]}
+        start = {'origin': [0.0, 0.0, 0.0], 'openings': [window]}
+        self.assertEqual(len(villa.openings_of(start, 4.0, 2.5)[1]), 1)
+        self.assertEqual(villa.openings_of(start, 0.0, 3.8)[1], [])
 
 
 class Holding(unittest.TestCase):
@@ -149,6 +211,67 @@ class Falls(unittest.TestCase):
         balcony = np.array([[[4, -3, 2.5], [8, -3, 2.5], [8, 0, 2.5]], [[4, -3, 2.5], [8, 0, 2.5], [4, 0, 2.5]]], float)
         self.assertEqual(villa.falls(house, balcony), [house.doors[1]])
         self.assertEqual([round(z, 3) for z in villa.surfaces(balcony, 5.0, -1.0)], [2.5])
+
+
+
+class Refined(unittest.TestCase):
+    def test_no_beer_and_litter_but_in_the_garage(self):
+        from . import luxury
+        there = lambda model, x: {'model': model, 'position': [x, 0.0, 0.8]}
+        layout = {'items': [there('prop_am_rub_litter_10a', 1.0), there('prop_am_oil_can_01a', 11.0), there('prop_am_vase_08a', 1.0), *(there('prop_am_beer_piswasser_bottle_01a', k / 100) for k in range(5))]}
+        self.assertEqual(luxury.refined(layout, [((10, -1, 0), (12, 1, 3))]), 6)
+        models = [one['model'] for one in layout['items']]
+        self.assertIn('prop_am_oil_can_01a', models)
+        self.assertIn('prop_am_vase_08a', models)
+        self.assertEqual(sum('glass' in one for one in models), 3)
+        self.assertFalse(any('beer' in one or 'litter' in one for one in models))
+
+    def test_a_seat_before_a_garden_door_goes(self):
+        from . import luxury
+        chair = lambda x, y: {'model': 'prop_am_chair_arm_19a', 'position': [x, y, 0.0], 'rotation': [0, 0, 0, 1]}
+        layout = {'items': [chair(0.2, 0.6), chair(0.2, 1.6), chair(2.4, 0.6)]}
+        self.assertEqual(luxury.seats_off_the_doors(layout, [(1, 1, 0.0, -0.8, 0.8, 0.0)], lambda model: ((-0.4, -0.4, 0), (0.4, 0.4, 0.9))), 1)
+        self.assertEqual([one['position'][:2] for one in layout['items']], [[0.2, 1.6], [2.4, 0.6]])
+
+
+    def test_no_painting_in_a_garden_door(self):
+        from . import luxury
+        layout = {'doorways': [{'low': [-0.2, -1.0, 0.0], 'high': [0.3, 1.0, 2.5], 'aside': [0, 2, 0]}], 'items': []}
+        art = lambda x, y: {'model': 'mint_wall_art_m_02g', 'position': [x, y, 1.0], 'rotation': [0, 0, 0.70710678, 0.70710678]}
+        layout['items'] = [art(0.25, 0.0), art(0.25, 2.5), {**art(0.25, 0.0), 'model': 'prop_am_vase_08a'}]
+        self.assertEqual(luxury.off_the_doorways(layout, lambda model: ((-0.46, -0.02, 0), (0.46, 0.03, 1.4))), 1)
+        self.assertEqual(len(layout['items']), 2)
+
+
+
+class Strips(unittest.TestCase):
+    def test_no_sheet_ends_over_the_middle_of_a_room(self):
+        from . import villa
+        parts = [(0, 5, 0, 4), (0, 3, 4, 9), (3, 5, 4, 6), (7, 9, 0, 2)]
+        made = villa.strips(parts)
+        area = lambda rects: sum((b - a) * (d - c) for a, b, c, d in rects)
+        self.assertEqual(area(made), area(parts))
+        self.assertEqual(sorted(made), [(0, 3, 0, 9), (3, 5, 0, 6), (7, 9, 0, 2)])
+
+    @staticmethod
+    def sheets_of(parts):
+        from . import villa
+        made = []
+        villa.ceilings(mock.Mock(add=lambda model, x, y, z, turn, size, paper: made.append((x, y, z, size))), parts, 3.0)
+        return [(x - size[0] * walls.WALL_LONG / 2, x + size[0] * walls.WALL_LONG / 2, y, y + size[2] * walls.WALL_HIGH * walls.PLASTERED, z) for x, y, z, size in made]
+
+    def test_a_sheet_is_not_longer_than_its_paper(self):
+        made = self.sheets_of([(0, 25, -2, 26)])
+        self.assertLess(max(max(b - a, d - c) for a, b, c, d, _ in made), 18.1)
+        self.assertAlmostEqual(max(d for _, _, _, d, _ in made), 26)
+
+    def test_a_sheet_begins_under_the_one_before_and_goes_on_under_the_one_beside(self):
+        made = self.sheets_of([(0, 5, 0, 10), (5, 9, 0, 6)])
+        for one in made:
+            for other in made:
+                if one is not other and min(one[1], other[1]) - max(one[0], other[0]) > 0.001 and min(one[3], other[3]) - max(one[2], other[2]) > 0.001:
+                    self.assertGreater(abs(one[4] - other[4]), 0.0009)
+        self.assertGreater(max(b for a, b, _, _, _ in made if a < 1), 5.01)
 
 
 if __name__ == '__main__':
