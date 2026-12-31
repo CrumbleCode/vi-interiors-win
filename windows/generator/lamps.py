@@ -36,6 +36,7 @@ WITH_FAN = {'living', 'great', 'studio', 'bed', 'bed2', 'bed3', 'den'}
 UNDER_LAMP, UNDER_FAN, OVER_TABLE = 2.0, 2.02, 1.5       # metres that have to be free under it
 BY_WALL, HIGH_ROOM = 0.35, 3.1                           # metres from a fan's blades to a wall, which not every room has; from here a ceiling is high
 ROOMY = 24.0                                             # square metres of a room in a villa that has fewer lamps for its size
+DARK = 14.0                                              # square metres of a room in a villa that the lamp of a fan alone leaves dark
 AREA, WITHOUT_WINDOW = 12.0, 5.0                         # square metres for each lamp in a room of the usual height, and where no daylight comes
 
 
@@ -85,7 +86,7 @@ def hang(space, style, name, state=0):
             middle = next((m for m in kind(space, style, 3) if under(home, m, over) >= UNDER_LAMP), middle)
     if middle != flat:                                   # one in the middle, and in a large room others round it
         home.put(middle, *at, over - 0.005)
-        if count > 2:
+        if count > 2 or style.get('villa') and room.area > DARK:
             for x in (0.17, 0.83):
                 for y in (0.17, 0.83) if min(room.wide, room.deep) > 4 else (0.5,):
                     x, y = (x, y) if room.wide >= room.deep or y != 0.5 else (y, x)

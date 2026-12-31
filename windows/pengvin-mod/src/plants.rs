@@ -13,9 +13,10 @@ const ADD_VEG_MODIFIER_SPHERE: u64 = 0xA88B_A18B_05AF_086D;
 /// Nothing grows there; and that goes for all that the game can grow.
 const NOTHING_GROWS: u64 = 1;
 const ALL_KINDS: u64 = 511;
-/// The names `vi_interiors_no_plants_15` to `_35`, and how many metres round the place.
-const SIZES: [(u64, f32); 5] =
-    [(0xC47F_F34F_454F_62ED, 1.5), (0xEFF6_3038_A7EA_BDB1, 2.0), (0xA5F7_1CB8_B0A1_5195, 2.5), (0x4B47_B8A1_CF69_A472, 3.0), (0xAC20_3B0B_D7C6_C3C4, 3.5)];
+/// The names `vi_interiors_no_plants_15` to `_70`, and how many metres round the place.
+const SIZES: [(u64, f32); 7] =
+    [(0xC47F_F34F_454F_62ED, 1.5), (0xEFF6_3038_A7EA_BDB1, 2.0), (0xA5F7_1CB8_B0A1_5195, 2.5), (0x4B47_B8A1_CF69_A472, 3.0), (0xAC20_3B0B_D7C6_C3C4, 3.5),
+     (0xA191_419F_D266_0092, 5.0), (0x7799_E5A3_FFCF_6749, 7.0)];
 /// The game has room for some 340 such places, and needs some itself.
 const MOST: usize = 300;
 

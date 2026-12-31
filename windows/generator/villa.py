@@ -753,6 +753,25 @@ ONE_GLAZED = 'prop_am_door_res_12a_l'
 ONE_SOLID = 'prop_am_door_res_01a_l'
 
 
+LEAF_TOP, FRAME_TOP, TRANSOM = 2.115, 2.25, 0.05         # metres over its foot: where that one of glass ends and where its frame does; and how thick the board between them is
+
+
+def transoms(home, villa):
+    """Closes the slit over each leaf of glass that is lower than its frame, or daylight comes over it. Gives how many."""
+    from windows.generator import reveals
+    origin, count = home.interior['origin'], 0
+    for item in [one for one in home.items if one.get('door') and one['model'] == ONE_GLAZED]:
+        x, y, z = (a - b for a, b in zip(item['position'], origin))
+        for side, middle, wall, foot, _, _ in villa.doors:
+            along = 'y' if side in ('west', 'east') else 'x'
+            if abs((y if along == 'y' else x) - middle) < 0.9 and abs((x if along == 'y' else y) - wall) < 0.4 and abs(z - foot) < 0.5:
+                half = walls.DOOR_WIDE / 2 - 0.01
+                reveals.board(home, along, middle - half, wall, z + (LEAF_TOP + FRAME_TOP) / 2, walls.UNIT[along], (0, 0, 1), 2 * half, TRANSOM, FRAME_TOP - LEAF_TOP, reveals.WOOD, True)
+                count += 1
+                break
+    return count
+
+
 def glass_in(villa, door):
     """Which part of an outer door is glass in the building of the game: most of it or nothing."""
     side, middle, wall, foot, wide, high = door
@@ -843,7 +862,7 @@ def make(game, name, villa, seed=1, tries=int(os.environ.get('TRIES', 3))):
             best = made
     x0, x1, y0, y1 = best[1].space
     area = sum((b - a) * (d - c) for storey in (villa.below, villa.above) for one, (a, b, c, d) in rects_of(storey).items() if base(one) != VOID)
-    print(name, glass_doors(best[1].items, villa, best[1].interior['origin'], gen.start_interior.DOOR), 'leaves of glass')
+    print(name, glass_doors(best[1].items, villa, best[1].interior['origin'], gen.start_interior.DOOR), 'leaves of glass,', transoms(best[1], villa), 'closed above')
     return gen.complete(game, name, building, best, look, scheme, called, (x0, x1, y0, y1), 0 if villa.stairs is None else villa.height, area, villa.ceiling, {}, folder)
 
 
