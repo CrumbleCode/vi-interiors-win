@@ -1,6 +1,7 @@
 """Villas: large houses whose shape is not one rectangle. Their rooms are given by hand (windows/homes/villas.py), storey by storey, up to the walls that the
 building has; from those this makes outer walls along the real outline, with every window and glass door that is in them, a hall as high as the house, and
 stairs in it. The rooms are then furnished and finished as those of the other homes."""
+import math
 import os
 import re
 from dataclasses import dataclass, field
@@ -370,6 +371,40 @@ def holes_in(rect, holes):
     return parts
 
 
+LONGEST_STRIP = 18.0                                     # metres: the paper of a longer sheet does not go on
+
+
+def lay(home, x0, x1, start, end, z):
+    """A sheet of a ceiling, or a few after each other. The bare end of each lies just over the beginning of the next."""
+    count = math.ceil((end - start) / LONGEST_STRIP)
+    for number in range(count):
+        home.sheets(x0, x1, start + (end - start) * number / count, start + (end - start) * (number + 1) / count, z + 2 * walls.SHEET_LIFT * (count - 1 - number))
+
+
+def strips(parts):
+    """The same floor plan in rectangles that go on from south to north as far as they can. A sheet of a ceiling has a bare end in the north, that belongs in a wall: with
+    one for each room upstairs, those ends and the slits beside them were over the middle of the rooms below."""
+    ends = []
+    for x in sorted(x for part in parts for x in part[:2]):
+        if not ends or x - ends[-1] > TOUCH:
+            ends.append(x)
+    out = []
+    for a, b in zip(ends, ends[1:]):
+        runs = []
+        for c, d in sorted((part[2], part[3]) for part in parts if part[0] < (a + b) / 2 < part[1]):
+            if runs and c <= runs[-1][1] + 0.05:
+                runs[-1][1] = max(runs[-1][1], d)
+            else:
+                runs.append([c, d])
+        for c, d in runs:
+            before = next((one for one in out if abs(one[1] - a) < TOUCH and abs(one[2] - c) < TOUCH and abs(one[3] - d) < TOUCH), None)
+            if before:
+                before[1] = b
+            else:
+                out.append([a, b, c, d])
+    return [tuple(one) for one in out]
+
+
 def shell(home, villa, start):
     """Outer walls, the floors and the ceilings, and the stairs. In place of home.shell, which makes one rectangle."""
     below, above = rects_of(villa.below), rects_of(villa.above)
@@ -395,18 +430,21 @@ def shell(home, villa, start):
     if lost := [one for one in home.candidates if not one.get('window') and one not in kept]:
         raise ValueError('%s: %d outer doors go past the end of their wall: %s' % (home.interior['name'], len(lost), [[round(a - b, 2) for a, b in zip(one['low'], home.interior['origin'])] for one in lost]))
     home.storey(1)
-    for rect in above.values():
-        home.sheets(*wider(rect, above, half), villa.ceiling + half)
-    for rect in [*(rect for name, rect in above.items() if base(name) != VOID), *left_over({name: rect for name, rect in below.items() if not low_at(villa.low, name)}, above)]:
-        for part in holes_in(wider(rect, {**above, **below}, half), voids):
-            home.sheets(*part[:3], part[3] - 2 * IN_WALL, -half - walls.UNDER_UPPER_FLOOR - walls.SHEET_LIFT)       # its bare end stays in the edge of the hall
+    for part in strips([wider(rect, above, half) for rect in above.values()]):
+        lay(home, *part, villa.ceiling + half)
+    slabs = [*(rect for name, rect in above.items() if base(name) != VOID), *left_over({name: rect for name, rect in below.items() if not low_at(villa.low, name)}, above)]
+    for part in strips([part for rect in slabs for part in holes_in(wider(rect, {**above, **below}, half), voids)]):
+        lay(home, *part[:3], part[3] - 2 * IN_WALL, -half - walls.UNDER_UPPER_FLOOR - walls.SHEET_LIFT)       # its bare end stays in the edge of the hall
     home.storey(0)
+    low_ones = {}
     for name, rect in below.items():
         home.ground(*wider(rect, below, half))
-        if low_at(villa.low, name):
-            for part in own_ceiling({name: rect}, above, low_at(villa.low, name) + half, villa.height):
-                a, b, c, d = wider(part, below, half)
-                home.sheets(a, b - IN_WALL, c, d - IN_WALL, low_at(villa.low, name) + half)       # its bare end went through the wall, into the next room
+        if high := low_at(villa.low, name):
+            low_ones.setdefault(high, []).extend(wider(part, below, half) for part in own_ceiling({name: rect}, above, high + half, villa.height))
+    for high, parts in low_ones.items():
+        parts = strips(parts)
+        for a, b, c, d in parts:
+            lay(home, a, b - (0 if any(abs(b - other[0]) < TOUCH for other in parts) else IN_WALL), c, d - IN_WALL, high + half)       # its bare end went through the wall, into the next room
     for way, first, last, at, low, high in bands(villa, home.ceiling, half):
         home.panel(way, first, last, at, low, high, hanging=True, thin=BAND_THICK / walls.WALL_THICK)
     if villa.low:

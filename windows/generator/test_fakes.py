@@ -80,5 +80,21 @@ class LeftOver(unittest.TestCase):
         self.assertEqual(fakes.left_over(np.array(panel(0.9, 1.4, 0.0, 0.5, 2.0)), DOOR), ([], []))
 
 
+
+class AcrossRooms(unittest.TestCase):
+    ROOMS = [(np.array([0.12, 0.12, 0.12]), np.array([3.88, 3.88, 2.88])), (np.array([4.12, 0.12, 0.12]), np.array([7.88, 3.88, 2.88]))]
+
+    @staticmethod
+    def sheet(x0, x1, y, top):
+        a, b, c, d = (x0, y, 0), (x1, y, 0), (x1, y, top), (x0, y, top)
+        return np.array([[a, b, c], [a, c, d]], float)
+
+    def test_a_face_right_through_two_rooms_goes(self):
+        self.assertEqual(len(fakes.across_rooms(self.sheet(1, 7, 2, 3), self.ROOMS)), 1)
+
+    def test_what_is_seen_outside_as_well_stays(self):
+        self.assertEqual(fakes.across_rooms(self.sheet(6, 14, 2, 3), self.ROOMS), [])
+
+
 if __name__ == '__main__':
     unittest.main()

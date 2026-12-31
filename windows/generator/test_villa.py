@@ -1,6 +1,7 @@
 """The rooms of a villa and its outline; needs nothing of the game.  python -m unittest windows.generator.test_kitchens windows.generator.test_villa"""
 import collections
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -237,6 +238,24 @@ class Refined(unittest.TestCase):
         layout['items'] = [art(0.25, 0.0), art(0.25, 2.5), {**art(0.25, 0.0), 'model': 'prop_am_vase_08a'}]
         self.assertEqual(luxury.off_the_doorways(layout, lambda model: ((-0.46, -0.02, 0), (0.46, 0.03, 1.4))), 1)
         self.assertEqual(len(layout['items']), 2)
+
+
+
+class Strips(unittest.TestCase):
+    def test_no_sheet_ends_over_the_middle_of_a_room(self):
+        from . import villa
+        parts = [(0, 5, 0, 4), (0, 3, 4, 9), (3, 5, 4, 6), (7, 9, 0, 2)]
+        made = villa.strips(parts)
+        area = lambda rects: sum((b - a) * (d - c) for a, b, c, d in rects)
+        self.assertEqual(area(made), area(parts))
+        self.assertEqual(sorted(made), [(0, 3, 0, 9), (3, 5, 0, 6), (7, 9, 0, 2)])
+
+    def test_a_sheet_is_not_longer_than_its_paper(self):
+        from . import villa
+        laid = []
+        villa.lay(mock.Mock(sheets=lambda *sheet: laid.append(sheet)), 0, 5, -2, 26, 3.0)
+        self.assertEqual([sheet[2:4] for sheet in laid], [(-2.0, 12.0), (12.0, 26.0)])
+        self.assertGreater(laid[0][4], laid[1][4])
 
 
 if __name__ == '__main__':

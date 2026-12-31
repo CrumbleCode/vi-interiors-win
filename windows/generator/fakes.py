@@ -297,6 +297,7 @@ def clean_doorways(layout, lists, shape):
 
 
 IN_ROOM, OF_ROOM, STICKS_OUT = 0.12, 0.15, 0.5           # metres off the walls; how large at least; and how far it may go on into a wall, or under the floor
+MOSTLY, SEEN = 0.75, 0.1                                  # share of a piece that is in the rooms, for one that goes on further than that; and square metres of it in them
 STRIP = 0.05                                             # metres: what is narrower than this nobody sees, and the cut finds nothing of it
 
 
@@ -320,7 +321,54 @@ def clean_rooms(layout, lists, shape):
             more = that_cut(left, more + curtains(layout, in_the_map(layout, cutout['model'], place, shape)))
             break
     cutout['boxes'] += more
-    return len(more)
+    count = len(more)
+    for model in parts_of(cutout, lists) if boxes else ():
+        for place in of_buildings(str(lists)).get(model, ()):
+            if math.dist(place[:2], cutout['position'][:2]) > (40 if WINGS.search(model) else 20):
+                continue
+            try:
+                triangles = in_the_map(layout, model, place, shape)
+            except (FileNotFoundError, KeyError, ValueError):
+                break
+            own = cutout if model == cutout['model'] else next((one for one in cutout.get('also', ()) if one['model'] == model), None)
+            for box in own['boxes'] if own else ():
+                triangles = triangles[~((triangles >= np.array(box['low']) - 1e-3) & (triangles <= np.array(box['high']) + 1e-3)).all(axis=(1, 2))]
+            if found := that_cut(triangles, across_rooms(triangles, boxes)):
+                count += len(found)
+                if own:
+                    own['boxes'] += found
+                else:
+                    cutout.setdefault('also', []).append({'model': model, 'position': [round(v, 4) for v in place[:3]], 'boxes': found, **turned_as(place)})
+            break
+    return count
+
+
+def across_rooms(triangles, rooms):
+    """The boxes of the pieces that stand in more than one room, or partly in the wall between two: a face of the building right through an open living has its
+    middle in none of them. rooms: (low, high) of each, already IN_ROOM smaller. A piece that is seen outside as well stays."""
+    near = triangles[((triangles.max(axis=1) > np.min([low for low, _ in rooms], axis=0)) & (triangles.min(axis=1) < np.max([high for _, high in rooms], axis=0))).all(axis=1)]
+    if not len(near):
+        return []
+    points = np.einsum('ks,nsx->nkx', SPREAD, near)
+
+    def held(more):
+        out = np.zeros(points.shape[:2], bool)
+        for low, high in rooms:
+            out |= ((points > low - more) & (points < high + more)).all(axis=2)
+        return out.mean(axis=1)
+
+    area, within, about, around = large(near), held(0.0), held(IN_ROOM + 0.05), held(IN_ROOM + STICKS_OUT)
+    keeps = within > 0.15
+    if not keeps.any():
+        return []
+    near, area, within, about, around, out = near[keeps], area[keeps], within[keeps], about[keeps], around[keeps], []
+    which = pieces(near)
+    for one in np.unique(which):
+        mine = which == one
+        low, high = near[mine].min(axis=(0, 1)), near[mine].max(axis=(0, 1))
+        if (area * within)[mine].sum() > SEEN and np.sort(high - low)[1] > STRIP and ((around[mine] > 0.999).all() or (area * about)[mine].sum() > MOSTLY * area[mine].sum()):
+            out.append({'low': [round(float(v) - 2e-3, 4) for v in low], 'high': [round(float(v) + 2e-3, 4) for v in high]})
+    return out
 
 
 def that_cut(triangles, boxes):

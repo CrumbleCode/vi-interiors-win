@@ -730,6 +730,9 @@ def washing(space, style):
         space.lacks['washer'] = 10
     space.add(pick(space, style, 'dryer'), 0.7)
     space.add(style['laundry_basket'], 0)
+    if style.get('villa'):                               # a room of its own, with a cupboard for the linen
+        for kind in ('wardrobe', 'drawers', 'plant'):
+            space.add(pick(space, style, kind), 0.55 if kind != 'plant' else 0)
 
 
 def closet(space, style):
@@ -746,7 +749,12 @@ def passing(space, style):
     """A hall: narrow, so mostly things on the walls."""
     if min(space.room.wide, space.room.deep) > 1.9:
         board(space, style)
-    space.bare_wall(style['painting_small'], 1.65, count=2, least=1.3)
+    space.bare_wall(style['painting_small'], 1.65, count=gallery(space, style), least=1.3)
+
+
+def gallery(space, style):
+    """How many pictures a hall gets: a villa has halls of twenty metres, and two of them left those bare."""
+    return max(2, min(6, round(max(space.room.wide, space.room.deep) / 3))) if style.get('villa') else 2
 
 
 def sitting_out(space, style):
@@ -910,6 +918,10 @@ def furnish(home, plan, style, rng, stairs=None, kept=None, more=()):
             bathing(space, style)
             if 'called' in style:
                 bathrooms.dress(space, name)
+            if style.get('villa') and space.room.area > 10:         # half of it was a bare floor
+                for kind in ('drawers', 'plant', 'armchair', 'plant'):
+                    if bare(space) > EMPTY_VILLA:
+                        space.add(pick(space, style, kind), 0.6 if kind != 'plant' else 0)
         if state == 3 and name in ('kitchen', 'bath', 'bath2'):
             squat.rubbish(space, name)
         if name == 'laundry':
@@ -978,7 +990,7 @@ def part_of(space, style, name, state):
     if space.room.area < SMALL_SIDE or small < 1.9:      # somebody walks through it, or it is a corner
         if not (small > 1.0 and space.rng.random() < 0.5 and state < 2 and luxury.art(space)):
             space.add(pick(space, style, 'plant'), 0)
-        space.bare_wall(style['painting_small'], 1.65)
+        space.bare_wall(style['painting_small'], 1.65, count=gallery(space, style) if name == 'hall' and space.room.area > SMALL_SIDE else 1)
         return
     if name == 'kitchen' and space.room.area > 8 and eating(space, style):
         space.add(pick(space, style, 'plant'), 0)
