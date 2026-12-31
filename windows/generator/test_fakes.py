@@ -13,7 +13,47 @@ def panel(left, right, y, bottom, top):
     return [[a, b, c], [a, c, d]]
 
 
+class Curtains(unittest.TestCase):
+    def test_a_curtain_goes_as_a_whole_but_a_post_and_a_leaf_stay(self):
+        layout = {'rooms': [{'boxes': [{'low': [-3.0, -5.0, 0.0], 'high': [3.0, 0.0, 3.0]}]}], 'openings': [{'side': 'north', 'low': [-0.8, 0.3, 0.0], 'high': [0.8, 0.3, 2.3]}]}
+        fold = lambda left, right, y, deep: panel(left, right, y, 0.0, 2.8) + [[[left, y, 0.0], [right, y + deep, 0.0], [right, y, 2.8]]]
+        self.assertEqual(len(fakes.curtains(layout, np.array(fold(-1.0, -0.6, 0.0, 0.1)))), 1)
+        self.assertEqual(fakes.curtains(layout, np.array(fold(-0.9, -0.84, 0.0, 0.1))), [], 'a post')
+        self.assertEqual(fakes.curtains(layout, np.array(fold(-0.6, 0.6, 0.0, 0.1))), [], 'a leaf')
+
+
+class Wings(unittest.TestCase):
+    def test_a_wing_of_a_large_house_is_a_part_of_it_and_its_pool_is_not(self):
+        real, fakes.of_buildings = fakes.of_buildings, lambda lists: dict.fromkeys(['x_mansion01', 'x_mansion01_a', 'x_mansion01_a_details', 'x_mansion01_02', 'x_mansion01_pool', 'x_mansion01_walls',
+                                                                                    'y_house', 'y_house_a'], [])
+        try:
+            parts = fakes.parts_of({'model': 'x_mansion01'}, '')
+            self.assertTrue({'x_mansion01_a', 'x_mansion01_a_details', 'x_mansion01_02'} <= set(parts))
+            self.assertFalse({'x_mansion01_pool', 'x_mansion01_walls'} & set(parts))
+            known = set(fakes.of_buildings(''))
+            self.assertEqual(known & set(parts), known & set(fakes.parts_of({'model': 'x_mansion01_a'}, '')), 'found with a wing')
+            self.assertNotIn('y_house_a', fakes.parts_of({'model': 'y_house'}, ''), 'an ordinary home stays as it is')
+        finally:
+            fakes.of_buildings = real
+
+
 class LeftOver(unittest.TestCase):
+    def test_a_step_before_a_door_stays(self):
+        foot = np.array([7.29, 10.55, 0.23])
+        self.assertTrue(fakes.is_step(np.array([7.21, 10.77, -0.31]), np.array([8.78, 11.88, 0.42]), foot, 1))
+        self.assertFalse(fakes.is_step(np.array([7.3, 10.7, 0.2]), np.array([8.6, 10.9, 2.6]), foot, 1), 'the old door')
+        self.assertFalse(fakes.is_step(np.array([7.3, 10.7, 0.2]), np.array([8.6, 10.9, 0.3]), foot, 1), 'its threshold')
+
+    def test_a_pane_that_goes_on_over_the_door_goes_in_a_large_house_only(self):
+        pane = np.array(panel(-0.58, 0.58, 0.0, 0.1, 3.2))
+        self.assertEqual(len(fakes.left_over(pane, DOOR, True)[0]), 1)
+        self.assertEqual(fakes.left_over(pane, DOOR)[0], [])
+        self.assertEqual(fakes.left_over(np.array(panel(-1.6, 1.6, 0.0, 0.1, 3.2)), DOOR, True)[0], [], 'a wall')
+
+    def test_a_box_inside_another_is_not_cut_twice(self):
+        large, small = {'low': [-1, -0.1, 0], 'high': [1, 0.1, 3]}, {'low': [-0.5, -0.1, 0], 'high': [0.5, 0.1, 3]}
+        self.assertEqual(fakes.that_cut(np.array(panel(-0.4, 0.4, 0.0, 0.1, 2.0)), [large, small]), [large])
+
     def test_what_the_box_takes_is_left_alone(self):
         self.assertEqual(fakes.left_over(np.array(panel(-0.5, 0.5, 0.0, 0.0, 2.2)), DOOR), ([], []))
 

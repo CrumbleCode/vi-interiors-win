@@ -122,14 +122,14 @@ def bar(space):
         for number in range(count):
             dx = (number - (count - 1) / 2) * 1.2
             a, b = turned(x, y, out, dx, 1.75)
-            home.put(model, a, b, 0, out + 180)
+            home.put(model, a, b, 0, out)                # its top reaches over the guests' knees at +y, the sinks are at the other side
             for part in (-0.3, 0.3):
-                a, b = turned(x, y, out, dx + part, 2.45)
+                a, b = turned(x, y, out, dx + part, 2.52)
                 home.put(rng.choice(STOOLS[:1]), a, b, 0, out + rng.uniform(-8, 8))
             a, b = turned(x, y, out, dx, 0.02)
             home.put(P + ('bar_fridge_01a' if number % 2 == 0 else 'winerack_01a'), a, b, 0 if number % 2 == 0 else 1.55, out + 180)
         for dx, thing in ((-0.35, 'ice_cooler_01a'), (0.25, 'glass_stack_01a')):
-            a, b = turned(x, y, out, dx, 1.8)
+            a, b = turned(x, y, out, dx, 1.95)
             home.put(P + thing, a, b, 1.05, rng.uniform(0, 360))
         space.take(space.strip(side, middle - long / 2 - 0.15, middle + long / 2 + 0.15, deep, 0.0))
         return True
@@ -160,14 +160,63 @@ def art(space, count=1):
     return done
 
 
-def chandelier(home, x, y, ceiling, room, below=0.0):
-    """The largest that fits: 2.4 m of air under it, 0.9 m to the walls. below: how much lower the floor under it is than that of this storey."""
+TUB, TUB_SIDE = P + 'bathtub_nm16_apt1b_01a', 2.03
+
+
+def whirlpool(space, skip=0):
+    """A large bath in a corner of the room, tiled against both walls. skip: how many good corners to leave out, when the rest did not fit with it there."""
+    room = space.room
+    if min(room.wide, room.deep) < TUB_SIDE + 0.75 or room.area < 9.5:
+        return False
+    for turn, (x, y, sides) in ((0, (room.x1, room.y1, ('north', 'east'))), (90, (room.x0, room.y1, ('north', 'west'))), (180, (room.x0, room.y0, ('south', 'west'))), (270, (room.x1, room.y0, ('south', 'east')))):
+        x0, y0 = (x if x == room.x0 else x - TUB_SIDE), (y if y == room.y0 else y - TUB_SIDE)
+        rect = (x0, x0 + TUB_SIDE, y0, y0 + TUB_SIDE)
+        low = [one for one in room.windows if one.side in sides and one.low < 0.95 and (one.start < rect[1] and one.end > rect[0] if one.side in ('north', 'south') else one.start < rect[3] and one.end > rect[2])]
+        if low or any(over(rect, other) for other in (*space.taken, *space.clear)) or not kitchens.leaves_a_way(space, [rect]):
+            continue
+        if skip:
+            skip -= 1
+            continue
+        space.home.put(TUB, x0 + TUB_SIDE / 2, y0 + TUB_SIDE / 2, 0, turn)
+        space.take(rect)
+        return True
+    return False
+
+
+OVER_STAIRS, ASIDE = 2.15, 0.25                          # metres of air over a tread; steps that a chandelier goes out of the middle of the hall to have that
+
+
+def free_of_stairs(x, y, bottom, half, room, treads):
+    """The place nearest to x, y in a hall where a chandelier hangs over nobody's head: treads: [(x0, x1, y0, y1, how high it is)]. None if there is none."""
+    reach = half + 0.7
+    spots = [(x + a * ASIDE, y + b * ASIDE) for a in range(-14, 15) for b in range(-14, 15)]
+    spots = [one for one in spots if one == (x, y) or room.x0 + reach < one[0] < room.x1 - reach and room.y0 + reach < one[1] < room.y1 - reach]
+    for px, py in sorted(spots, key=lambda one: math.dist(one, (x, y))):
+        if all(bottom - high > OVER_STAIRS or px + half < a or px - half > b or py + half < c or py - half > d for a, b, c, d, high in treads):
+            return px, py
+    return None
+
+
+def chandelier(home, x, y, ceiling, room, below=0.0, treads=()):
+    """The largest that fits: 2.4 m of air under it, 0.9 m to the walls. below: how much lower the floor under it is than that of this storey;
+    treads: those of the stairs in the hall, over the floor below."""
     for model in ('light_chandelier_02a', 'light_chandelier_03a', 'light_chandelier_04a', 'light_chandelier_01a'):
         low, high = home.box_of(P + model)
         if ceiling + below + low[2] > 2.4 and min(room.wide, room.deep) > high[0] - low[0] + 1.8:
-            home.put(P + model, x, y, ceiling, 0)
-            return True
+            spot = free_of_stairs(x, y, ceiling + below + low[2], high[0], room, treads)
+            if spot:
+                home.put(P + model, *spot, ceiling, 0)
+                return True
     return False
+
+
+def high_lamps(home, room, ceiling):
+    """Against the ceiling of a hall of two storeys that no chandelier fits in."""
+    long, count = max(room.wide, room.deep), 2 if room.area > 9 else 1
+    for number in range(count):
+        on = (number + 0.5) / count * long
+        x, y = (room.x0 + on, (room.y0 + room.y1) / 2) if room.wide >= room.deep else ((room.x0 + room.x1) / 2, room.y0 + on)
+        home.put(P + 'light_flush_circle_01a', x, y, ceiling, 0)
 
 
 RACK, HANGERS = P + 'rack_clothes_01a', 1.38             # and how high its rail is
@@ -181,6 +230,8 @@ SHOES = [P + 'shoe_box_1_2m_01a', P + 'shoe_box_1m_02a', P + 'shoe_box_1m_01c']
 def dressing(space, wardrobes, drawers):
     """A walk-in closet: a rack of hers and one of his, sorted by kind as people do, shoes, and in a large one a stool in the middle to put them on. How many racks."""
     rng, racks = space.rng, 0
+    for _ in range(2 if space.room.area > 11 else 1):
+        space.add(wardrobes, 0.7)
     for clothes in (HERS, HIS, HERS, HIS)[:4 if space.room.area > 14 else 2]:
         found = space.add([RACK], 0.6)
         if not found:

@@ -9,6 +9,7 @@ FILE = Path(__file__).with_name('ground.json')
 MOST_UP = 0.16                                           # metres that a floor comes up at most: more would be a step at the door
 SIZES = {15: 1.5, 20: 2.0, 25: 2.5, 30: 3.0, 35: 3.5}    # of the round places without plants that the mod knows, by the end of their names
 MOST_PLACES = 9
+LEANS = 0.8                                              # metres beside a room of a villa where nothing grows either: a palm there has its leaves in the room
 WAY_OUT = 1.1                                            # metres beside a room where it does not matter that nothing grows
 
 
@@ -48,11 +49,12 @@ def without_plants(layout, name, turned):
     if not of(name).get('plants'):
         return 0
     floor, more = layout['origin'][2], []
-    for room in layout['rooms']:
+    for room in (part for one in layout['rooms'] for part in one.get('boxes') or [one]):      # a villa has a box for each of its rooms
         if 'low' not in room or abs(room['low'][2] - floor) > 0.6:
             continue
         low, high = room['low'], room['high']
-        size, spots = places(high[0] - low[0], high[1] - low[1])
+        beside = 2 * LEANS if 'boxes' in layout['rooms'][0] else 0.0
+        size, spots = places(high[0] - low[0] + beside, high[1] - low[1] + beside)
         for x, y in spots:
             at = turned(layout, [(low[0] + high[0]) / 2 + x, (low[1] + high[1]) / 2 + y, room['low'][2] - 0.2])
             more.append({'model': 'vi_interiors_no_plants_%d' % size, 'position': [round(float(v), 3) for v in at]})

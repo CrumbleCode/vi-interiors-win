@@ -1610,6 +1610,10 @@ def complete(game, name, building, made, look, scheme, called, box, height, area
         home.interior['cutout']['boxes'] += [{end: [round(float(v), 4) for v in middle + at + far] for end, at, far in (('low', low, -0.01), ('high', high, 0.01))} for low, high in getattr(building, 'behind', ())]
         for doorway, wall in fakes.clean_doorways(home.interior, Path(game.members_path).parent, shapes.of):
             print(f'{name}: something of the building stays in doorway {doorway}, as {wall} m2 of the wall is part of it')
+        if panes := facade.glass_of_wings(home.interior, game, shapes):
+            print(f'{name}: {panes} panes of painted glass in the wings go too')
+        if left := fakes.clean_rooms(home.interior, Path(game.members_path).parent, shapes.of):
+            print(f'{name}: {left} pieces of the building were left in the rooms and go too')
     open_porch(home.interior)
     if leaves := sun_room.through(home.interior):
         print(f'{name}: {leaves} leaves of a door that never opens are gone')

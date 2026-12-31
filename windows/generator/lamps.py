@@ -25,8 +25,8 @@ KINDS = {
     'grandma': ('flush_bowl_02b flush_circle_01a', 'fan_01a fan_10a', 'pendant_shade_10a pendant_shade_12a chandelier_semiflush_10a', 'chandelier_semiflush_13a', 'vanity_02a'),
     'panelled': ('flush_bowl_02a flush_bowl_02b', 'fan_09a fan_07a', 'pendant_shade_08a pendant_shade_03a', 'pendant_bowl_01a', 'vanity_02a'),
     'faded': ('flush_bowl_02a flush_circle_01a', 'fan_01a fan_09a', 'pendant_shade_10a pendant_shade_13a', 'pendant_bowl_01a', 'vanity_02a vanity_03a'),
-    'riviera': ('flush_circle_01a flush_box_01a', 'fan_08a fan_10a', 'chandelier_semiflush_02a chandelier_semiflush_05a', 'chandelier_01a chandelier_semiflush_02a', 'vanity_07a vanity_03a'),
-    'gallery': ('flush_box_01a flush_circle_01a', 'fan_08a fan_07a', 'chandelier_semiflush_06a pendant_orb_02b', 'chandelier_semiflush_06a chandelier_semiflush_05a', 'vanity_07a vanity_03a'),
+    'riviera': ('flush_circle_01a', 'fan_08a fan_10a', 'chandelier_semiflush_02a chandelier_semiflush_05a', 'chandelier_01a chandelier_semiflush_02a', 'vanity_07a vanity_03a'),
+    'gallery': ('flush_circle_01a', 'fan_08a fan_07a', 'chandelier_semiflush_06a pendant_orb_02b', 'chandelier_semiflush_06a chandelier_semiflush_05a', 'vanity_07a vanity_03a'),
     'worn': ('flush_bowl_02a flush_bowl_02b', 'fan_09a fan_01a', 'pendant_shade_08a pendant_shade_20a', 'pendant_bowl_01a', 'vanity_02a'),
 }
 GLOOMY = 'flush_bowl_01a', 'flush_bowl_03b'            # these light the walls near the ceiling: a small room without a window stays black under them
@@ -35,6 +35,7 @@ LOW_FANS = 'fan_09a', 'fan_07a', 'fan_08a'              # right under the ceilin
 WITH_FAN = {'living', 'great', 'studio', 'bed', 'bed2', 'bed3', 'den'}
 UNDER_LAMP, UNDER_FAN, OVER_TABLE = 2.0, 2.02, 1.5       # metres that have to be free under it
 BY_WALL, HIGH_ROOM = 0.35, 3.1                           # metres from a fan's blades to a wall, which not every room has; from here a ceiling is high
+ROOMY = 24.0                                             # square metres of a room in a villa that has fewer lamps for its size
 AREA, WITHOUT_WINDOW = 12.0, 5.0                         # square metres for each lamp in a room of the usual height, and where no daylight comes
 
 
@@ -66,6 +67,8 @@ def hang(space, style, name, state=0):
         space.lights()
         return
     each = (AREA if room.windows else WITHOUT_WINDOW) * min(1.0, 2.7 / home.ceiling)
+    if style.get('villa') and room.area > ROOMY:         # not like the ceiling of a shop
+        each *= 2
     count = max(1, round(room.area / each))
     if min(room.wide, room.deep) < NARROW:               # a hall: the game shows only so many lights at a time
         count = max(1, round(max(room.wide, room.deep) / 3.2))

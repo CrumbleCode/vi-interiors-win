@@ -19,15 +19,17 @@ import survey_building as survey
 
 from windows.generator import kept, pairs, stoop
 
-TRIANGLE, BOX = 0, 3
+TRIANGLE, CAPSULE, BOX, CYLINDER = 0, 2, 3, 4
 HALF_WIDE, LOW, HIGH, BEFORE, BEHIND = 0.33, 0.3, 1.75, 1.0, 0.05     # of the space that somebody who walks in needs, round the middle
 POST = 0.5                                              # from the middle of the door to its post
 FRAME, FRAME_TALL = 2.4, 2.8                             # metres that such a group measures at most: across, and in height, as of the post of a sliding door
 DOOR = 2.0                                              # what is not wider than this is a door, not a wall
 ROUND, OVER, UNDER = 0.9, 1.5, 0.6                       # how far outside the rooms a piece of wall may lie that goes with one inside: beside, above, below
+UNDER_FLOOR = 0.6                                        # metres below the floor that a loose rail goes
 SLIVER, SHRUNK, INSIDE = 0.02, 0.01, 0.06               # metres that are left of a triangle; part that is left of a block; how far into a room something may still come
 FLOOR_BEYOND, OUTSIDE, THICK = 0.35, 0.05, 0.2         # how far a room's own floor and somebody's feet reach over a gap; how far a sill goes outside; its thickness
 STEP, DROP, FAR = 0.4, 0.55, (0.2, 0.4, 0.6, 0.8)        # how high somebody steps up; how far a threshold may be above what is outside; where to look, from the door
+A_TREAD = 0.2                                            # how much lower the next place may be, 20 cm on, on a flight of steps
 CELL, WIDE, AWAY = 0.2, 3.0, 2.6                         # looking for a way up to a door: size of a step, how far to look, how far off is outside
 BODY, KNEE, HEAD, GAP = 0.27, 0.45, 1.7, 0.1             # half the width of somebody who walks; between which heights they run into something; metres between the points on a triangle
 BESIDE, FRONT = 0.55, (-0.3, 1.3)                       # what stands this near the line one walks along, and so far before the door, is in the way
@@ -95,6 +97,11 @@ def sills(layout):
     for room in layout['rooms']:
         room.pop('floors', None)
     count = 0
+    if layout.get('flight'):                             # the stairs of a villa (grand.py), as they are in the plan
+        x, y, ground = layout['origin']
+        layout['rooms'][0]['floors'] = [{'low': [round(a + x, 4), round(c + y, 4), round(ground - THICK, 4)], 'high': [round(b + x, 4), round(d + y, 4), round(ground + top, 4)]}
+                                        for a, b, c, d, top in layout['flight']]
+        count += len(layout['flight'])
     for doorway in layout['doorways']:
         if 'aside' not in doorway:
             continue
@@ -154,6 +161,8 @@ def steps(pieces, way):
 def cleared(pieces, way, piece):
     """[(corners, shift)] that take one box out of the way; None if that cannot be done."""
     owned = np.array(pieces.owned[piece])
+    if pieces.kinds[piece] in (CAPSULE, CYLINDER) and np.isin(pieces.flat, owned).sum() == len(owned):     # a rail across the glass: under the floor
+        return [(owned, steps(pieces, np.array([0, 0, way.level - UNDER_FLOOR - pieces.places[owned][:, 2].max()])))]
     if pieces.kinds[piece] != BOX:
         return None
     if np.isin(pieces.flat, owned).sum() != len(owned):  # it shares a corner with the frame of a window beside it: the few that hang together go together
@@ -249,13 +258,15 @@ def built_again(pieces, ways, way, piece):
         its, (_, sides) = [piece], axes_of(corners)
         if high[along] - low[along] <= DOOR or (np.abs(sides).max(axis=1) < SQUARE * np.linalg.norm(sides, axis=1)).any():
             return None
-        for side, target in ((ends < ends.mean(), high[along] - SLIVER), (ends > ends.mean(), low[along] + SLIVER)):
+        for axis, up in ((along, True), (along, False), (2, True), (2, False)):
+            ends = corners[:, axis]
+            side, target = (ends < ends.mean(), high[axis] - SLIVER) if up else (ends > ends.mean(), low[axis] + SLIVER)
             if side.sum() == 2 and np.isin(pieces.flat, owned[side]).sum() == 2:     # other pieces stand on the corners at the other end
                 break
         else:
             return None
         move = np.zeros(3)
-        move[along] = target - ends[side].mean()
+        move[axis] = target - ends[side].mean()
         moves = [(owned[side], steps(pieces, move))]
     holes = [((one.middle[along] - one.post, one.level - 0.02), (one.middle[along] + one.post, one.top + LINTEL)) for one in ways
              if one.along == along and low[across] - THICKEST < one.middle[across] < high[across] + THICKEST]
@@ -389,6 +400,12 @@ def out_of_reach(layout, pieces, piece):
     return under is not None and pieces.lows[piece][2] - under > OVER_HEADS and (pieces.highs[piece] - pieces.lows[piece]).max() < SMALL_THING
 
 
+def over_heads(layout, lowest):
+    """Whether what is this high or higher is over somebody's head on any storey, as an awning that comes a little through the wall is."""
+    under = max((level for level in {box['low'][2] for box in room_pack.spaces(layout)} if level < lowest), default=None)
+    return under is not None and lowest - under > OVER_HEADS
+
+
 def shrunk(layout, pieces, orders):
     """What takes triangles out of the rooms that hang on a wall by some of their corners: the others go right up to those, so that only
     slivers are left in the wall, which itself stays as it is. Marks them as done."""
@@ -437,6 +454,7 @@ def shrunk(layout, pieces, orders):
         places[corner] = pieces.placed(target[None])[0]
         moves.append(pieces.moved([int(corner)], shift))
     left = in_boxes(pieces, [(low + INSIDE, high - INSIDE) for low, high in boxes], places, np.nonzero(hanging)[0])
+    left = [piece for piece in left if not over_heads(layout, places[pieces.owned[piece]].min(axis=0)[2])]
     if left:
         origin = np.array(layout['origin'], float)
         where = sorted({tuple(v for end in (places[pieces.owned[piece]].min(axis=0), places[pieces.owned[piece]].max(axis=0)) for v in np.round(end - origin, 1).tolist()) for piece in left})
@@ -510,6 +528,12 @@ def triangles_in(layout, files, low, high):
     return np.concatenate(out)
 
 
+def stairs_down(went):
+    """Whether the heights from the door on, one for each of FAR, are those of a flight of steps or a slope that starts at the door."""
+    drops = [a - b for a, b in zip(went, went[1:])]
+    return all(-0.01 <= drop <= A_TREAD for drop in drops) and sum(drop > 0.03 for drop in drops) >= 2
+
+
 def outside(layout, files):
     """For every outer door how high one stands just outside, in metres from the threshold: what is highest there, going out step by step. None
     where nothing is found: that is the bare ground, which is in none of these files, so there the game has to say it (windows/README.md)."""
@@ -521,7 +545,7 @@ def outside(layout, files):
         high[way.along] += POST
         low[way.across], high[way.across] = sorted((way.middle[way.across], way.middle[way.across] - way.inward * (FAR[-1] + 0.2)))
         low[2], high[2] = level - 4, level + 2
-        triangles, at = triangles_in(layout, files, low, high), level
+        triangles, at, went = triangles_in(layout, files, low, high), level, []
         for far in FAR:
             tops = []
             for aside in (-0.25, 0.0, 0.25):
@@ -534,7 +558,8 @@ def outside(layout, files):
                 at = None
                 break
             at = max(tops)
-        found.append(None if at is None else round(at - level, 2))
+            went.append(at)
+        found.append(None if at is None else round((went[0] if stairs_down(went) else at) - level, 2))
     return found
 
 
