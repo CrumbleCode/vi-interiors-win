@@ -25,7 +25,7 @@ use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 use windows_sys::Win32::System::Threading::{CreateThread, GetCurrentProcessId};
 
 use crate::settings::Settings;
-use crate::{Host, LogLevel, NativeMod, after_load, diary, emptied, fake_doors, held_lights, hooks, image, kept_whole, locked, log, made, map_shapes, markers, packs, people, seats, vicehook};
+use crate::{Host, LogLevel, NativeMod, after_load, diary, emptied, fake_doors, held_lights, hooks, image, kept_whole, locked, log, made, map_shapes, markers, packs, people, room, seats, vicehook};
 
 /// The mod's folder beside the `.asi`, named as in upstream's releases, so that what is in one can be put here as it is.
 const FOLDER: &str = "addon-packs";
@@ -154,6 +154,7 @@ fn run<T: NativeMod>() {
     // New packs are put in their place first, which can take seconds; a build that has nothing else to wait for would have the game read its
     // packs meanwhile.
     let gate = if made::is_waiting(folder) { hold_the_game(title_base) } else { None };
+    room::stage(title_base);
     let made = made::stage(title_base, folder).and_then(|()| packs::stage(title_base, folder)).and_then(|()| kept_whole::stage(title_base)).and_then(|()| held_lights::stage(title_base)).and_then(|()| fake_doors::stage(title_base, folder)).and_then(|()| {
         if settings.map_buildings() {
             map_shapes::stage(title_base, folder);
