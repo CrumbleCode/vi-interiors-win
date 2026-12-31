@@ -98,7 +98,7 @@ def found(layout, lists):
                            points[:, 0] * math.sin(own) + points[:, 1] * math.cos(own) + y, points[:, 2] + z], -1) - origin
         points = np.stack([points[:, 0] * math.cos(turn) + points[:, 1] * math.sin(turn),
                            points[:, 1] * math.cos(turn) - points[:, 0] * math.sin(turn), points[:, 2]], -1) + origin
-        if not fake and FRONT.search(str(names[i])):
+        if not fake and FRONT.search(str(names[i])):                  # a ceiling light that is changed for a speck shows as a white tube, so those stay too
             continue
         within = np.any([((points > a) & (points < b)).all(axis=1) for a, b in rooms], axis=0).mean()
         before = not fake and high[2] - low[2] > 0.6 and np.any([((points > a) & (points < b)).all(axis=1) for a, b in paths], axis=0).any() if paths else False

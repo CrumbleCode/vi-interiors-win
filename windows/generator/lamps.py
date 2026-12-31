@@ -65,7 +65,11 @@ def hang(space, style, name, state=0):
             home.put(L + 'flush_bowl_02a' if space.rng.random() < 0.8 or not room.windows else BULB, (room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2, raised.highest(home, room) - 0.005)
         return
     if name == 'garage':
+        first = len(home.items)
         space.lights()
+        drop = home.ceiling - raised.highest(home, room)
+        for lamp in home.items[first:] if drop > 0.01 else ():      # under a roof of its own, not above the ceiling there
+            lamp['position'][2] -= drop
         return
     each = (AREA if room.windows else WITHOUT_WINDOW) * min(1.0, 2.7 / home.ceiling)
     if style.get('villa') and room.area > ROOMY:         # not like the ceiling of a shop
