@@ -526,7 +526,7 @@ def up_to_the_ceiling(home):
         if not hanging or low < OVERHEAD:
             goes_on = high + BARE * (not hanging and abs(high - home.ceiling) < TOUCH)
             if not hanging and low > 1 and home.base == 0 and home.storeys > 1:      # its bare end stays under the floor upstairs, and still goes past the ceiling
-                goes_on = max(high, min(goes_on, low + (walls.STOREY - UNDER_FLOOR - low - walls.OVER) * walls.PLASTERED))
+                goes_on = min(goes_on, low + (walls.STOREY - UNDER_FLOOR - low - walls.OVER) * walls.PLASTERED)
             panel(way, start, end, at, low, goes_on, hanging, thin)
             return
         plaster = high - (high - low - walls.OVER) * walls.PLASTERED      # one looks up at the bare metal end of what hangs over an opening: it ends at low, in a casing

@@ -301,6 +301,27 @@ MOSTLY, SEEN = 0.75, 0.1                                  # share of a piece tha
 STRIP = 0.05                                             # metres: what is narrower than this nobody sees, and the cut finds nothing of it
 
 
+def take_out(layout, lists, shape, boxes):
+    """Cuts boxes out of every part of a building that has something in them. How many cuts."""
+    cutout, count = layout['cutout'], 0
+    for model in dict.fromkeys([cutout['model'], *parts_of(cutout, lists)]) if boxes else ():
+        for place in of_buildings(str(lists)).get(model, ()):
+            if math.dist(place[:2], cutout['position'][:2]) > (40 if WINGS.search(model) else 20):
+                continue
+            try:
+                found = that_cut(in_the_map(layout, model, place, shape), boxes)
+            except (FileNotFoundError, KeyError, ValueError):
+                break
+            own = cutout if model == cutout['model'] else next((one for one in cutout.get('also', ()) if one['model'] == model), None)
+            if found and own:
+                own['boxes'] += found
+            elif found:
+                cutout.setdefault('also', []).append({'model': model, 'position': [round(v, 4) for v in place[:3]], 'boxes': found, **turned_as(place)})
+            count += len(found)
+            break
+    return count
+
+
 def clean_rooms(layout, lists, shape):
     """Adds to the cut of a villa the pieces of the building that are left inside a room: a stump of a wall hung in the hall. How many there were."""
     cutout, boxes = layout['cutout'], [(np.array(box['low']) + IN_ROOM, np.array(box['high']) - IN_ROOM) for room in layout['rooms'] for box in room.get('boxes', ())]
