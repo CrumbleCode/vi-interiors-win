@@ -32,6 +32,7 @@ mod seats;
 mod settings;
 mod share;
 mod vicehook;
+mod vise;
 
 pub use hooks::{Hooks, Natives};
 
