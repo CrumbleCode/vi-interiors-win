@@ -524,7 +524,10 @@ def up_to_the_ceiling(home):
 
     def higher(way, start, end, at, low, high, hanging=False, thin=1):
         if not hanging or low < OVERHEAD:
-            panel(way, start, end, at, low, high + BARE * (not hanging and abs(high - home.ceiling) < TOUCH), hanging, thin)
+            goes_on = high + BARE * (not hanging and abs(high - home.ceiling) < TOUCH)
+            if not hanging and low > 1 and home.base == 0 and home.storeys > 1:      # its bare end stays under the floor upstairs, and still goes past the ceiling
+                goes_on = max(high, min(goes_on, low + (walls.STOREY - UNDER_FLOOR - low - walls.OVER) * walls.PLASTERED))
+            panel(way, start, end, at, low, goes_on, hanging, thin)
             return
         plaster = high - (high - low - walls.OVER) * walls.PLASTERED      # one looks up at the bare metal end of what hangs over an opening: it ends at low, in a casing
         panel(way, start, end, at, plaster, high, hanging, thin)
@@ -534,6 +537,7 @@ def up_to_the_ceiling(home):
     home.panel = higher
 
 
+UNDER_FLOOR = 0.015                                      # metres
 BARE, OVERHEAD, CASED = 0.1, 1.9, 0.014                  # metres; from which height a hanging piece is over one's head, and how much larger than its end the casing is
 IN_WALL = 0.05                                           # metres
 NARROW_IN = 0.015                                        # the same at the long side of a ceiling, whose plaster ends a little before its edge
