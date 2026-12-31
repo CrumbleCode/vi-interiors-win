@@ -12,7 +12,7 @@
 use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -25,7 +25,7 @@ use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 use windows_sys::Win32::System::Threading::{CreateThread, GetCurrentProcessId};
 
 use crate::settings::Settings;
-use crate::{Host, LogLevel, NativeMod, after_load, diary, emptied, fake_doors, held_lights, hooks, image, kept_whole, locked, log, made, map_shapes, markers, packs, people, seats, vicehook};
+use crate::{Host, LogLevel, NativeMod, after_load, diary, emptied, fake_doors, held_lights, hooks, image, kept_whole, locked, log, made, map_shapes, markers, packs, people, seats, vicehook, vise};
 
 /// The mod's folder beside the `.asi`, named as in upstream's releases, so that what is in one can be put here as it is.
 const FOLDER: &str = "addon-packs";
@@ -188,7 +188,11 @@ fn run<T: NativeMod>() {
     }
     let _ = TICK.set(Box::new(move |frame, seconds, ready| state.tick(frame, seconds, ready)));
     if find_vicehook() {
-        vicehook::register(module as usize, script);
+        if vise::claimed() {
+            log::info("the VISE host drives this mod from its own tick; the bridge's script way is left alone");
+        } else {
+            vicehook::register(module as usize, script);
+        }
     }
 }
 
@@ -225,71 +229,90 @@ fn tell_player() {
     }
 }
 
+/// One frame of the mod: all that [`script`] does between two waits, and all that the VISE host's
+/// tick (see [`vise`]) asks for in a frame.
+fn once(last: &mut Instant, known: &mut [u64; 2]) {
+    let seconds = last.elapsed().as_secs_f64();
+    *last = Instant::now();
+    // SAFETY: this is the script thread.
+    unsafe { held_lights::frame() }
+    if !STOPPED.load(Ordering::Relaxed)
+        && let Some(tick) = TICK.get()
+    {
+        // SAFETY: this is the script thread; the native takes nothing.
+        let player = unsafe { hooks::Natives.call::<2>(PLAYER_PED_ID, &[]) };
+        let ready = player.is_some_and(|player| player != [0, 0]);
+        if ready && !IN_WORLD.swap(true, Ordering::Relaxed) {
+            in_world();
+        }
+        if ready && player != Some(*known) {
+            // Another player character: a save was loaded, or Jason and Lucia changed places.
+            *known = player.unwrap_or(*known);
+            // SAFETY: as above.
+            unsafe { people::start_over() }
+            let count = after_load::again(|native, values| {
+                // SAFETY: as above; these are the calls that the mod made before.
+                unsafe { hooks::again(native, values) };
+            });
+            if count > 0 {
+                log::info(&format!("another player character, as after loading a save: {count} changes of the world made again"));
+            }
+        }
+        let frame = FRAME.fetch_add(1, Ordering::Relaxed);
+        // SAFETY: as above.
+        unsafe { made::frame(frame, seconds, ready) }
+        if ready && frame % FRAMES_BETWEEN_MARKER_CHECKS == 0 {
+            // SAFETY: as above.
+            unsafe { markers::keep(player.filter(|_| markers::by_distance()).and_then(|player| markers::place_of(player))) }
+        }
+        if ready {
+            // SAFETY: as above; `call_void` keeps in mind what has to be made again after a load.
+            emptied::keep(|native, values| unsafe {
+                if native == emptied::HAS_MODEL_LOADED {
+                    return hooks::Natives.call::<1>(native, values).map_or(0, |[loaded]| loaded);
+                }
+                hooks::Natives.call_void(native, values);
+                0
+            });
+        }
+        if let (true, Some(player)) = (ready, player) {
+            // SAFETY: as above.
+            unsafe {
+                diary::keep(player, frame, seconds);
+                locked::keep();
+                people::keep(player, seconds);
+                seats::keep(player, seconds);
+                map_shapes::keep(frame);
+            }
+        }
+        if let Err(panic) = catch_unwind(AssertUnwindSafe(|| tick(frame, seconds, ready))) {
+            STOPPED.store(true, Ordering::Relaxed);
+            log::error(&format!("the mod stopped: {}", reason(&panic)));
+        }
+    }
+}
+
 /// The script. ViceHook runs it from the game's own scripts, and it gives every frame back at once.
 unsafe extern "C" fn script() {
     let mut last = Instant::now();
     let mut known = [0, 0];
     loop {
-        let seconds = last.elapsed().as_secs_f64();
-        last = Instant::now();
-        // SAFETY: this is the script thread.
-        unsafe { held_lights::frame() }
-        if !STOPPED.load(Ordering::Relaxed)
-            && let Some(tick) = TICK.get()
-        {
-            // SAFETY: this is the script thread; the native takes nothing.
-            let player = unsafe { hooks::Natives.call::<2>(PLAYER_PED_ID, &[]) };
-            let ready = player.is_some_and(|player| player != [0, 0]);
-            if ready && !IN_WORLD.swap(true, Ordering::Relaxed) {
-                in_world();
-            }
-            if ready && player != Some(known) {
-                // Another player character: a save was loaded, or Jason and Lucia changed places.
-                known = player.unwrap_or(known);
-                // SAFETY: as above.
-                unsafe { people::start_over() }
-                let count = after_load::again(|native, values| {
-                    // SAFETY: as above; these are the calls that the mod made before.
-                    unsafe { vicehook::call(native, values) };
-                });
-                if count > 0 {
-                    log::info(&format!("another player character, as after loading a save: {count} changes of the world made again"));
-                }
-            }
-            let frame = FRAME.fetch_add(1, Ordering::Relaxed);
-            // SAFETY: as above.
-            unsafe { made::frame(frame, seconds, ready) }
-            if ready && frame % FRAMES_BETWEEN_MARKER_CHECKS == 0 {
-                // SAFETY: as above.
-                unsafe { markers::keep(player.filter(|_| markers::by_distance()).and_then(|player| markers::place_of(player))) }
-            }
-            if ready {
-                // SAFETY: as above; `call_void` keeps in mind what has to be made again after a load.
-                emptied::keep(|native, values| unsafe {
-                    if native == emptied::HAS_MODEL_LOADED {
-                        return hooks::Natives.call::<1>(native, values).map_or(0, |[loaded]| loaded);
-                    }
-                    hooks::Natives.call_void(native, values);
-                    0
-                });
-            }
-            if let (true, Some(player)) = (ready, player) {
-                // SAFETY: as above.
-                unsafe {
-                    diary::keep(player, frame, seconds);
-                    locked::keep();
-                    people::keep(player, seconds);
-                    seats::keep(player, seconds);
-                    map_shapes::keep(frame);
-                }
-            }
-            if let Err(panic) = catch_unwind(AssertUnwindSafe(|| tick(frame, seconds, ready))) {
-                STOPPED.store(true, Ordering::Relaxed);
-                log::error(&format!("the mod stopped: {}", reason(&panic)));
-            }
-        }
+        once(&mut last, &mut known);
         vicehook::next_frame();
     }
+}
+
+/// Where the VISE host's tick (see [`vise`]) is in time, and which player character it saw last.
+/// Only that one tick thread touches these.
+static VISE_LAST: Mutex<Option<Instant>> = Mutex::new(None);
+static VISE_KNOWN: Mutex<[u64; 2]> = Mutex::new([0, 0]);
+
+/// One frame, asked for by the VISE host's tick instead of ViceHook's script. It waits for
+/// [`run`] to have put the mod together, and does nothing until then.
+pub fn vise_frame() {
+    let mut last = VISE_LAST.lock().unwrap_or_else(|broken| broken.into_inner());
+    let mut known = VISE_KNOWN.lock().unwrap_or_else(|broken| broken.into_inner());
+    once(last.get_or_insert_with(Instant::now), &mut known);
 }
 
 fn in_world() {

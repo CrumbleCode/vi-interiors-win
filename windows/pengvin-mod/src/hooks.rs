@@ -433,6 +433,19 @@ fn near(address: usize, size: usize) -> Option<usize> {
 #[derive(Clone, Copy)]
 pub struct Natives;
 
+/// One way of a native: through the ViceHook exports, or through the VISE host's own call when it
+/// drives this mod (see [`crate::vise`]). `false` when the game has none by that number.
+///
+/// # Safety
+/// On the script thread; the arguments must be what the native takes.
+unsafe fn invoke(native: u64, arguments: &[u64]) -> bool {
+    if crate::vise::claimed() {
+        return crate::vise::call::<1>(native, arguments).is_some();
+    }
+    // SAFETY: the caller's.
+    unsafe { vicehook::call(native, arguments) }.is_some()
+}
+
 impl Natives {
     /// Calls a native that gives `N` values of eight bytes, at most 16; `None` if the game has none by that number.
     ///
@@ -440,6 +453,10 @@ impl Natives {
     /// On the script thread; the arguments must be what the native takes.
     pub unsafe fn call<const N: usize>(&self, native: u64, arguments: &[u64]) -> Option<[u64; N]> {
         const { assert!(N <= 16) };
+        if crate::vise::claimed() {
+            // SAFETY: the caller's; the host copies the values out before it returns.
+            return crate::vise::call::<N>(native, arguments);
+        }
         // SAFETY: the caller's.
         let results = unsafe { vicehook::call(native, arguments) }?;
         // SAFETY: ViceHook's results are 16 values, there until its next call.
@@ -453,7 +470,7 @@ impl Natives {
     pub unsafe fn call_void(&self, native: u64, arguments: &[u64]) -> bool {
         let grow = |native, values: &[u64]| {
             // SAFETY: the script thread, as the caller says; the values are those that this native takes.
-            unsafe { vicehook::call(native, values) };
+            unsafe { invoke(native, values) };
         };
         if plants::takes(native, arguments, grow) {
             return true;
@@ -463,8 +480,18 @@ impl Natives {
         }
         after_load::note(native, arguments);
         // SAFETY: the caller's.
-        unsafe { vicehook::call(native, arguments) }.is_some()
+        unsafe { invoke(native, arguments) }
     }
+}
+
+/// Makes a change of the world again after a load, without the bookkeeping of
+/// [`Natives::call_void`], which would write it down twice.
+///
+/// # Safety
+/// On the script thread; the arguments must be what the native takes.
+pub unsafe fn again(native: u64, arguments: &[u64]) {
+    // SAFETY: the caller's.
+    unsafe { invoke(native, arguments) };
 }
 
 #[cfg(test)]
