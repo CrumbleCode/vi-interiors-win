@@ -46,3 +46,17 @@ class InTheWay(unittest.TestCase):
         self.assertTrue(doors.stairs_down([-0.37, -0.37, -0.46, -0.61]))
         self.assertFalse(doors.stairs_down([-0.1, -0.1, -0.7, -0.7]))
         self.assertFalse(doors.stairs_down([-0.7, -0.7, -0.7, -0.7]))
+
+    def test_tiles_of_a_landing_become_few_boxes(self):
+        flat = {(c, r): -0.02 for c in range(4) for r in range(10)}
+        self.assertEqual(len(doors.tiles_to_boxes(flat, 0.2)), 1)
+        low, high = doors.tiles_to_boxes(flat, 0.2)[0]
+        self.assertTrue(np.allclose((low, high), ((0, 0, -0.14), (0.8, 2.0, -0.02))))
+        stairs = {(c, 0): -0.2 * c for c in range(4)}
+        self.assertEqual(len(doors.tiles_to_boxes(stairs, 0.2)), 4)
+        self.assertEqual(len(doors.tiles_to_boxes({(0, 0): 0.0, (0, 1): 0.0, (0, 3): 0.0}, 0.2)), 2, 'a gap stays a gap')
+
+    def test_the_doors_of_the_map_itself_go(self):
+        layout = {'origin': [0.0, 0.0, 0.0], 'heading': 0, 'rooms': [{'low': [-3.0, 0.1, 0.0], 'high': [3.0, 5.0, 3.0]}], 'doorways': [{'low': [-0.9, -0.2, -0.1], 'high': [0.9, 0.3, 2.4], 'aside': [2.0, 0, 0]}]}
+        things = np.array(['prop_am_door_res_13a_l', 'prop_am_vase_08a']), np.array([0, 1, 0]), np.array([[-0.8, 0.0, 0.0], [0.0, 0.0, 0.0], [5.0, 0.0, 0.0]])
+        self.assertEqual([one['position'][0] for one in doors.put_away(layout, things)], [-0.8])

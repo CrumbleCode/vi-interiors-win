@@ -209,5 +209,26 @@ class Falls(unittest.TestCase):
         self.assertEqual([round(z, 3) for z in villa.surfaces(balcony, 5.0, -1.0)], [2.5])
 
 
+
+class Refined(unittest.TestCase):
+    def test_no_beer_and_litter_but_in_the_garage(self):
+        from . import luxury
+        there = lambda model, x: {'model': model, 'position': [x, 0.0, 0.8]}
+        layout = {'items': [there('prop_am_rub_litter_10a', 1.0), there('prop_am_oil_can_01a', 11.0), there('prop_am_vase_08a', 1.0), *(there('prop_am_beer_piswasser_bottle_01a', k / 100) for k in range(5))]}
+        self.assertEqual(luxury.refined(layout, [((10, -1, 0), (12, 1, 3))]), 6)
+        models = [one['model'] for one in layout['items']]
+        self.assertIn('prop_am_oil_can_01a', models)
+        self.assertIn('prop_am_vase_08a', models)
+        self.assertEqual(sum('glass' in one for one in models), 3)
+        self.assertFalse(any('beer' in one or 'litter' in one for one in models))
+
+    def test_a_seat_before_a_garden_door_goes(self):
+        from . import luxury
+        chair = lambda x, y: {'model': 'prop_am_chair_arm_19a', 'position': [x, y, 0.0], 'rotation': [0, 0, 0, 1]}
+        layout = {'items': [chair(0.2, 0.6), chair(0.2, 1.6), chair(2.4, 0.6)]}
+        self.assertEqual(luxury.seats_off_the_doors(layout, [(1, 1, 0.0, -0.8, 0.8, 0.0)], lambda model: ((-0.4, -0.4, 0), (0.4, 0.4, 0.9))), 1)
+        self.assertEqual([one['position'][:2] for one in layout['items']], [[0.2, 1.6], [2.4, 0.6]])
+
+
 if __name__ == '__main__':
     unittest.main()

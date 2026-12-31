@@ -102,6 +102,10 @@ def sills(layout):
         layout['rooms'][0]['floors'] = [{'low': [round(a + x, 4), round(c + y, 4), round(ground - THICK, 4)], 'high': [round(b + x, 4), round(d + y, 4), round(ground + top, 4)]}
                                         for a, b, c, d, top in layout['flight']]
         count += len(layout['flight'])
+    for a, b, c, d, foot, top in layout.get('outer_steps', ()):
+        x, y, ground = layout['origin']
+        layout['rooms'][0].setdefault('floors', []).append({'low': [round(a + x, 4), round(c + y, 4), round(ground + foot, 4)], 'high': [round(b + x, 4), round(d + y, 4), round(ground + top, 4)]})
+        count += 1
     for doorway in layout['doorways']:
         if 'aside' not in doorway:
             continue
@@ -281,9 +285,96 @@ def built_again(pieces, ways, way, piece):
 
 def walls_again(layout, files):
     """The boxes that have to stand where walls of the building are taken away for its doors, as its open_building finds them again."""
-    again = []
-    clear(layout, {'building': {'panels': moved_panels(layout, files)}}, files, again)
-    return again
+    again, panels = [], moved_panels(layout, files)
+    clear(layout, {'building': {'panels': panels}}, files, again)
+    return again + (ground_again(layout, files, panels) if any(one.get('villa') for one in layout['openings']) else [])
+
+
+TILE, ROUND_DOOR, FAR_OUT = 0.2, 1.4, 3.2                # looking for ground that went: size of a tile, how far beside a doorway, how far before it
+WALKED, SUNK = (-1.2, 0.3), 0.08                         # metres from the threshold between which something is ground; how much lower it has to have become
+
+
+def solid_of(layout, files, panels, low, high):
+    """The triangles and the boxes of the collision round a place, as triangles: as they are in the game, and with what our panels move."""
+    before, after = [np.zeros((0, 3, 3))], [np.zeros((0, 3, 3))]
+    rotated = lambda way: np.array(layout_pack.rotated(room_pack.rotation_of(layout), way))
+    turn = np.linalg.inv(np.array([rotated(np.eye(3)[k]) for k in range(3)]))
+    for name, resource in files(layout, {'low': low, 'high': high}):
+        for part, at, transform in doorway_panels.geometries(resource, 0, np.eye(4)):
+            pieces = doorway_panels.Pieces(layout, resource, part, at, transform)
+            moved = pieces.places.copy()
+            for panel in panels:
+                if panel['file'] == name and tuple(panel['part']) == tuple(part):
+                    moved[[corner[0] for corner in panel['corners']]] += (np.array(panel['shift']) * pieces.scale) @ np.asarray(pieces.transform)[:3, :3] @ turn
+            near = (pieces.lows <= high).all(axis=1) & (pieces.highs >= low).all(axis=1)
+            for places, out in ((pieces.places, before), (moved, after)):
+                flat = [owned for owned, kind, close in zip(pieces.owned, pieces.kinds, near) if kind == TRIANGLE and close]
+                blocks = [owned for owned, kind, close in zip(pieces.owned, pieces.kinds, near) if kind == BOX and close]
+                if flat:
+                    out.append(places[np.array(flat)])
+                if blocks:
+                    a, b, c, d = np.moveaxis(places[np.array(blocks)], 1, 0)
+                    middle, sides = (a + b + c + d) / 4, ((a + b - c - d) / 4, (a + c - b - d) / 4, (a + d - b - c) / 4)
+                    for x, y, z in (sides, (*sides[1:], sides[0]), (sides[2], *sides[:2])):
+                        for end in (1, -1):
+                            e = [middle + end * x + u * y + v * z for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                            out += [np.stack([e[0], e[1], e[2]], 1), np.stack([e[0], e[2], e[3]], 1)]
+    return np.concatenate(before), np.concatenate(after)
+
+
+def tiles_to_boxes(tiles, size, thick=0.12):
+    """[(low, high)] of flat boxes over {(column, row): how high}: runs of tiles as high as each other, and runs as long as each other together."""
+    runs, out = [], []
+    for column in sorted({c for c, _ in tiles}):
+        rows = sorted(r for c, r in tiles if c == column)
+        start = rows[0]
+        for one, after in zip(rows, [*rows[1:], None]):
+            if after != one + 1 or abs(tiles[column, after] - tiles[column, start]) > 0.03:
+                runs.append([column, column, start, one, max(tiles[column, r] for r in range(start, one + 1))])
+                start = after
+    for run in runs:
+        same = next((one for one in out if one[1] == run[0] - 1 and one[2:4] == run[2:4] and abs(one[4] - run[4]) < 0.03), None)
+        if same:
+            same[1], same[4] = run[1], max(same[4], run[4])
+        else:
+            out.append(run)
+    return [((a * size, c * size, top - thick), ((b + 1) * size, (d + 1) * size, top)) for a, b, c, d, top in out]
+
+
+def ground_again(layout, files, panels):
+    """The boxes that have to lie where a landing or a balcony went with the wall that it was one piece with: one sank into it, or fell through."""
+    out = []
+    boxes = [box for room in layout['rooms'] for box in room.get('boxes', [room])]
+    for doorway in (d for d in layout['doorways'] if 'aside' in d):
+        way = Way(layout, doorway)
+        low, high = way.middle.copy(), way.middle.copy()
+        low[way.along], high[way.along] = way.middle[way.along] - way.post - ROUND_DOOR, way.middle[way.along] + way.post + ROUND_DOOR
+        low[way.across], high[way.across] = sorted((way.middle[way.across], way.middle[way.across] - way.inward * FAR_OUT))
+        low[2], high[2] = way.level + WALKED[0] - 0.1, way.level + 2
+        before, after = solid_of(layout, files, panels, low, high)
+        if len(before) == len(after) and np.allclose(before, after):
+            continue
+        tiles, sills = {}, {}
+        for column in range(int((high[way.across] - low[way.across]) / TILE)):       # from the door on
+            for row in range(int((high[way.along] - low[way.along]) / TILE)):
+                place = [0.0, 0.0]
+                place[way.across] = way.middle[way.across] - way.inward * (column + 0.5) * TILE
+                place[way.along] = low[way.along] + (row + 0.5) * TILE
+                if any(box['low'][0] < place[0] < box['high'][0] and box['low'][1] < place[1] < box['high'][1] and box['low'][2] - 0.5 < way.level < box['high'][2] for box in boxes):
+                    continue
+                was, now = ([z for z in heights(part, *place) - way.level if WALKED[0] < z < WALKED[1]] for part in (before, after))
+                if was and (not now or max(now) < max(was) - SUNK):
+                    (tiles if column else sills)[column, row] = float(max(was))
+        for (column, row), z in sills.items():               # right at the wall: what goes on before it, not the foot of the old door
+            if (1, row) in tiles:
+                tiles[column, row] = min(z, tiles[1, row])
+        for (a, c, bottom), (b, d, top) in tiles_to_boxes(tiles, TILE) if len(tiles) > 2 else ():
+            box = {'low': [0.0, 0.0, round(way.level + bottom, 3)], 'high': [0.0, 0.0, round(way.level + top, 3)]}
+            ends = sorted((way.middle[way.across] - way.inward * a, way.middle[way.across] - way.inward * b))
+            for axis, first, last in ((way.across, *ends), (way.along, low[way.along] + c, low[way.along] + d)):
+                box['low'][axis], box['high'][axis] = round(float(first), 3), round(float(last), 3)
+            out.append(box)
+    return out
 
 
 def thin_ones(layout, doorway, files, panels):
@@ -701,6 +792,10 @@ def put_away(layout, things):
         for one in np.nonzero((before > FRONT[0]) & (before < FRONT[1]) & (np.abs(place[:, way.along] - way.middle[way.along]) < BESIDE) & (np.abs(place[:, 2] - way.level) < 1))[0]:
             name = str(names[which[near[one]]])
             if PUT_AWAY.search(name):
+                out[near[one]] = {'model': name, 'position': [round(float(v), 4) for v in places[near[one]]]}
+        low, high = np.array(doorway['low'], float) - (0.2, 0.2, 0.5), np.array(doorway['high'], float) + (0.2, 0.2, 0)
+        for one in np.nonzero(((place > low) & (place < high)).all(axis=1))[0]:             # a door of the map's own, that is always shut
+            if (name := str(names[which[near[one]]])).startswith('prop_am_door_'):
                 out[near[one]] = {'model': name, 'position': [round(float(v), 4) for v in places[near[one]]]}
     return list(out.values())
 

@@ -44,6 +44,7 @@ class Villa:
     gates: list = field(default_factory=list)            # (side, first, last, how high): the garage doors, on the ground floor; panes in them are theirs
     parts: bool = False                                  # whether it is made of more models, called after the first
     falls: list = field(default_factory=list)            # the doors upstairs with nothing outside to step on
+    outer_steps: list = field(default_factory=list)      # (side it goes up to, x0, x1, y0, y1, foot, top): a step outside, before a door that is too high over its terrace
     flight: object = None                                # the stairs as they are made (grand.py): what `stairs` says is only where they were drawn
     low: dict = field(default_factory=dict)              # {room of the ground floor under a roof of its own: how high its ceiling is}
 
@@ -841,6 +842,11 @@ def one_try(name, villa, start, look, rng, folder, gen, finish, furnish, inner_d
         home.interior['flight'] = [[float(v) for v in block] for block in (*(block for block, _ in flight.blocks), *solid)]
     for made, side, laid in steps:
         stoop.show(home, made, side, *stairway.colours_for(look.get('called'), name), laid)
+    for side, a, b, c, d, foot, top in villa.outer_steps:
+        home.base, stood = foot, home.base
+        stoop.show(home, [stoop.Block(a, b, c, d, top - foot)], side, *stairway.colours_for(look.get('called'), name))
+        home.base = stood
+    home.interior['outer_steps'] = [[a, b, c, d, foot, top] for _, a, b, c, d, foot, top in villa.outer_steps]
     for side, middle, wall, foot, wide, _ in villa.falls:
         railing.add(home, 'x' if side in ('north', 'south') else 'y', middle - wide / 2, middle + wide / 2, wall, sum(WAY[side]), foot, reveals.PLASTER)
     if single:
