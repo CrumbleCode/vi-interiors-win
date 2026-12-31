@@ -308,3 +308,32 @@ def seats_off_the_doors(layout, ways, box_of):
     layout['items'] = kept
     return count
 
+
+HANGS = re.compile(r'_wall_art_|_painting|_poster|_clock_|_mirror_|_shelf_|rollerblind')
+
+
+def off_the_doorways(layout, box_of):
+    """Takes down what hangs in an outer doorway: a room in two parts can have its garden door in the other one, and one saw the back of a painting in it."""
+    kept, count = [], 0
+    ways = []
+    for doorway in (one for one in layout['doorways'] if 'aside' in one):
+        low, high = [float(v) for v in doorway['low']], [float(v) for v in doorway['high']]
+        along = 0 if high[0] - low[0] > high[1] - low[1] else 1
+        ways.append(([low[k] + (0.4 if k == along else -0.1 if k < 2 else 0.4) for k in range(3)], [high[k] - (0.4 if k == along else -0.1 if k < 2 else 0.6) for k in range(3)]))
+    for item in layout.get('items', ()):
+        if HANGS.search(item['model']) and ways:
+            low, high = box_of(item['model'])
+            x, y, z, w = item.get('rotation') or (0, 0, 0, 1)
+            corners = []
+            for a in (low[0], high[0]):
+                for b in (low[1], high[1]):
+                    for c in (low[2], high[2]):
+                        u, v, t = 2 * (y * c - z * b), 2 * (z * a - x * c), 2 * (x * b - y * a)
+                        corners.append((a + w * u + y * t - z * v, b + w * v + z * u - x * t, c + w * t + x * v - y * u))
+            least, most = ([end(corner[k] for corner in corners) + item['position'][k] for k in range(3)] for end in (min, max))
+            if any(all(least[k] < far[k] and most[k] > near[k] for k in range(3)) for near, far in ways):
+                count += 1
+                continue
+        kept.append(item)
+    layout['items'] = kept
+    return count

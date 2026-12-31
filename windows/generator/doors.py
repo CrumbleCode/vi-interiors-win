@@ -341,6 +341,18 @@ def tiles_to_boxes(tiles, size, thick=0.12):
     return [((a * size, c * size, top - thick), ((b + 1) * size, (d + 1) * size, top)) for a, b, c, d, top in out]
 
 
+def closed(tiles):
+    """The same tiles with the holes between them filled: a door mat of the building is there still, and nobody can stand on it."""
+    out = dict(tiles)
+    for column, row in list(tiles):
+        for a, b in ((0, 1), (1, 0)):
+            far = next((n for n in range(2, 9) if (column + a * n, row + b * n) in tiles), None)
+            if far and (column + a, row + b) not in tiles and abs(tiles[column + a * far, row + b * far] - tiles[column, row]) < 0.05:
+                for n in range(1, far):
+                    out.setdefault((column + a * n, row + b * n), tiles[column, row])
+    return out
+
+
 def ground_again(layout, files, panels):
     """The boxes that have to lie where a landing or a balcony went with the wall that it was one piece with: one sank into it, or fell through."""
     out = []
@@ -368,7 +380,7 @@ def ground_again(layout, files, panels):
         for (column, row), z in sills.items():               # right at the wall: what goes on before it, not the foot of the old door
             if (1, row) in tiles:
                 tiles[column, row] = min(z, tiles[1, row])
-        for (a, c, bottom), (b, d, top) in tiles_to_boxes(tiles, TILE) if len(tiles) > 2 else ():
+        for (a, c, bottom), (b, d, top) in tiles_to_boxes(closed(tiles), TILE) if len(tiles) > 2 else ():
             box = {'low': [0.0, 0.0, round(way.level + bottom, 3)], 'high': [0.0, 0.0, round(way.level + top, 3)]}
             ends = sorted((way.middle[way.across] - way.inward * a, way.middle[way.across] - way.inward * b))
             for axis, first, last in ((way.across, *ends), (way.along, low[way.along] + c, low[way.along] + d)):
@@ -439,7 +451,54 @@ def clear(layout, data, files, again=None):
                         gone[corners] = True
         if left:
             shut.append((number, left))
+    if len(ways) > 1:
+        against_the_posts(layout, panels, files, ways)
     return shut
+
+
+BIN, BY_POST = 0.1, 0.17                                 # metres: strips of an old door that go to the same place; how far beside the doorway that is
+
+
+def against_the_posts(layout, panels, files, ways):
+    """In a row of garden doors each old door went aside into the next doorway, where nobody saw what they ran into. Those are pressed together against their own
+    post. Gives how many panels it was."""
+    count, out = 0, []
+    low, high = np.min([way.low for way in ways], axis=0) - 0.5, np.max([way.high for way in ways], axis=0) + 0.5
+    known = {(name, tuple(part)): doorway_panels.Pieces(layout, resource, part, at, transform) for name, resource in files(layout, {'low': low, 'high': high})
+             for part, at, transform in doorway_panels.geometries(resource, 0, np.eye(4))}
+    rotated = lambda way: np.array(layout_pack.rotated(room_pack.rotation_of(layout), way))
+    turn = np.linalg.inv(np.array([rotated(np.eye(3)[k]) for k in range(3)]))
+    for panel in panels:
+        pieces = known.get((panel['file'], tuple(panel['part'])))
+        if pieces is None:
+            out.append(panel)
+            continue
+        corners = np.array([corner[0] for corner in panel['corners']])
+        places = pieces.places[corners]
+        shift = (np.array(panel['shift']) * pieces.scale) @ np.asarray(pieces.transform)[:3, :3] @ turn
+        lands = [way for way in ways if lands_in(places + shift, way)]
+        own = [way for way in ways if ((places > way.low - 0.4) & (places < way.high + 0.4)).all(axis=1).mean() > 0.2]
+        own = min(own, key=lambda way: abs(places[:, way.along].mean() - way.middle[way.along]), default=None)
+        if own is None or not any(way is not own for way in lands) or np.abs(shift[own.along]) < 0.5:
+            out.append(panel)
+            continue
+        side = 1 if shift[own.along] > 0 else -1
+        # beside the doorway, but never on into the next one
+        goal = own.middle[own.along] + side * (own.post + BY_POST)
+        strips = np.floor(places[:, own.along] / BIN).astype(int)
+        for strip in np.unique(strips):
+            move = np.zeros(3)
+            move[own.along] = goal - (strip + 0.5) * BIN
+            out.append({**panel, 'shift': steps(pieces, move).astype('<i2').tolist(), 'corners': [corner for corner, one in zip(panel['corners'], strips) if one == strip]})
+        count += 1
+    panels[:] = out
+    return count
+
+
+def lands_in(places, way):
+    """Whether something of which these are the corners stands in a doorway."""
+    low, high = places.min(axis=0), places.max(axis=0)
+    return bool((low < way.high - 0.02).all() and (high > way.low + 0.02).all())
 
 
 def in_several(pieces, ways, way, piece):

@@ -230,5 +230,14 @@ class Refined(unittest.TestCase):
         self.assertEqual([one['position'][:2] for one in layout['items']], [[0.2, 1.6], [2.4, 0.6]])
 
 
+    def test_no_painting_in_a_garden_door(self):
+        from . import luxury
+        layout = {'doorways': [{'low': [-0.2, -1.0, 0.0], 'high': [0.3, 1.0, 2.5], 'aside': [0, 2, 0]}], 'items': []}
+        art = lambda x, y: {'model': 'mint_wall_art_m_02g', 'position': [x, y, 1.0], 'rotation': [0, 0, 0.70710678, 0.70710678]}
+        layout['items'] = [art(0.25, 0.0), art(0.25, 2.5), {**art(0.25, 0.0), 'model': 'prop_am_vase_08a'}]
+        self.assertEqual(luxury.off_the_doorways(layout, lambda model: ((-0.46, -0.02, 0), (0.46, 0.03, 1.4))), 1)
+        self.assertEqual(len(layout['items']), 2)
+
+
 if __name__ == '__main__':
     unittest.main()
