@@ -139,7 +139,7 @@ fn run<T: NativeMod>() {
     let folder = mod_dir(module);
     let _ = std::fs::create_dir_all(&folder);
     log::open(&folder.join("addon-packs.log"));
-    log::info(&format!("VI Interiors {} for Windows, in {}", env!("VI_INTERIORS_VERSION"), folder.display()));
+    log::info(&format!("VI Interiors {}-{} for Windows, in {}", env!("VI_INTERIORS_VERSION"), env!("VI_INTERIORS_OURS"), folder.display()));
     let settings = Settings::read(&folder);
     log::set_full(settings.full_log());
     let Some(folder) = folder.to_str() else {
