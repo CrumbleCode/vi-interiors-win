@@ -305,7 +305,8 @@
 },
 "home_tw5_14_lrghouse_02": {
 "floor": 29.3243,
-"up": 0.041
+"up": 0.041,
+"plants": true
 },
 "home_tw7_09_07": {
 "plants": true
@@ -418,5 +419,35 @@
 "floor": 3.6458,
 "plants": true,
 "up": 0.045
+},
+"home_tw5_14_lrghouse_03": {
+"plants": true
+},
+"home_ds_41_mansion_02": {
+"plants": true
+},
+"home_ds_38_mansion00": {
+"plants": true
+},
+"home_ds_38_mansion01": {
+"plants": true
+},
+"home_ds_39_plot3_mansion": {
+"plants": true
+},
+"home_ds_38_mansion04": {
+"plants": true
+},
+"home_ds_38_mansion03": {
+"plants": true
+},
+"home_ds_41_mansion_03": {
+"plants": true
+},
+"home_ds_38_mansion02": {
+"plants": true
+},
+"home_ds_40_mansion03": {
+"plants": true
 }
 }

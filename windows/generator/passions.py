@@ -38,7 +38,7 @@ SETS = {
                   pictures=[M + 'poster_music_05a', M + 'poster_music_02a', M + 'poster_music_03a']),
     'records': dict(rooms='living', floor=[[P + 'table_console_06a', 0, 0.3, 0, 0], [P + 'turntable_01a', -0.3, 0.3, 0.8, 0], [P + 'stereo_amp_01a', 0.3, 0.3, 0.8, 0], [P + 'speaker_01a', -1.05, 0.25, 0, 0], [P + 'speaker_01a', 1.05, 0.25, 0, 0],
                                              [P + 'crate_plastic_vinyl_01a', 1.65, 0.35, 0, 0]], wall=[[M + 'poster_music_01a', 0, 0.02, 1.7, 0]], pictures=[M + 'poster_music_03a', M + 'poster_music_06a', M + 'poster_music_02a']),
-    'painter': dict(rooms='living bed', floor=[[P + 'painting_easel_02a', 0, 0.62, 0, 15], [M + 'canvas_artisan_01b', 0.03, 0.74, 0.88, 15], [M + 'canvas_artisan_01a', 0.95, 0.10, 0, 0], [M + 'canvas_artisan_01b', 1.1, 0.2, 0, 6], [P + 'paint_brushes_01a', 1.75, 0.3, 0.57, 0], [M + 'table_side_01a', 1.75, 0.36, 0, 0]],
+    'painter': dict(rooms='living bed', floor=[[P + 'painting_easel_02a', 0, 0.62, 0, 15], [M + 'canvas_artisan_01b', 0.03, 0.74, 0.88, 15], [M + 'canvas_artisan_01a', 0.95, 0.10, 0.46, 0], [M + 'canvas_artisan_01b', 1.1, 0.2, 0.46, 6], [P + 'paint_brushes_01a', 1.75, 0.3, 0.57, 0], [M + 'table_side_01a', 1.75, 0.36, 0, 0]],
                     wall=[[M + 'art_canvas_02c', 1.0, 0.02, 1.75, 0]], pictures=[M + 'canvas_artisan_01a', M + 'canvas_artisan_01b']),
     'fitness': dict(rooms='bed living', floor=[[P + 'exercise_bike_01a', 0, 0.68, 0, 0], [M + 'yogamat_unrolled_01a', 1.35, 0.4, 0, 0]], wall=[[M + '2d_poster_sport_04a', 0.9, 0.01, 1.7, 0]],
                     pictures=[M + '2d_poster_sport_01a', M + '2d_poster_sport_02a', M + '2d_poster_sport_05a']),
