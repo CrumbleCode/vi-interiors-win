@@ -26,6 +26,8 @@ PengVIn's crate, the build stops at the name that is missing here.
   which files of the game go in between: 2.7 MB for 26 MB of packs. At the first start the mod has the game load those 25 files, copies them as
   the game takes them in, and makes the packs; the next start uses them. No keys are needed, as it is the game that reads its files. Every
   file that comes out is checked against upstream's.
+- **The copies are right under cnf too** (`borrow.rs`, `put_in_place`). cnf loads the part of a file that is for the graphics card into memory of its
+  own, and leaves zeros in its place. The mod has it put that part there first; without that, each file with such a part is "another one than expected".
 - **The packs stay out of the game's folder** (`packs.rs`). The game opens `G:/pack/int_NAME/...`, and the last step before Windows
   gets the path puts the mod's folder there. It has to be that step: only for paths on `G:` does the game use DirectStorage, and with
   a pack from any other path it crashes as soon as it streams from it.

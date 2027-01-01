@@ -40,6 +40,12 @@ const TAKE_IN: [(usize, &[u8]); 4] = [
 ];
 /// The stores that these and `kept_whole`'s belong to.
 const KNOWN_STORES: [u8; 6] = [0x02, 0x04, 0x06, 0x0B, 0x49, 0x4A];
+/// A constructor of the game, of a thing that can use any byte of its file: `(the thing, what was loaded)`. Only cnf has its own in its place.
+const USES_ALL: usize = 0x4B_21D0;
+const USES_ALL_START: [u8; 9] = [0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x89, 0xD7];
+/// Such a thing, all zeros. Its size is 0x40; this is more than enough.
+#[repr(C, align(64))]
+struct Thing([u64; 32]);
 /// A file is in at most so many pieces.
 const MOST_PIECES: usize = 64;
 const PIECES_AT: usize = 16;
@@ -89,6 +95,8 @@ static WANTED: Mutex<Vec<Wanted>> = Mutex::new(Vec::new());
 static BUSY: AtomicBool = AtomicBool::new(false);
 static WAITED: Mutex<f64> = Mutex::new(0.0);
 static DONE: OnceLock<()> = OnceLock::new();
+/// Where the constructor is, if the build has its own in its place; 0: it is the game's.
+static WHOLE: AtomicUsize = AtomicUsize::new(0);
 
 /// The bytes of the files, by name.
 pub type Copies = HashMap<String, Vec<u8>>;
@@ -118,6 +126,7 @@ pub fn stage(title_base: usize, sources: Vec<Source>) -> Result<(), String> {
             return Err(NOT_THIS_GAME.into());
         }
     }
+    WHOLE.store(if start(USES_ALL, &USES_ALL_START) { 0 } else { title_base + USES_ALL }, Ordering::Relaxed);
     let asked = || Box::leak(Box::new(AtomicU32::new(NOTHING)));
     *wanted() = sources.into_iter().map(|source| Wanted { source, place: None, request: asked(), copy: None, asked: None, turns: 0 }).collect();
     BASE.store(title_base, Ordering::Relaxed);
@@ -141,6 +150,8 @@ pub unsafe fn look(regs: &Regs) {
     let (store, number) = (regs.rcx as usize, regs.rdx as u32);
     let mut all = wanted();
     let Some(file) = all.iter_mut().find(|file| file.copy.is_none() && file.place.as_ref().is_some_and(|place| place.store == store && place.number == number)) else { return };
+    // SAFETY: the third argument is what was loaded, and not taken in yet.
+    unsafe { put_in_place(WHOLE.load(Ordering::Relaxed), regs.r8 as *const *const u8) };
     // SAFETY: the third argument starts with a pointer to the record of the loaded file.
     let copy = unsafe { copy((regs.r8 as *const *const u8).read()) };
     #[cfg(copy_files)]
@@ -160,6 +171,25 @@ pub unsafe fn look(regs: &Regs) {
             file.copy = Some(Vec::new());
         }
         None => log::error(&format!("the game's file {} cannot be read", file.source.name)),
+    }
+}
+
+/// cnf loads the second part of a file, the one for the graphics card, into memory of its own. In the file's place there are only zeros, until something
+/// is made of the file that the processor reads: then that piece of it is put there, and never the rest. So we have it make a thing that can use all of
+/// it, of zeros: nothing else comes of that. The game's own constructor does not do this, and is not called.
+///
+/// # Safety
+/// `constructor` is 0 or that function, and `loaded` what a store takes in.
+unsafe fn put_in_place(constructor: usize, loaded: *const *const u8) {
+    // SAFETY: the caller's.
+    unsafe {
+        let record = loaded.read();
+        if constructor == 0 || record.is_null() || !is_readable(record as usize, PIECES_AT) || record.add(1).read() == 0 {
+            return;
+        }
+        let make: extern "C" fn(*mut Thing, *const *const u8) -> usize = std::mem::transmute(constructor);
+        let mut thing = Thing([0; 32]);
+        make(&mut thing, loaded);
     }
 }
 
@@ -351,6 +381,33 @@ mod tests {
         record[5..8].copy_from_slice(&[0x6000_0000, second.as_ptr() as u64, 6]);
         // SAFETY: a record as the game makes them, of memory that is there.
         assert_eq!(unsafe { copy(record.as_ptr().cast()) }.as_deref(), Some(&b"first second"[..]));
+    }
+
+    #[test]
+    fn a_second_part_that_is_elsewhere_is_put_in_place_first() {
+        /// As cnf's: every piece after the first part.
+        extern "C" fn puts_all(_: *mut Thing, loaded: *const *const u8) -> usize {
+            // SAFETY: the record below.
+            unsafe {
+                let record = loaded.read();
+                let [_, address, size] = record.add(PIECES_AT).cast::<[u64; 3]>().add(usize::from(record.read())).read();
+                std::ptr::write_bytes(address as *mut u8, b'x', size as usize);
+            }
+            0
+        }
+        let (first, mut second) = (*b"first ", [0u8; 6]);
+        let mut record = [0u64; 8];
+        record[0] = 1 | 1 << 8;
+        record[2..5].copy_from_slice(&[0x5000_0000, first.as_ptr() as u64, 6]);
+        record[5..8].copy_from_slice(&[0x6000_0000, second.as_mut_ptr() as u64, 6]);
+        let loaded = [record.as_ptr().cast::<u8>()];
+        // SAFETY: a record as the game makes them, of memory that is there.
+        unsafe {
+            put_in_place(0, loaded.as_ptr());
+            assert_eq!(copy(loaded[0]).as_deref(), Some(&b"first \0\0\0\0\0\0"[..]));
+            put_in_place(puts_all as *const () as usize, loaded.as_ptr());
+            assert_eq!(copy(loaded[0]).as_deref(), Some(&b"first xxxxxx"[..]));
+        }
     }
 
     #[test]
