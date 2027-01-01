@@ -37,6 +37,9 @@ Run `install.cmd` again for a newer version, your extensions stay. To take every
 By hand: put the folder `addon-packs` in `mods` of your build. Put `addon-packs.asi` in `plugins` if you have VISE, else in `mods` beside
 `ViceHook.dll`.
 
+With cnf: put both in `bin\mods`, with [cnf-loader](https://github.com/scarlettdoppler/cnf-loader) 0.3.7 or newer. It loads the mod before the game makes its room for
+models. ViceHook does that too late there: with all packs the game then stops as it starts.
+
 ## The first start
 
 There is nothing of the game in this download. At the first start the mod makes the interiors itself, out of the files of your own game:
