@@ -13,7 +13,7 @@ the same mod, made to run on Windows. The other 28 homes and the people are only
 
 ## What you need
 
-- One of the Windows builds: LarpMoreBetter, VODKA or VIctory Bogdy.
+- One of the Windows builds: LarpMoreBetter, VODKA, Vodka Continued, VIctory Bogdy, Suspect Native, Darner or cnf 2.0.
 - [VISE](https://github.com/letilav0/VISE) or [ViceHook](https://github.com/0x000NULL/vicehook) in it. Many builds have one already.
 
 ## Install
@@ -35,7 +35,10 @@ Run `install.cmd` again for a newer version, your extensions stay. To take every
 `powershell -ExecutionPolicy Bypass -File install.ps1 "D:\Games\LarpMoreBetter" -Remove`.
 
 By hand: put the folder `addon-packs` in `mods` of your build. Put `addon-packs.asi` in `plugins` if you have VISE, else in `mods` beside
-`ViceHook.dll`.
+`ViceHook.dll`, together with `addon-packs-early.dll`: that one has your build load the mod in time.
+
+With cnf: put both in `bin\mods`, also if you have VISE and not in `plugins`, with [cnf-loader](https://github.com/scarlettdoppler/cnf-loader) 0.3.7 or newer. It loads the mod before the game makes its room for
+models. ViceHook and VISE do that too late there: then the mod says so and stays off.
 
 ## The first start
 

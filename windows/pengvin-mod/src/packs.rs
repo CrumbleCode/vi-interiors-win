@@ -12,6 +12,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_char};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Once, OnceLock};
 
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleA;
@@ -59,6 +60,18 @@ struct ToAdd {
 }
 
 static TO_ADD: OnceLock<ToAdd> = OnceLock::new();
+/// Whether the game took any of them.
+static ADDED: AtomicBool = AtomicBool::new(false);
+
+/// Whether the mod has packs to give to the game: not at its first start.
+pub fn are_there() -> bool {
+    TO_ADD.get().is_some_and(|add| !add.paths.is_empty())
+}
+
+/// Whether the game read its list with the mod in place, and yet took none of the packs: it does not find their files.
+pub fn none_found(title_base: usize) -> bool {
+    are_there() && !ADDED.load(Ordering::Relaxed) && hooks::calls_at(title_base + READ_PACK_LIST).is_some_and(|calls| calls > 0)
+}
 
 /// Whether the mod missed the first of the two times that the game reads its pack list before the player is in the world. What is added the
 /// second time counts as added, but the game loads nothing of it.
@@ -108,6 +121,11 @@ unsafe extern "C" fn add_bundles(_user: usize, regs: *mut Regs) {
     });
     // SAFETY: the signature of the title function at this address in 1.0.2.1; upstream compares the bytes of the one that is hooked.
     let add_pack: AddPack = unsafe { std::mem::transmute(add.title_base + ADD_PACK) };
+    if hooks::no_room_for_models() {
+        static TOO_LATE: Once = Once::new();
+        TOO_LATE.call_once(|| log::error("the game made its room for models before the mod was in place: no interiors now, as they would crash it"));
+        return;
+    }
     // The game reads its list twice; the second time they are there already.
     let added = add.paths.iter().filter(|path| {
         // SAFETY: rcx is the pack manager the hooked function was called with; the path outlives the call.
@@ -115,7 +133,10 @@ unsafe extern "C" fn add_bundles(_user: usize, regs: *mut Regs) {
     });
     match added.count() {
         0 => {}
-        count => log::info(&format!("{count} of {} bundles added: the packs in them are \"not added\" by themselves", add.paths.len())),
+        count => {
+            ADDED.store(true, Ordering::Relaxed);
+            log::info(&format!("{count} of {} bundles added: the packs in them are \"not added\" by themselves", add.paths.len()));
+        }
     }
     if let Some((then, user)) = add.then.get() {
         // SAFETY: what upstream staged for this place, with the same registers.
@@ -174,6 +195,14 @@ fn longest(folder: &Path) -> usize {
     entries.map(|entry| entry.file_name().to_string_lossy().len() + if entry.path().is_dir() { 1 + longest(&entry.path()) } else { 0 }).max().unwrap_or(0)
 }
 
+/// A folder as the game can be told of it. `G:`, `T:` and `D:` are the console's own names, for the game's folder, for what it needs only for a while and
+/// for what it keeps. Every build takes the first two so, and cnf the third, with `\\\\?\\` before them too. On a player's own drive of that letter they need the other way that Windows has to name a drive.
+fn for_the_game(folder: &str) -> String {
+    let folder = folder.replace('\\', "/");
+    let is_taken = matches!(folder.as_bytes(), [b'g' | b'G' | b't' | b'T' | b'd' | b'D', b':', ..]);
+    if is_taken { format!("//./{folder}") } else { folder }
+}
+
 /// The packs in a folder, if there are any.
 fn read(folder: &Path) -> Result<Option<Packs>, String> {
     let entries = std::fs::read_dir(folder).into_iter().flatten().flatten().filter(|entry| entry.path().join("setup2.xml").is_file());
@@ -181,7 +210,7 @@ fn read(folder: &Path) -> Result<Option<Packs>, String> {
     if names.is_empty() {
         return Ok(None);
     }
-    let folder_name = format!("{}/", folder.display()).replace('\\', "/");
+    let folder_name = for_the_game(&format!("{}/", folder.display()));
     let length = folder_name.len() + longest(folder);
     if length > LONGEST_PATH {
         return Err(format!("{folder_name} is {} characters too long for the game: put the build in a folder with a shorter path", length - LONGEST_PATH));
@@ -206,7 +235,7 @@ fn bundle(mod_dir: &Path, names: &[String]) -> std::io::Result<Bundles> {
     if folder.exists() {
         std::fs::remove_dir_all(&folder)?;
     }
-    let mut out = Bundles { folder: format!("{}/", folder.display()).replace('\\', "/"), ..Bundles::default() };
+    let mut out = Bundles { folder: for_the_game(&format!("{}/", folder.display())), ..Bundles::default() };
     let mut sorted: Vec<&String> = names.iter().collect();
     sorted.sort();
     let packs: Vec<(&String, String)> = sorted.into_iter().filter_map(|name| Some((name, list_of(&mod_dir.join("pack").join(name), name)?))).collect();
@@ -292,9 +321,9 @@ unsafe extern "C" fn find_files(_user: usize, regs: *mut Regs) {
 }
 
 /// The libraries of builds that change the function of the Windows paths themselves, after the mods are loaded. Tequila's native renderer does
-/// not start the game when that function is not as the game has it; Suspect Native puts its own over what is there. So with them it is
+/// not start the game when that function is not as the game has it, and neither does Vodka Continued's (`hustler_game.dll`); Suspect Native puts its own over what is there. So with them it is
 /// changed when the game reads its pack list.
-const CHANGE_PATHS: [&CStr; 2] = [c"tequila_native.dll", c"suspect_native.dll"];
+const CHANGE_PATHS: [&CStr; 3] = [c"tequila_native.dll", c"suspect_native.dll", c"hustler_game.dll"];
 
 fn changes_paths_itself() -> bool {
     // SAFETY: texts that end in zero.
@@ -334,6 +363,14 @@ pub fn stage(title_base: usize, mod_dir: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_drive_with_a_letter_of_the_games_is_named_another_way() {
+        assert_eq!(for_the_game(r"G:\GTA6\mods/"), "//./G:/GTA6/mods/");
+        assert_eq!(for_the_game(r"t:\mods/"), "//./t:/mods/");
+        assert_eq!(for_the_game(r"D:\Games\mods/"), "//./D:/Games/mods/");
+        assert_eq!(for_the_game(r"C:\Games\mods/"), "C:/Games/mods/");
+    }
 
     fn folder(name: &str) -> std::path::PathBuf {
         let folder = std::env::temp_dir().join(format!("vi-interiors-{}-{name}", std::process::id()));

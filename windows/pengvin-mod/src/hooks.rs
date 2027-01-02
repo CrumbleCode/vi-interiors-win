@@ -5,7 +5,7 @@
 use std::ffi::c_void;
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
 use iced_x86::{BlockEncoder, BlockEncoderOptions, Decoder, DecoderOptions, Instruction, InstructionBlock};
 use windows_sys::Win32::System::Diagnostics::Debug::FlushInstructionCache;
@@ -100,6 +100,69 @@ fn more_models(new_bytes: &[u8]) -> Option<[u8; 5]> {
     (new_bytes == code(MODELS_UPSTREAM)).then(|| code(MODELS))
 }
 
+/// The code at a function's start, if it is a jump that a mod put there: near, or with its target right behind it.
+fn their_jump(address: usize) -> Option<Vec<u8>> {
+    let mut there = vec![0; 16];
+    let is_read = image::read(address, &mut there);
+    (is_read && (there[0] == 0xE9 || there.starts_with(&[0xFF, 0x25, 0, 0, 0, 0]))).then_some(there)
+}
+
+/// What to put in place of another mod's change of the number of models, so that the larger number counts: its call of a function of its own, or
+/// its number. `None` if it is neither.
+fn with_theirs(address: usize, there: &[u8]) -> Option<Vec<u8>> {
+    let &[code, a, b, c, d] = there else { return None };
+    let value = [a, b, c, d];
+    match code {
+        0xB8 if u32::from_le_bytes(value) >= MODELS => Some(there.to_vec()),
+        0xB8 => Some([&[0xB8][..], &MODELS.to_le_bytes()].concat()),
+        0xE8 => {
+            let theirs = (address + JUMP).checked_add_signed(i32::from_le_bytes(value) as isize)?;
+            call_for_models(address, Some(theirs))
+        }
+        _ => None,
+    }
+}
+
+/// Whether the game is made to ask us for how many models it makes room, and whether it has.
+static MODELS_STAGED: AtomicBool = AtomicBool::new(false);
+static MODELS_ASKED: AtomicBool = AtomicBool::new(false);
+
+/// Whether the game had made its room for models before the mod was in place. All our buildings do not fit in what it makes by itself: it then crashes.
+pub(crate) fn no_room_for_models() -> bool {
+    MODELS_STAGED.load(Ordering::Relaxed) && !MODELS_ASKED.load(Ordering::Relaxed)
+}
+
+/// A call, for `address`, of new code that gives the number of models: ours, or that of another mod's function if it is larger.
+fn call_for_models(address: usize, theirs: Option<usize>) -> Option<Vec<u8>> {
+    let room = near(address, 0x1000)?;
+    let mut stub = vec![0x48, 0xB8]; // mov rax, MODELS_ASKED
+    stub.extend((MODELS_ASKED.as_ptr() as u64).to_le_bytes());
+    stub.extend([0xC6, 0x00, 0x01]); // mov byte [rax], 1
+    if let Some(theirs) = theirs {
+        stub.extend([0x48, 0x83, 0xEC, 0x28, 0x48, 0xB8]); // sub rsp, 28h; mov rax, theirs
+        stub.extend((theirs as u64).to_le_bytes());
+        stub.extend([0xFF, 0xD0, 0xB9]); // call rax; mov ecx, MODELS
+        stub.extend(MODELS.to_le_bytes());
+        stub.extend([0x39, 0xC8, 0x0F, 0x42, 0xC1, 0x48, 0x83, 0xC4, 0x28, 0xC3]); // cmp eax, ecx; cmovb eax, ecx; add rsp, 28h; ret
+    } else {
+        stub.push(0xB8); // mov eax, MODELS
+        stub.extend(MODELS.to_le_bytes());
+        stub.push(0xC3); // ret
+    }
+    let distance = i32::try_from(room as i64 - (address + JUMP) as i64).ok()?;
+    let mut before = 0;
+    // SAFETY: the room is ours, and larger than this.
+    unsafe {
+        std::ptr::copy_nonoverlapping(stub.as_ptr(), room as *mut u8, stub.len());
+        if VirtualProtect(room as *const c_void, stub.len(), PAGE_EXECUTE_READ, &mut before) == 0 {
+            return None;
+        }
+        FlushInstructionCache(GetCurrentProcess(), room as *const c_void, stub.len());
+    }
+    MODELS_STAGED.store(true, Ordering::Relaxed);
+    Some([&[0xE8][..], &distance.to_le_bytes()].concat())
+}
+
 impl Hooks {
     /// Stages other bytes for some of the game's code. If they are there already, another mod did the same: that is fine.
     ///
@@ -113,10 +176,28 @@ impl Hooks {
         if larger.is_some() {
             log::info(&format!("room for {MODELS} models"));
         }
+        // The game's own call becomes one of ours, which also keeps in mind that the game came by.
+        let mut now = vec![0; expected.len()];
+        if larger.is_some() && image::read(address, &mut now) && now == expected {
+            let Some(call) = call_for_models(address, None) else { return false };
+            stage(Change::Patch { address, old: expected.to_vec(), new: call });
+            return true;
+        }
         let new_bytes = larger.as_ref().map_or(new_bytes, |larger| &larger[..]);
         let mut there = vec![0; new_bytes.len()];
         if image::read(address, &mut there) && there == new_bytes {
             log::info(&format!("the code at {address:#x} was changed the same way already"));
+            return true;
+        }
+        // Another mod made room for more models: then the larger of the two numbers counts.
+        if larger.is_some()
+            && there != expected
+            && let Some(both) = with_theirs(address, &there)
+        {
+            log::info(&format!("another mod makes room for models too, at {address:#x} ({}): the larger number counts", hex(&there)));
+            if both != there {
+                stage(Change::Patch { address, old: there, new: both });
+            }
             return true;
         }
         if !has(address, expected) {
@@ -154,9 +235,17 @@ impl Hooks {
     /// # Safety
     /// As [`Self::stage_entry`].
     pub(crate) unsafe fn stage_before(&self, address: usize, expected: &[u8], before: HookCallback, user: usize, is_early: bool) -> bool {
-        if expected.len() < JUMP || !has(address, expected) {
+        if expected.len() < JUMP {
             return false;
         }
+        // Another mod's jump stays: it runs after ours, and does what it did.
+        let theirs = their_jump(address);
+        if let Some(theirs) = &theirs {
+            log::info(&format!("another mod changed the function at {address:#x} already ({}): both run", hex(theirs)));
+        } else if !has(address, expected) {
+            return false;
+        }
+        let expected = theirs.as_deref().unwrap_or(expected);
         let hook = Box::leak(Box::new(Entry { address, before, user, calls: AtomicU32::new(0), is_early }));
         stage(Change::Entry { hook, old: expected.to_vec() });
         true
@@ -580,6 +669,52 @@ mod tests {
         assert_eq!(game.join().unwrap(), 7);
         assert_eq!(run(function, 5, 4), 9, "it stays open");
         assert!(!never_called().contains(&function));
+    }
+
+    #[test]
+    fn another_mods_jump_stays() {
+        let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (function, start) = adder();
+        unsafe {
+            assert!(Hooks.stage_entry(function, &start, Some(double_the_first), None, 100, None)); // theirs
+            place_staged().unwrap();
+            assert!(Hooks.stage_entry(function, &start, Some(double_the_first), None, 0, None));
+            place_staged().unwrap();
+        }
+        assert_eq!(run(function, 3, 4), (3 * 2) * 2 + 100 + 4);
+    }
+
+    #[test]
+    fn the_larger_number_of_models_counts() {
+        let own = near(called as *const () as usize, 0x1000).unwrap();
+        unsafe { std::ptr::copy_nonoverlapping([0x48, 0x83, 0xEC, 0x28, 0x90, 0x90, 0x90, 0x90, 0x90, 0x48, 0x83, 0xC4, 0x28, 0xC3].as_ptr(), own as *mut u8, 14) };
+        unsafe { write(own + 4, &call_for_models(own + 4, None).unwrap()).unwrap() };
+        let mut before = 0;
+        assert_ne!(unsafe { VirtualProtect(own as *const c_void, 0x1000, PAGE_EXECUTE_READ, &mut before) }, 0);
+        assert!(no_room_for_models());
+        assert_eq!(run(own, 0, 0) as u32, MODELS);
+        assert!(MODELS_ASKED.swap(false, Ordering::Relaxed));
+        for (theirs, both) in [(200_000u32, MODELS), (400_000, 400_000)] {
+            let code = near(called as *const () as usize, 0x1000).unwrap();
+            unsafe {
+                // At 0 a function that gives their number, at 32 `sub rsp, 28h; call 0; add rsp, 28h; ret`.
+                let number = [&[0xB8][..], &theirs.to_le_bytes(), &[0xC3]].concat();
+                std::ptr::copy_nonoverlapping(number.as_ptr(), code as *mut u8, number.len());
+                let caller = [&[0x48, 0x83, 0xEC, 0x28, 0xE8][..], &(-41i32).to_le_bytes(), &[0x48, 0x83, 0xC4, 0x28, 0xC3]].concat();
+                std::ptr::copy_nonoverlapping(caller.as_ptr(), (code + 32) as *mut u8, caller.len());
+                let mut before = 0;
+                assert_ne!(VirtualProtect(code as *const c_void, 0x1000, PAGE_EXECUTE_READ, &mut before), 0);
+                assert_eq!(run(code + 32, 0, 0) as u32, theirs);
+                let new = with_theirs(code + 36, &caller[4..9]).unwrap();
+                write(code + 36, &new).unwrap();
+            }
+            assert!(no_room_for_models());
+            assert_eq!(run(code + 32, 0, 0) as u32, both);
+            assert!(MODELS_ASKED.swap(false, Ordering::Relaxed));
+        }
+        assert_eq!(with_theirs(0, &[0xB8, 0, 0, 0x10, 0]), Some(vec![0xB8, 0, 0, 0x10, 0]));
+        assert_eq!(with_theirs(0, &[0xB8, 1, 0, 0, 0]), Some([&[0xB8][..], &MODELS.to_le_bytes()].concat()));
+        assert_eq!(with_theirs(0, &[0x90; 5]), None);
     }
 
     #[test]

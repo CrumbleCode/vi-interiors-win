@@ -27,7 +27,7 @@ TARGET = 'x86_64-pc-windows-msvc'
 
 
 # The number of our own release, for the log: raise it with every one.
-OURS = 20
+OURS = 21
 
 
 def version():
@@ -75,8 +75,12 @@ def main():
     OUT.mkdir(exist_ok=True)
     built = OUT / ('addon-packs-copies.asi' if arguments.copies else 'addon-packs.asi')
     shutil.copyfile(target() / TARGET / 'release' / 'addon_packs.dll', built)
-    if str(Path.home()).encode() in built.read_bytes():
-        sys.exit(f'{built} has the path of your home folder in it')
+    early = OUT / 'addon-packs-early.dll'
+    subprocess.run(['rustc', '--edition=2024', '--crate-type=cdylib', '--crate-name=addon_packs_early', '-Copt-level=z', '-Cpanic=abort', '-Cstrip=symbols', '-Ctarget-feature=+crt-static',
+                    f'--remap-path-prefix={HERE}=/source', '--target', TARGET, '-o', str(early), str(HERE / 'early.rs')], check=True)
+    for file in (built, early):
+        if str(Path.home()).encode() in file.read_bytes():
+            sys.exit(f'{file} has the path of your home folder in it')
     print(f'{built}: {version()}, {built.stat().st_size} bytes')
 
 

@@ -226,11 +226,18 @@ fn tell_player() {
     }
 }
 
-/// The script. ViceHook runs it from the game's own scripts, and it gives every frame back at once.
+/// The script. ViceHook runs it from the game's own scripts, and it gives every frame back at once. Only the one that began last does anything: when the
+/// build and ViceHook have each loaded the library, both have it run.
 unsafe extern "C" fn script() {
+    static LAST: AtomicU32 = AtomicU32::new(0);
+    let own = LAST.fetch_add(1, Ordering::Relaxed) + 1;
     let mut last = Instant::now();
     let mut known = [0, 0];
     loop {
+        if LAST.load(Ordering::Relaxed) != own {
+            vicehook::next_frame();
+            continue;
+        }
         let seconds = last.elapsed().as_secs_f64();
         last = Instant::now();
         // SAFETY: this is the script thread.
@@ -299,7 +306,13 @@ fn in_world() {
     made::in_world();
     let missed = hooks::never_called();
     let base = image::find();
-    if !missed.is_empty() || base.is_some_and(packs::came_late) {
+    if hooks::no_room_for_models() && packs::are_there() {
+        log::error("the build loads the mod too late. With cnf: install cnf-loader, and put addon-packs.asi in bin/mods, also if you have VISE. With another build: see README.md");
+        vicehook::notify("VI Interiors is loaded too late and stays off. With cnf: see addon-packs.log");
+    } else if base.is_some_and(packs::none_found) {
+        log::error("the game does not find the files of the packs, so no interior is loaded. Is there another mod that changes how the game opens files?");
+        vicehook::notify("VI Interiors: the game does not find its files, see addon-packs.log");
+    } else if !missed.is_empty() || base.is_some_and(packs::came_late) {
         log::error("the game read its packs before the mod was in place, so no interior is loaded. Start the game again");
         if base.is_some_and(|base| hooks::calls_at(base + WIN_MAIN) == Some(0)) {
             log::error("the game ran already when the build loaded the mod: with this build it may be too late every time");
