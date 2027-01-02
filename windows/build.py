@@ -27,7 +27,7 @@ TARGET = 'x86_64-pc-windows-msvc'
 
 
 # The number of our own release, for the log: raise it with every one.
-OURS = 21
+OURS = 22
 
 
 def version():
