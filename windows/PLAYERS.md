@@ -13,7 +13,7 @@ the same mod, made to run on Windows. The other 28 homes and the people are only
 
 ## What you need
 
-- One of the Windows builds: LarpMoreBetter, VODKA or VIctory Bogdy.
+- One of the Windows builds: LarpMoreBetter, VODKA, Vodka Continued, VIctory Bogdy, Suspect Native, Darner or cnf 2.0.
 - [VISE](https://github.com/letilav0/VISE) or [ViceHook](https://github.com/0x000NULL/vicehook) in it. Many builds have one already.
 
 ## Install
