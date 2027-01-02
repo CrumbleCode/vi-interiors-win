@@ -267,6 +267,19 @@ mod tests {
     }
 
     #[test]
+    fn a_changed_file_of_the_game_does_only_where_it_is_not_used() {
+        let sealed = recipe(&[packed("a.rpf", crc(b"abcXYbcd012"))]);
+        let with = |at: usize| {
+            let mut file = GAME_FILE.to_vec();
+            file[at] = b'!';
+            let mut made = Vec::new();
+            Recipe::read(&sealed)?.make(|_| Some(&file), |_, data| { made.push(data.to_vec()); Ok(()) }).map(|()| made)
+        };
+        assert_eq!(with(20), make(&sealed).map(|files| files.into_iter().map(|(_, data)| data).collect::<Vec<_>>()));
+        assert!(with(11).is_err(), "the b is taken from there");
+    }
+
+    #[test]
     fn the_checksum_is_zlibs() {
         assert_eq!(crc(b"123456789"), 0xCBF4_3926);
         assert_eq!(crc(b""), 0);

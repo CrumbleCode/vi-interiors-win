@@ -165,6 +165,12 @@ pub unsafe fn look(regs: &Regs) {
             log::debug(&format!("{}: copied, {} bytes", file.source.name, copy.len()));
             file.copy = Some(copy);
         }
+        // Something changes a few values in it as the game loads it. What a pack takes from it can still be right, and everything that is made has a
+        // checksum of its own: a pack that gets a changed part is not made.
+        Some(copy) if is_changed(&file.source, copy.len()) => {
+            log::info(&format!("the game's file {} has other contents than expected: a mod or the build changes it. Tried as it is", file.source.name));
+            file.copy = Some(copy);
+        }
         // Another try would give the same.
         Some(copy) => {
             log::error(&format!("the game's file {} is another one than expected, {} bytes: does another mod replace it?", file.source.name, copy.len()));
@@ -172,6 +178,11 @@ pub unsafe fn look(regs: &Regs) {
         }
         None => log::error(&format!("the game's file {} cannot be read", file.source.name)),
     }
+}
+
+/// Whether a file that is not as it should be is at least that file: of the same size. Without a size there is nothing to hold it against.
+fn is_changed(source: &Source, size: usize) -> bool {
+    !cfg!(copy_files) && source.size != ANY_SIZE && source.size != 0 && size == source.size
 }
 
 /// cnf loads the second part of a file, the one for the graphics card, into memory of its own. In the file's place there are only zeros, until something
@@ -420,6 +431,14 @@ mod tests {
             let stood = counted(PATIENCE * 20.0, 5, 5);
             assert!(stood > HELD_FOR && counted(stood, 5, 3) < PATIENCE / 2.0);
         }
+    }
+
+    #[test]
+    fn a_changed_file_is_tried_only_at_its_own_size() {
+        let source = |size| Source { name: "peds".into(), store: 1, short_hash: 0, hash: 0, size, crc: 0 };
+        assert_eq!(is_changed(&source(269_792), 269_792), !cfg!(copy_files), "never for making recipes");
+        assert!(!is_changed(&source(269_792), 269_808));
+        assert!(!is_changed(&source(0), 0) && !is_changed(&source(ANY_SIZE), ANY_SIZE));
     }
 
     #[test]
