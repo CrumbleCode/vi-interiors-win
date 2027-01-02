@@ -177,7 +177,8 @@ impl Hooks {
             log::info(&format!("room for {MODELS} models"));
         }
         // The game's own call becomes one of ours, which also keeps in mind that the game came by.
-        if larger.is_some() && has(address, expected) {
+        let mut now = vec![0; expected.len()];
+        if larger.is_some() && image::read(address, &mut now) && now == expected {
             let Some(call) = call_for_models(address, None) else { return false };
             stage(Change::Patch { address, old: expected.to_vec(), new: call });
             return true;
