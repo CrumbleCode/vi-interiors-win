@@ -306,7 +306,10 @@ fn in_world() {
     made::in_world();
     let missed = hooks::never_called();
     let base = image::find();
-    if base.is_some_and(packs::none_found) {
+    if hooks::no_room_for_models() && packs::are_there() {
+        log::error("the build loads the mod too late. With cnf: install cnf-loader, and put addon-packs.asi in bin/mods, also if you have VISE. With another build: see README.md");
+        vicehook::notify("VI Interiors is loaded too late and stays off. With cnf: see addon-packs.log");
+    } else if base.is_some_and(packs::none_found) {
         log::error("the game does not find the files of the packs, so no interior is loaded. Is there another mod that changes how the game opens files?");
         vicehook::notify("VI Interiors: the game does not find its files, see addon-packs.log");
     } else if !missed.is_empty() || base.is_some_and(packs::came_late) {

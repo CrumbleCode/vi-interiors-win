@@ -37,8 +37,8 @@ Run `install.cmd` again for a newer version, your extensions stay. To take every
 By hand: put the folder `addon-packs` in `mods` of your build. Put `addon-packs.asi` in `plugins` if you have VISE, else in `mods` beside
 `ViceHook.dll`, together with `addon-packs-early.dll`: that one has your build load the mod in time.
 
-With cnf: put both in `bin\mods`, with [cnf-loader](https://github.com/scarlettdoppler/cnf-loader) 0.3.7 or newer. It loads the mod before the game makes its room for
-models. ViceHook does that too late there: with all packs the game then stops as it starts.
+With cnf: put both in `bin\mods`, also if you have VISE and not in `plugins`, with [cnf-loader](https://github.com/scarlettdoppler/cnf-loader) 0.3.7 or newer. It loads the mod before the game makes its room for
+models. ViceHook and VISE do that too late there: then the mod says so and stays off.
 
 ## The first start
 

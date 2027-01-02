@@ -63,9 +63,14 @@ static TO_ADD: OnceLock<ToAdd> = OnceLock::new();
 /// Whether the game took any of them.
 static ADDED: AtomicBool = AtomicBool::new(false);
 
+/// Whether the mod has packs to give to the game: not at its first start.
+pub fn are_there() -> bool {
+    TO_ADD.get().is_some_and(|add| !add.paths.is_empty())
+}
+
 /// Whether the game read its list with the mod in place, and yet took none of the packs: it does not find their files.
 pub fn none_found(title_base: usize) -> bool {
-    TO_ADD.get().is_some_and(|add| !add.paths.is_empty()) && !ADDED.load(Ordering::Relaxed) && hooks::calls_at(title_base + READ_PACK_LIST).is_some_and(|calls| calls > 0)
+    are_there() && !ADDED.load(Ordering::Relaxed) && hooks::calls_at(title_base + READ_PACK_LIST).is_some_and(|calls| calls > 0)
 }
 
 /// Whether the mod missed the first of the two times that the game reads its pack list before the player is in the world. What is added the
@@ -116,6 +121,11 @@ unsafe extern "C" fn add_bundles(_user: usize, regs: *mut Regs) {
     });
     // SAFETY: the signature of the title function at this address in 1.0.2.1; upstream compares the bytes of the one that is hooked.
     let add_pack: AddPack = unsafe { std::mem::transmute(add.title_base + ADD_PACK) };
+    if hooks::no_room_for_models() {
+        static TOO_LATE: Once = Once::new();
+        TOO_LATE.call_once(|| log::error("the game made its room for models before the mod was in place: no interiors now, as they would crash it"));
+        return;
+    }
     // The game reads its list twice; the second time they are there already.
     let added = add.paths.iter().filter(|path| {
         // SAFETY: rcx is the pack manager the hooked function was called with; the path outlives the call.
@@ -185,11 +195,11 @@ fn longest(folder: &Path) -> usize {
     entries.map(|entry| entry.file_name().to_string_lossy().len() + if entry.path().is_dir() { 1 + longest(&entry.path()) } else { 0 }).max().unwrap_or(0)
 }
 
-/// A folder as the game can be told of it. `G:` and `T:` are the game's own names, for its folder and for what it needs only for a while, and every
-/// build takes them so, with `\\\\?\\` before them too. On a player's own drive of that letter they need the other way that Windows has to name a drive.
+/// A folder as the game can be told of it. `G:`, `T:` and `D:` are the console's own names, for the game's folder, for what it needs only for a while and
+/// for what it keeps. Every build takes the first two so, and cnf the third, with `\\\\?\\` before them too. On a player's own drive of that letter they need the other way that Windows has to name a drive.
 fn for_the_game(folder: &str) -> String {
     let folder = folder.replace('\\', "/");
-    let is_taken = matches!(folder.as_bytes(), [b'g' | b'G' | b't' | b'T', b':', ..]);
+    let is_taken = matches!(folder.as_bytes(), [b'g' | b'G' | b't' | b'T' | b'd' | b'D', b':', ..]);
     if is_taken { format!("//./{folder}") } else { folder }
 }
 
@@ -358,7 +368,8 @@ mod tests {
     fn a_drive_with_a_letter_of_the_games_is_named_another_way() {
         assert_eq!(for_the_game(r"G:\GTA6\mods/"), "//./G:/GTA6/mods/");
         assert_eq!(for_the_game(r"t:\mods/"), "//./t:/mods/");
-        assert_eq!(for_the_game(r"D:\Games\mods/"), "D:/Games/mods/");
+        assert_eq!(for_the_game(r"D:\Games\mods/"), "//./D:/Games/mods/");
+        assert_eq!(for_the_game(r"C:\Games\mods/"), "C:/Games/mods/");
     }
 
     fn folder(name: &str) -> std::path::PathBuf {

@@ -21,7 +21,9 @@ if (-not (Test-Path -LiteralPath $mods) -and (Test-Path -LiteralPath (Join-Path 
 $folder = Join-Path $mods 'addon-packs'
 # VISE loads what is in plugins\, ViceHook what is beside it in mods\.
 $vise = Test-Path -LiteralPath (Join-Path $root 'vise_core.dll')
-$place = if ($vise) { Join-Path $root 'plugins' } else { $mods }
+# cnf needs cnf-loader, which looks in mods\: VISE is too late there.
+$cnf = Test-Path -LiteralPath (Join-Path $root 'cnf.exe')
+$place = if ($vise -and -not $cnf) { Join-Path $root 'plugins' } else { $mods }
 if (Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$root\", 'OrdinalIgnoreCase') }) { throw 'Close the game first.' }
 
 $old = @(foreach ($name in 'addon-packs.asi', 'addon-packs-early.dll') { (Join-Path $root "plugins\$name"), (Join-Path $mods $name) })
@@ -42,10 +44,13 @@ New-Item -ItemType Directory -Path (Join-Path $folder 'recipes'), $place -Force 
 Copy-Item -Path (Join-Path $PSScriptRoot 'addon-packs\recipes\*') -Destination (Join-Path $folder 'recipes')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'addon-packs.asi') -Destination $place
 # Without VISE the build itself loads the mod through this, in time: ViceHook can be too late with it.
-if (-not $vise) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'addon-packs-early.dll') -Destination $place }
+if (-not $vise -and -not $cnf) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'addon-packs-early.dll') -Destination $place }
 $count = (Get-ChildItem -LiteralPath (Join-Path $folder 'recipes') -Filter *.recipe).Count
 Write-Host "$count interiors are in $folder, and the mod in $place"
 Write-Host 'Start the game once: the mod then makes the interiors from the files of your game. They are there from the next start on.'
+if ($cnf -and -not (Test-Path -LiteralPath (Join-Path $root 'avrt.dll'))) {
+    Write-Warning "With cnf the mod also needs cnf-loader, or it stays off: https://github.com/scarlettdoppler/cnf-loader"
+}
 if (-not $vise -and -not (Test-Path -LiteralPath (Join-Path $mods 'ViceHook.dll'))) {
     Write-Warning "There is no ViceHook.dll in $mods and no VISE in $root. The mod needs one of them: https://github.com/0x000NULL/vicehook"
 }
