@@ -10,7 +10,7 @@ if (-not $Build) { throw 'No folder was given.' }
 $Build = (Resolve-Path -LiteralPath $Build).Path
 foreach ($inside in 'bin', '.') {
     $root = Join-Path $Build $inside
-    if (Get-ChildItem -LiteralPath $root -Filter *.exe -ErrorAction SilentlyContinue | Where-Object Name -match '^(larp|vodka|victory|clancy|darner|suspect|tequila)') { break }
+    if (Get-ChildItem -LiteralPath $root -Filter *.exe -ErrorAction SilentlyContinue | Where-Object Name -match '^(larp|vodka|victory|clancy|darner|suspect|tequila|cnf)') { break }
     $root = $null
 }
 if (-not $root) { throw "There is no larp.exe, vodka.exe, victory-amd.exe or suspect-native.exe in $Build. Give the folder that has it." }
@@ -24,7 +24,7 @@ $vise = Test-Path -LiteralPath (Join-Path $root 'vise_core.dll')
 $place = if ($vise) { Join-Path $root 'plugins' } else { $mods }
 if (Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$root\", 'OrdinalIgnoreCase') }) { throw 'Close the game first.' }
 
-$old = @((Join-Path $root 'plugins\addon-packs.asi'), (Join-Path $mods 'addon-packs.asi'))
+$old = @(foreach ($name in 'addon-packs.asi', 'addon-packs-early.dll') { (Join-Path $root "plugins\$name"), (Join-Path $mods $name) })
 if ($Remove) { $old += $folder }
 else {
     # Homes that were added by themselves stay: each such pack has a list of its files.
@@ -41,6 +41,8 @@ if ($Remove) {
 New-Item -ItemType Directory -Path (Join-Path $folder 'recipes'), $place -Force | Out-Null
 Copy-Item -Path (Join-Path $PSScriptRoot 'addon-packs\recipes\*') -Destination (Join-Path $folder 'recipes')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'addon-packs.asi') -Destination $place
+# Without VISE the build itself loads the mod through this, in time: ViceHook can be too late with it.
+if (-not $vise) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'addon-packs-early.dll') -Destination $place }
 $count = (Get-ChildItem -LiteralPath (Join-Path $folder 'recipes') -Filter *.recipe).Count
 Write-Host "$count interiors are in $folder, and the mod in $place"
 Write-Host 'Start the game once: the mod then makes the interiors from the files of your game. They are there from the next start on.'
